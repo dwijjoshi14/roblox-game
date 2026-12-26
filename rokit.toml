@@ -1,0 +1,8 @@
+# Pinned Roblox toolchain. Run `rokit install` after installing Rokit.
+# Rokit: curl -sSf https://raw.githubusercontent.com/rojo-rbx/rokit/main/scripts/install.sh | bash
+[tools]
+rojo = "rojo-rbx/rojo@7.8.1"
+stylua = "JohnnyMorganz/StyLua@2.5.2"
+selene = "Kampfkarren/selene@0.31.0"
+luau-lsp = "JohnnyMorganz/luau-lsp@1.70.1"
+lune = "lune-org/lune@0.10.5"

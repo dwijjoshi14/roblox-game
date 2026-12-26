@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Full local check for the scaffold. Needs Rokit tools on PATH:
+#   export PATH="$HOME/.rokit/bin:$PATH"
+set -uo pipefail
+cd "$(dirname "$0")/.."
+
+status=0
+step() {
+	echo ""
+	echo "== $1"
+	shift
+	"$@" || status=1
+}
+
+step "format check (stylua)" stylua --check src tests
+step "lint (selene)" selene src tests
+step "sourcemap (rojo)" rojo sourcemap default.project.json -o sourcemap.json
+DEFS="${LUAU_DEFS:-/tmp/globalTypes.d.luau}"
+if [ ! -f "$DEFS" ]; then
+	curl -sSL -o "$DEFS" https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau
+fi
+step "types (luau-lsp analyze)" luau-lsp analyze --platform=roblox --definitions="$DEFS" --sourcemap=sourcemap.json src/
+step "pure logic tests (lune)" lune run tests/settings.spec.luau
+step "build place (rojo)" rojo build -o build/Place.rbxlx
+
+echo ""
+if [ "$status" -eq 0 ]; then
+	echo "ALL CHECKS PASSED"
+else
+	echo "SOME CHECKS FAILED"
+fi
+exit "$status"
