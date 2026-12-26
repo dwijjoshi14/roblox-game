@@ -34,7 +34,7 @@ Use the player's own Roblox avatar. Roblox characters are built on a Humanoid mo
 **We are not selling anything.** No game passes, no developer products, no subscriptions, no premium currency, no loot boxes, no paid random items, no ads, no paid early access. Not in the first slice, not in Chapter 1. Marks are earned only. Reasons:
 
 - Gacha is the single loudest fear in the ORV fandom. "If the first trailer shows a banner and a rate up, the fandom will call it a betrayal." ([07-wishlist.md](../orv/07-wishlist.md), section 2)
-- Paid random items carry a stack of rules on Roblox: odds shown before purchase and adding to 100 percent, restrictions for UK and Australian under 18 users, and a 2026 clarification covering spin, chest, upgrade, fuse and odds boost items. Gold only random rewards are exempt. We avoid the whole area. ([06-market.md](../orv/06-market.md), section 4)
+- Paid random items carry a stack of rules on Roblox: odds shown before purchase and adding to 100 percent, restrictions for UK and Australian under 18 users, and a 2026 clarification covering spin, chest, upgrade, fuse and odds boost items. Free random rewards are exempt, but we are not adding random rewards either. We avoid the whole area. ([06-market.md](../orv/06-market.md), section 4)
 - A first game should prove the loop, not the shop. If Dwij ever wants revenue, that is a separate decision with a separate plan, and the likely door is one time cosmetic items only, never power or odds.
 
 ### Age rating and content
