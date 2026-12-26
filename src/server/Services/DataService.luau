@@ -21,6 +21,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Net = require(Shared:WaitForChild("Net"))
 local SettingsSchema = require(Shared:WaitForChild("Settings"))
 
 export type ProfileData = {
@@ -223,6 +224,28 @@ function DataService.init()
 end
 
 function DataService.start()
+	-- Load the profile for one player, then tell that client the load state.
+	local function onPlayerAdded(player: Player)
+		if records[player] or player.Parent ~= Players then
+			return
+		end
+		local record = DataService.load(player)
+		if player.Parent ~= Players then
+			-- The player left while the profile was loading.
+			DataService.release(player)
+			return
+		end
+		Net.ServerHello:FireClient(player, Config.Version, record.fallback)
+	end
+
+	Players.PlayerAdded:Connect(function(player)
+		task.spawn(onPlayerAdded, player)
+	end)
+	-- Players who joined before start ran.
+	for _, player in Players:GetPlayers() do
+		task.spawn(onPlayerAdded, player)
+	end
+
 	Players.PlayerRemoving:Connect(function(player)
 		DataService.release(player)
 	end)

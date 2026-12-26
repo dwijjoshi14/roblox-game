@@ -8,10 +8,7 @@
 	then add a handler here.
 --]]
 
-local Players = game:GetService("Players")
-
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local Config = require(Shared:WaitForChild("Config"))
 local Net = require(Shared:WaitForChild("Net"))
 local SettingsSchema = require(Shared:WaitForChild("Settings"))
 
@@ -80,22 +77,5 @@ function RemoteService.init()
 	end)
 end
 
-function RemoteService.start()
-	local function greet(player: Player)
-		-- Wait for data so the hello carries the real load state.
-		local record = DataService.waitFor(player)
-		if not record then
-			return
-		end
-		Net.ServerHello:FireClient(player, Config.Version, record.fallback)
-	end
-
-	Players.PlayerAdded:Connect(function(player)
-		task.spawn(greet, player)
-	end)
-	for _, player in Players:GetPlayers() do
-		task.spawn(greet, player)
-	end
-end
-
+-- ServerHello is sent by DataService.start, right after the profile loads.
 return RemoteService
