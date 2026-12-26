@@ -1,0 +1,567 @@
+--!strict
+--[[
+	UIController.luau
+	Builds the HUD and the settings panel, and keeps them in sync with the
+	server. This is the reference use of UIKit and ScreenManager.
+
+	HUD reads shared state from Workspace attributes:
+	  LoopPhase, LoopPhaseEndsAt, LoopRound
+	and talks to the server only through remotes in shared/Net.luau.
+--]]
+
+local UserInputService = game:GetService("UserInputService")
+
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Net = require(Shared:WaitForChild("Net"))
+local Palette = require(Shared:WaitForChild("Palette"))
+local SettingsSchema = require(Shared:WaitForChild("Settings"))
+local Theme = require(Shared:WaitForChild("Theme"))
+
+local UIKit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("UIKit"))
+local ScreenManager = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("ScreenManager"))
+local SoundHooks = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("SoundHooks"))
+
+local UIController = {}
+
+local screens = ScreenManager.new()
+local settings: { [string]: number | boolean } = table.clone(SettingsSchema.Defaults)
+local setters: { [string]: (number | boolean) -> () } = {}
+local pendingPush: { [string]: number | boolean } = {}
+local pushTokens: { [string]: number } = {}
+local fallbackMode = false
+
+local hudChipPing: ((string, Color3?) -> ())?
+local hudPhaseLabel: TextLabel? = nil
+local hudTimerLabel: TextLabel? = nil
+local hudProgress: ((number) -> ())?
+local hudRoundLabel: TextLabel? = nil
+local hudGuide: ((string) -> ())?
+local hudRoot: CanvasGroup? = nil
+local updatePingExternal: ((number?) -> ())? = nil
+
+-- ------------------------------------------------------------ server sync
+
+local function pushSetting(key: string, value: number | boolean)
+	pendingPush[key] = value
+	local token = (pushTokens[key] or 0) + 1
+	pushTokens[key] = token
+	task.delay(0.2, function()
+		if pushTokens[key] ~= token then
+			return -- a newer value is queued
+		end
+		local queued = pendingPush[key]
+		if queued == nil then
+			return
+		end
+		pendingPush[key] = nil
+		local ok, accepted = pcall(function()
+			return Net.SetSetting:InvokeServer(key, queued)
+		end)
+		if not ok or not accepted then
+			if hudGuide then
+				hudGuide("Could not save that setting. Try again.")
+			end
+		end
+	end)
+end
+
+local function applySetting(key: string, value: number | boolean, fromServer: boolean)
+	local ok, clean = SettingsSchema.sanitizeOne(key, value)
+	if not ok or clean == nil then
+		return
+	end
+	settings[key] = clean
+	local setter = setters[key]
+	if setter then
+		setter(clean)
+	end
+	if key == "MusicVolume" or key == "SfxVolume" then
+		SoundHooks.syncVolumesFrom(settings)
+	end
+	if key == "ReduceMotion" then
+		UIKit.setReduceMotion(clean == true)
+		screens:setReduceMotion(clean == true)
+	end
+	if key == "ShowHud" and hudRoot then
+		hudRoot.Visible = clean == true
+	end
+	if not fromServer then
+		pushSetting(key, clean)
+	end
+end
+
+local function requestProfile()
+	local ok, snapshot = pcall(function()
+		return Net.RequestProfile:InvokeServer()
+	end)
+	if ok and snapshot then
+		fallbackMode = snapshot.fallback
+		for key, value in snapshot.settings do
+			applySetting(key, value, true)
+		end
+		if hudChipPing then
+			if fallbackMode then
+				hudChipPing(`DATA: MEMORY ONLY`, Palette.Warn)
+			else
+				hudChipPing(`DATA: SAVED`, Palette.CyanHolo)
+			end
+		end
+	else
+		warn("[UIController] Could not load profile; using local defaults")
+	end
+end
+
+local function startPingLoop()
+	task.spawn(function()
+		while true do
+			Net.Ping:FireServer(os.clock())
+			task.wait(5)
+		end
+	end)
+end
+
+-- ------------------------------------------------------------ screen builders
+
+local function buildHud(root: CanvasGroup)
+	hudRoot = root
+
+	-- Top-left: server + data + ping chips
+	local left = Instance.new("Frame")
+	left.Name = "Status"
+	left.BackgroundTransparency = 1
+	left.Size = UDim2.fromOffset(320, 28)
+	left.Position = UDim2.fromOffset(14, 12)
+	left.Parent = root
+
+	local leftList = Instance.new("UIListLayout")
+	leftList.FillDirection = Enum.FillDirection.Horizontal
+	leftList.Padding = UDim.new(0, Theme.Gap.S)
+	leftList.VerticalAlignment = Enum.VerticalAlignment.Center
+	leftList.Parent = left
+
+	UIKit.chip({ parent = left, text = `SERVER v{Config.Version}`, color = Palette.Paper })
+	local _, setData = UIKit.chip({ parent = left, text = "DATA: ...", color = Palette.CyanHolo })
+	local _, setPing = UIKit.chip({ parent = left, text = "PING --", color = Palette.CyanHolo })
+	hudChipPing = setData
+	local function updatePing(ms: number?)
+		setPing(if ms then `PING {math.round(ms)}ms` else "PING --", Palette.CyanHolo)
+	end
+
+	-- Top-centre: phase strip
+	local strip = UIKit.panel({
+		parent = root,
+		name = "PhaseStrip",
+		style = "ink",
+		size = UDim2.fromOffset(330, 62),
+		position = UDim2.new(0.5, 0, 0, 12),
+		anchorPoint = Vector2.new(0.5, 0),
+		zIndex = 3,
+	})
+
+	local phaseLabel = UIKit.label({
+		parent = strip,
+		name = "Phase",
+		text = "IDLE",
+		font = Theme.Font.Display,
+		textSize = Theme.Size.Title,
+		color = Palette.Paper,
+		size = UDim2.new(1, -92, 0, 30),
+		position = UDim2.fromOffset(14, 4),
+		zIndex = 4,
+	})
+	hudPhaseLabel = phaseLabel
+
+	local timerLabel = UIKit.label({
+		parent = strip,
+		name = "Timer",
+		text = "0:00",
+		font = Theme.Font.Mono,
+		textSize = Theme.Size.Title - 4,
+		color = Palette.CyanHolo,
+		size = UDim2.fromOffset(78, 30),
+		position = UDim2.new(1, -90, 0, 8),
+		alignment = Enum.TextXAlignment.Right,
+		zIndex = 4,
+	})
+	hudTimerLabel = timerLabel
+
+	local roundLabel = UIKit.label({
+		parent = strip,
+		name = "Round",
+		text = "ROUND 0",
+		font = Theme.Font.Holo,
+		textSize = Theme.Size.Small,
+		color = Palette.StarGold,
+		size = UDim2.new(0, 180, 0, 14),
+		position = UDim2.new(0, 14, 1, -17),
+		zIndex = 4,
+	})
+	hudRoundLabel = roundLabel
+
+	local _, setProgress = UIKit.progress({
+		parent = strip,
+		value = 0,
+		size = UDim2.new(1, -28, 0, 5),
+		position = UDim2.new(0, 14, 1, -7),
+		color = Palette.RedSignal,
+		zIndex = 4,
+	})
+	hudProgress = setProgress
+
+	-- Top-right: settings button
+	UIKit.button({
+		parent = root,
+		name = "SettingsButton",
+		text = "SETTINGS  [P]",
+		variant = "secondary",
+		size = UDim2.fromOffset(150, 36),
+		position = UDim2.new(1, -14, 0, 12),
+		anchorPoint = Vector2.new(1, 0),
+		onActivated = function()
+			screens:toggle("Settings")
+		end,
+	})
+
+	-- Bottom-right: robot guide hologram panel
+	local guidePanel = UIKit.panel({
+		parent = root,
+		name = "Guide",
+		style = "holo",
+		size = UDim2.fromOffset(300, 92),
+		position = UDim2.new(1, -14, 1, -14),
+		anchorPoint = Vector2.new(1, 1),
+		zIndex = 3,
+	})
+	UIKit.padding(guidePanel, 12)
+
+	UIKit.label({
+		parent = guidePanel,
+		text = "GUIDE-01 // ONLINE",
+		font = Theme.Font.Holo,
+		textSize = Theme.Size.Small,
+		color = Palette.CyanHolo,
+		size = UDim2.new(1, 0, 0, 16),
+		zIndex = 4,
+	})
+
+	local guideText = UIKit.label({
+		parent = guidePanel,
+		text = "Systems warming up. Stand by.",
+		font = Theme.Font.Mono,
+		textSize = Theme.Size.Mono,
+		color = Palette.Paper,
+		size = UDim2.new(1, 0, 1, -20),
+		position = UDim2.fromOffset(0, 20),
+		wrapped = true,
+		zIndex = 4,
+	})
+	hudGuide = function(text: string)
+		if guideText.Parent then
+			guideText.Text = text
+		end
+	end
+
+	-- Bottom-centre: system voice bar
+	local _, say = UIKit.systemVoice(root, UDim2.new(0.5, 0, 1, -22), UDim2.new(0.46, 0, 0, 58))
+	say(`Session started. Server v{Config.Version}. Awaiting game rules.`)
+
+	-- The Pong handler reaches the HUD setter through this hook.
+	updatePingExternal = updatePing
+end
+
+local function buildSettings(root: CanvasGroup)
+	local panel = UIKit.panel({
+		parent = root,
+		name = "SettingsPanel",
+		style = "paper",
+		size = UDim2.fromScale(0.62, 0.82),
+		shadow = true,
+		zIndex = 12,
+	})
+	local sizeConstraint = Instance.new("UISizeConstraint")
+	sizeConstraint.MaxSize = Vector2.new(680, 580)
+	sizeConstraint.MinSize = Vector2.new(320, 380)
+	sizeConstraint.Parent = panel
+
+	UIKit.padding(panel, nil, 26, 22)
+
+	UIKit.label({
+		parent = panel,
+		text = "SETTINGS",
+		font = Theme.Font.Display,
+		textSize = Theme.Size.Display,
+		color = Palette.Ink,
+		size = UDim2.new(1, -100, 0, 46),
+		position = UDim2.fromOffset(0, 8),
+		zIndex = 13,
+	})
+
+	UIKit.label({
+		parent = panel,
+		text = "AUDIO + DISPLAY",
+		font = Theme.Font.Holo,
+		textSize = Theme.Size.Small,
+		color = Palette.Cobalt,
+		size = UDim2.new(1, -100, 0, 16),
+		position = UDim2.fromOffset(2, 50),
+		zIndex = 13,
+	})
+
+	local closeButton = UIKit.button({
+		parent = panel,
+		name = "Close",
+		text = "X",
+		variant = "primary",
+		size = UDim2.fromOffset(40, 40),
+		position = UDim2.new(1, 0, 0, 8),
+		anchorPoint = Vector2.new(1, 0),
+		onActivated = function()
+			screens:hide("Settings")
+		end,
+	})
+	closeButton.ZIndex = 13
+
+	-- Scrollable body so small phones still reach every control.
+	local scroller = Instance.new("ScrollingFrame")
+	scroller.Name = "Body"
+	scroller.BackgroundTransparency = 1
+	scroller.BorderSizePixel = 0
+	scroller.Position = UDim2.fromOffset(0, 86)
+	scroller.Size = UDim2.new(1, 0, 1, -86)
+	scroller.CanvasSize = UDim2.new(0, 0, 0, 0)
+	scroller.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	scroller.ScrollBarThickness = 4
+	scroller.ScrollBarImageColor3 = Palette.Cobalt
+	scroller.ZIndex = 13
+	scroller.Parent = panel
+
+	local list = Instance.new("UIListLayout")
+	list.Padding = UDim.new(0, Theme.Gap.S)
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Parent = scroller
+
+	local padding = Instance.new("UIPadding")
+	padding.PaddingRight = UDim.new(0, 10)
+	padding.Parent = scroller
+
+	local function section(text: string, order: number)
+		local label = UIKit.label({
+			parent = scroller,
+			text = text,
+			font = Theme.Font.Heading,
+			textSize = Theme.Size.Small,
+			color = Palette.Red,
+			size = UDim2.new(1, 0, 0, 22),
+			zIndex = 13,
+		})
+		label.LayoutOrder = order
+	end
+
+	section("AUDIO", 1)
+	local _, setMusic = UIKit.slider({
+		parent = scroller,
+		label = "Music volume",
+		value = settings.MusicVolume :: number,
+		layoutOrder = 2,
+		onChanged = function(value: number)
+			applySetting("MusicVolume", value, false)
+		end,
+	})
+	setters.MusicVolume = function(value)
+		setMusic(value :: number)
+	end
+
+	local _, setSfx = UIKit.slider({
+		parent = scroller,
+		label = "Effects volume",
+		value = settings.SfxVolume :: number,
+		layoutOrder = 3,
+		onChanged = function(value: number)
+			applySetting("SfxVolume", value, false)
+		end,
+	})
+	setters.SfxVolume = function(value)
+		setSfx(value :: number)
+	end
+
+	section("DISPLAY", 4)
+	local _, setReduceMotion = UIKit.toggle({
+		parent = scroller,
+		label = "Reduce motion",
+		value = settings.ReduceMotion == true,
+		layoutOrder = 5,
+		onChanged = function(value: boolean)
+			applySetting("ReduceMotion", value, false)
+		end,
+	})
+	setters.ReduceMotion = function(value)
+		setReduceMotion(value == true)
+	end
+
+	local _, setShowHud = UIKit.toggle({
+		parent = scroller,
+		label = "Show HUD",
+		value = settings.ShowHud == true,
+		layoutOrder = 6,
+		onChanged = function(value: boolean)
+			applySetting("ShowHud", value, false)
+		end,
+	})
+	setters.ShowHud = function(value)
+		setShowHud(value == true)
+	end
+
+	section("ACTIONS", 7)
+	local actions = Instance.new("Frame")
+	actions.Name = "Actions"
+	actions.BackgroundTransparency = 1
+	actions.Size = UDim2.new(1, 0, 0, 48)
+	actions.LayoutOrder = 8
+	actions.ZIndex = 13
+	actions.Parent = scroller
+
+	local actionList = Instance.new("UIListLayout")
+	actionList.FillDirection = Enum.FillDirection.Horizontal
+	actionList.Padding = UDim.new(0, Theme.Gap.M)
+	actionList.VerticalAlignment = Enum.VerticalAlignment.Center
+	actionList.Parent = actions
+
+	UIKit.button({
+		parent = actions,
+		name = "Reset",
+		text = "RESET DEFAULTS",
+		variant = "secondary",
+		size = UDim2.fromOffset(170, Theme.TouchTarget),
+		onActivated = function()
+			for key, value in SettingsSchema.Defaults do
+				applySetting(key, value, false)
+			end
+			UIKit.toast(screens.gui, "Defaults restored", Palette.Cobalt)
+		end,
+	})
+
+	UIKit.button({
+		parent = actions,
+		name = "Done",
+		text = "DONE",
+		variant = "primary",
+		size = UDim2.fromOffset(120, Theme.TouchTarget),
+		onActivated = function()
+			screens:hide("Settings")
+		end,
+	})
+end
+
+-- ------------------------------------------------------------ HUD update
+
+local PHASE_COLORS: { [string]: Color3 } = {
+	Idle = Palette.Paper,
+	Intermission = Palette.StarGold,
+	Active = Palette.RedSignal,
+	Results = Palette.CyanHolo,
+}
+
+local function updateHud(_deltaTime: number)
+	local phase = workspace:GetAttribute("LoopPhase")
+	local endsAt = workspace:GetAttribute("LoopPhaseEndsAt")
+	local round = workspace:GetAttribute("LoopRound")
+
+	local phaseText = if typeof(phase) == "string" then string.upper(phase) else "IDLE"
+	if hudPhaseLabel then
+		hudPhaseLabel.Text = phaseText
+		hudPhaseLabel.TextColor3 = PHASE_COLORS[phaseText] or Palette.Paper
+	end
+	if hudRoundLabel then
+		hudRoundLabel.Text = `ROUND {if typeof(round) == "number" then round else 0}`
+	end
+
+	local remaining = 0
+	if typeof(endsAt) == "number" and endsAt > 0 then
+		remaining = math.max(0, endsAt - workspace:GetServerTimeNow())
+	end
+	if hudTimerLabel then
+		local total = math.ceil(remaining)
+		hudTimerLabel.Text = `{total // 60}:{string.format("%02d", total % 60)}`
+	end
+	if hudProgress then
+		local duration = 0
+		if phaseText == "INTERMISSION" then
+			duration = Config.Loop.IntermissionSeconds
+		elseif phaseText == "ACTIVE" then
+			duration = Config.Loop.ActiveSeconds
+		elseif phaseText == "RESULTS" then
+			duration = Config.Loop.ResultsSeconds
+		end
+		hudProgress(if duration > 0 then 1 - remaining / duration else 0)
+	end
+end
+
+-- ------------------------------------------------------------ lifecycle
+
+function UIController.start()
+	UIKit.setClickHook(function()
+		SoundHooks.play("UI_Click", 0.6)
+	end)
+	UIKit.setReduceMotion(settings.ReduceMotion == true)
+
+	screens:add({
+		name = "Hud",
+		build = buildHud,
+		onUpdate = updateHud,
+	})
+	screens:add({
+		name = "Settings",
+		modal = true,
+		build = buildSettings,
+	})
+
+	screens:show("Hud", true)
+
+	-- Global input: settings key, works on keyboard. The on-screen button covers touch and gamepad.
+	UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
+		if gameProcessed then
+			return
+		end
+		if input.KeyCode == Config.Keybinds.Settings then
+			screens:toggle("Settings")
+		elseif input.KeyCode == Enum.KeyCode.Escape and screens:isOpen("Settings") then
+			screens:hide("Settings")
+		end
+	end)
+
+	Net.Pong.OnClientEvent:Connect(function(sentAt: unknown, _serverTime: unknown)
+		if typeof(sentAt) ~= "number" then
+			return
+		end
+		local rtt = (os.clock() - sentAt) * 1000
+		if updatePingExternal then
+			updatePingExternal(rtt)
+		end
+	end)
+
+	Net.SettingChanged.OnClientEvent:Connect(function(key: unknown, value: unknown)
+		if typeof(key) == "string" and typeof(value) ~= "nil" then
+			applySetting(key, value :: any, true)
+		end
+	end)
+
+	Net.ServerHello.OnClientEvent:Connect(function(version: unknown, isFallback: unknown)
+		fallbackMode = isFallback == true
+		if hudGuide then
+			hudGuide(
+				if fallbackMode
+					then "Progress will not save this session. Enable API access in Studio."
+					else `Link stable. Server v{version} ready.`
+			)
+		end
+		if hudChipPing and fallbackMode then
+			hudChipPing("DATA: MEMORY ONLY", Palette.Warn)
+		end
+	end)
+
+	task.spawn(requestProfile)
+	startPingLoop()
+end
+
+return UIController
