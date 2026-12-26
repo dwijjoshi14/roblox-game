@@ -1,0 +1,336 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000">
+  <title>Roblox UI kit board - palette, type and components</title>
+  <defs>
+    <style>
+      .bangers { font-family: 'Bangers', 'Impact', sans-serif; }
+      .oswald { font-family: 'Oswald', 'Arial Narrow', sans-serif; }
+      .mono { font-family: 'Space Mono', monospace; }
+      .tech { font-family: 'Michroma', 'Arial', sans-serif; }
+      .ink { fill: #14141A; }
+      .paper { fill: #F5F1E8; }
+      .white { fill: #FFFFFF; }
+      .red { fill: #D7263D; }
+      .deepred { fill: #8C1024; }
+      .signal { fill: #FF3B4E; }
+      .cobalt { fill: #1B3B8B; }
+      .blue { fill: #2E6BE6; }
+      .cyan { fill: #4FC3F7; }
+      .gold { fill: #FFC857; }
+      .st { stroke: #14141A; stroke-linejoin: round; stroke-linecap: round; }
+      .sec { font-family: 'Oswald', sans-serif; font-size: 22px; letter-spacing: 3px; fill: #14141A; }
+      .lbl { font-family: 'Space Mono', monospace; font-size: 10px; letter-spacing: 1.5px; fill: #1B3B8B; }
+      .hexlab { font-family: 'Space Mono', monospace; font-size: 11px; fill: #14141A; }
+      .namelab { font-family: 'Oswald', sans-serif; font-size: 11px; letter-spacing: 1.2px; fill: #1B3B8B; }
+    </style>
+    <pattern id="htRed" width="9" height="9" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.9" fill="#D7263D"/>
+      <circle cx="6.5" cy="6.5" r="1.9" fill="#D7263D"/>
+    </pattern>
+    <pattern id="htInk" width="9" height="9" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.9" fill="#14141A"/>
+      <circle cx="6.5" cy="6.5" r="1.9" fill="#14141A"/>
+    </pattern>
+    <pattern id="htWhite" width="10" height="10" patternUnits="userSpaceOnUse">
+      <circle cx="2.5" cy="2.5" r="2" fill="#F5F1E8"/>
+      <circle cx="7.5" cy="7.5" r="2" fill="#F5F1E8"/>
+    </pattern>
+    <pattern id="scanCyan" width="8" height="6" patternUnits="userSpaceOnUse">
+      <rect x="0" y="0" width="8" height="2" fill="#4FC3F7" opacity="0.5"/>
+    </pattern>
+    <pattern id="diagInk" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect x="0" y="0" width="4" height="10" fill="#14141A" opacity="0.85"/>
+    </pattern>
+    <pattern id="stripes" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+      <rect x="0" y="0" width="6" height="14" fill="#FFFFFF" opacity="0.28"/>
+    </pattern>
+    <clipPath id="panelClip"><rect x="1040" y="194" width="504" height="300" rx="14"/></clipPath>
+    <clipPath id="barClip"><rect x="548" y="596" width="352" height="28" rx="8"/></clipPath>
+    <clipPath id="svClip"><rect x="548" y="744" width="440" height="92" rx="8"/></clipPath>
+    <clipPath id="sliderClip"><rect x="548" y="508" width="300" height="16" rx="8"/></clipPath>
+  </defs>
+
+  <!-- ============ BACKGROUND ============ -->
+  <rect width="1600" height="1000" fill="#F5F1E8"/>
+  <circle cx="10" cy="1010" r="150" fill="url(#htRed)" opacity="0.10"/>
+  <circle cx="1590" cy="960" r="120" fill="url(#htInk)" opacity="0.06"/>
+
+  <!-- ============ HEADER ============ -->
+  <rect width="1600" height="118" fill="#D7263D"/>
+  <rect x="1180" y="0" width="420" height="118" fill="url(#htWhite)" opacity="0.16"/>
+  <rect x="0" y="118" width="1600" height="8" fill="#14141A"/>
+  <!-- title with ink offset -->
+  <text x="63" y="96" class="bangers ink" font-size="86">UI KIT</text>
+  <text x="59" y="92" class="bangers paper" font-size="86">UI KIT</text>
+  <text x="322" y="66" class="oswald paper" font-size="28" letter-spacing="5">ROBLOX UI SYSTEM</text>
+  <text x="324" y="94" class="mono paper" font-size="14" letter-spacing="1">COMPONENT SHEET · EDITABLE TOKENS · REV 01</text>
+  <text x="1552" y="72" class="tech paper" font-size="15" text-anchor="end">RETRO / HOLO / COMIC</text>
+  <path d="M1480 88 L1484 98 L1494 102 L1484 106 L1480 116 L1476 106 L1466 102 L1476 98 Z" fill="#FFC857" stroke="#14141A" stroke-width="3" stroke-linejoin="round"/>
+
+  <!-- ============ COLUMN A : COLOR ============ -->
+  <rect x="56" y="152" width="14" height="14" class="red st" stroke-width="2.5"/>
+  <text x="82" y="165" class="sec">COLOR</text>
+
+  <!-- row 1 -->
+  <g>
+    <rect x="62" y="198" width="78" height="66" rx="8" class="ink"/>
+    <rect x="56" y="192" width="78" height="66" rx="8" class="red st" stroke-width="3"/>
+    <text x="56" y="274" class="hexlab">#D7263D</text><text x="56" y="290" class="namelab">RED</text>
+
+    <rect x="152" y="198" width="78" height="66" rx="8" class="ink"/>
+    <rect x="146" y="192" width="78" height="66" rx="8" class="deepred st" stroke-width="3"/>
+    <text x="146" y="274" class="hexlab">#8C1024</text><text x="146" y="290" class="namelab">DEEP RED</text>
+
+    <rect x="242" y="198" width="78" height="66" rx="8" class="ink"/>
+    <rect x="236" y="192" width="78" height="66" rx="8" class="signal st" stroke-width="3"/>
+    <text x="236" y="274" class="hexlab">#FF3B4E</text><text x="236" y="290" class="namelab">SIGNAL RED</text>
+
+    <rect x="332" y="198" width="78" height="66" rx="8" class="ink"/>
+    <rect x="326" y="192" width="78" height="66" rx="8" class="paper st" stroke-width="3"/>
+    <text x="326" y="274" class="hexlab">#F5F1E8</text><text x="326" y="290" class="namelab">PAPER</text>
+
+    <rect x="422" y="198" width="78" height="66" rx="8" class="ink"/>
+    <rect x="416" y="192" width="78" height="66" rx="8" class="white st" stroke-width="3"/>
+    <text x="416" y="274" class="hexlab">#FFFFFF</text><text x="416" y="290" class="namelab">WHITE</text>
+  </g>
+  <!-- row 2 -->
+  <g>
+    <rect x="62" y="318" width="78" height="66" rx="8" class="red"/>
+    <rect x="56" y="312" width="78" height="66" rx="8" class="ink st" stroke-width="3"/>
+    <text x="56" y="394" class="hexlab">#14141A</text><text x="56" y="410" class="namelab">INK</text>
+
+    <rect x="152" y="318" width="78" height="66" rx="8" class="ink"/>
+    <rect x="146" y="312" width="78" height="66" rx="8" class="cobalt st" stroke-width="3"/>
+    <text x="146" y="394" class="hexlab">#1B3B8B</text><text x="146" y="410" class="namelab">COBALT</text>
+
+    <rect x="242" y="318" width="78" height="66" rx="8" class="ink"/>
+    <rect x="236" y="312" width="78" height="66" rx="8" class="blue st" stroke-width="3"/>
+    <text x="236" y="394" class="hexlab">#2E6BE6</text><text x="236" y="410" class="namelab">SIGNAL BLUE</text>
+
+    <rect x="332" y="318" width="78" height="66" rx="8" class="ink"/>
+    <rect x="326" y="312" width="78" height="66" rx="8" class="cyan st" stroke-width="3"/>
+    <text x="326" y="394" class="hexlab">#4FC3F7</text><text x="326" y="410" class="namelab">HOLO CYAN</text>
+
+    <rect x="422" y="318" width="78" height="66" rx="8" class="ink"/>
+    <rect x="416" y="312" width="78" height="66" rx="8" class="gold st" stroke-width="3"/>
+    <text x="416" y="394" class="hexlab">#FFC857</text><text x="416" y="410" class="namelab">STAR GOLD</text>
+  </g>
+
+  <!-- ============ COLUMN A : TYPE ============ -->
+  <rect x="56" y="448" width="14" height="14" class="red st" stroke-width="2.5"/>
+  <text x="82" y="461" class="sec">TYPE SCALE</text>
+
+  <text x="56" y="494" class="lbl">BANGERS · DISPLAY 60</text>
+  <text x="60" y="552" class="bangers red" font-size="60">IMPACT</text>
+  <text x="56" y="548" class="bangers ink" font-size="60">IMPACT</text>
+
+  <text x="56" y="584" class="lbl">OSWALD · HEADING 26</text>
+  <text x="56" y="616" class="oswald ink" font-size="26" letter-spacing="1.5">HEADING / LABEL 26</text>
+
+  <text x="56" y="648" class="lbl">SPACE MONO · SYSTEM 17</text>
+  <text x="56" y="670" class="mono ink" font-size="17" font-weight="700">SYSTEM VOICE // MONO 16</text>
+
+  <text x="56" y="702" class="lbl">MICHROMA · TECH TAG 14</text>
+  <text x="56" y="724" class="tech cobalt" font-size="14">HOLO TAG / TECH 14</text>
+
+  <!-- ============ COLUMN A : TEXTURE ============ -->
+  <rect x="56" y="754" width="14" height="14" class="red st" stroke-width="2.5"/>
+  <text x="82" y="767" class="sec">TEXTURE</text>
+
+  <rect x="62" y="792" width="76" height="76" rx="6" class="ink"/>
+  <rect x="56" y="786" width="76" height="76" rx="6" fill="#FFFFFF" stroke="#14141A" stroke-width="3"/>
+  <rect x="56" y="786" width="76" height="76" rx="6" fill="url(#htRed)"/>
+  <text x="56" y="884" class="lbl">HALFTONE</text>
+
+  <rect x="152" y="792" width="76" height="76" rx="6" class="ink"/>
+  <rect x="146" y="786" width="76" height="76" rx="6" class="ink st" stroke-width="3"/>
+  <rect x="146" y="786" width="76" height="76" rx="6" fill="url(#scanCyan)"/>
+  <text x="146" y="884" class="lbl">SCANLINE</text>
+
+  <rect x="242" y="792" width="76" height="76" rx="6" class="ink"/>
+  <rect x="236" y="786" width="76" height="76" rx="6" fill="#FFFFFF" stroke="#14141A" stroke-width="3"/>
+  <rect x="236" y="786" width="76" height="76" rx="6" fill="url(#diagInk)"/>
+  <text x="236" y="884" class="lbl">INK LINES</text>
+
+  <text x="330" y="812" class="mono ink" font-size="11">USE HALFTONE FOR</text>
+  <text x="330" y="828" class="mono ink" font-size="11">SHADOWS AND FADES.</text>
+  <text x="330" y="844" class="mono ink" font-size="11">KEEP SCANLINES</text>
+  <text x="330" y="860" class="mono ink" font-size="11">FOR HOLO ONLY.</text>
+
+  <!-- ============ COLUMN B : BUTTONS ============ -->
+  <rect x="548" y="152" width="14" height="14" class="red st" stroke-width="2.5"/>
+  <text x="574" y="165" class="sec">BUTTONS</text>
+
+  <!-- primary -->
+  <rect x="554" y="202" width="250" height="62" rx="10" class="ink"/>
+  <rect x="548" y="196" width="250" height="62" rx="10" class="red st" stroke-width="4"/>
+  <rect x="552" y="200" width="242" height="22" rx="8" fill="#FFFFFF" opacity="0.2"/>
+  <path d="M592 217 L596 227 L606 230 L596 233 L592 243 L588 233 L578 230 L588 227 Z" fill="#FFC857" stroke="#14141A" stroke-width="2.5" stroke-linejoin="round"/>
+  <text x="673" y="238" class="oswald paper" font-size="25" letter-spacing="3" text-anchor="middle">PRIMARY</text>
+
+  <!-- secondary -->
+  <rect x="554" y="288" width="250" height="62" rx="10" class="ink"/>
+  <rect x="548" y="282" width="250" height="62" rx="10" class="paper st" stroke-width="4"/>
+  <text x="673" y="324" class="oswald ink" font-size="25" letter-spacing="3" text-anchor="middle">SECONDARY</text>
+  <rect x="608" y="330" width="130" height="5" rx="2.5" class="red"/>
+
+  <!-- icon button -->
+  <circle cx="874" cy="232" r="32" class="ink"/>
+  <circle cx="868" cy="226" r="32" class="cobalt st" stroke-width="4"/>
+  <polygon points="858,212 858,240 882,226" class="white"/>
+  <text x="868" y="278" class="lbl" text-anchor="middle">ICON</text>
+
+  <!-- close button -->
+  <circle cx="874" cy="322" r="32" class="ink"/>
+  <circle cx="868" cy="316" r="32" class="red st" stroke-width="4"/>
+  <path d="M856 304 L880 328 M880 304 L856 328" stroke="#F5F1E8" stroke-width="7" stroke-linecap="round"/>
+  <text x="868" y="374" class="lbl" text-anchor="middle">CLOSE</text>
+
+  <!-- toggle -->
+  <text x="548" y="398" class="lbl">TOGGLE</text>
+  <rect x="552" y="418" width="96" height="42" rx="21" class="ink"/>
+  <rect x="548" y="414" width="96" height="42" rx="21" class="blue st" stroke-width="4"/>
+  <circle cx="622" cy="435" r="15" class="white st" stroke-width="3"/>
+  <text x="566" y="441" class="oswald paper" font-size="16" letter-spacing="1">ON</text>
+
+  <rect x="668" y="418" width="96" height="42" rx="21" class="ink"/>
+  <rect x="664" y="414" width="96" height="42" rx="21" class="paper st" stroke-width="4"/>
+  <circle cx="682" cy="435" r="15" class="red st" stroke-width="3"/>
+  <text x="708" y="441" class="oswald ink" font-size="16" letter-spacing="1">OFF</text>
+
+  <!-- slider -->
+  <text x="548" y="494" class="lbl">SLIDER</text>
+  <text x="880" y="494" class="mono red" font-size="14" font-weight="700" text-anchor="end">0.72</text>
+  <rect x="548" y="508" width="300" height="16" rx="8" class="white st" stroke-width="4"/>
+  <g clip-path="url(#sliderClip)">
+    <rect x="548" y="508" width="216" height="16" class="red"/>
+  </g>
+  <circle cx="776" cy="516" r="17" class="ink"/>
+  <circle cx="770" cy="516" r="17" class="red st" stroke-width="5"/>
+  <circle cx="770" cy="516" r="5" class="white"/>
+
+  <!-- progress -->
+  <text x="548" y="580" class="lbl">PROGRESS BAR</text>
+  <text x="900" y="580" class="mono red" font-size="14" font-weight="700" text-anchor="end">62%</text>
+  <rect x="554" y="602" width="352" height="28" rx="8" class="ink"/>
+  <rect x="548" y="596" width="352" height="28" rx="8" class="white st" stroke-width="4"/>
+  <g clip-path="url(#barClip)">
+    <rect x="548" y="596" width="218" height="28" class="red"/>
+    <rect x="548" y="596" width="218" height="28" fill="url(#stripes)"/>
+    <rect x="748" y="596" width="8" height="28" class="white"/>
+  </g>
+  <rect x="548" y="596" width="352" height="28" rx="8" fill="none" stroke="#14141A" stroke-width="4"/>
+
+  <!-- stat chips -->
+  <text x="548" y="662" class="lbl">STAT CHIPS</text>
+  <rect x="554" y="678" width="124" height="40" rx="9" class="ink"/>
+  <rect x="548" y="672" width="124" height="40" rx="9" class="ink st" stroke-width="3"/>
+  <path d="M570 682 L573 690 L581 693 L573 696 L570 704 L567 696 L559 693 L567 690 Z" fill="#FFC857"/>
+  <text x="588" y="700" class="mono gold" font-size="16" font-weight="700">1,250</text>
+
+  <rect x="690" y="678" width="118" height="40" rx="9" class="ink"/>
+  <rect x="684" y="672" width="118" height="40" rx="9" class="paper st" stroke-width="3"/>
+  <rect x="696" y="684" width="14" height="14" class="red st" stroke-width="2"/>
+  <text x="718" y="700" class="mono ink" font-size="16" font-weight="700">LV 07</text>
+
+  <rect x="820" y="678" width="106" height="40" rx="9" class="ink"/>
+  <rect x="814" y="672" width="106" height="40" rx="9" class="cobalt st" stroke-width="3"/>
+  <text x="867" y="700" class="mono cyan" font-size="16" font-weight="700" text-anchor="middle">88%</text>
+
+  <!-- system voice bar -->
+  <text x="548" y="734" class="lbl">SYSTEM VOICE BAR</text>
+  <rect x="540" y="736" width="456" height="108" rx="12" fill="#4FC3F7" opacity="0.13"/>
+  <rect x="554" y="750" width="440" height="92" rx="8" class="ink"/>
+  <g clip-path="url(#svClip)">
+    <rect x="548" y="744" width="440" height="92" class="ink"/>
+    <rect x="548" y="744" width="10" height="92" class="cyan"/>
+    <rect x="558" y="744" width="430" height="92" fill="url(#scanCyan)" opacity="0.22"/>
+  </g>
+  <rect x="548" y="744" width="440" height="92" rx="8" fill="none" stroke="#4FC3F7" stroke-width="2" opacity="0.75"/>
+  <text x="576" y="772" class="tech cyan" font-size="12" letter-spacing="2">SYSTEM</text>
+  <text x="576" y="798" class="mono paper" font-size="16" font-weight="700">&gt; SIGNAL RECEIVED. AWAITING INPUT.</text>
+  <text x="576" y="819" class="mono cyan" font-size="12">OPTIONS 03 OPEN // LINK STABLE</text>
+  <path d="M944 766 L947 775 L956 778 L947 781 L944 790 L941 781 L932 778 L941 775 Z" class="cyan"/>
+
+  <!-- toast -->
+  <text x="548" y="866" class="lbl">TOAST</text>
+  <rect x="554" y="884" width="336" height="56" rx="8" class="ink"/>
+  <rect x="548" y="878" width="336" height="56" rx="8" class="white st" stroke-width="4"/>
+  <path d="M548 886 a8 8 0 0 1 8 -8 h40 v56 h-40 a8 8 0 0 1 -8 -8 z" class="red st" stroke-width="4"/>
+  <path d="M572 894 L575.5 902 L584 905.5 L575.5 909 L572 917 L568.5 909 L560 905.5 L568.5 902 Z" class="white"/>
+  <text x="614" y="904" class="oswald ink" font-size="20" letter-spacing="1.5">SAVED · CHECKPOINT</text>
+  <text x="614" y="922" class="mono cobalt" font-size="10" letter-spacing="1">TOAST / AUTO HIDE 3s</text>
+
+  <!-- ============ COLUMN C : PANEL ============ -->
+  <rect x="1040" y="152" width="14" height="14" class="red st" stroke-width="2.5"/>
+  <text x="1066" y="165" class="sec">PANEL &amp; TABS</text>
+
+  <!-- panel -->
+  <rect x="1050" y="204" width="504" height="300" rx="14" class="ink"/>
+  <g clip-path="url(#panelClip)">
+    <rect x="1040" y="194" width="504" height="300" class="paper"/>
+    <rect x="1040" y="194" width="504" height="64" class="red"/>
+    <rect x="1040" y="194" width="504" height="64" fill="url(#htWhite)" opacity="0.22"/>
+    <rect x="1040" y="432" width="504" height="62" fill="#FFFFFF" opacity="0.6"/>
+  </g>
+  <line x1="1064" y1="432" x2="1520" y2="432" stroke="#14141A" stroke-width="2.5" stroke-dasharray="9 6"/>
+  <text x="1068" y="243" class="bangers ink" font-size="38">PANEL / CARD</text>
+  <text x="1064" y="239" class="bangers paper" font-size="38">PANEL / CARD</text>
+  <circle cx="1514" cy="232" r="22" class="ink" opacity="0.55"/>
+  <circle cx="1508" cy="226" r="17" class="paper st" stroke-width="4"/>
+  <path d="M1501 219 L1515 233 M1515 219 L1501 233" stroke="#14141A" stroke-width="5" stroke-linecap="round"/>
+
+  <!-- caption chip -->
+  <rect x="1064" y="282" width="176" height="34" rx="6" class="ink"/>
+  <rect x="1058" y="276" width="176" height="34" rx="6" class="gold st" stroke-width="3"/>
+  <text x="1072" y="300" class="oswald ink" font-size="18" letter-spacing="2">CAPTION BOX</text>
+
+  <text x="1064" y="356" class="oswald ink" font-size="23" letter-spacing="1">SECTION TITLE GOES HERE</text>
+  <text x="1064" y="384" class="mono ink" font-size="13" opacity="0.85">Short body copy. Two lines max. Keep contrast high.</text>
+  <text x="1064" y="404" class="mono ink" font-size="13" opacity="0.85">Buttons and tabs share the same ink outline.</text>
+  <path d="M1484 302 L1488 314 L1500 318 L1488 322 L1484 334 L1480 322 L1468 318 L1480 314 Z" fill="#FFC857" stroke="#14141A" stroke-width="3" stroke-linejoin="round"/>
+  <text x="1064" y="470" class="mono cobalt" font-size="13" font-weight="700">STATE: READY</text>
+  <circle cx="1508" cy="464" r="9" class="cyan st" stroke-width="3.5"/>
+  <rect x="1040" y="194" width="504" height="300" rx="14" fill="none" stroke="#14141A" stroke-width="5"/>
+
+  <!-- tabs -->
+  <text x="1040" y="542" class="lbl">TAB STRIP</text>
+  <rect x="1046" y="564" width="160" height="50" rx="8" class="ink"/>
+  <rect x="1040" y="558" width="160" height="50" rx="8" class="red st" stroke-width="4"/>
+  <text x="1120" y="590" class="oswald paper" font-size="20" letter-spacing="2" text-anchor="middle">TAB ONE</text>
+
+  <rect x="1212" y="564" width="160" height="50" rx="8" class="ink"/>
+  <rect x="1206" y="558" width="160" height="50" rx="8" class="paper st" stroke-width="4"/>
+  <text x="1286" y="590" class="oswald ink" font-size="20" letter-spacing="2" text-anchor="middle">TAB TWO</text>
+
+  <rect x="1378" y="564" width="160" height="50" rx="8" class="ink"/>
+  <rect x="1372" y="558" width="160" height="50" rx="8" class="paper st" stroke-width="4"/>
+  <text x="1452" y="590" class="oswald ink" font-size="20" letter-spacing="2" text-anchor="middle">TAB THREE</text>
+
+  <!-- comic caption -->
+  <text x="1040" y="660" class="lbl">COMIC CAPTION</text>
+  <rect x="1046" y="680" width="320" height="64" class="ink"/>
+  <rect x="1040" y="674" width="320" height="64" class="gold st" stroke-width="4"/>
+  <polygon points="1326,738 1360,738 1360,704" class="paper st" stroke-width="4"/>
+  <text x="1062" y="718" class="bangers ink" font-size="36">MEANWHILE…</text>
+
+  <!-- holo tag -->
+  <text x="1392" y="660" class="lbl">HOLO TAG</text>
+  <rect x="1398" y="680" width="146" height="64" rx="8" class="ink"/>
+  <rect x="1392" y="674" width="146" height="64" rx="8" class="cobalt st" stroke-width="4"/>
+  <rect x="1392" y="674" width="146" height="64" rx="8" fill="url(#scanCyan)" opacity="0.5"/>
+  <text x="1465" y="713" class="tech cyan" font-size="18" letter-spacing="3" text-anchor="middle">HOLO</text>
+
+  <!-- rgb split title -->
+  <text x="1040" y="796" class="lbl">RGB SPLIT TITLE</text>
+  <text x="1044" y="858" class="bangers cyan" font-size="56">SIGNAL LOST</text>
+  <text x="1052" y="858" class="bangers red" font-size="56">SIGNAL LOST</text>
+  <text x="1048" y="858" class="bangers ink" font-size="56">SIGNAL LOST</text>
+
+  <text x="1040" y="900" class="mono cobalt" font-size="11">EVERY SPECIMEN IS A STANDALONE VECTOR GROUP.</text>
+
+  <!-- ============ FOOTER ============ -->
+  <line x1="56" y1="930" x2="1544" y2="930" stroke="#14141A" stroke-width="3"/>
+  <text x="56" y="960" class="mono ink" font-size="12">PALETTE  RED #D7263D · DEEP #8C1024 · SIGNAL #FF3B4E · PAPER #F5F1E8 · INK #14141A · COBALT #1B3B8B · BLUE #2E6BE6 · CYAN #4FC3F7 · GOLD #FFC857</text>
+  <text x="1544" y="960" class="mono ink" font-size="12" text-anchor="end">design/ui-kit-board.svg</text>
+</svg>
