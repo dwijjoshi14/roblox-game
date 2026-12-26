@@ -1,0 +1,70 @@
+--!strict
+--[[
+	Net.luau
+	One place that defines every remote. The server creates them on require.
+	Clients wait for them. A typo cannot create a second, silent remote.
+
+	Server -> client state goes through attributes (workspace and Player),
+	not through extra remotes.
+--]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Config = require(script.Parent.Config)
+
+local IS_SERVER = RunService:IsServer()
+local FOLDER_NAME = "Remotes"
+
+local folder: Folder
+if IS_SERVER then
+	local existing = ReplicatedStorage:FindFirstChild(FOLDER_NAME)
+	if existing and existing:IsA("Folder") then
+		folder = existing
+	else
+		folder = Instance.new("Folder")
+		folder.Name = FOLDER_NAME
+		folder.Parent = ReplicatedStorage
+	end
+else
+	folder = ReplicatedStorage:WaitForChild(FOLDER_NAME, 30) :: Folder
+end
+
+local function getRemote(className: string, name: string): Instance
+	if IS_SERVER then
+		local existing = folder:FindFirstChild(name)
+		if existing then
+			return existing
+		end
+		local remote = Instance.new(className)
+		remote.Name = name
+		remote.Parent = folder
+		return remote
+	end
+	return folder:WaitForChild(name, 30) :: Instance
+end
+
+-- Types shared by both sides
+export type SettingValue = number | boolean
+
+export type ProfileSnapshot = {
+	settings: { [string]: SettingValue },
+	joinCount: number,
+	firstJoined: number,
+	-- true when the server could not reach DataStores and is using memory only
+	fallback: boolean,
+}
+
+local Net = {
+	-- Client -> server requests (guarded on the server)
+	RequestProfile = getRemote("RemoteFunction", Config.Remotes.RequestProfile) :: RemoteFunction,
+	SetSetting = getRemote("RemoteFunction", Config.Remotes.SetSetting) :: RemoteFunction,
+	-- Client -> server notification, no reply
+	Ping = getRemote("RemoteEvent", Config.Remotes.Ping) :: RemoteEvent,
+	-- Server -> client
+	Pong = getRemote("RemoteEvent", Config.Remotes.Pong) :: RemoteEvent,
+	ServerHello = getRemote("RemoteEvent", Config.Remotes.ServerHello) :: RemoteEvent,
+	SettingChanged = getRemote("RemoteEvent", Config.Remotes.SettingChanged) :: RemoteEvent,
+}
+
+return Net
