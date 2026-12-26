@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>Robot guide mascot - original vector design</title>
+  <defs>
+    <style>
+      .ink { fill: #14141A; }
+      .paper { fill: #F5F1E8; }
+      .white { fill: #FFFFFF; }
+      .red { fill: #D7263D; }
+      .deepred { fill: #8C1024; }
+      .signal { fill: #FF3B4E; }
+      .cobalt { fill: #1B3B8B; }
+      .blue { fill: #2E6BE6; }
+      .cyan { fill: #4FC3F7; }
+      .gold { fill: #FFC857; }
+      .stroke-ink { stroke: #14141A; stroke-linejoin: round; stroke-linecap: round; }
+    </style>
+    <pattern id="halftone" width="10" height="10" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="2" fill="#14141A"/>
+      <circle cx="7" cy="7" r="2" fill="#14141A"/>
+    </pattern>
+    <pattern id="halftoneRed" width="8" height="8" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.7" fill="#D7263D"/>
+      <circle cx="6" cy="6" r="1.7" fill="#D7263D"/>
+    </pattern>
+    <pattern id="scan" width="8" height="6" patternUnits="userSpaceOnUse">
+      <rect x="0" y="0" width="8" height="2" fill="#4FC3F7" opacity="0.55"/>
+    </pattern>
+    <pattern id="holoLines" width="6" height="6" patternUnits="userSpaceOnUse">
+      <rect x="0" y="0" width="6" height="1.5" fill="#4FC3F7" opacity="0.35"/>
+    </pattern>
+    <clipPath id="visorClip">
+      <rect x="186" y="200" width="140" height="72" rx="30"/>
+    </clipPath>
+    <clipPath id="bodyClip">
+      <rect x="166" y="170" width="180" height="170" rx="42"/>
+    </clipPath>
+  </defs>
+
+  <!-- hologram floor shadow -->
+  <ellipse cx="256" cy="466" rx="126" ry="20" fill="#1B3B8B" opacity="0.18"/>
+  <ellipse cx="256" cy="466" rx="126" ry="20" fill="none" stroke="#2E6BE6" stroke-width="3" stroke-dasharray="14 8" opacity="0.65"/>
+  <ellipse cx="256" cy="466" rx="84" ry="12" fill="url(#holoLines)"/>
+
+  <!-- back halftone burst, comic print feel -->
+  <g opacity="0.22">
+    <circle cx="96" cy="120" r="34" fill="url(#halftoneRed)"/>
+    <circle cx="430" cy="150" r="42" fill="url(#halftoneRed)"/>
+    <circle cx="420" cy="356" r="26" fill="url(#halftoneRed)"/>
+  </g>
+
+  <!-- antenna -->
+  <path d="M256 174 L256 122" class="stroke-ink" stroke-width="10" fill="none"/>
+  <circle cx="256" cy="112" r="17" class="red stroke-ink" stroke-width="7"/>
+  <circle cx="251" cy="107" r="4.5" class="white"/>
+  <!-- antenna sparkles -->
+  <path d="M292 92 L296 104 L308 108 L296 112 L292 124 L288 112 L276 108 L288 104 Z" class="gold stroke-ink" stroke-width="3.5"/>
+  <path d="M214 104 L216.5 110 L223 112.5 L216.5 115 L214 121 L211.5 115 L205 112.5 L211.5 110 Z" class="cyan stroke-ink" stroke-width="3"/>
+
+  <!-- side ear caps -->
+  <rect x="138" y="224" width="34" height="46" rx="10" class="red stroke-ink" stroke-width="8"/>
+  <rect x="340" y="224" width="34" height="46" rx="10" class="red stroke-ink" stroke-width="8"/>
+  <rect x="146" y="238" width="10" height="18" rx="5" class="white"/>
+  <rect x="356" y="238" width="10" height="18" rx="5" class="white"/>
+
+  <!-- arms: floating mitts -->
+  <g transform="rotate(-18 128 300)">
+    <rect x="86" y="276" width="56" height="44" rx="20" class="paper stroke-ink" stroke-width="8"/>
+    <line x1="100" y1="298" x2="128" y2="298" class="stroke-ink" stroke-width="6"/>
+  </g>
+  <g transform="rotate(18 384 300)">
+    <rect x="370" y="276" width="56" height="44" rx="20" class="paper stroke-ink" stroke-width="8"/>
+    <line x1="384" y1="298" x2="412" y2="298" class="stroke-ink" stroke-width="6"/>
+  </g>
+  <path d="M142 300 L166 300" stroke="#2E6BE6" stroke-width="4" stroke-dasharray="6 6" stroke-linecap="round" fill="none"/>
+  <path d="M346 300 L370 300" stroke="#2E6BE6" stroke-width="4" stroke-dasharray="6 6" stroke-linecap="round" fill="none"/>
+
+  <!-- hover thruster -->
+  <rect x="216" y="336" width="80" height="30" rx="14" class="cobalt stroke-ink" stroke-width="8"/>
+  <rect x="232" y="348" width="12" height="8" rx="4" class="cyan"/>
+  <rect x="250" y="348" width="12" height="8" rx="4" class="cyan"/>
+  <rect x="268" y="348" width="12" height="8" rx="4" class="cyan"/>
+  <g stroke-linecap="round" fill="none">
+    <path d="M236 372 Q234 392 226 404" stroke="#4FC3F7" stroke-width="8"/>
+    <path d="M256 374 Q256 396 256 412" stroke="#2E6BE6" stroke-width="8"/>
+    <path d="M276 372 Q278 392 286 404" stroke="#4FC3F7" stroke-width="8"/>
+  </g>
+  <path d="M222 402 L226 416 L230 402 Z" class="cyan" opacity="0.7"/>
+  <path d="M276 402 L280 416 L284 402 Z" class="cyan" opacity="0.7"/>
+  <path d="M250 410 L256 428 L262 410 Z" class="blue" opacity="0.7"/>
+
+  <!-- body -->
+  <rect x="166" y="170" width="180" height="170" rx="42" class="paper stroke-ink" stroke-width="10"/>
+  <g clip-path="url(#bodyClip)">
+    <!-- top sheen -->
+    <path d="M166 170 H246 L226 206 H166 Z" class="white" opacity="0.85"/>
+    <!-- halftone corner -->
+    <circle cx="336" cy="322" r="42" fill="url(#halftoneRed)" opacity="0.5"/>
+    <!-- red cheek stripe -->
+    <rect x="166" y="322" width="180" height="18" class="red" opacity="0.9"/>
+  </g>
+  <!-- re-stroke body outline over clipped decor -->
+  <rect x="166" y="170" width="180" height="170" rx="42" fill="none" stroke="#14141A" stroke-width="10"/>
+
+  <!-- visor -->
+  <rect x="186" y="200" width="140" height="72" rx="30" class="cobalt" stroke="#14141A" stroke-width="8"/>
+  <g clip-path="url(#visorClip)">
+    <rect x="186" y="200" width="140" height="72" fill="url(#scan)" opacity="0.35"/>
+    <path d="M186 200 H236 L206 232 H186 Z" fill="#4FC3F7" opacity="0.22"/>
+  </g>
+  <!-- eyes -->
+  <ellipse cx="224" cy="236" rx="15" ry="17" class="cyan"/>
+  <ellipse cx="288" cy="236" rx="15" ry="17" class="cyan"/>
+  <circle cx="229" cy="230" r="5.5" class="white"/>
+  <circle cx="293" cy="230" r="5.5" class="white"/>
+  <path d="M216 262 Q256 270 296 262" fill="none" stroke="#4FC3F7" stroke-width="4" stroke-linecap="round" opacity="0.55"/>
+
+  <!-- chest panel -->
+  <rect x="200" y="286" width="112" height="44" rx="12" class="deepred stroke-ink" stroke-width="6"/>
+  <path d="M222 300 L226 310 L237 311.5 L229 319 L231 330 L222 324.5 L213 330 L215 319 L207 311.5 L218 310 Z" class="gold" stroke="#14141A" stroke-width="3" stroke-linejoin="round"/>
+  <rect x="248" y="300" width="50" height="8" rx="4" class="paper"/>
+  <rect x="248" y="314" width="32" height="8" rx="4" class="signal"/>
+  <circle cx="292" cy="318" r="5" class="cyan"/>
+
+  <!-- speech marks -->
+  <g stroke="#14141A" stroke-width="4" stroke-linecap="round" fill="none">
+    <path d="M420 220 L436 206" />
+    <path d="M430 236 L450 232" />
+    <path d="M66 356 L50 366"/>
+  </g>
+  <path d="M448 190 L451 199 L460 202 L451 205 L448 214 L445 205 L436 202 L445 199 Z" class="red stroke-ink" stroke-width="3"/>
+  <path d="M72 132 L74.5 138.5 L81 141 L74.5 143.5 L72 150 L69.5 143.5 L63 141 L69.5 138.5 Z" class="gold stroke-ink" stroke-width="3"/>
+</svg>

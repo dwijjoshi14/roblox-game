@@ -1,0 +1,235 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+  <title>Settings modal mockup</title>
+  <defs>
+    <style>
+      .bangers { font-family: 'Bangers', 'Impact', sans-serif; }
+      .oswald { font-family: 'Oswald', 'Arial Narrow', sans-serif; }
+      .mono { font-family: 'Space Mono', monospace; }
+      .tech { font-family: 'Michroma', 'Arial', sans-serif; }
+      .ink { fill: #14141A; }
+      .paper { fill: #F5F1E8; }
+      .white { fill: #FFFFFF; }
+      .red { fill: #D7263D; }
+      .deepred { fill: #8C1024; }
+      .signal { fill: #FF3B4E; }
+      .cobalt { fill: #1B3B8B; }
+      .blue { fill: #2E6BE6; }
+      .cyan { fill: #4FC3F7; }
+      .gold { fill: #FFC857; }
+      .st { stroke: #14141A; stroke-linejoin: round; stroke-linecap: round; }
+      .lbl { font-family: 'Space Mono', monospace; font-size: 11px; letter-spacing: 1.5px; fill: #1B3B8B; font-weight: 700; }
+      .tag { font-family: 'Space Mono', monospace; font-size: 11px; letter-spacing: 1.5px; fill: #4FC3F7; }
+    </style>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0A1024"/>
+      <stop offset="0.62" stop-color="#1B3B8B"/>
+      <stop offset="1" stop-color="#2E6BE6"/>
+    </linearGradient>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#101B3C"/>
+      <stop offset="1" stop-color="#070B18"/>
+    </linearGradient>
+    <radialGradient id="sunGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FF3B4E" stop-opacity="0.8"/>
+      <stop offset="0.55" stop-color="#D7263D" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#D7263D" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="htRed" width="10" height="10" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="2" fill="#D7263D"/>
+      <circle cx="7" cy="7" r="2" fill="#D7263D"/>
+    </pattern>
+    <pattern id="htWhite" width="10" height="10" patternUnits="userSpaceOnUse">
+      <circle cx="2.5" cy="2.5" r="2" fill="#F5F1E8"/>
+      <circle cx="7.5" cy="7.5" r="2" fill="#F5F1E8"/>
+    </pattern>
+    <pattern id="htInkFade" width="12" height="12" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="3" r="2.4" fill="#14141A"/>
+      <circle cx="9" cy="9" r="2.4" fill="#14141A"/>
+    </pattern>
+    <pattern id="scanCyan" width="8" height="6" patternUnits="userSpaceOnUse">
+      <rect x="0" y="0" width="8" height="2" fill="#4FC3F7" opacity="0.5"/>
+    </pattern>
+    <clipPath id="visorClip"><rect x="186" y="200" width="140" height="72" rx="30"/></clipPath>
+    <clipPath id="bodyClip"><rect x="166" y="170" width="180" height="170" rx="42"/></clipPath>
+    <clipPath id="modalClip"><rect x="200" y="92" width="880" height="540" rx="16"/></clipPath>
+    <clipPath id="s1"><rect x="232" y="308" width="396" height="16" rx="8"/></clipPath>
+    <clipPath id="s2"><rect x="232" y="368" width="396" height="16" rx="8"/></clipPath>
+    <clipPath id="s3"><rect x="232" y="428" width="396" height="16" rx="8"/></clipPath>
+
+    <g id="bot">
+      <ellipse cx="256" cy="466" rx="126" ry="20" fill="#1B3B8B" opacity="0.2"/>
+      <path d="M256 174 L256 122" class="st" stroke-width="10" fill="none"/>
+      <circle cx="256" cy="112" r="17" class="red st" stroke-width="7"/>
+      <circle cx="251" cy="107" r="4.5" class="white"/>
+      <path d="M292 92 L296 104 L308 108 L296 112 L292 124 L288 112 L276 108 L288 104 Z" fill="#FFC857" stroke="#14141A" stroke-width="3.5" stroke-linejoin="round"/>
+      <rect x="138" y="224" width="34" height="46" rx="10" class="red st" stroke-width="8"/>
+      <rect x="340" y="224" width="34" height="46" rx="10" class="red st" stroke-width="8"/>
+      <rect x="146" y="238" width="10" height="18" rx="5" class="white"/>
+      <rect x="356" y="238" width="10" height="18" rx="5" class="white"/>
+      <g transform="rotate(-18 128 300)">
+        <rect x="86" y="276" width="56" height="44" rx="20" class="paper st" stroke-width="8"/>
+      </g>
+      <g transform="rotate(18 384 300)">
+        <rect x="370" y="276" width="56" height="44" rx="20" class="paper st" stroke-width="8"/>
+      </g>
+      <rect x="216" y="336" width="80" height="30" rx="14" class="cobalt st" stroke-width="8"/>
+      <rect x="232" y="348" width="12" height="8" rx="4" class="cyan"/>
+      <rect x="250" y="348" width="12" height="8" rx="4" class="cyan"/>
+      <rect x="268" y="348" width="12" height="8" rx="4" class="cyan"/>
+      <rect x="166" y="170" width="180" height="170" rx="42" class="paper st" stroke-width="10"/>
+      <g clip-path="url(#bodyClip)">
+        <path d="M166 170 H246 L226 206 H166 Z" class="white" opacity="0.85"/>
+        <circle cx="336" cy="322" r="42" fill="url(#htRed)" opacity="0.5"/>
+        <rect x="166" y="322" width="180" height="18" class="red" opacity="0.9"/>
+      </g>
+      <rect x="166" y="170" width="180" height="170" rx="42" fill="none" stroke="#14141A" stroke-width="10"/>
+      <rect x="186" y="200" width="140" height="72" rx="30" class="cobalt st" stroke-width="8"/>
+      <g clip-path="url(#visorClip)">
+        <rect x="186" y="200" width="140" height="72" fill="url(#scanCyan)" opacity="0.35"/>
+      </g>
+      <ellipse cx="224" cy="236" rx="15" ry="17" class="cyan"/>
+      <ellipse cx="288" cy="236" rx="15" ry="17" class="cyan"/>
+      <circle cx="229" cy="230" r="5.5" class="white"/>
+      <circle cx="293" cy="230" r="5.5" class="white"/>
+      <rect x="200" y="286" width="112" height="44" rx="12" class="deepred st" stroke-width="6"/>
+      <path d="M222 300 L226 310 L237 311.5 L229 319 L231 330 L222 324.5 L213 330 L215 319 L207 311.5 L218 310 Z" class="gold" stroke="#14141A" stroke-width="3" stroke-linejoin="round"/>
+      <rect x="248" y="300" width="50" height="8" rx="4" class="paper"/>
+      <rect x="248" y="314" width="32" height="8" rx="4" class="signal"/>
+      <circle cx="292" cy="318" r="5" class="cyan"/>
+    </g>
+  </defs>
+
+  <!-- ============ BACKDROP ============ -->
+  <rect width="1280" height="720" fill="url(#sky)"/>
+  <rect width="1280" height="720" fill="url(#htInkFade)" opacity="0"/>
+  <circle cx="640" cy="540" r="280" fill="url(#sunGlow)"/>
+  <circle cx="640" cy="540" r="160" class="red"/>
+  <g fill="#0E1836">
+    <rect x="0" y="420" width="150" height="300"/>
+    <rect x="120" y="340" width="100" height="380"/>
+    <rect x="220" y="460" width="170" height="260"/>
+    <rect x="880" y="430" width="120" height="290"/>
+    <rect x="980" y="360" width="130" height="360"/>
+    <rect x="1100" y="450" width="180" height="270"/>
+  </g>
+  <rect x="0" y="540" width="1280" height="180" fill="url(#ground)"/>
+  <rect width="1280" height="720" class="ink" opacity="0.6"/>
+
+  <!-- margin tags -->
+  <text x="40" y="40" class="tag">MODAL / SETTINGS</text>
+  <text x="1240" y="40" class="tag" text-anchor="end">design/panel-settings.svg</text>
+  <text x="40" y="696" class="tag">TABS · SLIDERS · TOGGLES · CAPTION BOX · ROBOT GUIDE</text>
+
+  <!-- ============ MODAL ============ -->
+  <rect x="211" y="103" width="880" height="540" rx="16" class="ink"/>
+  <g clip-path="url(#modalClip)">
+    <rect x="200" y="92" width="880" height="540" class="paper"/>
+    <rect x="200" y="92" width="880" height="76" class="red"/>
+    <rect x="900" y="92" width="180" height="76" fill="url(#htWhite)" opacity="0.24"/>
+    <rect x="200" y="92" width="880" height="16" fill="#FFFFFF" opacity="0.16"/>
+    <circle cx="1064" cy="620" r="90" fill="url(#htInkFade)" opacity="0.06"/>
+  </g>
+  <text x="236" y="150" class="bangers ink" font-size="46">SETTINGS</text>
+  <text x="233" y="146" class="bangers paper" font-size="46">SETTINGS</text>
+  <text x="234" y="164" class="mono paper" font-size="11" letter-spacing="1">CHANGES APPLY INSTANTLY</text>
+  <text x="982" y="128" class="tech paper" font-size="12" letter-spacing="2" text-anchor="end">PANEL</text>
+  <circle cx="1034" cy="136" r="22" class="ink" opacity="0.55"/>
+  <circle cx="1028" cy="130" r="20" class="paper st" stroke-width="4"/>
+  <path d="M1020 122 L1036 138 M1036 122 L1020 138" stroke="#14141A" stroke-width="5" stroke-linecap="round"/>
+
+  <!-- tabs -->
+  <text x="234" y="212" class="lbl" opacity="0"></text>
+  <rect x="236" y="192" width="150" height="44" rx="8" class="ink"/>
+  <rect x="232" y="188" width="150" height="44" rx="8" class="ink st" stroke-width="4"/>
+  <text x="307" y="217" class="oswald paper" font-size="20" letter-spacing="2.5" text-anchor="middle">AUDIO</text>
+
+  <rect x="396" y="192" width="150" height="44" rx="8" class="ink"/>
+  <rect x="392" y="188" width="150" height="44" rx="8" class="paper st" stroke-width="4"/>
+  <text x="467" y="217" class="oswald ink" font-size="20" letter-spacing="2.5" text-anchor="middle">VIDEO</text>
+
+  <rect x="556" y="192" width="150" height="44" rx="8" class="ink"/>
+  <rect x="552" y="188" width="150" height="44" rx="8" class="paper st" stroke-width="4"/>
+  <text x="627" y="217" class="oswald ink" font-size="20" letter-spacing="2.5" text-anchor="middle">GAME</text>
+
+  <text x="1048" y="216" class="mono red" font-size="11" font-weight="700" text-anchor="end">AUTO-SAVE ON</text>
+
+  <!-- ============ LEFT COLUMN : AUDIO ============ -->
+  <text x="232" y="268" class="lbl">AUDIO</text>
+
+  <text x="232" y="300" class="oswald ink" font-size="20" letter-spacing="1.5">MASTER</text>
+  <text x="628" y="300" class="mono red" font-size="14" font-weight="700" text-anchor="end">0.80</text>
+  <rect x="236" y="314" width="396" height="16" rx="8" class="ink"/>
+  <rect x="232" y="308" width="396" height="16" rx="8" class="white st" stroke-width="4"/>
+  <g clip-path="url(#s1)"><rect x="232" y="308" width="317" height="16" class="red"/></g>
+  <circle cx="554" cy="321" r="16" class="ink"/>
+  <circle cx="549" cy="316" r="15" class="red st" stroke-width="5"/>
+  <circle cx="549" cy="316" r="4.5" class="white"/>
+
+  <text x="232" y="360" class="oswald ink" font-size="20" letter-spacing="1.5">MUSIC</text>
+  <text x="628" y="360" class="mono red" font-size="14" font-weight="700" text-anchor="end">0.55</text>
+  <rect x="236" y="374" width="396" height="16" rx="8" class="ink"/>
+  <rect x="232" y="368" width="396" height="16" rx="8" class="white st" stroke-width="4"/>
+  <g clip-path="url(#s2)"><rect x="232" y="368" width="218" height="16" class="blue"/></g>
+  <circle cx="455" cy="381" r="16" class="ink"/>
+  <circle cx="450" cy="376" r="15" class="blue st" stroke-width="5"/>
+  <circle cx="450" cy="376" r="4.5" class="white"/>
+
+  <text x="232" y="420" class="oswald ink" font-size="20" letter-spacing="1.5">SFX</text>
+  <text x="628" y="420" class="mono red" font-size="14" font-weight="700" text-anchor="end">0.90</text>
+  <rect x="236" y="434" width="396" height="16" rx="8" class="ink"/>
+  <rect x="232" y="428" width="396" height="16" rx="8" class="white st" stroke-width="4"/>
+  <g clip-path="url(#s3)"><rect x="232" y="428" width="356" height="16" class="red"/></g>
+  <circle cx="593" cy="441" r="16" class="ink"/>
+  <circle cx="588" cy="436" r="15" class="red st" stroke-width="5"/>
+  <circle cx="588" cy="436" r="4.5" class="white"/>
+
+  <!-- ============ RIGHT COLUMN : GAME FEEL ============ -->
+  <text x="676" y="268" class="lbl">GAME FEEL</text>
+
+  <!-- row 1 : ON -->
+  <text x="676" y="306" class="oswald ink" font-size="20" letter-spacing="1.5">SCREEN SHAKE</text>
+  <rect x="952" y="285" width="84" height="38" rx="19" class="ink"/>
+  <rect x="948" y="281" width="84" height="38" rx="19" class="blue st" stroke-width="4"/>
+  <circle cx="1008" cy="300" r="14" class="white st" stroke-width="3"/>
+  <text x="958" y="306" class="oswald paper" font-size="15" letter-spacing="1">ON</text>
+
+  <!-- row 2 : OFF -->
+  <text x="676" y="362" class="oswald ink" font-size="20" letter-spacing="1.5">REDUCE MOTION</text>
+  <rect x="952" y="345" width="84" height="38" rx="19" class="ink"/>
+  <rect x="948" y="341" width="84" height="38" rx="19" class="paper st" stroke-width="4"/>
+  <circle cx="968" cy="360" r="14" class="red st" stroke-width="3"/>
+  <text x="990" y="366" class="oswald ink" font-size="15" letter-spacing="1">OFF</text>
+
+  <!-- row 3 : ON -->
+  <text x="676" y="418" class="oswald ink" font-size="20" letter-spacing="1.5">HOLO SCANLINES</text>
+  <rect x="952" y="401" width="84" height="38" rx="19" class="ink"/>
+  <rect x="948" y="397" width="84" height="38" rx="19" class="blue st" stroke-width="4"/>
+  <circle cx="1008" cy="416" r="14" class="white st" stroke-width="3"/>
+  <text x="958" y="422" class="oswald paper" font-size="15" letter-spacing="1">ON</text>
+
+  <!-- divider -->
+  <line x1="232" y1="456" x2="1048" y2="456" stroke="#14141A" stroke-width="2.5" stroke-dasharray="9 6"/>
+
+  <!-- comic caption -->
+  <rect x="238" y="480" width="376" height="64" class="ink"/>
+  <rect x="232" y="474" width="376" height="64" class="gold st" stroke-width="4"/>
+  <polygon points="574,538 608,538 608,504" class="paper st" stroke-width="4"/>
+  <text x="248" y="514" class="bangers ink" font-size="31">SAVES AUTOMATICALLY</text>
+
+  <!-- robot guide -->
+  <use href="#bot" transform="translate(946 476) scale(0.25)"/>
+
+  <!-- footer buttons -->
+  <rect x="645" y="486" width="156" height="52" rx="10" class="ink"/>
+  <rect x="640" y="480" width="156" height="52" rx="10" class="red st" stroke-width="4"/>
+  <rect x="644" y="484" width="148" height="18" rx="7" fill="#FFFFFF" opacity="0.2"/>
+  <text x="718" y="514" class="oswald paper" font-size="22" letter-spacing="2.5" text-anchor="middle">APPLY</text>
+
+  <rect x="813" y="486" width="146" height="52" rx="10" class="ink"/>
+  <rect x="808" y="480" width="146" height="52" rx="10" class="paper st" stroke-width="4"/>
+  <text x="881" y="514" class="oswald ink" font-size="22" letter-spacing="2.5" text-anchor="middle">RESET</text>
+
+  <!-- thick modal outline -->
+  <rect x="200" y="92" width="880" height="540" rx="16" fill="none" stroke="#14141A" stroke-width="6"/>
+</svg>
