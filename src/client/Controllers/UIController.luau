@@ -62,6 +62,8 @@ local function pushSetting(key: string, value: number | boolean)
 			if hudGuide then
 				hudGuide("Could not save that setting. Try again.")
 			end
+		elseif hudGuide then
+			hudGuide(if fallbackMode then "Saved for this session only." else "Setting saved.")
 		end
 	end)
 end
@@ -107,8 +109,18 @@ local function requestProfile()
 				hudChipPing(`DATA: SAVED`, Palette.CyanHolo)
 			end
 		end
+		if hudGuide then
+			hudGuide(
+				if fallbackMode
+					then "Progress will not save this session. Enable API access in Studio."
+					else `Link stable. Server v{Config.Version} ready.`
+			)
+		end
 	else
 		warn("[UIController] Could not load profile; using local defaults")
+		if hudGuide then
+			hudGuide("Could not load your profile. Try rejoin.")
+		end
 	end
 end
 
@@ -555,8 +567,12 @@ function UIController.start()
 					else `Link stable. Server v{version} ready.`
 			)
 		end
-		if hudChipPing and fallbackMode then
-			hudChipPing("DATA: MEMORY ONLY", Palette.Warn)
+		if hudChipPing then
+			if fallbackMode then
+				hudChipPing("DATA: MEMORY ONLY", Palette.Warn)
+			else
+				hudChipPing("DATA: SAVED", Palette.CyanHolo)
+			end
 		end
 	end)
 
