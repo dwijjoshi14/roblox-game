@@ -685,14 +685,10 @@ function CutsceneCarriage.buildToll(scene: any)
 		Color3.new(0, 0, 0),
 		{ transparency = 1, parent = model }
 	)
-	local light = Instance.new("PointLight")
-	light.Color = GOLD
-	light.Brightness = 0
-	light.Range = 16
-	light.Shadows = false
-	light.Parent = glow
+	-- v10: the cap glow is the neon part only. The PointLight was cut to stay
+	-- inside the 12-light ceiling.
 	scene.tollGlowPart = glow
-	scene.tollLight = light
+	scene.tollLight = nil
 
 	local attach = Instance.new("Attachment")
 	attach.Position = Vector3.new(0, 2.6, 0)

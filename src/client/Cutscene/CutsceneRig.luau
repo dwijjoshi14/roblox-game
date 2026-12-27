@@ -3,9 +3,10 @@
 	CutsceneRig.luau
 	v8 light and air for the opening cutscene.
 
-	One named light rig per shot: a key, a rim (or back) light and a soft fill.
-	One set of three SpotLights is re-aimed and re-coloured from the active
-	shot's entry, so the phone only ever pays for three extra lights.
+	One named light rig per shot: a key light. The rim and fill SpotLights were
+	cut in v10 to stay inside the 12-light ceiling; the rim and fill entries in
+	RIGS stay as data for a future pass. One SpotLight is re-aimed and re-coloured
+	from the active shot's entry.
 
 	Also builds the air: drifting dust motes in the carriage, platform steam,
 	three light shafts where a ceiling panel is on screen, and one small lens
@@ -36,7 +37,7 @@ type LightSpec = {
 	shadows: boolean?,
 }
 
-type ShotRig = { key: LightSpec, rim: LightSpec, fill: LightSpec, flare: { number }? }
+type ShotRig = { key: LightSpec, rim: LightSpec?, fill: LightSpec?, flare: { number }? }
 
 -- Cutscene-space coordinates (SITE is added at run time).
 local function L(
@@ -72,9 +73,12 @@ local RIGS: { [string]: ShotRig } = {
 		rim = L({ 2.0, 47.2, -0.5 }, { 4.5, 46.0, 4.0 }, COOL, 2.6, 14, 70),
 		fill = L({ 11.0, 46.0, -0.5 }, { 4.5, 46.0, 4.0 }, FILL, 0.7, 14, 110),
 	},
+	-- v10: the old key was a moon 194 studs from the city, outside its own range,
+	-- so it lit nothing. The key is now the quay light (was the rim); the City
+	-- shot lost its old fill SpotLight with the other fill lights.
 	City = {
-		key = L({ 130, 110, 150 }, { 40, 30, 0 }, MOON, 2.0, 60, 100),
-		rim = L({ 40, 14, 30 }, { 40, 50, -40 }, AMBER, 1.6, 60, 110),
+		key = L({ 40, 14, 30 }, { 40, 50, -40 }, AMBER, 1.6, 60, 110),
+		rim = L({ 130, 110, 150 }, { 40, 30, 0 }, MOON, 2.0, 60, 100),
 		fill = L({ 10, 60, 110 }, { 40, 20, 0 }, { 90, 120, 180 }, 0.7, 60, 120),
 	},
 	Arrival = {
@@ -116,9 +120,11 @@ local RIGS: { [string]: ShotRig } = {
 		fill = L({ 58, 14, -10 }, { 58, 0, -17 }, { 90, 120, 170 }, 0.7, 40, 110),
 		flare = { 60, 7.3, -13.4 },
 	},
+	-- v10: the old key sat 100 studs from its aim point, outside its own range.
+	-- The key is now the harbour light (was the rim).
 	Giant = {
-		key = L({ 80, 40, 90 }, { 70, 26, 0 }, MOON, 2.0, 60, 80),
-		rim = L({ 56, 16, 128 }, { 86, 8, 0 }, { 120, 200, 235 }, 2.2, 60, 80),
+		key = L({ 56, 16, 128 }, { 86, 8, 0 }, { 120, 200, 235 }, 2.2, 60, 80),
+		rim = L({ 80, 40, 90 }, { 70, 26, 0 }, MOON, 2.0, 60, 80),
 		fill = L({ 95, 20, -15 }, { 70, 10, 20 }, { 80, 100, 150 }, 0.7, 50, 110),
 		flare = { 56, 22, 150 },
 	},
@@ -223,9 +229,9 @@ function CutsceneRig.build(scene: any)
 	model.Parent = root
 	scene.rigModel = model
 
-	-- Three lights: key, rim, fill.
+	-- One light: the key. Rim and fill are cut in v10.
 	local lights: { [string]: { part: Part, light: SpotLight } } = {}
-	for _, role in { "key", "rim", "fill" } do
+	for _, role in { "key" } do
 		local part = newPart(model, "Rig_" .. role, Color3.new(0, 0, 0), 1, Vector3.new(0.2, 0.2, 0.2))
 		local light = Instance.new("SpotLight")
 		light.Name = role
@@ -346,7 +352,7 @@ function CutsceneRig.apply(scene: any, shotId: string)
 	end
 	scene.rigShot = shotId
 	local rig = RIGS[shotId]
-	for _, role in { "key", "rim", "fill" } do
+	for _, role in { "key" } do
 		local entry = scene.rigLights[role]
 		local spec = rig and rig[role]
 		if spec and entry then

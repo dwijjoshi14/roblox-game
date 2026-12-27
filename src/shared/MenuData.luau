@@ -56,26 +56,26 @@ local MenuData = {
 		-- moment the ids are filled in.
 		Materials = {
 			-- Sky and paper (ImageLabel slots on the loading screen, skybox on the menu).
-			StarField = { Id = "126087846015745", Color = "#0B1426" }, -- sky_star_field.png
-			Nebula = { Id = "115624881327624", Color = "#3A2A6E" }, -- sky_nebula_gradient.png
-			Paper = { Id = "101315545517927", Color = "#F5F1E8" }, -- paper_fibre.png
+			StarField = { Id = "113337252144992", Color = "#0B1426" }, -- sky_star_field.png
+			Nebula = { Id = "71427546027164", Color = "#3A2A6E" }, -- sky_nebula_gradient.png
+			Paper = { Id = "117637420671846", Color = "#F5F1E8" }, -- paper_fibre.png
 			-- Loading dial (ImageLabel slots).
-			GoldLeaf = { Id = "123938210033635", Color = "#E0B86A" }, -- gold_leaf_albedo.png
-			SootStone = { Id = "102775154664273", Color = "#071023" }, -- soot_stone_albedo.png
-			BrassPatina = { Id = "109309188035775", Color = "#9C7A45" }, -- brass_patina_albedo.png
+			GoldLeaf = { Id = "80027803177463", Color = "#E0B86A" }, -- gold_leaf_albedo.png
+			SootStone = { Id = "116105585498288", Color = "#071023" }, -- soot_stone_albedo.png
+			BrassPatina = { Id = "82949786373760", Color = "#9C7A45" }, -- brass_patina_albedo.png
 			-- Menu parts (SurfaceAppearance: albedo, normal, roughness).
-			ConcreteWetAlbedo = { Id = "112592096021581", Color = "#0D1424" }, -- concrete_wet_albedo.png
-			ConcreteWetNormal = { Id = "140407675889290", Color = "" }, -- concrete_wet_normal.png
-			ConcreteWetRoughness = { Id = "101125132974618", Color = "" }, -- concrete_wet_roughness.png
-			StationTileAlbedo = { Id = "115027111989721", Color = "#1A2030" }, -- station_tile_albedo.png
-			StationTileNormal = { Id = "101494283441517", Color = "" }, -- station_tile_normal.png
-			StationTileRoughness = { Id = "138230212740072", Color = "" }, -- station_tile_roughness.png
-			CarriageGlassAlbedo = { Id = "133319191925137", Color = "#DCEBFF" }, -- carriage_glass_albedo.png
-			CarriageGlassNormal = { Id = "103272078899572", Color = "" }, -- carriage_glass_normal.png
-			CarriageGlassRoughness = { Id = "83659990447731", Color = "" }, -- carriage_glass_roughness.png
-			SteelPlateAlbedo = { Id = "114074857279044", Color = "#2A3242" }, -- steel_plate_rust_albedo.png
-			SteelPlateNormal = { Id = "130512252792116", Color = "" }, -- steel_plate_rust_normal.png
-			SteelPlateRoughness = { Id = "103400774540193", Color = "" }, -- steel_plate_rust_roughness.png
+			ConcreteWetAlbedo = { Id = "106614472121396", Color = "#0D1424" }, -- concrete_wet_albedo.png
+			ConcreteWetNormal = { Id = "134655219076478", Color = "" }, -- concrete_wet_normal.png
+			ConcreteWetRoughness = { Id = "132409194266970", Color = "" }, -- concrete_wet_roughness.png
+			StationTileAlbedo = { Id = "103310141103701", Color = "#1A2030" }, -- station_tile_albedo.png
+			StationTileNormal = { Id = "129403318722567", Color = "" }, -- station_tile_normal.png
+			StationTileRoughness = { Id = "77661154194095", Color = "" }, -- station_tile_roughness.png
+			CarriageGlassAlbedo = { Id = "139205344045338", Color = "#DCEBFF" }, -- carriage_glass_albedo.png
+			CarriageGlassNormal = { Id = "101947808159264", Color = "" }, -- carriage_glass_normal.png
+			CarriageGlassRoughness = { Id = "83761366212205", Color = "" }, -- carriage_glass_roughness.png
+			SteelPlateAlbedo = { Id = "74537718675430", Color = "#2A3242" }, -- steel_plate_rust_albedo.png
+			SteelPlateNormal = { Id = "117566300456115", Color = "" }, -- steel_plate_rust_normal.png
+			SteelPlateRoughness = { Id = "130922105356285", Color = "" }, -- steel_plate_rust_roughness.png
 		},
 	},
 

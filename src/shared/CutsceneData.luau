@@ -295,13 +295,13 @@ local shots: { Shot } = {
 		length = 8.5,
 		start = 0,
 		ease = "InOutSine",
-		-- v9: v8 camera kept. Every reframe tried from inside the carriage ended
-		-- on a seat back (seat bays sit right behind each window) or on a tower
-		-- face 21 studs outside the city-side glass. The shot needs the seat
-		-- bays moved or a tower gap before it can be reframed.
-		pos = { { 5.6, 45.5, -0.4 }, { 5.4, 45.6, 0.3 }, { 5.2, 45.7, 1.0 } },
-		look = { { 10, 54, -62 }, { 8, 56, -62 } },
-		fov = { 54, 46 },
+		-- v10: at the harbour-side window (x = 19 opening, bay 16). The city-side
+		-- glass looked at a tower face 21 studs away, so the shot now looks out
+		-- over the dark water: bridge pylon tower right of centre, the giant
+		-- silhouette at centre, night sky behind. Slow push toward the glass.
+		pos = { { 21.4, 45.85, 4.1 }, { 21.4, 45.8, 4.4 }, { 21.4, 45.75, 4.7 } },
+		look = { { 66, 58, 130 }, { 68, 60, 130 } },
+		fov = { 60, 56 },
 		shake = 0.008,
 		cues = {
 			{ offset = 0.0, id = "BlackoutLift" },

@@ -807,14 +807,26 @@ function Scene:_lampOut(index: number)
 	end
 end
 
+-- Tunnel walls carry soot_stone Decals (MaterialLibrary.visibleFaces). A decal
+-- stays drawn when its part is transparent, so the decals hide and show with
+-- the wall; otherwise brick shows through every harbour window.
+function Scene:_setTunnelWalls(visible: boolean)
+	for _, wall in self.tunnelWalls do
+		wall.Transparency = if visible then 0 else 1
+		for _, child in wall:GetChildren() do
+			if child:IsA("Decal") or child:IsA("Texture") then
+				child.Transparency = if visible then 0 else 1
+			end
+		end
+	end
+end
+
 function Scene:onShot(id: string)
 	CutsceneRig.apply(self, id)
 	-- Tunnel dressing only exists inside the Tunnel shot (its own cue turns it
 	-- on at 0 s). Reset it here so a pose or a skipped cue can never leave dark
 	-- walls across the harbour view.
-	for _, wall in self.tunnelWalls do
-		wall.Transparency = 1
-	end
+	self:_setTunnelWalls(false)
 	for _, streak in self.tunnelStreaks do
 		streak.part.Transparency = 1
 	end
@@ -843,7 +855,15 @@ function Scene:onShot(id: string)
 	elseif id == "HarbourDark" or id == "StillWater" then
 		self:_setAir(GRADE.AtmosphereOffset.Harbour, GRADE.StartDistance.Harbour)
 	end
-	self.giantShown = id == "Giant" or id == "WatcherRows" or id == "StillWater"
+	self.giantShown = id == "Giant" or id == "WatcherRows" or id == "StillWater" or id == "HarbourDark"
+	-- v10: HarbourDark looks out at the standing giant silhouette. Hold it up for
+	-- that shot only; StreetsOut drops it again and the Giant shot raises it with
+	-- its own GiantRise cue.
+	if id == "HarbourDark" then
+		self.giantRiseAt = 0
+	elseif id == "StreetsOut" or id == "Giant" then
+		self.giantRiseAt = -1
+	end
 	-- Sky band behind the far skyline belongs to the wide harbour shots only.
 	if self.citySky then
 		local skyOn = id == "City"
@@ -1000,9 +1020,7 @@ function Scene:onShot(id: string)
 			self.rain.Enabled = true
 			self.rain.Rate = 40
 		end
-		for _, wall in self.tunnelWalls do
-			wall.Transparency = 1
-		end
+		self:_setTunnelWalls(false)
 		self.tunnelOn = false
 	elseif id == "StopPA" then
 		if self.rain then
@@ -1055,9 +1073,7 @@ function Scene:onCue(id: string)
 		end
 		self.tunnelOn = true
 		self.tunnelSpeed = 1
-		for _, wall in self.tunnelWalls do
-			wall.Transparency = 0
-		end
+		self:_setTunnelWalls(true)
 		for _, streak in self.tunnelStreaks do
 			streak.part.Transparency = 0.15
 		end

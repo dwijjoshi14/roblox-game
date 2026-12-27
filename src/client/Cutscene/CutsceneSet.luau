@@ -1420,62 +1420,66 @@ function CutsceneSet.buildGiant(scene: any)
 		})
 	end
 	-- Lower body, narrow torso, swept shoulders and long arm fins.
-	body("GiantHip", Vector3.new(50, 26, 34), g(0, 10, 2))
-	body("GiantTorso", Vector3.new(38, 66, 28), g(0, 38, 2))
-	body("GiantChest", Vector3.new(32, 22, 26), g(0, 66, -2), farColor)
-	body("GiantShoulderL", Vector3.new(22, 22, 26), g(-26, 62, 2) * CFrame.Angles(0, 0, math.rad(-24)))
-	body("GiantShoulderR", Vector3.new(22, 22, 26), g(26, 62, 2) * CFrame.Angles(0, 0, math.rad(24)))
-	body("GiantArmL", Vector3.new(11, 60, 15), g(-33, 44, 4) * CFrame.Angles(0, 0, math.rad(-28)), farColor)
-	body("GiantArmR", Vector3.new(11, 60, 15), g(33, 44, 4) * CFrame.Angles(0, 0, math.rad(28)), farColor)
-	body("GiantArmTipL", Vector3.new(7, 30, 10), g(-52, 70, 4) * CFrame.Angles(0, 0, math.rad(-52)), farColor)
-	body("GiantArmTipR", Vector3.new(7, 30, 10), g(52, 70, 4) * CFrame.Angles(0, 0, math.rad(52)), farColor)
-	body("GiantSpine", Vector3.new(11, 52, 14), g(0, 76, 18) * CFrame.Angles(math.rad(-16), 0, 0), farColor)
-	body("GiantDorsalFin", Vector3.new(6, 50, 24), g(0, 104, 30) * CFrame.Angles(math.rad(28), 0, 0), farColor)
-	body("GiantDorsalFin2", Vector3.new(5, 30, 16), g(0, 80, 36) * CFrame.Angles(math.rad(42), 0, 0), bodyColor)
-	body("GiantNeck", Vector3.new(16, 34, 18), g(0, 86, 6) * CFrame.Angles(math.rad(-12), 0, 0))
-	-- Soft glow shell: two broad unlit covers a little outside torso and shoulders
-	-- so no straight dark edge sits against the sky.
-	body("GiantGlowTorso", Vector3.new(50, 78, 38), g(0, 40, 4), Color3.fromRGB(30, 50, 86), 0.9, Enum.Material.Neon)
-	body(
-		"GiantGlowShoulders",
-		Vector3.new(88, 32, 38),
-		g(0, 62, 4),
-		Color3.fromRGB(28, 46, 80),
-		0.92,
-		Enum.Material.Neon
-	)
-	-- Spikes of different lengths along back and shoulders: a slanted, uneven top.
-	body(
-		"GiantSpikeBackA",
-		Vector3.new(5, 26, 8),
-		g(-20, 74, 12) * CFrame.Angles(math.rad(18), 0, math.rad(-34)),
-		farColor
-	)
-	body(
-		"GiantSpikeBackB",
-		Vector3.new(4.5, 38, 9),
-		g(21, 76, 12) * CFrame.Angles(math.rad(22), 0, math.rad(30)),
-		farColor
-	)
-	body(
-		"GiantSpikeBackC",
-		Vector3.new(4, 18, 7),
-		g(-9, 84, 22) * CFrame.Angles(math.rad(-10), 0, math.rad(-16)),
-		bodyColor
-	)
 	-- v8 baked body (Mrd_GiantBody): hunched shoulders, long arms with claws,
 	-- ribs, hanging cables and a spike crown in one MeshPart with normal,
-	-- roughness and AO maps. The parts above stay as the fallback.
+	-- roughness and AO maps. The body parts are the fallback: they are built
+	-- only when the mesh is missing, so no hidden parts sit in the set.
 	local bodyMesh = CutsceneSet.assetMesh("GiantBody", CutsceneData.AssetIds.GiantBody)
 	if bodyMesh then
 		bodyMesh.Name = "GiantBodyMesh"
 		bodyMesh.Parent = model
 		bodyMesh.CFrame = g(0, 0, 0) * CFrame.Angles(0, math.pi, 0)
-		for _, child in model:GetChildren() do
-			if child:IsA("BasePart") and child ~= root and child.Name ~= "GiantBodyMesh" then
-				child.Transparency = 1
-			end
-		end
+	else
+		body("GiantHip", Vector3.new(50, 26, 34), g(0, 10, 2))
+		body("GiantTorso", Vector3.new(38, 66, 28), g(0, 38, 2))
+		body("GiantChest", Vector3.new(32, 22, 26), g(0, 66, -2), farColor)
+		body("GiantShoulderL", Vector3.new(22, 22, 26), g(-26, 62, 2) * CFrame.Angles(0, 0, math.rad(-24)))
+		body("GiantShoulderR", Vector3.new(22, 22, 26), g(26, 62, 2) * CFrame.Angles(0, 0, math.rad(24)))
+		body("GiantArmL", Vector3.new(11, 60, 15), g(-33, 44, 4) * CFrame.Angles(0, 0, math.rad(-28)), farColor)
+		body("GiantArmR", Vector3.new(11, 60, 15), g(33, 44, 4) * CFrame.Angles(0, 0, math.rad(28)), farColor)
+		body("GiantArmTipL", Vector3.new(7, 30, 10), g(-52, 70, 4) * CFrame.Angles(0, 0, math.rad(-52)), farColor)
+		body("GiantArmTipR", Vector3.new(7, 30, 10), g(52, 70, 4) * CFrame.Angles(0, 0, math.rad(52)), farColor)
+		body("GiantSpine", Vector3.new(11, 52, 14), g(0, 76, 18) * CFrame.Angles(math.rad(-16), 0, 0), farColor)
+		body("GiantDorsalFin", Vector3.new(6, 50, 24), g(0, 104, 30) * CFrame.Angles(math.rad(28), 0, 0), farColor)
+		body("GiantDorsalFin2", Vector3.new(5, 30, 16), g(0, 80, 36) * CFrame.Angles(math.rad(42), 0, 0), bodyColor)
+		body("GiantNeck", Vector3.new(16, 34, 18), g(0, 86, 6) * CFrame.Angles(math.rad(-12), 0, 0))
+		-- Soft glow shell: two broad unlit covers a little outside torso and shoulders
+		-- so no straight dark edge sits against the sky.
+		body(
+			"GiantGlowTorso",
+			Vector3.new(50, 78, 38),
+			g(0, 40, 4),
+			Color3.fromRGB(30, 50, 86),
+			0.9,
+			Enum.Material.Neon
+		)
+		body(
+			"GiantGlowShoulders",
+			Vector3.new(88, 32, 38),
+			g(0, 62, 4),
+			Color3.fromRGB(28, 46, 80),
+			0.92,
+			Enum.Material.Neon
+		)
+		-- Spikes of different lengths along back and shoulders: a slanted, uneven top.
+		body(
+			"GiantSpikeBackA",
+			Vector3.new(5, 26, 8),
+			g(-20, 74, 12) * CFrame.Angles(math.rad(18), 0, math.rad(-34)),
+			farColor
+		)
+		body(
+			"GiantSpikeBackB",
+			Vector3.new(4.5, 38, 9),
+			g(21, 76, 12) * CFrame.Angles(math.rad(22), 0, math.rad(30)),
+			farColor
+		)
+		body(
+			"GiantSpikeBackC",
+			Vector3.new(4, 18, 7),
+			g(-9, 84, 22) * CFrame.Angles(math.rad(-10), 0, math.rad(-16)),
+			bodyColor
+		)
 	end
 
 	-- Head in its own model so it can turn about the neck. Flat face plate so
@@ -1683,31 +1687,28 @@ function CutsceneSet.buildNightSea(scene: any)
 		{ transparency = 1, parent = finModel }
 	)
 	finModel.PrimaryPart = finRoot
-	CutsceneSet.newPart(
-		"FinBlade",
-		Vector3.new(2.8, 11, 17),
-		CutsceneSet.lc(FX, 2.2, FZ) * CFrame.Angles(math.rad(-26), 0, math.rad(6)),
-		finColor,
-		{ parent = finModel }
-	)
-	CutsceneSet.newPart(
-		"FinTip",
-		Vector3.new(2.2, 5.5, 8),
-		CutsceneSet.lc(FX, 7.0, FZ - 6.4) * CFrame.Angles(math.rad(-40), 0, math.rad(10)),
-		finColor,
-		{ parent = finModel }
-	)
-	-- v8 baked fin (Mrd_MonsterFin) with normal, roughness and AO maps.
+	-- v8 baked fin (Mrd_MonsterFin) with normal, roughness and AO maps. The two
+	-- part shapes are the fallback: they are built only when the mesh is missing.
 	local finMesh = CutsceneSet.assetMesh("MonsterFin", CutsceneData.AssetIds.MonsterFin)
 	if finMesh then
 		finMesh.Name = "FinMesh"
 		finMesh.Parent = finModel
 		finMesh.CFrame = CutsceneSet.lc(FX, 0, FZ) * CFrame.Angles(0, math.pi, 0)
-		for _, child in finModel:GetChildren() do
-			if child.Name == "FinBlade" or child.Name == "FinTip" then
-				(child :: any).Transparency = 1
-			end
-		end
+	else
+		CutsceneSet.newPart(
+			"FinBlade",
+			Vector3.new(2.8, 11, 17),
+			CutsceneSet.lc(FX, 2.2, FZ) * CFrame.Angles(math.rad(-26), 0, math.rad(6)),
+			finColor,
+			{ parent = finModel }
+		)
+		CutsceneSet.newPart(
+			"FinTip",
+			Vector3.new(2.2, 5.5, 8),
+			CutsceneSet.lc(FX, 7.0, FZ - 6.4) * CFrame.Angles(math.rad(-40), 0, math.rad(10)),
+			finColor,
+			{ parent = finModel }
+		)
 	end
 	local wake = CutsceneSet.newPart(
 		"FinWake",

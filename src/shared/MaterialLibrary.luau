@@ -29,75 +29,75 @@ local PREFIX = "rbxassetid://"
 
 local MATERIALS: { [string]: LibraryMaterial } = {
 	concrete_wet = {
-		albedo = "112592096021581", -- concrete_wet_albedo.png
-		normal = "140407675889290", -- concrete_wet_normal.png
-		roughness = "101125132974618", -- concrete_wet_roughness.png
+		albedo = "106614472121396", -- concrete_wet_albedo.png
+		normal = "134655219076478", -- concrete_wet_normal.png
+		roughness = "132409194266970", -- concrete_wet_roughness.png
 		tile = 14,
 	},
 	steel_plate_rust = {
-		albedo = "114074857279044", -- steel_plate_rust_albedo.png
-		normal = "130512252792116", -- steel_plate_rust_normal.png
-		roughness = "103400774540193", -- steel_plate_rust_roughness.png
+		albedo = "74537718675430", -- steel_plate_rust_albedo.png
+		normal = "117566300456115", -- steel_plate_rust_normal.png
+		roughness = "130922105356285", -- steel_plate_rust_roughness.png
 		tile = 9,
 	},
 	station_tile = {
-		albedo = "115027111989721", -- station_tile_albedo.png
-		normal = "101494283441517", -- station_tile_normal.png
-		roughness = "138230212740072", -- station_tile_roughness.png
+		albedo = "103310141103701", -- station_tile_albedo.png
+		normal = "129403318722567", -- station_tile_normal.png
+		roughness = "77661154194095", -- station_tile_roughness.png
 		tile = 10,
 	},
 	brass_patina = {
-		albedo = "109309188035775", -- brass_patina_albedo.png
-		normal = "117542708380642", -- brass_patina_normal.png
-		roughness = "98244574158975", -- brass_patina_roughness.png
+		albedo = "82949786373760", -- brass_patina_albedo.png
+		normal = "73316384612000", -- brass_patina_normal.png
+		roughness = "133107009294773", -- brass_patina_roughness.png
 		tile = 4,
 	},
 	carriage_enamel = {
-		albedo = "104927212964667", -- carriage_enamel_albedo.png
-		normal = "75641933071350", -- carriage_enamel_normal.png
-		roughness = "104613936904175", -- carriage_enamel_roughness.png
+		albedo = "137073382508510", -- carriage_enamel_albedo.png
+		normal = "99744518548898", -- carriage_enamel_normal.png
+		roughness = "77160460332414", -- carriage_enamel_roughness.png
 		tile = 10,
 	},
 	carriage_glass = {
-		albedo = "133319191925137", -- carriage_glass_albedo.png
-		normal = "103272078899572", -- carriage_glass_normal.png
-		roughness = "83659990447731", -- carriage_glass_roughness.png
+		albedo = "139205344045338", -- carriage_glass_albedo.png
+		normal = "101947808159264", -- carriage_glass_normal.png
+		roughness = "83761366212205", -- carriage_glass_roughness.png
 		tile = 4,
 	},
 	wet_cloth = {
-		albedo = "85101013339836", -- wet_cloth_albedo.png
-		normal = "76100206178871", -- wet_cloth_normal.png
-		roughness = "92307466212046", -- wet_cloth_roughness.png
+		albedo = "108007688282641", -- wet_cloth_albedo.png
+		normal = "97757875163190", -- wet_cloth_normal.png
+		roughness = "79667871876501", -- wet_cloth_roughness.png
 		tile = 4,
 	},
 	timber_platform = {
-		albedo = "116559704295473", -- timber_platform_albedo.png
-		normal = "94206978048213", -- timber_platform_normal.png
-		roughness = "74681213104153", -- timber_platform_roughness.png
+		albedo = "120962774274458", -- timber_platform_albedo.png
+		normal = "96810554419136", -- timber_platform_normal.png
+		roughness = "102613629924923", -- timber_platform_roughness.png
 		tile = 8,
 	},
 	soot_stone = {
-		albedo = "102775154664273", -- soot_stone_albedo.png
-		normal = "", -- soot_stone_normal.png: Image id not read from the list yet
-		roughness = "128361760931588", -- soot_stone_roughness.png
+		albedo = "116105585498288", -- soot_stone_albedo.png
+		normal = "76665152794677", -- soot_stone_normal.png
+		roughness = "116287178795381", -- soot_stone_roughness.png
 		tile = 16,
 	},
 	gold_leaf = {
-		albedo = "123938210033635", -- gold_leaf_albedo.png
-		normal = "102101311336934", -- gold_leaf_normal.png
-		roughness = "82743519375923", -- gold_leaf_roughness.png
+		albedo = "80027803177463", -- gold_leaf_albedo.png
+		normal = "122319636399914", -- gold_leaf_normal.png
+		roughness = "117159373301963", -- gold_leaf_roughness.png
 		tile = 2,
 	},
 }
 
 -- Single images that are not a three-map set.
 local IMAGES: { [string]: string } = {
-	paper_fibre = "101315545517927",
-	sky_nebula_gradient = "115624881327624",
-	sky_star_field = "126087846015745",
-	vfx_dust_mote = "74448628909691",
-	vfx_light_shaft = "112327903053663",
-	vfx_smoke_puff = "129583083905820",
+	paper_fibre = "117637420671846",
+	sky_nebula_gradient = "71427546027164",
+	sky_star_field = "113337252144992",
+	vfx_dust_mote = "86547022183724",
+	vfx_light_shaft = "80141958837654",
+	vfx_smoke_puff = "102547009290339",
 }
 
 local MaterialLibrary = {}
