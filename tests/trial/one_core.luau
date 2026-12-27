@@ -43,7 +43,7 @@ return function(check: (string, boolean) -> ())
 
 	-- ------------------------------------------------------------ wave counts and cap
 
-	-- Trial One waves: base list plus one extra per extra Bearer (from the extra pool).
+	-- Trial One waves: base list plus two extra per extra Bearer (from the extra pool).
 	local baseCounts = { 3, 5, 6, 8 }
 	local poolKinds = {
 		{ kinds = { "Moth", "Moth", "Moth" }, points = { "VentLeft", "VentRight", "Rack" } },
@@ -91,19 +91,28 @@ return function(check: (string, boolean) -> ())
 				+ TrialLogic.waveCount(4, 1)
 			== 22
 	)
+	check("each extra Bearer adds two enemies per wave", TrialData.ExtraPerBearer == 2)
 	check(
-		"four Bearers send 6, 8, 9, 11",
-		TrialLogic.waveCount(1, 4) == 6
-			and TrialLogic.waveCount(2, 4) == 8
-			and TrialLogic.waveCount(3, 4) == 9
-			and TrialLogic.waveCount(4, 4) == 11
+		"four Bearers send 9, 11, 12, 14",
+		TrialLogic.waveCount(1, 4) == 9
+			and TrialLogic.waveCount(2, 4) == 11
+			and TrialLogic.waveCount(3, 4) == 12
+			and TrialLogic.waveCount(4, 4) == 14
 	)
 	check(
-		"two Bearers add one enemy per wave",
-		TrialLogic.waveCount(1, 2) == 4
-			and TrialLogic.waveCount(2, 2) == 6
-			and TrialLogic.waveCount(3, 2) == 7
-			and TrialLogic.waveCount(4, 2) == 9
+		"four Bearer run totals 46 enemies",
+		TrialLogic.waveCount(1, 4)
+				+ TrialLogic.waveCount(2, 4)
+				+ TrialLogic.waveCount(3, 4)
+				+ TrialLogic.waveCount(4, 4)
+			== 46
+	)
+	check(
+		"two Bearers add two enemies per wave",
+		TrialLogic.waveCount(1, 2) == 5
+			and TrialLogic.waveCount(2, 2) == 7
+			and TrialLogic.waveCount(3, 2) == 8
+			and TrialLogic.waveCount(4, 2) == 10
 	)
 	check("unknown wave sends 0", TrialLogic.waveCount(5, 1) == 0)
 	check("alive cap is 8", TrialData.Silt.Cap == 8)

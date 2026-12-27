@@ -31,14 +31,15 @@ local function clampInt(value: number, min: number, max: number): number
 	return math.clamp(math.floor(value), min, max)
 end
 
--- How many enemies a wave sends: base count plus one per extra Bearer, then the alive cap.
+-- How many enemies a wave sends: base count plus TrialData.ExtraPerBearer per extra
+-- Bearer (two each), then the alive cap.
 function TrialLogic.waveCount(waveIndex: number, bearers: number): number
 	local wave = TrialData.Waves[waveIndex]
 	if wave == nil then
 		return 0
 	end
 	local extra = math.max(0, math.floor(bearers) - 1)
-	return wave.count + extra
+	return wave.count + TrialData.ExtraPerBearer * extra
 end
 
 -- How many can enter now while staying under the alive cap (8 for the car).

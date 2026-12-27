@@ -557,8 +557,8 @@ local function spawnEnemy(room: Room, wave: number, kind: string, pointName: str
 	table.insert(room.enemies, enemy)
 end
 
--- Trial One waves carry a base list and an extra pool: one extra enemy per extra
--- Bearer. Trial Two waves list every spawn outright.
+-- Trial One waves carry a base list and an extra pool: two extra enemies per extra
+-- Bearer (TrialData.ExtraPerBearer). Trial Two waves list every spawn outright.
 local function waveSpawnList(room: Room, wave: number): { SpawnItem }
 	local waveDef = room.def.Waves[wave]
 	local items: { SpawnItem } = {}
@@ -569,7 +569,7 @@ local function waveSpawnList(room: Room, wave: number): { SpawnItem }
 		for _, entry in waveDef.spawn do
 			table.insert(items, { kind = entry.kind, point = entry.point })
 		end
-		local extraCount = math.max(0, memberCount(room) - 1)
+		local extraCount = TrialData.ExtraPerBearer * math.max(0, memberCount(room) - 1)
 		if waveDef.extra and extraCount > 0 then
 			for i = 1, extraCount do
 				local entry = waveDef.extra[((i - 1) % #waveDef.extra) + 1]

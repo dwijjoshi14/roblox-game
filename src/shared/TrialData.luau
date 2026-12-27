@@ -155,7 +155,10 @@ TrialData.Ambient = {
 -- 0:45 Wave 2: 5 (3 Moths, 2 Silt under the doors).
 -- 1:18 Wave 3, the close call: 6 (3 Moths, 2 Silt, 1 Loam at the broken door).
 -- 1:40 Wave 4, the last push: 8 (3 Moths, 3 Silt, 2 Loam) with 20 s on the clock.
--- Extra Bearers add one enemy per wave from the extra pool. Alive cap is 8.
+-- TrialData.ExtraPerBearer: each extra Bearer adds two enemies per wave from the
+-- extra pool (solo 22 enemies, four Bearers 46), because four Bearers bring four
+-- times the damage and health. Alive cap stays 8: parts and spawn rate do not grow.
+TrialData.ExtraPerBearer = 2
 TrialData.Waves = {
 	{
 		at = 20,
