@@ -492,7 +492,7 @@ local function activeTick(player: Player, trial: Trial, dt: number)
 	-- Fell off the platform: same as falling in the trial.
 	local root = rootOf(player)
 	if root and root.Position.Y < -12 then
-		eleportToSpawn(player, setHandle().spawn)
+		teleportToSpawn(player, setHandle().spawn)
 		failTrial(player, trial, TrialData.Lines.Fall)
 		return
 	end
