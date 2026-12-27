@@ -641,6 +641,135 @@ function CutsceneSet.buildTrainExterior(scene: any)
 	end
 
 	local centers = { 13, -41, -95 } -- car A (hero), B, C
+	scene.titlePanes = {}
+	-- Title shot: every hero-car window on the camera side gets a lit carriage
+	-- interior instead of a flat amber slab. A warm three-step glow card sits
+	-- behind the glass, dark seat and pole silhouettes sit in front of the glow,
+	-- and two grime bands sit on the glass itself. Hidden outside Title.
+	local function paneDressing(px: number)
+		local function piece(
+			name: string,
+			size: Vector3,
+			x: number,
+			y: number,
+			z: number,
+			color: Color3,
+			transparency: number,
+			material: Enum.Material
+		)
+			local part = CutsceneSet.newPart(name, size, CutsceneSet.lc(x, y, z), color, {
+				material = material,
+				parent = model,
+				transparency = transparency,
+			})
+			part:SetAttribute("BaseAlpha", transparency)
+			table.insert(scene.titlePanes, part)
+			return part
+		end
+		-- Warm inner glow, top brighter than bottom.
+		piece(
+			"TitleGlowTop",
+			Vector3.new(7.5, 1.5, 0.05),
+			px,
+			46.45,
+			5.85,
+			Color3.fromRGB(226, 170, 98),
+			0,
+			Enum.Material.Neon
+		)
+		piece(
+			"TitleGlowMid",
+			Vector3.new(7.5, 1.5, 0.05),
+			px,
+			45.05,
+			5.85,
+			Color3.fromRGB(170, 104, 54),
+			0,
+			Enum.Material.Neon
+		)
+		piece(
+			"TitleGlowLow",
+			Vector3.new(7.5, 1.4, 0.05),
+			px,
+			43.75,
+			5.85,
+			Color3.fromRGB(82, 48, 24),
+			0,
+			Enum.Material.Neon
+		)
+		-- Carriage interior silhouette: two seat backs with head rests and a pole.
+		piece(
+			"TitleSeatL",
+			Vector3.new(2.1, 1.7, 0.06),
+			px - 1.9,
+			44.35,
+			5.56,
+			Color3.fromRGB(14, 10, 8),
+			0,
+			Enum.Material.SmoothPlastic
+		)
+		piece(
+			"TitleHeadL",
+			Vector3.new(0.95, 0.55, 0.06),
+			px - 1.9,
+			45.45,
+			5.56,
+			Color3.fromRGB(14, 10, 8),
+			0,
+			Enum.Material.SmoothPlastic
+		)
+		piece(
+			"TitleSeatR",
+			Vector3.new(2.1, 1.7, 0.06),
+			px + 1.9,
+			44.35,
+			5.56,
+			Color3.fromRGB(14, 10, 8),
+			0,
+			Enum.Material.SmoothPlastic
+		)
+		piece(
+			"TitleHeadR",
+			Vector3.new(0.95, 0.55, 0.06),
+			px + 1.9,
+			45.45,
+			5.56,
+			Color3.fromRGB(14, 10, 8),
+			0,
+			Enum.Material.SmoothPlastic
+		)
+		piece(
+			"TitlePole",
+			Vector3.new(0.08, 3.9, 0.06),
+			px + 0.1,
+			45.2,
+			5.58,
+			Color3.fromRGB(12, 9, 8),
+			0,
+			Enum.Material.SmoothPlastic
+		)
+		-- Grime settled at the top and bottom of the glass.
+		piece(
+			"TitleGrimeTop",
+			Vector3.new(7.8, 0.5, 0.02),
+			px,
+			47.1,
+			5.62,
+			Color3.fromRGB(30, 22, 14),
+			0.35,
+			Enum.Material.SmoothPlastic
+		)
+		piece(
+			"TitleGrimeLow",
+			Vector3.new(7.8, 0.3, 0.02),
+			px,
+			43.5,
+			5.62,
+			Color3.fromRGB(34, 26, 18),
+			0.5,
+			Enum.Material.SmoothPlastic
+		)
+	end
 	for carIndex, xc in centers do
 		add("CarRoof", Vector3.new(54, 0.8, 11.8), xc, 51.7, 0, bodyColor)
 		add("CarUnder", Vector3.new(54, 1.2, 11.0), xc, 40.2, 0, Color3.fromRGB(18, 19, 24))
@@ -659,6 +788,9 @@ function CutsceneSet.buildTrainExterior(scene: any)
 					Enum.Material.Neon
 				)
 				pane.Transparency = if carIndex == 1 then 0.34 else 0.46
+				if carIndex == 1 and side == 1 then
+					paneDressing(xc + offset)
+				end
 			end
 		end
 		for _, offset in { -27, 27 } do

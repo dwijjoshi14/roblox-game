@@ -329,6 +329,10 @@ local shots: { Shot } = {
 		length = 8.5,
 		start = 0,
 		ease = "InOutSine",
+		-- v9: v8 camera kept. Every reframe tried from inside the carriage ended
+		-- on a seat back (seat bays sit right behind each window) or on a tower
+		-- face 21 studs outside the city-side glass. The shot needs the seat
+		-- bays moved or a tower gap before it can be reframed.
 		pos = { { 5.6, 45.5, -0.4 }, { 5.4, 45.6, 0.3 }, { 5.2, 45.7, 1.0 } },
 		look = { { 10, 54, -62 }, { 8, 56, -62 } },
 		fov = { 54, 46 },
@@ -495,9 +499,11 @@ local shots: { Shot } = {
 		length = 9.0,
 		start = 0,
 		ease = "OutCubic",
-		pos = { { 10.4, 46.2, 0.95 }, { 8.8, 48.4, 1.0 }, { 8.6, 48.7, 0.9 } },
-		look = { { 4.7, 46.2, 3.0 }, { 4.6, 50.2, 3.9 }, { 4.4, 50.2, 4.6 } },
-		fov = { 42, 42 },
+		-- v9: framed on the whole Toll figure (feet on the rack at y 50.2, cap
+		-- lamp at y 52.7) with the rack edge under it and air above the cap.
+		pos = { { 10.8, 47.8, 0.2 }, { 9.6, 48.9, 0.3 }, { 9.4, 49.2, 0.3 } },
+		look = { { 4.7, 50.4, 3.4 }, { 4.5, 50.8, 4.2 }, { 4.4, 50.9, 4.5 } },
+		fov = { 46, 44 },
 		shake = 0.005,
 		cues = {
 			{ offset = 0.5, id = "TollAppear" },
@@ -513,8 +519,8 @@ local shots: { Shot } = {
 		length = 4.0,
 		start = 0,
 		ease = "InOutSine",
-		pos = { { 8.6, 48.7, 0.9 }, { 8.4, 46.6, 1.1 }, { 9.6, 45.9, 1.0 } },
-		look = { { 4.4, 50.2, 4.6 }, { 5.5, 45.3, 3.6 } },
+		pos = { { 9.4, 49.2, 0.3 }, { 8.4, 46.6, 1.1 }, { 9.6, 45.9, 1.0 } },
+		look = { { 4.4, 50.9, 4.5 }, { 5.5, 45.3, 3.6 } },
 		fov = { 42, 52 },
 		shake = 0.003,
 		cues = {

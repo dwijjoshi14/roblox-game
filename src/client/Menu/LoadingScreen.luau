@@ -52,15 +52,17 @@ type Drift = {
 
 local function new(): LoadingScreen
 	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
-	local viewport = playerGui.AbsoluteSize
-	local width = math.max(1, viewport.X)
-	local height = math.max(1, viewport.Y)
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "BootGui"
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
 	gui.DisplayOrder = 50
+	-- PlayerGui has no AbsoluteSize. Parent the ScreenGui first, then read its size.
+	gui.Parent = playerGui
+	local viewport = gui.AbsoluteSize
+	local width = math.max(1, viewport.X)
+	local height = math.max(1, viewport.Y)
 
 	local root = Instance.new("Frame")
 	root.Name = "Root"
@@ -117,7 +119,7 @@ local function new(): LoadingScreen
 	local layout: LoadingLayout.Layout = LoadingLayout.compute(width, height, FOURTH_WALL)
 
 	local function applyLayout()
-		local size = playerGui.AbsoluteSize
+		local size = gui.AbsoluteSize
 		width = math.max(1, size.X)
 		height = math.max(1, size.Y)
 		layout = LoadingLayout.compute(width, height, FOURTH_WALL)
@@ -476,7 +478,7 @@ local function new(): LoadingScreen
 
 	story.Text = "<i>" .. MenuData.Loading.Lines[1] .. "</i>"
 	local updateConnection = RunService.RenderStepped:Connect(update)
-	local sizeConnection = playerGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(applyLayout)
+	local sizeConnection = gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(applyLayout)
 
 	local frameCount = 0
 	for _, descendant in gui:GetDescendants() do

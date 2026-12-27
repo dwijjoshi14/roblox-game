@@ -20,6 +20,7 @@ local Lighting = game:GetService("Lighting")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local CutsceneData = require(Shared:WaitForChild("CutsceneData"))
+local MaterialLibrary = require(Shared:WaitForChild("MaterialLibrary"))
 
 local SITE = Vector3.new(CutsceneData.Site.x, CutsceneData.Site.y, CutsceneData.Site.z)
 
@@ -149,10 +150,10 @@ local RIGS: { [string]: ShotRig } = {
 		flare = { 5.6, 47.6, 2.6 },
 	},
 	Toll = {
-		key = L({ 8.2, 49.2, 1.4 }, { 4.2, 50.1, 4.6 }, WARM, 1.9, 15, 76),
-		rim = L({ 1.2, 51.0, 2.4 }, { 4.2, 50.2, 4.6 }, COOL, 2.6, 12, 70),
-		fill = L({ 10.4, 47.6, 0.8 }, { 5.0, 48.4, 3.4 }, FILL, 0.9, 14, 110),
-		flare = { 7.0, 51.2, 1.6 },
+		key = L({ 9.0, 50.4, 1.2 }, { 4.2, 51.3, 4.6 }, WARM, 1.9, 15, 76),
+		rim = L({ 1.2, 51.8, 2.4 }, { 4.2, 51.4, 4.6 }, COOL, 2.6, 12, 70),
+		fill = L({ 10.6, 48.2, 0.4 }, { 4.8, 50.0, 3.6 }, FILL, 0.9, 14, 110),
+		flare = { 7.4, 52.0, 1.2 },
 	},
 	Release = {
 		key = L({ 7.6, 50.8, 1.4 }, { 5.0, 47.0, 3.8 }, WARM, 2.6, 16, 78),
@@ -187,7 +188,7 @@ local SHAFTS: { [string]: { from: { number }, to: { number }, alpha: number } } 
 local RACK: { [string]: { t0: number, t1: number, from: number, to: number } } = {
 	Hero = { t0 = 0.2, t1 = 1.4, from = 9.5, to = 5.4 },
 	WindowIn = { t0 = 1.0, t1 = 2.6, from = 11.0, to = 6.2 },
-	Toll = { t0 = 0.5, t1 = 1.8, from = 9.0, to = 5.6 },
+	Toll = { t0 = 0.5, t1 = 1.8, from = 9.5, to = 6.9 },
 	StillWater = { t0 = 0.6, t1 = 1.6, from = 40.0, to = 30.0 },
 	Giant = { t0 = 0.15, t1 = 1.4, from = 190.0, to = 150.0 },
 }
@@ -256,6 +257,7 @@ function CutsceneRig.build(scene: any)
 	dust.Transparency = NumberSequence.new(0.45)
 	dust.Color = ColorSequence.new(Color3.fromRGB(255, 236, 206))
 	dust.LightEmission = 0.85
+	dust.Texture = MaterialLibrary.imageUrl("vfx_dust_mote")
 	dust.LightInfluence = 0.4
 	dust.Parent = dustAttach
 	scene.dustEmitter = dust
@@ -287,6 +289,7 @@ function CutsceneRig.build(scene: any)
 		})
 		steam.Color = ColorSequence.new(Color3.fromRGB(176, 200, 228))
 		steam.LightEmission = 0.25
+		steam.Texture = MaterialLibrary.imageUrl("vfx_smoke_puff")
 		steam.LightInfluence = 0.6
 		steam.Parent = attach
 		table.insert(scene.steamEmitters, steam)

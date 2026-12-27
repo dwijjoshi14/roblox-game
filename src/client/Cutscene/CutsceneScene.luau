@@ -34,6 +34,7 @@ local Theme = require(Shared:WaitForChild("Theme"))
 local CutsceneSet = require(script.Parent:WaitForChild("CutsceneSet"))
 local CutsceneCarriage = require(script.Parent:WaitForChild("CutsceneCarriage"))
 local CutsceneRig = require(script.Parent:WaitForChild("CutsceneRig"))
+local MaterialLibrary = require(Shared:WaitForChild("MaterialLibrary"))
 
 local newPart = CutsceneSet.newPart
 local lc = CutsceneSet.lc
@@ -680,6 +681,8 @@ function Scene:build()
 	CutsceneCarriage.buildRain(self)
 	CutsceneCarriage.buildToll(self)
 	CutsceneRig.build(self)
+	-- v9: the uploaded texture library on the cutscene set (non-menu parts).
+	MaterialLibrary.paintTree(root)
 end
 
 -- ---------------------------------------------------------------- cues
@@ -860,13 +863,23 @@ function Scene:onShot(id: string)
 	for _, entry in self.trainParts do
 		if entry.part.Name == "CarWindow" then
 			if id == "Title" then
-				-- Soft amber glow behind the title, not a flat slab.
-				entry.part.Color = Color3.fromRGB(122, 88, 54)
-				entry.part.Transparency = 0.66
+				-- v9: the window is real glass over a lit carriage interior (the
+				-- TitleGlow, TitleSeat and TitleGrime parts), not a flat amber slab.
+				entry.part.Material = Enum.Material.Glass
+				entry.part.Color = Color3.fromRGB(214, 208, 196)
+				entry.part.Transparency = 0.62
 			else
+				entry.part.Material = Enum.Material.Neon
 				entry.part.Color = Color3.fromRGB(168, 126, 82)
 				entry.part.Transparency = if panesLit then 0.3 else 1
 			end
+		end
+	end
+	if self.titlePanes then
+		local titleOn = id == "Title"
+		for _, part in self.titlePanes do
+			local base = part:GetAttribute("BaseAlpha") :: number
+			part.Transparency = if titleOn then base else 1
 		end
 	end
 	-- Still water shot only: slate blue surface, dressing on, and a lifted
