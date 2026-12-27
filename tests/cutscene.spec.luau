@@ -45,10 +45,8 @@ local expectedOrder = {
 	"HarbourDark",
 	"StreetsOut",
 	"Giant",
-	"StillWater",
 	"WatcherRows",
 	"StopPA",
-	"Panel",
 	"WindowOpens",
 	"Toll",
 	"Release",
@@ -58,16 +56,20 @@ for index, id in expectedOrder do
 	local shot = CutsceneData.Shots[index]
 	check(`shot {index} is {id}`, shot ~= nil and shot.id == id)
 end
-check("total is 101.0 seconds with the outside world act", near(CutsceneData.Total, 101.0, 0.001))
+-- 15 shots, 93.4 seconds: 7.6 s shorter than the old 101.0 s.
+check("total is 93.4 seconds", near(CutsceneData.Total, 93.4, 0.001))
+check("total is within 15 s of the old 101.0 s", math.abs(CutsceneData.Total - 101.0) <= 15)
 check("total is under 110 seconds", CutsceneData.Total <= 110)
--- The five outside world beats hold about 20 seconds of new screen time.
+check("StillWater is cut", CutsceneData.shotById("StillWater") == nil)
+check("Panel is merged into WindowOpens", CutsceneData.shotById("Panel") == nil)
+-- The outside world act now runs StreetsOut, Giant (strip) and WatcherRows.
 do
 	local outside = 0
-	for _, id in { "StreetsOut", "Giant", "StillWater", "WatcherRows", "Panel" } do
+	for _, id in { "StreetsOut", "Giant", "WatcherRows" } do
 		local shot = CutsceneData.shotById(id)
 		outside += if shot then shot.length else 0
 	end
-	check("outside world act is about 20 seconds", outside >= 20 and outside <= 22)
+	check("outside world act is about 15 seconds", outside >= 14 and outside <= 17)
 end
 
 -- 3. Every shot can be looked up, and shotAt never returns nil.
@@ -93,7 +95,7 @@ for _, shot in CutsceneData.Shots do
 end
 
 -- 5. Easing is monotonic and pins 0 and 1.
-for _, name in { "Linear", "InOutSine", "InOutCubic", "OutCubic", "OutQuint", "InCubic" } do
+for _, name in { "Linear", "InOutSine", "InOutCubic", "OutCubic", "OutQuint", "InCubic", "InOutQuart", "OutQuart" } do
 	check(`ease {name} at 0`, near(CutsceneData.ease(name, 0), 0))
 	check(`ease {name} at 1`, near(CutsceneData.ease(name, 1), 1))
 	local previous = -1
@@ -136,6 +138,94 @@ do
 	check("fov 3 keys end", near(CutsceneData.sampleFov({ 40, 60, 30 }, 1), 30))
 end
 
+-- 7b. Piece 4 craft: held beats, depth layers, manhwa panels, avatar shots,
+-- the hard gold beat, and camera progress that pins during the hold.
+do
+	local panelKinds: { [string]: number } = {}
+	local avatarShots = 0
+	local goldShots = 0
+	for _, shot in CutsceneData.Shots do
+		check(`{shot.id} has a held beat`, shot.hold > 0 and shot.hold < shot.length * 0.4)
+		check(
+			`{shot.id} has fg, mg and bg layers`,
+			shot.layers.fg ~= "" and shot.layers.mg ~= "" and shot.layers.bg ~= ""
+		)
+		local move = CutsceneData.moveSeconds(shot)
+		check(`{shot.id} move pins 0 at the start`, near(CutsceneData.moveProgress(shot, 0), 0))
+		check(`{shot.id} move is still in flight at half way`, CutsceneData.moveProgress(shot, move * 0.5) < 1)
+		check(`{shot.id} move pins 1 at the hold`, near(CutsceneData.moveProgress(shot, move), 1))
+		check(`{shot.id} move stays pinned through the hold`, near(CutsceneData.moveProgress(shot, shot.length), 1))
+		if shot.panel then
+			panelKinds[shot.panel] = (panelKinds[shot.panel] or 0) + 1
+		end
+		if shot.avatar then
+			avatarShots += 1
+		end
+		if shot.gold then
+			goldShots += 1
+		end
+	end
+
+	-- Manhwa framing: slid bordered panel, inset card, tall strip, torn page.
+	local function panelOf(id: string): string?
+		local shot = CutsceneData.shotById(id)
+		return if shot then shot.panel else nil
+	end
+	check("City has the slid bordered panel", panelOf("City") == "slide")
+	check("Hero has the inset panel", panelOf("Hero") == "inset")
+	check("Giant has the tall vertical strip", panelOf("Giant") == "strip")
+	check("WindowOpens has the manhwa page", panelOf("WindowOpens") == "page")
+	check(
+		"panel kinds are used once each",
+		panelKinds.slide == 1 and panelKinds.inset == 1 and panelKinds.strip == 1 and panelKinds.page == 1
+	)
+
+	-- The avatar shot and its companions.
+	local hero = CutsceneData.shotById("Hero")
+	check("Hero is an avatar shot", hero ~= nil and hero.avatar == true)
+	local windowIn = CutsceneData.shotById("WindowIn")
+	check("WindowIn lands on the avatar", windowIn ~= nil and windowIn.avatar == true)
+	local release = CutsceneData.shotById("Release")
+	check("Release ends on the avatar", release ~= nil and release.avatar == true)
+	check("at least three avatar shots", avatarShots == 3)
+
+	-- One hard gold beat, inside WindowOpens on the PanelSeam cue.
+	check("exactly one gold beat shot", goldShots == 1)
+	local goldShot = CutsceneData.shotById("WindowOpens")
+	check("WindowOpens carries the gold beat", goldShot ~= nil and goldShot.gold == true)
+	local seamCue = false
+	for _, cue in goldShot.cues do
+		if cue.id == "PanelSeam" then
+			seamCue = true
+		end
+	end
+	check("gold beat lands on PanelSeam", seamCue)
+
+	-- Panel cues stay with their own shot.
+	local function hasCue(id: string, cueId: string): boolean
+		local shot = CutsceneData.shotById(id)
+		if not shot then
+			return false
+		end
+		for _, cue in shot.cues do
+			if cue.id == cueId then
+				return true
+			end
+		end
+		return false
+	end
+	check("City panel cues", hasCue("City", "ChapterIn") and hasCue("City", "ChapterOut"))
+	check("Hero inset cues", hasCue("Hero", "InsetIn") and hasCue("Hero", "InsetOut"))
+	check("Giant strip cues", hasCue("Giant", "StripIn") and hasCue("Giant", "StripOut"))
+	check(
+		"WindowOpens page and gold cues",
+		hasCue("WindowOpens", "PanelIn")
+			and hasCue("WindowOpens", "PanelSeam")
+			and hasCue("WindowOpens", "WindowOpen")
+			and hasCue("WindowOpens", "PanelTear")
+	)
+end
+
 -- 8. Copy: the words Dwij signed off are present and exact.
 local T = CutsceneData.Texts
 check("title is MERIDIAN", T.Title == "MERIDIAN")
@@ -162,7 +252,13 @@ check("sound cue count", cueCount >= 15)
 -- 10. Every shot id and every cue id used by the client has a handler somewhere.
 local clientFiles = {
 	"src/client/Cutscene/CutsceneScene.luau",
+	"src/client/Cutscene/CutsceneSceneBase.luau",
+	"src/client/Cutscene/CutsceneSceneCues.luau",
 	"src/client/Cutscene/CutsceneUI.luau",
+	"src/client/Cutscene/CutsceneUIUtil.luau",
+	"src/client/Cutscene/CutsceneUITitle.luau",
+	"src/client/Cutscene/CutsceneUIStage.luau",
+	"src/client/Cutscene/CutsceneUIGlass.luau",
 	"src/client/Cutscene/CutsceneAudio.luau",
 }
 local combined = ""
@@ -192,6 +288,84 @@ local cutsceneSource = combined .. "\n" .. serviceSource
 for _, word in { "UserInputService", "InputBegan", "KeyCode", "ContextActionService" } do
 	check(`cutscene has no input hook {word}`, string.find(cutsceneSource, word, 1, true) == nil)
 end
+
+-- 12. Piece 4 client craft checks: Reduce Motion, manhwa panels, gold beat,
+-- title typeset, foreground parallax and the avatar fallbacks.
+local cameraSource = fs.readFile("src/client/Cutscene/CutsceneCamera.luau")
+local sceneSource = fs.readFile("src/client/Cutscene/CutsceneScene.luau")
+	.. fs.readFile("src/client/Cutscene/CutsceneSceneBase.luau")
+	.. fs.readFile("src/client/Cutscene/CutsceneSceneCues.luau")
+local uiSource = ""
+for _, name in
+	{ "CutsceneUI.luau", "CutsceneUIUtil.luau", "CutsceneUITitle.luau", "CutsceneUIStage.luau", "CutsceneUIGlass.luau" }
+do
+	uiSource ..= "\n" .. fs.readFile("src/client/Cutscene/" .. name)
+end
+check("camera uses held-beat moveProgress", string.find(cameraSource, "CutsceneData.moveProgress", 1, true) ~= nil)
+check("camera reads the Reduce Motion switch", string.find(cameraSource, "self.reduceMotion", 1, true) ~= nil)
+check("Reduce Motion zeroes camera shake", string.find(cameraSource, "if still then 0 else shot.shake", 1, true) ~= nil)
+check("Reduce Motion skips handheld roll", string.find(cameraSource, "HANDHELD[shot.id] and not still", 1, true) ~= nil)
+check(
+	"Reduce Motion skips the gold snap push",
+	string.find(cameraSource, 'shot.id == "WindowOpens" and not still', 1, true) ~= nil
+)
+check("camera knows the avatar shots", string.find(cameraSource, "AVATAR_SHOTS", 1, true) ~= nil)
+check(
+	"service sets rig.reduceMotion from UIKit",
+	string.find(serviceSource, "rig.reduceMotion = not UIKit.motionEnabled()", 1, true) ~= nil
+)
+check(
+	"service drives the UI each frame",
+	string.find(serviceSource, "ui:update(dt, elapsed, shot.id, shotT)", 1, true) ~= nil
+)
+
+check("UI reads the motion switch", string.find(uiSource, "UIKit.motionEnabled()", 1, true) ~= nil)
+check(
+	"UI tweens drop to zero seconds under Reduce Motion",
+	string.find(uiSource, "if UIKit.motionEnabled() then duration else 0", 1, true) ~= nil
+)
+check("UI has the slid chapter panel", string.find(uiSource, 'Name = "ChapterPanel"', 1, true) ~= nil)
+check("UI has the inset chapter panel", string.find(uiSource, 'Name = "InsetPanel"', 1, true) ~= nil)
+check("UI has the tall vertical strip", string.find(uiSource, 'Name = "VerticalStrip"', 1, true) ~= nil)
+check("UI has the gold beat overlay", string.find(uiSource, '"GoldBeatBlack"', 1, true) ~= nil)
+check("UI has the foreground parallax layer", string.find(uiSource, 'Name = "Foreground"', 1, true) ~= nil)
+check(
+	"UI title is set in the menu Holo font",
+	string.find(uiSource, "letter.FontFace = Theme.Font.Holo", 1, true) ~= nil
+)
+check("UI title uses the menu gold gradient", string.find(uiSource, "#FFF0CC", 1, true) ~= nil)
+for _, cueId in
+	{
+		"ChapterIn",
+		"ChapterOut",
+		"InsetIn",
+		"InsetOut",
+		"StripIn",
+		"StripOut",
+		"PanelIn",
+		"PanelSeam",
+		"WindowOpen",
+		"PanelTear",
+	}
+do
+	check(`UI handles cue {cueId}`, string.find(uiSource, '"' .. cueId .. '"', 1, true) ~= nil)
+end
+check("UI panels reset on every cut", string.find(uiSource, "function UI:onShot", 1, true) ~= nil)
+
+-- Avatar safety: R15/R6 pose, missing head proxy, no Shirt access, fallback figure.
+check("avatar fallback figure exists", string.find(sceneSource, "CutsceneAvatarFallback", 1, true) ~= nil)
+check(
+	"avatar requires a Humanoid and root part",
+	string.find(sceneSource, 'FindFirstChildOfClass("Humanoid")', 1, true) ~= nil
+)
+check("avatar requires a root part", string.find(sceneSource, 'FindFirstChild("HumanoidRootPart")', 1, true) ~= nil)
+check(
+	"avatar handles R15 and R6 bodies",
+	string.find(sceneSource, "RigType == Enum.HumanoidRigType.R15", 1, true) ~= nil
+)
+check("avatar builds a head proxy for a missing head", string.find(sceneSource, "CutsceneHeadProxy", 1, true) ~= nil)
+check("avatar never requires a Shirt", string.find(sceneSource, ".Shirt", 1, true) == nil)
+check("avatar guards seating with pcall", string.find(sceneSource, "local function seatPose", 1, true) ~= nil)
 
 if failures == 0 then
 	print("cutscene.spec: all checks passed")
