@@ -1,19 +1,30 @@
 --!strict
 --[[
 	TrialService.luau (server)
-	Owns Trial One: "Next Stop" for each player. Server authoritative for the
-	clock, waves, Silt, damage, flares, health, Marks, kiosk sales, the Patron
-	choice and every autosave beat.
+	Owns Trial One: "Next Stop" (inside the train through the tunnel) and keeps
+	Trial Two: "The Long Platform" working on the platform set. Server
+	authoritative for the shared room clock, waves, enemies, damage, flares,
+	health, Marks, search spots, kiosk sales, the Patron choice and every
+	autosave beat.
+
+	Rooms:
+	  Trial One seats up to 4 Bearers in one shared room with one shared clock
+	  and one shared wave list. A newcomer joins an open Active room (fewer than
+	  4 members); otherwise a new room starts. Trial Two stays a fresh solo room.
+	  A Bearer who falls leaves the room but their seat is still theirs to retry;
+	  the others can still clear, without the team bonus.
 
 	Flow:
 	  FlowSignals.TrialRequested -> startTrial(player)
-	  Every 0.1 s: advance clock, spawn waves at 0:15 / 1:30 / 2:40 (cap 10 alive),
-	    move and attack Silt, check wave clears, autosave Wave1..Wave3, check the
-	    4:00 clock, autosave TrialClear and pay 175 Marks (150 + 25 team bonus).
+	  Every 0.1 s: advance the room clock, spawn waves at 0:20 / 0:45 / 1:18 /
+	  1:40 (alive cap 8), move and attack Silt, Loam and Moth, check wave
+	  clears, autosave Wave1..Wave3, check the 2:00 clock, autosave TrialClear
+	  and pay 150 Marks (plus 25 when everyone still stands).
 
-	Client actions arrive on Net.TrialAction: Swing, Flare, Bandage,
-	BuyBandage, BuyBaton, Decline, AcceptPatron, Retry, ReturnToPlatform. State goes back on
-	Net.TrialState as a snapshot. The client never decides a number.
+	Client actions arrive on Net.TrialAction: Swing, Flare, Bandage, Search,
+	BuyBandage, BuyBaton, BuySignal, Decline, AcceptPatron, Pause, Retry,
+	StepThrough, ReturnToPlatform. State goes back on Net.TrialState as a
+	snapshot. The client never decides a number.
 --]]
 
 local Players = game:GetService("Players")
@@ -22,26 +33,28 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local HubLogic = require(Shared:WaitForChild("HubLogic"))
 local Net = require(Shared:WaitForChild("Net"))
 local Progress = require(Shared:WaitForChild("Progress"))
+local TextData = require(Shared:WaitForChild("TextData"))
 local TrialData = require(Shared:WaitForChild("TrialData"))
 local TrialLogic = require(Shared:WaitForChild("TrialLogic"))
-local TextData = require(Shared:WaitForChild("TextData"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local FlowService = require(script.Parent:WaitForChild("FlowService"))
 local RateLimiter = require(script.Parent.Parent:WaitForChild("RateLimiter"))
 local FlowSignals = require(script.Parent.Parent:WaitForChild("FlowSignals"))
 local TrialSet = require(script.Parent.Parent:WaitForChild("TrialSet"))
+local TrialTrain = require(script.Parent.Parent:WaitForChild("TrialTrain"))
 
-type SiltState = "Walk" | "Windup"
+type EnemyState = "Walk" | "Windup"
 
-type Silt = {
+type Enemy = {
 	id: number,
 	wave: number,
 	kind: string,
-	rig: TrialSet.SiltRig,
+	rig: any,
+	look: any,
 	pos: Vector3,
 	hp: number,
-	state: SiltState,
+	state: EnemyState,
 	windupLeft: number,
 	stunLeft: number,
 	attackCooldown: number,
@@ -51,8 +64,9 @@ type Silt = {
 	poseBase: CFrame,
 }
 
-type DyingSilt = {
-	rig: TrialSet.SiltRig,
+type DyingEnemy = {
+	rig: any,
+	look: any,
 	base: CFrame,
 	elapsed: number,
 	seed: number,
@@ -63,20 +77,15 @@ type Phase = "Idle" | "Active" | "Clear" | "Fail"
 type SpawnItem = { kind: string, point: string }
 
 type Trial = {
+	player: Player,
+	room: Room,
 	trialId: string,
 	def: any,
 	phase: Phase,
-	elapsed: number,
 	health: number,
-	wave: number,
-	nextWave: number,
-	pending: { { SpawnItem } },
-	spawned: { number },
-	waveCleared: { boolean },
 	flares: number,
-	silt: { Silt },
-	dying: { DyingSilt },
-	nextSiltId: number,
+	hasHook: boolean,
+	bonusBandages: number,
 	lastSwing: number,
 	line: string,
 	eventId: number,
@@ -85,7 +94,6 @@ type Trial = {
 	pausedAt: number,
 	dirty: boolean,
 	sentAt: number,
-	finalWarned: boolean,
 	patronDone: boolean,
 	patronChosen: string,
 	hitId: number,
@@ -97,29 +105,72 @@ type Trial = {
 	fxY: number,
 	fxZ: number,
 	closed: boolean,
+	reward: number,
+	spawn: CFrame,
+	slot: number,
+}
+
+type Room = {
+	id: number,
+	trialId: string,
+	def: any,
+	phase: Phase,
+	members: { [Player]: Trial },
+	elapsed: number,
+	wave: number,
+	nextWave: number,
+	pending: { { SpawnItem } },
+	spawned: { number },
+	waveCleared: { boolean },
+	enemies: { Enemy },
+	dying: { DyingEnemy },
+	nextEnemyId: number,
+	paused: boolean,
+	pausedAt: number,
+	finalWarned: boolean,
+	allStanding: boolean,
+	spots: { [string]: boolean },
 }
 
 local TrialService = {}
 
-local handles: TrialSet.Handles? = nil
+local trainHandles: TrialTrain.Handles? = nil
+local platformHandles: TrialSet.Handles? = nil
 local trials: { [Player]: Trial } = {}
+local rooms: { [number]: Room } = {}
+local nextRoomId = 0
 local limitAction = RateLimiter.new(30, 1)
 
--- Silt spawn sides per wave. Extra Bearers would cycle the list.
+-- Spawn sides per Trial Two wave.
 local WAVE_POINTS: { [number]: { string } } = {
 	[1] = { "CarriageFront", "CarriageFront" },
 	[2] = { "CarriageFront", "PlatformRight", "CarriageRear" },
 	[3] = { "CarriageFront", "PlatformLeft", "PlatformRight" },
 }
 
-local function setHandle(): TrialSet.Handles
-	if handles == nil then
-		handles = TrialSet.build()
+local function trainSet(): TrialTrain.Handles
+	if trainHandles == nil then
+		trainHandles = TrialTrain.build()
 	end
-	return handles :: TrialSet.Handles
+	return trainHandles :: TrialTrain.Handles
 end
 
-local function emitMotes(set: TrialSet.Handles, pos: Vector3, count: number)
+local function platformSet(): TrialSet.Handles
+	if platformHandles == nil then
+		platformHandles = TrialSet.build()
+	end
+	return platformHandles :: TrialSet.Handles
+end
+
+-- Each trial has its own set folder: the train for Trial One, the platform for Trial Two.
+local function setFor(trialId: string): any
+	if trialId == "trial-two" then
+		return platformSet()
+	end
+	return trainSet()
+end
+
+local function emitMotes(set: any, pos: Vector3, count: number)
 	set.ashPart.CFrame = CFrame.new(pos.X, pos.Y, pos.Z)
 	set.ashEmitter:Emit(count)
 	set.ashPart.CFrame = set.ashHome
@@ -225,6 +276,40 @@ local function say(trial: Trial, line: string)
 	trial.dirty = true
 end
 
+local function memberCount(room: Room): number
+	local count = 0
+	for _ in room.members do
+		count += 1
+	end
+	return count
+end
+
+local function memberList(room: Room): { Trial }
+	local list: { Trial } = {}
+	for _, member in room.members do
+		table.insert(list, member)
+	end
+	return list
+end
+
+local function roomEvent(room: Room, eventName: string)
+	for _, member in room.members do
+		setEvent(member, eventName)
+	end
+end
+
+local function roomSay(room: Room, line: string)
+	for _, member in room.members do
+		say(member, line)
+	end
+end
+
+local function roomDirty(room: Room)
+	for _, member in room.members do
+		member.dirty = true
+	end
+end
+
 local function activeTrialCount(): number
 	local count = 0
 	for _, other in trials do
@@ -235,24 +320,40 @@ local function activeTrialCount(): number
 	return count
 end
 
+-- Solo pause holds the shared room; a room with two or more active Bearers never pauses.
 local function pauseTrial(trial: Trial)
-	if trial.paused then
+	local room = trial.room
+	if room.paused then
 		return
 	end
+	room.paused = true
+	room.pausedAt = os.clock()
 	trial.paused = true
-	trial.pausedAt = os.clock()
+	trial.pausedAt = room.pausedAt
 	trial.dirty = true
 end
 
--- Resume the held clock and shift the swing cooldown past the held time so pause
+-- Resume the room clock and shift the swing cooldown past the held time so pause
 -- cannot be used to skip a swing timer.
 local function resumeTrial(trial: Trial)
+	local room = trial.room
 	if not trial.paused then
 		return
 	end
 	local now = os.clock()
 	if trial.pausedAt > 0 then
 		trial.lastSwing += now - trial.pausedAt
+	end
+	local heldFor = if room.pausedAt > 0 then now - room.pausedAt else 0
+	room.paused = false
+	room.pausedAt = 0
+	for _, member in room.members do
+		if member ~= trial and member.pausedAt > 0 then
+			member.lastSwing += heldFor
+		end
+		member.paused = false
+		member.pausedAt = 0
+		member.dirty = true
 	end
 	trial.paused = false
 	trial.pausedAt = 0
@@ -267,33 +368,39 @@ local function send(player: Player, trial: Trial, force: boolean)
 	trial.sentAt = now
 	trial.dirty = false
 
+	local room = trial.room
 	local record = DataService.get(player)
 	local progress = if record then Progress.sanitize(record.data.progress) else Progress.empty()
 	local bag = progress.kiosk
 	local endsAt = 0
 	if trial.phase == "Active" and not trial.paused then
 		endsAt =
-			TrialLogic.resumeEndsAt(workspace:GetServerTimeNow(), TrialLogic.secondsLeftFor(trial.def, trial.elapsed))
+			TrialLogic.resumeEndsAt(workspace:GetServerTimeNow(), TrialLogic.secondsLeftFor(trial.def, room.elapsed))
 	end
 	local isTwo = trial.trialId == "trial-two"
+	local spots: { [string]: boolean } = table.clone(room.spots)
 	local snapshot: Net.TrialSnapshot = {
 		active = trial.phase == "Active",
 		trialId = trial.trialId,
 		phase = trial.phase,
 		paused = trial.paused,
 		canPause = TrialLogic.pauseAvailable(trial.phase, activeTrialCount()),
-		secondsLeft = TrialLogic.secondsLeftFor(trial.def, trial.elapsed),
+		secondsLeft = TrialLogic.secondsLeftFor(trial.def, room.elapsed),
 		endsAt = endsAt,
 		health = trial.health,
 		maxHealth = trial.def.Health.Max,
-		wave = trial.wave,
+		wave = room.wave,
 		waveCount = #trial.def.Waves,
 		marks = progress.marks,
 		flares = trial.flares,
-		siltAlive = #trial.silt,
+		siltAlive = #room.enemies,
 		bandage = bag.bandage,
 		ironBaton = bag.ironBaton,
 		signalFlare = bag.signalFlare == true,
+		foundBandages = trial.bonusBandages,
+		hasHook = trial.hasHook,
+		spots = spots,
+		reward = trial.reward,
 		canBuyBandage = TrialLogic.canBuy(progress.marks, TrialData.Kiosk.Bandage.id, bag),
 		canBuyBaton = TrialLogic.canBuy(progress.marks, TrialData.Kiosk.IronBaton.id, bag),
 		canBuySignalFlare = isTwo and TrialLogic.canBuy(progress.marks, TrialData.TrialTwo.Kiosk.SignalFlare.id, bag)
@@ -319,25 +426,35 @@ local function send(player: Player, trial: Trial, force: boolean)
 	Net.TrialState:FireClient(player, snapshot)
 end
 
-local function clearSilt(trial: Trial)
-	for _, silt in trial.silt do
-		silt.rig.model:Destroy()
+local function clearEnemies(room: Room)
+	for _, enemy in room.enemies do
+		enemy.rig.model:Destroy()
 	end
-	trial.silt = {}
-	for _, dying in trial.dying do
+	room.enemies = {}
+	for _, dying in room.dying do
 		dying.rig.model:Destroy()
 	end
-	trial.dying = {}
+	room.dying = {}
 end
 
-local function aliveCount(trial: Trial): number
-	return #trial.silt
+-- Clear the room's enemies when its last member has gone. Named clearSilt so
+-- the old leaving rule reads the same for tests and checklists.
+local function clearSilt(trial: Trial)
+	local room = trial.room
+	if room == nil then
+		return
+	end
+	if memberCount(room) > 0 then
+		return
+	end
+	clearEnemies(room)
+	rooms[room.id] = nil
 end
 
-local function aliveInWave(trial: Trial, wave: number): number
+local function aliveInWave(room: Room, wave: number): number
 	local count = 0
-	for _, silt in trial.silt do
-		if silt.wave == wave then
+	for _, enemy in room.enemies do
+		if enemy.wave == wave then
 			count += 1
 		end
 	end
@@ -369,29 +486,63 @@ local function teleportToSpawn(player: Player, spawn: CFrame)
 	end)
 end
 
--- ------------------------------------------------------------------ wave spawning
-
-local function enemyDefFor(trial: Trial, kind: string): any
-	if kind == "Loam" then
-		return trial.def.Loam
-	end
-	return trial.def.Silt
+local function resetFlareSet(trialId: string)
+	local set = setFor(trialId)
+	set.flareZone.Transparency = 1
+	set.flareCore.Transparency = 1
+	set.flareLight.Brightness = 0
 end
 
-local function spawnEnemy(trial: Trial, wave: number, kind: string, pointName: string)
-	local set = setHandle()
-	local point = set.points[pointName] or set.points.PlatformRight
-	local id = trial.nextSiltId
-	trial.nextSiltId += 1
-	local rig = if kind == "Loam" then TrialSet.makeLoam(set.folder, id) else TrialSet.makeSilt(set.folder, id)
+-- ------------------------------------------------------------------ enemy rigs and spawning
+
+local function enemyDefFor(def: any, kind: string): any
+	if def.Enemies and def.Enemies[kind] then
+		return def.Enemies[kind]
+	end
+	if kind == "Loam" then
+		return def.Loam
+	elseif kind == "Moth" then
+		return def.Moth or TrialData.Moth
+	end
+	return def.Silt
+end
+
+local function lookFor(kind: string): any
+	if kind == "Moth" then
+		return TrialData.MothLook
+	elseif kind == "Loam" then
+		return TrialData.LoamLook
+	end
+	return TrialData.SiltLook
+end
+
+local function makeRig(kind: string, parent: Instance, id: number): any
+	if kind == "Moth" then
+		return TrialSet.makeMoth(parent, id)
+	elseif kind == "Loam" then
+		return TrialSet.makeLoam(parent, id)
+	end
+	return TrialSet.makeSilt(parent, id)
+end
+
+local function spawnEnemy(room: Room, wave: number, kind: string, pointName: string)
+	local set = setFor(room.trialId)
+	local fallback = if room.trialId == "trial-two" then set.points.PlatformRight else Vector3.new(0, 0, 0)
+	local point = set.points[pointName] or fallback
+	local id = room.nextEnemyId
+	room.nextEnemyId += 1
+	local rig = makeRig(kind, set.folder, id)
 	local pos = Vector3.new(point.X, 0.45, point.Z)
-	rig.model:PivotTo(CFrame.lookAt(pos, Vector3.new(0, 0.45, 4)))
-	local edef = enemyDefFor(trial, kind)
-	local silt: Silt = {
+	local focus = if room.trialId == "trial-two" then Vector3.new(0, 0.45, 4) else Vector3.new(0, 0.45, 0)
+	local base = CFrame.lookAt(pos, focus)
+	rig.model:PivotTo(base)
+	local edef = enemyDefFor(room.def, kind)
+	local enemy: Enemy = {
 		id = id,
 		wave = wave,
 		kind = kind,
 		rig = rig,
+		look = lookFor(kind),
 		pos = pos,
 		hp = edef.Health,
 		state = "Walk",
@@ -401,13 +552,15 @@ local function spawnEnemy(trial: Trial, wave: number, kind: string, pointName: s
 		bob = id * 0.7,
 		charging = false,
 		hurtLeft = 0,
-		poseBase = CFrame.lookAt(pos, Vector3.new(0, 0.45, 4)),
+		poseBase = base,
 	}
-	table.insert(trial.silt, silt)
+	table.insert(room.enemies, enemy)
 end
 
-local function waveSpawnList(trial: Trial, wave: number): { SpawnItem }
-	local waveDef = trial.def.Waves[wave]
+-- Trial One waves carry a base list and an extra pool: one extra enemy per extra
+-- Bearer. Trial Two waves list every spawn outright.
+local function waveSpawnList(room: Room, wave: number): { SpawnItem }
+	local waveDef = room.def.Waves[wave]
 	local items: { SpawnItem } = {}
 	if waveDef == nil then
 		return items
@@ -415,6 +568,13 @@ local function waveSpawnList(trial: Trial, wave: number): { SpawnItem }
 	if waveDef.spawn then
 		for _, entry in waveDef.spawn do
 			table.insert(items, { kind = entry.kind, point = entry.point })
+		end
+		local extraCount = math.max(0, memberCount(room) - 1)
+		if waveDef.extra and extraCount > 0 then
+			for i = 1, extraCount do
+				local entry = waveDef.extra[((i - 1) % #waveDef.extra) + 1]
+				table.insert(items, { kind = entry.kind, point = entry.point })
+			end
 		end
 		return items
 	end
@@ -426,124 +586,160 @@ local function waveSpawnList(trial: Trial, wave: number): { SpawnItem }
 	return items
 end
 
-local function removeSiltAt(trial: Trial, index: number, burst: boolean)
-	local silt = trial.silt[index]
-	table.remove(trial.silt, index)
+local function removeEnemyAt(room: Room, index: number, burst: boolean)
+	local enemy = room.enemies[index]
+	table.remove(room.enemies, index)
 	if burst then
-		local set = setHandle()
-		emitMotes(set, silt.pos + Vector3.new(0, 0.7, 0), TrialData.Feedback.KillMotes)
-		table.insert(trial.dying, {
-			rig = silt.rig,
-			base = silt.poseBase,
+		local set = setFor(room.trialId)
+		emitMotes(set, enemy.pos + Vector3.new(0, 0.7, 0), TrialData.Feedback.KillMotes)
+		table.insert(room.dying, {
+			rig = enemy.rig,
+			look = enemy.look,
+			base = enemy.poseBase,
 			elapsed = 0,
-			seed = silt.id,
+			seed = enemy.id,
 		})
 	else
-		silt.rig.model:Destroy()
+		enemy.rig.model:Destroy()
 	end
 end
 
--- ------------------------------------------------------------------ player state changes
+-- ------------------------------------------------------------------ rooms and members
 
-local function failTrial(player: Player, trial: Trial, line: string)
-	if trial.phase ~= "Active" then
+local function detachMember(trial: Trial)
+	local room = trial.room
+	if room == nil then
 		return
 	end
-	trial.phase = "Fail"
-	clearSilt(trial)
-	mirrorHealth(player, 1)
-	-- Write the fail beat at once in memory, then save in the background so a
-	-- bad DataStore never holds up the failure card. A Patron Mark counts a carry.
-	local record = DataService.get(player)
-	if record then
-		record.data.progress = Progress.recordFail(record.data.progress, os.time())
-		record.data.hasSave = record.data.hasSave == true or Progress.isMeaningful(record.data.progress)
-		DataService.touch(player)
-		task.spawn(function()
-			saveRecord(player)
-		end)
+	if room.members[trial.player] == trial then
+		room.members[trial.player] = nil
+		if room.phase == "Active" then
+			-- A Bearer who falls or leaves costs the room its team bonus.
+			room.allStanding = false
+		end
 	end
-	trial.line = line
-	setEvent(trial, TrialData.Events.Fail)
-	send(player, trial, true)
 end
 
-local function damageBearer(player: Player, trial: Trial, amount: number)
-	if trial.phase ~= "Active" then
-		return
+local function freeSlot(room: Room): number
+	local used: { [number]: boolean } = {}
+	for _, member in room.members do
+		used[member.slot] = true
 	end
-	trial.health = TrialLogic.applyDamage(trial.health, amount)
-	mirrorHealth(player, trial.health)
-	if TrialLogic.isFallen(trial.health) then
-		failTrial(player, trial, trial.def.Lines.Fail)
+	for i = 0, TrialData.MaxPlayers - 1 do
+		if not used[i] then
+			return i
+		end
+	end
+	return 0
+end
+
+local function createRoom(trialId: string, def: any): Room
+	nextRoomId += 1
+	local waveCount = #def.Waves
+	local pending: { { SpawnItem } } = {}
+	local spawned: { number } = {}
+	local waveCleared: { boolean } = {}
+	for i = 1, waveCount do
+		pending[i] = {}
+		spawned[i] = 0
+		waveCleared[i] = false
+	end
+	local spots: { [string]: boolean } = {}
+	if trialId == "trial-one" then
+		for _, spot in TrialData.Search.Spots do
+			spots[spot.id] = false
+		end
+	end
+	local room: Room = {
+		id = nextRoomId,
+		trialId = trialId,
+		def = def,
+		phase = "Active",
+		members = {},
+		elapsed = 0,
+		wave = 0,
+		nextWave = 1,
+		pending = pending,
+		spawned = spawned,
+		waveCleared = waveCleared,
+		enemies = {},
+		dying = {},
+		nextEnemyId = 0,
+		paused = false,
+		pausedAt = 0,
+		finalWarned = false,
+		allStanding = true,
+		spots = spots,
+	}
+	rooms[room.id] = room
+	return room
+end
+
+local function findOpenRoom(trialId: string): Room?
+	if trialId ~= "trial-one" then
+		return nil
+	end
+	local oldest: Room? = nil
+	for _, room in rooms do
+		if
+			room.trialId == "trial-one"
+			and room.phase == "Active"
+			and memberCount(room) < TrialData.MaxPlayers
+			and (oldest == nil or room.id < oldest.id)
+		then
+			oldest = room
+		end
+	end
+	return oldest
+end
+
+local function makeMember(player: Player, room: Room, trialId: string, def: any, progress: any, retry: boolean): Trial
+	local isTwo = trialId == "trial-two"
+	local set = setFor(trialId)
+	local slot = freeSlot(room)
+	local spawn: CFrame
+	if isTwo then
+		spawn = set.spawn
 	else
-		setEvent(trial, TrialData.Events.Hurt)
-		trial.dirty = true
+		spawn = set.spawns[slot + 1] or set.spawns[1]
 	end
-end
-
-local function resetFlareSet()
-	local set = setHandle()
-	set.flareZone.Transparency = 1
-	set.flareCore.Transparency = 1
-	set.flareLight.Brightness = 0
-end
-
-local function clearTrial(player: Player, trial: Trial)
-	if trial.phase ~= "Active" then
-		return
-	end
-	local isTwo = trial.trialId == "trial-two"
-	local clearSeconds = math.min(trial.def.Clock.Seconds, math.max(0.1, trial.elapsed))
-	trial.phase = "Clear"
-	trial.elapsed = trial.def.Clock.Seconds
-	clearSilt(trial)
-
-	local reward = TrialLogic.clearReward(trial.trialId, true)
-	local record = DataService.get(player)
-	if record then
-		local progress
-		if isTwo then
-			progress = Progress.recordTrialTwoClear(record.data.progress, clearSeconds, reward, os.time())
-		else
-			progress = Progress.recordClear(record.data.progress, clearSeconds, reward, os.time())
-		end
-		record.data.progress = progress
-		record.data.hasSave = true
-		DataService.touch(player)
-		if isTwo then
-			-- Every Trial Two clear offers a fresh Patron choice.
-			trial.patronChosen = ""
-			trial.patronDone = false
-		else
-			trial.patronChosen = progress.patron
-			trial.patronDone = progress.patron ~= ""
-		end
-		-- Write the clear beat in the background. The card goes out at once even
-		-- when DataStores fail, so a bad save can never stall the result screen.
-		task.spawn(function()
-			FlowService.autosave(player, if isTwo then "TrialTwoClear" else "TrialClear")
-		end)
-	end
-	trial.line = fill(trial.def.Service.ClearToast, { reward = reward })
-	setEvent(trial, TrialData.Events.Clear)
-	send(player, trial, true)
-end
-
--- Leave the trial and return to the menu scene. Stops the run and its audio on the client.
-local function returnToPlatform(player: Player, trial: Trial)
-	if trial.phase == "Active" then
-		return
-	end
-	clearSilt(trial)
-	resetFlareSet()
-	trial.phase = "Idle"
-	trial.closed = true
-	trial.line = ""
-	trial.dirty = true
-	send(player, trial, true)
-	trials[player] = nil
-	FlowService.openMenu(player)
+	local flares = if isTwo
+		then TrialLogic.trialTwoFlares(def.Flare.Count, progress.trialTwoPatron, progress.kiosk.signalFlare == true)
+		else def.Flare.Count
+	local trial: Trial = {
+		player = player,
+		room = room,
+		trialId = trialId,
+		def = def,
+		phase = "Active",
+		health = def.Health.Max,
+		flares = flares,
+		hasHook = false,
+		bonusBandages = 0,
+		lastSwing = -10,
+		line = if retry then def.Lines.Retry else def.Lines.Arrived,
+		eventId = 0,
+		event = TrialData.Events.Start,
+		paused = room.paused,
+		pausedAt = room.pausedAt,
+		dirty = true,
+		sentAt = 0,
+		patronDone = if trialId == "trial-one" then progress.patron ~= "" else false,
+		patronChosen = if trialId == "trial-one" then progress.patron else "",
+		hitId = 0,
+		hitX = 0,
+		hitY = 0,
+		hitZ = 0,
+		flareId = 0,
+		fxX = 0,
+		fxY = 0,
+		fxZ = 0,
+		closed = false,
+		reward = 0,
+		spawn = spawn,
+		slot = slot,
+	}
+	return trial
 end
 
 local function startTrial(player: Player, trialId: string, retry: boolean)
@@ -558,7 +754,11 @@ local function startTrial(player: Player, trialId: string, retry: boolean)
 	end
 	local old = trials[player]
 	if old then
+		detachMember(old)
+		old.phase = "Idle"
+		old.closed = true
 		clearSilt(old)
+		trials[player] = nil
 	end
 	if trialId == "trial-one" then
 		-- First run: 40 Marks once, so a bandage is buyable before wave 1.
@@ -586,64 +786,152 @@ local function startTrial(player: Player, trialId: string, retry: boolean)
 	else
 		clearPatronMark(player)
 	end
-	local set = setHandle()
-	local waveCount = #def.Waves
-	local pending: { { SpawnItem } } = {}
-	local spawned: { number } = {}
-	local waveCleared: { boolean } = {}
-	for i = 1, waveCount do
-		pending[i] = {}
-		spawned[i] = 0
-		waveCleared[i] = false
+	local room = findOpenRoom(trialId) or createRoom(trialId, def)
+	local trial = makeMember(player, room, trialId, def, progress, retry)
+	-- A shared run is never held: joining a paused solo room resumes it at once.
+	if room.paused then
+		for _, owner in room.members do
+			resumeTrial(owner)
+			break
+		end
+		trial.paused = room.paused
+		trial.pausedAt = room.pausedAt
 	end
-	local flares = def.Flare.Count + (if progress.kiosk.signalFlare == true then 1 else 0)
-	if trialId == "trial-two" then
-		flares = TrialLogic.trialTwoFlares(def.Flare.Count, progress.trialTwoPatron, progress.kiosk.signalFlare == true)
-	end
-	local trial: Trial = {
-		trialId = trialId,
-		def = def,
-		phase = "Active",
-		elapsed = 0,
-		health = def.Health.Max,
-		wave = 0,
-		nextWave = 1,
-		pending = pending,
-		spawned = spawned,
-		waveCleared = waveCleared,
-		flares = flares,
-		silt = {},
-		dying = {},
-		nextSiltId = 0,
-		lastSwing = -10,
-		line = if retry then def.Lines.Retry else def.Lines.Arrived,
-		eventId = 0,
-		event = TrialData.Events.Start,
-		paused = false,
-		pausedAt = 0,
-		dirty = true,
-		sentAt = 0,
-		finalWarned = false,
-		patronDone = if trialId == "trial-one" then progress.patron ~= "" else false,
-		patronChosen = if trialId == "trial-one" then progress.patron else "",
-		hitId = 0,
-		hitX = 0,
-		hitY = 0,
-		hitZ = 0,
-		flareId = 0,
-		fxX = 0,
-		fxY = 0,
-		fxZ = 0,
-		closed = false,
-	}
+	room.members[player] = trial
 	trials[player] = trial
-	teleportToSpawn(player, set.spawn)
+	teleportToSpawn(player, trial.spawn)
 	mirrorHealth(player, trial.health)
 	setEvent(trial, TrialData.Events.Start)
 	send(player, trial, true)
 end
 
--- ------------------------------------------------------------------ Silt movement
+-- ------------------------------------------------------------------ player state changes
+
+-- A Bearer falls: own Fail card at once, seat leaves the shared room, the rest
+-- of the party keeps fighting. The team bonus is lost for the room.
+local function failMember(trial: Trial, line: string)
+	if trial.phase ~= "Active" then
+		return
+	end
+	local player = trial.player
+	local room = trial.room
+	trial.phase = "Fail"
+	if room.members[player] == trial then
+		room.members[player] = nil
+	end
+	room.allStanding = false
+	mirrorHealth(player, 1)
+	-- Write the fail beat at once in memory, then save in the background so a
+	-- bad DataStore never holds up the failure card. A Patron Mark counts a carry.
+	local record = DataService.get(player)
+	if record then
+		record.data.progress = Progress.recordFail(record.data.progress, os.time())
+		record.data.hasSave = record.data.hasSave == true or Progress.isMeaningful(record.data.progress)
+		DataService.touch(player)
+		task.spawn(function()
+			saveRecord(player)
+		end)
+	end
+	trial.line = line
+	setEvent(trial, TrialData.Events.Fail)
+	send(player, trial, true)
+	if memberCount(room) == 0 then
+		clearEnemies(room)
+		rooms[room.id] = nil
+	end
+end
+
+local function damageBearer(trial: Trial, amount: number)
+	if trial.phase ~= "Active" then
+		return
+	end
+	trial.health = TrialLogic.applyDamage(trial.health, amount)
+	mirrorHealth(trial.player, trial.health)
+	if TrialLogic.isFallen(trial.health) then
+		failMember(trial, trial.def.Lines.Fail)
+	else
+		setEvent(trial, TrialData.Events.Hurt)
+		trial.dirty = true
+	end
+end
+
+-- Clock reached 2:00 (Trial One) or 4:30 (Trial Two): every standing member clears.
+local function clearRoom(room: Room)
+	if room.phase ~= "Active" then
+		return
+	end
+	room.phase = "Clear"
+	local def = room.def
+	local isTwo = room.trialId == "trial-two"
+	local clearSeconds = math.min(def.Clock.Seconds, math.max(0.1, room.elapsed))
+	room.elapsed = def.Clock.Seconds
+	clearEnemies(room)
+	local allStanding = room.allStanding and memberCount(room) > 0
+	for _, trial in memberList(room) do
+		local player = trial.player
+		trial.phase = "Clear"
+		local reward = TrialLogic.clearReward(room.trialId, allStanding)
+		trial.reward = reward
+		local record = DataService.get(player)
+		if record then
+			local progress
+			if isTwo then
+				progress = Progress.recordTrialTwoClear(record.data.progress, clearSeconds, reward, os.time())
+			else
+				progress = Progress.recordClear(record.data.progress, clearSeconds, reward, os.time())
+			end
+			record.data.progress = progress
+			record.data.hasSave = true
+			DataService.touch(player)
+			if isTwo then
+				-- Every Trial Two clear offers a fresh Patron choice.
+				trial.patronChosen = ""
+				trial.patronDone = false
+			else
+				trial.patronChosen = progress.patron
+				trial.patronDone = progress.patron ~= ""
+			end
+			-- Write the clear beat in the background. The card goes out at once even
+			-- when DataStores fail, so a bad save can never stall the result screen.
+			task.spawn(function()
+				FlowService.autosave(player, if isTwo then "TrialTwoClear" else "TrialClear")
+			end)
+		end
+		trial.line = fill(def.Service.ClearToast, { reward = reward })
+		setEvent(trial, TrialData.Events.Clear)
+		send(player, trial, true)
+	end
+end
+
+-- Leave the trial and return to the menu scene. Stops the run and its audio on the client.
+local function returnToPlatform(player: Player, trial: Trial)
+	if trial.phase == "Active" then
+		return
+	end
+	local room = trial.room
+	if room then
+		if room.members[player] == trial then
+			room.members[player] = nil
+			if room.phase == "Active" then
+				room.allStanding = false
+			end
+		end
+		if memberCount(room) == 0 then
+			resetFlareSet(room.trialId)
+			clearEnemies(room)
+			rooms[room.id] = nil
+		end
+	end
+	trial.phase = "Idle"
+	trial.closed = true
+	trial.line = ""
+	trial.dirty = true
+	send(player, trial, true)
+	trials[player] = nil
+	FlowService.openMenu(player)
+end
+
+-- ------------------------------------------------------------------ enemy movement and poses
 
 local DOOR_Z = -7.9
 local DOOR_HALF = 2.2
@@ -652,18 +940,27 @@ local DOOR_HALF = 2.2
 -- at the door and never reaches the platform.
 local DOOR_LANE_Z = -9.6
 
-local function aimPoint(silt: Silt, targetPos: Vector3): Vector3
-	local set = setHandle()
-	local siltInside = silt.pos.Z < DOOR_Z
+-- Carriage aisle limits for Trial One so enemies stay inside the car.
+local TRAIN_MIN_X = -21.2
+local TRAIN_MAX_X = 21.2
+local TRAIN_MIN_Z = -3.4
+local TRAIN_MAX_Z = 3.4
+
+local function aimPoint(room: Room, enemy: Enemy, targetPos: Vector3): Vector3
+	if room.trialId == "trial-one" then
+		return Vector3.new(targetPos.X, 0, targetPos.Z)
+	end
+	local set = platformSet()
+	local siltInside = enemy.pos.Z < DOOR_Z
 	local targetInside = targetPos.Z < DOOR_Z
 	if siltInside and not targetInside then
-		if math.abs(silt.pos.X) <= DOOR_HALF and silt.pos.Z >= DOOR_LANE_Z then
+		if math.abs(enemy.pos.X) <= DOOR_HALF and enemy.pos.Z >= DOOR_LANE_Z then
 			return Vector3.new(targetPos.X, 0, -5.5)
 		end
 		return set.doorInside
 	end
 	if not siltInside and targetInside then
-		if math.abs(silt.pos.X) <= DOOR_HALF and silt.pos.Z < -6.6 then
+		if math.abs(enemy.pos.X) <= DOOR_HALF and enemy.pos.Z < -6.6 then
 			return Vector3.new(targetPos.X, 0, -11.0)
 		end
 		return set.doorOutside
@@ -671,21 +968,25 @@ local function aimPoint(silt: Silt, targetPos: Vector3): Vector3
 	return Vector3.new(targetPos.X, 0, targetPos.Z)
 end
 
-local function moveSilt(silt: Silt, aim: Vector3, dt: number, speed: number)
-	local to = Vector3.new(aim.X - silt.pos.X, 0, aim.Z - silt.pos.Z)
+local function moveEnemy(room: Room, enemy: Enemy, aim: Vector3, dt: number, speed: number)
+	local to = Vector3.new(aim.X - enemy.pos.X, 0, aim.Z - enemy.pos.Z)
 	local dist = to.Magnitude
 	if dist <= 0.01 then
 		return
 	end
 	local step = math.min(dist, speed * dt)
 	local dir = to / dist
-	local nextX = silt.pos.X + dir.X * step
-	local nextZ = silt.pos.Z + dir.Z * step
+	local nextX = enemy.pos.X + dir.X * step
+	local nextZ = enemy.pos.Z + dir.Z * step
 
-	if silt.pos.Z < DOOR_Z then
-		-- Inside the carriage: walls clamp, the doorway corridor lets Silt through.
+	if room.trialId == "trial-one" then
+		-- Inside the car: the benches and walls keep every enemy in the aisle.
+		nextX = math.clamp(nextX, TRAIN_MIN_X, TRAIN_MAX_X)
+		nextZ = math.clamp(nextZ, TRAIN_MIN_Z, TRAIN_MAX_Z)
+	elseif enemy.pos.Z < DOOR_Z then
+		-- Inside the Trial Two carriage: walls clamp, the doorway corridor lets Silt through.
 		nextX = math.clamp(nextX, -11.3, 11.3)
-		if math.abs(silt.pos.X) <= DOOR_HALF and silt.pos.Z >= DOOR_LANE_Z then
+		if math.abs(enemy.pos.X) <= DOOR_HALF and enemy.pos.Z >= DOOR_LANE_Z then
 			nextZ = math.clamp(nextZ, -13.0, -6.6)
 		else
 			nextZ = math.clamp(nextZ, -13.0, -8.35)
@@ -693,39 +994,39 @@ local function moveSilt(silt: Silt, aim: Vector3, dt: number, speed: number)
 	else
 		-- On the platform: open floor, carriage side blocked except the doorway.
 		nextX = math.clamp(nextX, -27.0, 27.0)
-		if math.abs(silt.pos.X) <= DOOR_HALF then
+		if math.abs(enemy.pos.X) <= DOOR_HALF then
 			nextZ = math.clamp(nextZ, -13.0, 18.0)
 		else
 			nextZ = math.clamp(nextZ, -6.5, 18.0)
 		end
 	end
-	silt.pos = Vector3.new(nextX, 0.45, nextZ)
+	enemy.pos = Vector3.new(nextX, 0.45, nextZ)
 end
 
-local function poseSilt(trial: Trial, silt: Silt, targetPos: Vector3)
-	local look: any = if silt.kind == "Loam" then TrialData.LoamLook else TrialData.SiltLook
-	local edef = enemyDefFor(trial, silt.kind)
-	local rig = silt.rig
+local function poseSilt(room: Room, enemy: Enemy, targetPos: Vector3)
+	local look = enemy.look
+	local edef = enemyDefFor(room.def, enemy.kind)
+	local rig = enemy.rig
 	local windup = math.max(0.01, edef.Windup)
-	local rise = if silt.state == "Windup" then (look.WindupRise or 0.32) * (1 - silt.windupLeft / windup) else 0
-	local tell = if silt.kind == "Loam" and silt.state == "Windup"
-		then math.clamp(1 - silt.windupLeft / windup, 0, 1)
+	local rise = if enemy.state == "Windup" then (look.WindupRise or 0.32) * (1 - enemy.windupLeft / windup) else 0
+	local tell = if rig.brow ~= nil and enemy.state == "Windup"
+		then math.clamp(1 - enemy.windupLeft / windup, 0, 1)
 		else 0
 	local armRaise = tell * (look.ArmRaise or 0)
-	local bob = math.sin(silt.bob) * look.Wobble * 0.4
-	local pos = Vector3.new(silt.pos.X, 0.45 + rise + bob, silt.pos.Z)
+	local bob = math.sin(enemy.bob) * look.Wobble * 0.4
+	local pos = Vector3.new(enemy.pos.X, 0.45 + rise + bob, enemy.pos.Z)
 	local face = Vector3.new(targetPos.X, 0.45, targetPos.Z)
-	if flatDistance(silt.pos, targetPos) < 0.05 then
+	if flatDistance(enemy.pos, targetPos) < 0.05 then
 		face = pos + Vector3.new(0, 0, -1)
 	end
-	local hurt = if silt.hurtLeft > 0 then math.clamp(silt.hurtLeft / look.HurtTime, 0, 1) else 0
-	local breath = math.sin(silt.bob * look.BreathSpeed + silt.id * 0.9)
+	local hurt = if enemy.hurtLeft > 0 then math.clamp(enemy.hurtLeft / look.HurtTime, 0, 1) else 0
+	local breath = math.sin(enemy.bob * look.BreathSpeed + enemy.id * 0.9)
 	local breathLift = breath * look.Breath
-	local sway = math.sin(silt.bob * 0.8 + silt.id * 1.3) * look.Sway
+	local sway = math.sin(enemy.bob * 0.8 + enemy.id * 1.3) * look.Sway
 	-- Slight forward lean, a walk sway, and a sharp back flinch on a hit.
 	local lean = look.Lean + rise * 0.25 - hurt * look.FlinchAngle
 	local base = CFrame.lookAt(pos, face) * CFrame.Angles(lean, 0, sway)
-	silt.poseBase = base
+	enemy.poseBase = base
 	rig.model:PivotTo(base)
 	rig.body.CFrame = base * CFrame.new(0, breathLift, 0)
 	rig.hood.CFrame = base
@@ -750,19 +1051,19 @@ local function poseSilt(trial: Trial, silt: Silt, targetPos: Vector3)
 			* CFrame.new(side * look.MarkOffsetX, look.MarkOffsetY + breathLift * 0.9, look.MarkOffsetZ - hurt * 0.05)
 	end
 	-- Wet-cloth motion: the hem drags behind the walk, widening and narrowing like soaked cloth.
-	local width = 1 + 0.16 * math.sin(silt.bob * 2.1 + silt.id)
-	local height = 0.86 + 0.22 * math.sin(silt.bob * 1.3 + 1 + silt.id)
-	local depth = 1 + 0.1 * math.sin(silt.bob * 1.7 + silt.id)
+	local width = 1 + 0.16 * math.sin(enemy.bob * 2.1 + enemy.id)
+	local height = 0.86 + 0.22 * math.sin(enemy.bob * 1.3 + 1 + enemy.id)
+	local depth = 1 + 0.1 * math.sin(enemy.bob * 1.7 + enemy.id)
 	rig.hem.Size = Vector3.new(look.HemSize[1] * width, look.HemSize[2] * height, look.HemSize[3] * depth)
-	local drag = math.sin(silt.bob * 0.9 + silt.id) * look.Wobble
+	local drag = math.sin(enemy.bob * 0.9 + enemy.id) * look.Wobble
 	local hem = base
 		* CFrame.new(0, -0.32 - (1 - height) * 0.2, 0.1 + drag)
-		* CFrame.Angles(math.sin(silt.bob * 1.4) * 0.12, drag * 1.1, math.sin(silt.bob * 1.7 + silt.id) * 0.08)
+		* CFrame.Angles(math.sin(enemy.bob * 1.4) * 0.12, drag * 1.1, math.sin(enemy.bob * 1.7 + enemy.id) * 0.08)
 	rig.hem.CFrame = hem
 
-	local charging = silt.state == "Windup" and silt.stunLeft <= 0
-	if charging ~= silt.charging then
-		silt.charging = charging
+	local charging = enemy.state == "Windup" and enemy.stunLeft <= 0
+	if charging ~= enemy.charging then
+		enemy.charging = charging
 		local c = if charging then look.ChargeColor else look.MarkColor
 		local markColor = Color3.new(c[1], c[2], c[3])
 		for _, mark in rig.marks do
@@ -775,12 +1076,86 @@ local function poseSilt(trial: Trial, silt: Silt, targetPos: Vector3)
 	end
 end
 
+-- Moth: hovers at chest height, wings flutter faster on the windup and its two
+-- glowing eyes turn gold before the strike.
+local function poseMoth(room: Room, enemy: Enemy, targetPos: Vector3)
+	local look = enemy.look
+	local edef = enemyDefFor(room.def, enemy.kind)
+	local rig = enemy.rig
+	local windup = math.max(0.01, edef.Windup)
+	local charging = enemy.state == "Windup" and enemy.stunLeft <= 0
+	local tell = if charging then math.clamp(1 - enemy.windupLeft / windup, 0, 1) else 0
+	local bob = math.sin(enemy.bob) * look.Wobble
+	local hover = look.Hover + bob + tell * (look.WindupRise or 0.25)
+	local pos = Vector3.new(enemy.pos.X, 0.45 + hover, enemy.pos.Z)
+	local face = Vector3.new(targetPos.X, 0.45 + hover, targetPos.Z)
+	if flatDistance(enemy.pos, targetPos) < 0.05 then
+		face = pos + Vector3.new(0, 0, -1)
+	end
+	local hurt = if enemy.hurtLeft > 0 then math.clamp(enemy.hurtLeft / look.HurtTime, 0, 1) else 0
+	local sway = math.sin(enemy.bob * 0.8 + enemy.id * 1.3) * look.Sway
+	local lean = look.Lean + tell * 0.22 - hurt * look.FlinchAngle
+	local base = CFrame.lookAt(pos, face) * CFrame.Angles(lean, 0, sway)
+	enemy.poseBase = base
+	rig.model:PivotTo(base)
+	local lunge = tell * 0.4
+	rig.body.CFrame = base * CFrame.new(0, 0, -lunge)
+	local flap = math.sin(enemy.bob * look.WingFlap) * 0.55 + tell * 0.45
+	rig.wingL.CFrame = base
+		* CFrame.new(-look.WingOffsetX - tell * 0.18, look.WingOffsetY, look.WingOffsetZ - lunge)
+		* CFrame.Angles(0, 0, flap)
+	rig.wingR.CFrame = base
+		* CFrame.new(look.WingOffsetX + tell * 0.18, look.WingOffsetY, look.WingOffsetZ - lunge)
+		* CFrame.Angles(0, 0, -flap)
+	for i, eye in rig.eyes do
+		local side = if i == 1 then -1 else 1
+		eye.CFrame = base * CFrame.new(side * look.EyeOffsetX, look.EyeOffsetY, look.EyeOffsetZ - lunge - hurt * 0.04)
+	end
+	if charging ~= enemy.charging then
+		enemy.charging = charging
+		local c = if charging then look.ChargeColor else look.EyeColor
+		local eyeColor = Color3.new(c[1], c[2], c[3])
+		for _, eye in rig.eyes do
+			eye.Color = eyeColor
+		end
+	end
+end
+
+local function poseEnemy(room: Room, enemy: Enemy, targetPos: Vector3)
+	if enemy.kind == "Moth" then
+		poseMoth(room, enemy, targetPos)
+	else
+		poseSilt(room, enemy, targetPos)
+	end
+end
+
+-- Nearest standing Bearer in the shared room.
+local function nearestMember(room: Room, fromPos: Vector3): (Trial?, Vector3?)
+	local bestTrial: Trial? = nil
+	local bestPos: Vector3? = nil
+	local bestDist = math.huge
+	for _, member in room.members do
+		if member.phase == "Active" then
+			local root = rootOf(member.player)
+			if root then
+				local d = flatDistance(fromPos, root.Position)
+				if d < bestDist then
+					bestDist = d
+					bestTrial = member
+					bestPos = root.Position
+				end
+			end
+		end
+	end
+	return bestTrial, bestPos
+end
+
 -- Death collapse: the body tips, sinks through the floor and fades, then is destroyed.
-local function updateDying(trial: Trial, dt: number)
-	for i = #trial.dying, 1, -1 do
-		local dying = trial.dying[i]
+local function updateDying(room: Room, dt: number)
+	for i = #room.dying, 1, -1 do
+		local dying = room.dying[i]
 		dying.elapsed += dt
-		local look: any = if dying.rig.brow ~= nil then TrialData.LoamLook else TrialData.SiltLook
+		local look = dying.look
 		local p = math.clamp(dying.elapsed / look.DeathSeconds, 0, 1)
 		local fallT = math.clamp(p / 0.55, 0, 1)
 		local fall = 1 - (1 - fallT) ^ 2
@@ -796,107 +1171,150 @@ local function updateDying(trial: Trial, dt: number)
 		end
 		if p >= 1 then
 			dying.rig.model:Destroy()
-			table.remove(trial.dying, i)
+			table.remove(room.dying, i)
 		end
 	end
 end
 
-local function updateSilts(player: Player, trial: Trial, dt: number)
-	local root = rootOf(player)
-	if root == nil then
-		return
-	end
-	local targetPos = root.Position
-	for i = #trial.silt, 1, -1 do
-		local silt = trial.silt[i]
-		if silt == nil then
+local function updateEnemies(room: Room, dt: number)
+	for i = #room.enemies, 1, -1 do
+		local enemy = room.enemies[i]
+		if enemy == nil then
 			continue
 		end
-		local edef = enemyDefFor(trial, silt.kind)
-		-- Loam moves slower and breathes heavier than Silt.
-		local bobRate = if silt.kind == "Loam" then 2.4 else 3.5
-		silt.bob += dt * bobRate
-		if silt.hurtLeft > 0 then
-			silt.hurtLeft = math.max(0, silt.hurtLeft - dt)
+		local edef = enemyDefFor(room.def, enemy.kind)
+		-- Loam moves slow and breathes heavy; Moth beats its wings fast.
+		local bobRate = if enemy.kind == "Loam" then 2.4 elseif enemy.kind == "Moth" then 9 else 3.5
+		enemy.bob += dt * bobRate
+		if enemy.hurtLeft > 0 then
+			enemy.hurtLeft = math.max(0, enemy.hurtLeft - dt)
 		end
-		if silt.stunLeft > 0 then
-			silt.stunLeft -= dt
-			silt.state = "Walk"
-			silt.windupLeft = 0
-		elseif silt.state == "Windup" then
-			silt.windupLeft -= dt
-			if silt.windupLeft <= 0 then
-				local sameZone = (silt.pos.Z < DOOR_Z) == (targetPos.Z < DOOR_Z)
-				if sameZone and flatDistance(silt.pos, targetPos) <= edef.AttackRange * 1.5 then
-					damageBearer(player, trial, edef.Damage)
+		local target, targetPos = nearestMember(room, enemy.pos)
+		if target == nil or targetPos == nil then
+			continue
+		end
+		if enemy.stunLeft > 0 then
+			enemy.stunLeft -= dt
+			enemy.state = "Walk"
+			enemy.windupLeft = 0
+		elseif enemy.state == "Windup" then
+			enemy.windupLeft -= dt
+			if enemy.windupLeft <= 0 then
+				local sameZone = if room.trialId == "trial-one"
+					then true
+					else (enemy.pos.Z < DOOR_Z) == (targetPos.Z < DOOR_Z)
+				if
+					sameZone
+					and target.player.Parent == Players
+					and flatDistance(enemy.pos, targetPos) <= edef.AttackRange * 1.5
+				then
+					damageBearer(target, edef.Damage)
 				end
-				silt.state = "Walk"
-				silt.attackCooldown = edef.Cooldown
-				if trial.phase ~= "Active" then
-					return
+				enemy.state = "Walk"
+				enemy.attackCooldown = edef.Cooldown
+				if room.enemies[i] ~= enemy then
+					continue
 				end
 			end
 		else
-			if silt.attackCooldown > 0 then
-				silt.attackCooldown -= dt
+			if enemy.attackCooldown > 0 then
+				enemy.attackCooldown -= dt
 			end
-			local aim = aimPoint(silt, targetPos)
-			moveSilt(silt, aim, dt, edef.Speed)
-			local sameZone = (silt.pos.Z < DOOR_Z) == (targetPos.Z < DOOR_Z)
-			if sameZone and silt.attackCooldown <= 0 and flatDistance(silt.pos, targetPos) <= edef.AttackRange then
-				silt.state = "Windup"
-				silt.windupLeft = edef.Windup
+			local aim = aimPoint(room, enemy, targetPos)
+			moveEnemy(room, enemy, aim, dt, edef.Speed)
+			local sameZone = if room.trialId == "trial-one"
+				then true
+				else (enemy.pos.Z < DOOR_Z) == (targetPos.Z < DOOR_Z)
+			if sameZone and enemy.attackCooldown <= 0 and flatDistance(enemy.pos, targetPos) <= edef.AttackRange then
+				enemy.state = "Windup"
+				enemy.windupLeft = edef.Windup
 			end
 		end
-		poseSilt(trial, silt, targetPos)
+		poseEnemy(room, enemy, targetPos)
 	end
 end
 
 -- ------------------------------------------------------------------ clock tick
 
-local function activeTick(player: Player, trial: Trial, dt: number)
-	trial.elapsed = TrialLogic.heldElapsed(trial.elapsed, dt, trial.paused)
-	local def = trial.def
+-- Walls, glass and doors hold the Bearers in. This is the safety net: a Bearer
+-- who somehow ends up outside the carriage is set back on their seat mark.
+local function keepInside(room: Room, set: TrialTrain.Handles)
+	local bounds = set.bounds
+	for _, member in memberList(room) do
+		local root = rootOf(member.player)
+		if root then
+			local p = root.Position
+			if
+				p.X < bounds.minX - 1
+				or p.X > bounds.maxX + 1
+				or p.Z < bounds.minZ - 1
+				or p.Z > bounds.maxZ + 1
+				or p.Y < bounds.floorY - 2
+				or p.Y > bounds.ceilY + 2
+			then
+				teleportToSpawn(member.player, member.spawn)
+			end
+		end
+	end
+end
 
-	-- Fell off the platform: same as falling in the trial.
-	local root = rootOf(player)
-	if root and root.Position.Y < -12 then
-		teleportToSpawn(player, setHandle().spawn)
-		failTrial(player, trial, def.Lines.Fall)
+local function activeTick(room: Room, dt: number)
+	if room.phase ~= "Active" then
 		return
+	end
+	local def = room.def
+	room.elapsed = TrialLogic.heldElapsed(room.elapsed, dt, room.paused)
+	local set = setFor(room.trialId)
+
+	if room.trialId == "trial-one" then
+		keepInside(room, set)
+	else
+		-- Trial Two: falling off the platform fails that Bearer.
+		for _, member in memberList(room) do
+			local root = rootOf(member.player)
+			if root and root.Position.Y < -12 then
+				teleportToSpawn(member.player, member.spawn)
+				failMember(member, def.Lines.Fall)
+			end
+		end
+		if room.phase ~= "Active" then
+			return
+		end
 	end
 
 	-- Wave starts at the times in the trial's own wave table.
-	while trial.nextWave <= #def.Waves do
-		local waveDef = def.Waves[trial.nextWave]
-		if trial.elapsed < waveDef.at then
+	while room.nextWave <= #def.Waves do
+		local waveDef = def.Waves[room.nextWave]
+		if room.elapsed < waveDef.at then
 			break
 		end
-		local wave = trial.nextWave
-		trial.pending[wave] = waveSpawnList(trial, wave)
-		trial.nextWave += 1
-		trial.wave = wave
-		setEvent(trial, TrialData.Events.Wave)
-		say(trial, def.Lines[`Wave{wave}`] or waveDef.name)
+		local wave = room.nextWave
+		room.pending[wave] = waveSpawnList(room, wave)
+		room.nextWave += 1
+		room.wave = wave
+		-- Wave 3 of Trial One is the close call: warning chime, then the heavy step.
+		local eventName = if waveDef.closeCall then TrialData.Events.CloseCall else TrialData.Events.Wave
+		roomEvent(room, eventName)
+		roomSay(room, def.Lines[`Wave{wave}`] or waveDef.name)
 	end
 
 	-- Spawn as many as the alive cap allows; the rest wait for room.
 	for wave = 1, #def.Waves do
-		local pending = trial.pending[wave]
+		local pending = room.pending[wave]
 		while #pending > 0 do
-			local room = TrialLogic.spawnAllowed(#pending, aliveCount(trial))
-			if room <= 0 then
+			local open = TrialLogic.spawnAllowed(#pending, #room.enemies)
+			if open <= 0 then
 				break
 			end
-			for _ = 1, room do
+			for _ = 1, open do
 				if #pending == 0 then
 					break
 				end
 				local item = table.remove(pending, 1)
 				if item then
-					spawnEnemy(trial, wave, item.kind, item.point)
-					trial.spawned[wave] += 1
-					trial.dirty = true
+					spawnEnemy(room, wave, item.kind, item.point)
+					room.spawned[wave] += 1
+					roomDirty(room)
 				end
 			end
 		end
@@ -905,58 +1323,79 @@ local function activeTick(player: Player, trial: Trial, dt: number)
 	-- Wave clear: every enemy of that wave is gone. Autosave Trial One beats.
 	for wave = 1, #def.Waves do
 		if
-			not trial.waveCleared[wave]
-			and #trial.pending[wave] == 0
-			and trial.spawned[wave] > 0
-			and aliveInWave(trial, wave) == 0
+			not room.waveCleared[wave]
+			and #room.pending[wave] == 0
+			and room.spawned[wave] > 0
+			and aliveInWave(room, wave) == 0
 		then
-			trial.waveCleared[wave] = true
+			room.waveCleared[wave] = true
 			local beat = TrialLogic.waveBeat(wave)
-			if beat and trial.trialId == "trial-one" then
-				task.spawn(function()
-					FlowService.autosave(player, beat)
-				end)
+			if beat and room.trialId == "trial-one" then
+				for _, member in memberList(room) do
+					local memberPlayer = member.player
+					task.spawn(function()
+						FlowService.autosave(memberPlayer, beat)
+					end)
+				end
 			end
-			setEvent(trial, TrialData.Events.WaveClear)
-			say(trial, def.Lines.WaveClear)
+			roomEvent(room, TrialData.Events.WaveClear)
+			roomSay(room, def.Lines.WaveClear)
 		end
 	end
 
-	-- Final 30 seconds: no new enemies, warn once.
-	if not trial.finalWarned and TrialLogic.inFinalStretchFor(def, trial.elapsed) then
-		trial.finalWarned = true
-		setEvent(trial, TrialData.Events.FinalWarning)
-		say(trial, def.Lines.FinalWarning)
+	-- Final 30 seconds: warn once. Wave 4 lands inside the warning window.
+	if not room.finalWarned and TrialLogic.inFinalStretchFor(def, room.elapsed) then
+		room.finalWarned = true
+		roomEvent(room, TrialData.Events.FinalWarning)
+		roomSay(room, def.Lines.FinalWarning)
 	end
 
-	if TrialLogic.isClockOverFor(def, trial.elapsed) then
-		clearTrial(player, trial)
+	if TrialLogic.isClockOverFor(def, room.elapsed) then
+		clearRoom(room)
 		return
 	end
 
-	updateSilts(player, trial, dt)
+	updateEnemies(room, dt)
 end
 
 local function runTick(dt: number)
 	local activePlayers = activeTrialCount()
+	-- Leaving or dropping out ends that Bearer's run by the normal remove rule.
 	for player, trial in trials do
 		if player.Parent ~= Players then
+			trial.paused = false
+			trial.pausedAt = 0
+			detachMember(trial)
 			clearSilt(trial)
 			trials[player] = nil
-			continue
 		end
+	end
+	-- A shared run is never held: if a second player enters, resume at once.
+	for _, trial in trials do
 		if trial.phase == "Active" then
-			-- A shared run is never held: if a second player enters, resume at once.
 			if trial.paused and activePlayers > 1 then
 				resumeTrial(trial)
 			end
-			if not trial.paused then
-				activeTick(player, trial, dt)
-			end
 		end
-		if trials[player] == trial and not trial.paused then
-			updateDying(trial, dt)
+	end
+	-- One shared clock per room: tick each room once, however many Bearers stand in it.
+	local tickRooms: { [Room]: boolean } = {}
+	for _, trial in trials do
+		if trial.phase == "Active" and not trial.paused then
+			tickRooms[trial.room] = true
 		end
+	end
+	for room in tickRooms do
+		if room.phase == "Active" and not room.paused then
+			activeTick(room, dt)
+		end
+	end
+	for _, room in rooms do
+		if room.phase ~= "Active" or not room.paused then
+			updateDying(room, dt)
+		end
+	end
+	for player, trial in trials do
 		if trials[player] == trial and (trial.phase ~= "Active" or trial.dirty) then
 			send(player, trial, false)
 		end
@@ -977,13 +1416,14 @@ local function handleSwing(player: Player, trial: Trial)
 	if root == nil then
 		return
 	end
+	local room = trial.room
 	trial.lastSwing = now
 	local origin = root.Position
 	local bestIndex = 0
 	local bestDist = math.huge
-	for i, silt in trial.silt do
-		local dist = flatDistance(silt.pos, origin)
-		if TrialLogic.inReach(dist) and math.abs(silt.pos.Y - origin.Y) < 6 and dist < bestDist then
+	for i, enemy in room.enemies do
+		local dist = flatDistance(enemy.pos, origin)
+		if TrialLogic.inReach(dist) and math.abs(enemy.pos.Y - origin.Y) < 6 and dist < bestDist then
 			bestDist = dist
 			bestIndex = i
 		end
@@ -995,20 +1435,23 @@ local function handleSwing(player: Player, trial: Trial)
 	end
 	local record = DataService.get(player)
 	local progress = if record then Progress.sanitize(record.data.progress) else Progress.empty()
-	local silt = trial.silt[bestIndex]
-	local damage = TrialLogic.batonDamage(progress.kiosk.ironBaton)
-	local hitPos = Vector3.new(silt.pos.X, 0.8, silt.pos.Z)
-	trial.hitId = silt.id
+	local enemy = room.enemies[bestIndex]
+	local damage = TrialLogic.weaponDamage(progress.kiosk.ironBaton, trial.hasHook)
+	local hitPos = Vector3.new(enemy.pos.X, 0.8, enemy.pos.Z)
+	trial.hitId = enemy.id
 	trial.hitX = hitPos.X
 	trial.hitY = hitPos.Y
 	trial.hitZ = hitPos.Z
-	silt.hurtLeft = if silt.kind == "Loam" then TrialData.LoamLook.HurtTime else TrialData.SiltLook.HurtTime
-	silt.hp = TrialLogic.applyDamage(silt.hp, damage)
-	if TrialLogic.isFallen(silt.hp) then
-		removeSiltAt(trial, bestIndex, true)
+	enemy.hurtLeft = if enemy.kind == "Loam"
+		then TrialData.LoamLook.HurtTime
+		elseif enemy.kind == "Moth" then TrialData.MothLook.HurtTime
+		else TrialData.SiltLook.HurtTime
+	enemy.hp = TrialLogic.applyDamage(enemy.hp, damage)
+	if TrialLogic.isFallen(enemy.hp) then
+		removeEnemyAt(room, bestIndex, true)
 		setEvent(trial, TrialData.Events.Kill)
 	else
-		emitMotes(setHandle(), hitPos, TrialData.Feedback.HitMotes)
+		emitMotes(setFor(room.trialId), hitPos, TrialData.Feedback.HitMotes)
 		setEvent(trial, TrialData.Events.Hit)
 	end
 end
@@ -1026,9 +1469,10 @@ local function handleFlare(player: Player, trial: Trial)
 	if root == nil then
 		return
 	end
+	local room = trial.room
 	trial.flares -= 1
 	local origin = root.Position
-	local set = setHandle()
+	local set = setFor(room.trialId)
 	trial.flareId += 1
 	trial.fxX = origin.X
 	trial.fxY = origin.Y
@@ -1042,11 +1486,11 @@ local function handleFlare(player: Player, trial: Trial)
 	set.flareLight.Brightness = trial.def.Flare.LightKick
 	set.flareSmoke:Emit(trial.def.Flare.SmokePuffs)
 	local stunned = 0
-	for _, silt in trial.silt do
-		if TrialLogic.inFlareRadius(flatDistance(silt.pos, origin)) then
-			silt.stunLeft = math.max(silt.stunLeft, trial.def.Flare.StunSeconds)
-			silt.state = "Walk"
-			silt.windupLeft = 0
+	for _, enemy in room.enemies do
+		if TrialLogic.inFlareRadius(flatDistance(enemy.pos, origin)) then
+			enemy.stunLeft = math.max(enemy.stunLeft, trial.def.Flare.StunSeconds)
+			enemy.state = "Walk"
+			enemy.windupLeft = 0
 			stunned += 1
 		end
 	end
@@ -1063,11 +1507,26 @@ local function handleBandage(player: Player, trial: Trial)
 	if trial.phase ~= "Active" then
 		return
 	end
+	local def = trial.def
+	-- The bandage found under the seats is run-only and is spent first.
+	if trial.bonusBandages > 0 then
+		if trial.health >= def.Health.Max then
+			setEvent(trial, TrialData.Events.Error)
+			say(trial, def.Lines.FullHealth)
+			return
+		end
+		local nextHealth, healed = TrialLogic.bandageHeal(trial.health, def.Health.Max, def.Bandage.Heal)
+		trial.bonusBandages -= 1
+		trial.health = nextHealth
+		mirrorHealth(player, trial.health)
+		setEvent(trial, TrialData.Events.Bandage)
+		say(trial, fill(def.Service.BandageUsed, { healed = healed }))
+		return
+	end
 	local record = DataService.get(player)
 	if record == nil then
 		return
 	end
-	local def = trial.def
 	local progress = Progress.sanitize(record.data.progress)
 	local bag = progress.kiosk
 	if bag.bandage <= 0 then
@@ -1091,6 +1550,103 @@ local function handleBandage(player: Player, trial: Trial)
 	mirrorHealth(player, trial.health)
 	setEvent(trial, TrialData.Events.Bandage)
 	say(trial, fill(def.Service.BandageUsed, { healed = healed }))
+end
+
+-- Search one spot inside the carriage. With no value the server picks the nearest
+-- unsearched spot in reach, so the touch button needs no aim.
+local function handleSearch(player: Player, trial: Trial, value: unknown)
+	if trial.phase ~= "Active" or trial.trialId ~= "trial-one" then
+		return
+	end
+	local root = rootOf(player)
+	if root == nil then
+		return
+	end
+	local room = trial.room
+	local def = trial.def
+	local set = trainSet()
+	local origin = root.Position
+	local wantedId = if typeof(value) == "string" then value else nil
+	local chosen: TrialTrain.SpotHandle? = nil
+	local chosenSpot: any = nil
+	local function anyLeft(): boolean
+		for _, spot in def.Search.Spots do
+			if room.spots[spot.id] ~= true then
+				return true
+			end
+		end
+		return false
+	end
+	if wantedId ~= nil then
+		local spot = TrialLogic.searchSpot(wantedId)
+		local handle = set.spots[wantedId]
+		if spot == nil or handle == nil then
+			setEvent(trial, TrialData.Events.Error)
+			say(trial, def.Lines.NothingNear)
+			return
+		end
+		if room.spots[wantedId] == true then
+			setEvent(trial, TrialData.Events.Error)
+			say(trial, def.Lines.AlreadySearched)
+			return
+		end
+		chosen = handle
+		chosenSpot = spot
+	else
+		local bestDist = math.huge
+		for _, spot in def.Search.Spots do
+			local handle = set.spots[spot.id]
+			if handle and room.spots[spot.id] ~= true then
+				local dist = flatDistance(origin, handle.position)
+				if TrialLogic.inSearchReach(dist) and dist < bestDist then
+					bestDist = dist
+					chosen = handle
+					chosenSpot = spot
+				end
+			end
+		end
+		if chosen == nil or chosenSpot == nil then
+			setEvent(trial, TrialData.Events.Error)
+			say(trial, if anyLeft() then def.Lines.NothingNear else def.Lines.AlreadySearched)
+			return
+		end
+	end
+	local spotHandle = chosen :: TrialTrain.SpotHandle
+	local spotDef = chosenSpot
+	if not TrialLogic.inSearchReach(flatDistance(origin, spotHandle.position)) then
+		setEvent(trial, TrialData.Events.Error)
+		say(trial, def.Lines.NothingNear)
+		return
+	end
+	if room.spots[spotDef.id] == true then
+		setEvent(trial, TrialData.Events.Error)
+		say(trial, def.Lines.AlreadySearched)
+		return
+	end
+	room.spots[spotDef.id] = true
+	if spotDef.item == "marks" then
+		local record = DataService.get(player)
+		if record then
+			local progress = Progress.sanitize(record.data.progress)
+			progress.marks = TrialLogic.addMarks(progress.marks, spotDef.amount or 0)
+			record.data.progress = progress
+			record.data.hasSave = true
+			DataService.touch(player)
+			task.spawn(function()
+				saveRecord(player)
+			end)
+		end
+	else
+		local record = DataService.get(player)
+		local progress = if record then Progress.sanitize(record.data.progress) else Progress.empty()
+		local applied = TrialLogic.applySpot(spotDef, progress.kiosk, trial.flares, trial.hasHook, trial.bonusBandages)
+		trial.flares = applied.flares
+		trial.hasHook = applied.hasHook
+		trial.bonusBandages = applied.bonusBandages
+	end
+	TrialTrain.markSearched(set, spotDef.id)
+	setEvent(trial, TrialData.Events.Search)
+	say(trial, spotDef.line)
 end
 
 local function handleBuy(player: Player, itemId: string)
@@ -1246,7 +1802,7 @@ local function onAction(player: Player, action: unknown, value: unknown)
 		end
 		return
 	end
-	-- No swing, flare, bandage, purchase or other action lands while the line is held.
+	-- No swing, flare, bandage, search, purchase or other action lands while the line is held.
 	if trial ~= nil and trial.paused then
 		send(player, trial, true)
 		return
@@ -1305,6 +1861,8 @@ local function onAction(player: Player, action: unknown, value: unknown)
 		handleFlare(player, trial)
 	elseif action == "Bandage" then
 		handleBandage(player, trial)
+	elseif action == "Search" then
+		handleSearch(player, trial, value)
 	elseif action == "Decline" or action == "AcceptPatron" then
 		handlePatron(player, trial, action, value)
 	end
@@ -1313,9 +1871,18 @@ end
 
 -- ------------------------------------------------------------------ lifecycle
 
+local function onCharacterAdded(player: Player, character: Model)
+	task.wait(0.1)
+	refreshPatronMark(player)
+	local trial = trials[player]
+	if trial and trial.phase == "Active" and character.Parent then
+		character:PivotTo(trial.spawn)
+	end
+end
+
 function TrialService.init()
-	local set = setHandle()
-	print(`[TrialService] Trial One set: {set.parts} parts, {set.lights} lights, {set.emitters} emitters`)
+	local set = trainSet()
+	print(`[TrialService] Trial One train: {set.parts} parts, {set.lights} lights, {set.emitters} emitters`)
 	print(`[TrialService] {TextData.TrialTwo.Station} opens after Trial One clears`)
 	Net.TrialAction.OnServerEvent:Connect(function(player: Player, action: unknown, value: unknown)
 		local results = table.pack(pcall(onAction, player, action, value))
@@ -1350,29 +1917,20 @@ function TrialService.start()
 			-- Leaving or dropping out ends the trial by the normal remove rule, paused or not.
 			trial.paused = false
 			trial.pausedAt = 0
+			detachMember(trial)
 			clearSilt(trial)
 			trials[player] = nil
 		end
 	end)
-	-- Character respawn (for example after a fall) lands back on the trial platform.
+	-- Character respawn (for example after a fall) lands back on the trial spawn.
 	Players.PlayerAdded:Connect(function(player: Player)
 		player.CharacterAdded:Connect(function(character: Model)
-			task.wait(0.1)
-			refreshPatronMark(player)
-			local trial = trials[player]
-			if trial and trial.phase == "Active" and character.Parent then
-				character:PivotTo(setHandle().spawn)
-			end
+			onCharacterAdded(player, character)
 		end)
 	end)
 	for _, player in Players:GetPlayers() do
 		player.CharacterAdded:Connect(function(character: Model)
-			task.wait(0.1)
-			refreshPatronMark(player)
-			local trial = trials[player]
-			if trial and trial.phase == "Active" and character.Parent then
-				character:PivotTo(setHandle().spawn)
-			end
+			onCharacterAdded(player, character)
 		end)
 	end
 	task.spawn(function()
@@ -1388,8 +1946,12 @@ function TrialService.start()
 end
 
 -- Read-only helpers for tests and the playtest checklist.
-function TrialService.getHandles(): TrialSet.Handles?
-	return handles
+function TrialService.getHandles(): TrialTrain.Handles?
+	return trainHandles
+end
+
+function TrialService.getPlatformHandles(): TrialSet.Handles?
+	return platformHandles
 end
 
 function TrialService.getTrial(player: Player): Trial?
