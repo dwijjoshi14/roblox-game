@@ -25,6 +25,10 @@ local SKIP_TEXTURE: { [string]: boolean } = {
 
 local WHITE = Color3.new(1, 1, 1)
 
+-- Live clients without the Mesh/Image API setting refuse EditableMesh. When
+-- that happens the bake is skipped once and the source parts stay in the set.
+local refused: string? = nil
+
 local FACES = {
 	{ id = "Right", n = Vector3.new(1, 0, 0), u = Vector3.new(0, 0, -1), v = Vector3.new(0, -1, 0) },
 	{ id = "Left", n = Vector3.new(-1, 0, 0), u = Vector3.new(0, 0, 1), v = Vector3.new(0, -1, 0) },
@@ -127,12 +131,16 @@ local function configureMeshPart(part: any, info: any)
 end
 
 local function buildMesh(entries: { any }, info: any): any?
+	if refused then
+		return nil
+	end
 	local AssetService = game:GetService("AssetService")
 	local okEm, em = pcall(function()
 		return AssetService:CreateEditableMesh()
 	end)
 	if not okEm or em == nil then
-		warn(`[BakeDiag] CreateEditableMesh failed: {tostring(em)}`)
+		refused = tostring(em)
+		warn(`[BakeDiag] CreateEditableMesh unavailable: {refused}; keeping source parts`)
 		return nil
 	end
 
@@ -435,6 +443,9 @@ end
 -- With opts.defer = true the source parts stay alive and the meshes stay
 -- parentless so a caller can build a companion mesh before committing.
 local function processParts(parts: { any }, parent: any, opts: any): any
+	if refused then
+		return { meshes = {}, baked = {}, pending = false }
+	end
 	local minCount = opts.minCount or 2
 	local allowTextures = opts.allowTextures ~= false
 	local useBaseAlpha = opts.useBaseAlpha == true

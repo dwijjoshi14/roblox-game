@@ -18,7 +18,30 @@ local D = require(script.Parent:WaitForChild("CutsceneSetD"))
 local CutsceneSet: any = table.clone(CutsceneHelpers)
 
 function CutsceneSet.bake(scene: any, target: any): number
-	return CutsceneBake.bake(scene, target)
+	local ok, result = pcall(CutsceneBake.bake, scene, target)
+	if not ok then
+		warn(`[BakeDiag] bake skipped: {tostring(result)}`)
+		return 0
+	end
+	return result
+end
+
+local function safeBakeDistricts(scene: any, target: any): number
+	local ok, result = pcall(CutsceneBake.bakeDistricts, scene, target)
+	if not ok then
+		warn(`[BakeDiag] district bake skipped: {tostring(result)}`)
+		return 0
+	end
+	return result
+end
+
+local function safeBakeToggle(scene: any, parts: { any }, target: any): { any }
+	local ok, result = pcall(CutsceneBake.bakeToggle, scene, parts, target)
+	if not ok then
+		warn(`[BakeDiag] toggle bake skipped: {tostring(result)}`)
+		return parts
+	end
+	return result
 end
 
 function CutsceneSet.buildWater(scene: any)
@@ -27,18 +50,18 @@ end
 
 function CutsceneSet.buildViaduct(scene: any)
 	A.buildViaduct(scene)
-	CutsceneBake.bake(scene, scene.root)
+	CutsceneSet.bake(scene, scene.root)
 end
 
 function CutsceneSet.buildCity(scene: any)
 	A.buildCity(scene)
-	CutsceneBake.bake(scene, scene.root)
-	CutsceneBake.bakeDistricts(scene, scene.root)
+	CutsceneSet.bake(scene, scene.root)
+	safeBakeDistricts(scene, scene.root)
 end
 
 function CutsceneSet.buildStation(scene: any)
 	A.buildStation(scene)
-	CutsceneBake.bake(scene, scene.root)
+	CutsceneSet.bake(scene, scene.root)
 end
 
 function CutsceneSet.buildTrainExterior(scene: any)
@@ -51,9 +74,9 @@ function CutsceneSet.buildTrainExterior(scene: any)
 	end
 	scene.trainParts = dynamicTrain
 	if scene.titlePanes then
-		scene.titlePanes = CutsceneBake.bakeToggle(scene, scene.titlePanes, scene.trainModel or scene.root)
+		scene.titlePanes = safeBakeToggle(scene, scene.titlePanes, scene.trainModel or scene.root)
 	end
-	CutsceneBake.bake(scene, scene.trainModel or scene.root)
+	CutsceneSet.bake(scene, scene.trainModel or scene.root)
 	if scene.trainModel then
 		local entries = {}
 		for _, item in scene.trainModel:GetDescendants() do
@@ -67,12 +90,12 @@ end
 
 function CutsceneSet.buildStreet(scene: any)
 	B.buildStreet(scene)
-	CutsceneBake.bake(scene, scene.root)
+	CutsceneSet.bake(scene, scene.root)
 end
 
 function CutsceneSet.buildHarbourBridge(scene: any)
 	C.buildHarbourBridge(scene)
-	CutsceneBake.bake(scene, scene.root)
+	CutsceneSet.bake(scene, scene.root)
 end
 
 function CutsceneSet.buildGiant(scene: any)
@@ -81,7 +104,7 @@ end
 
 function CutsceneSet.buildNightSea(scene: any)
 	D.buildNightSea(scene)
-	CutsceneBake.bake(scene, scene.root)
+	CutsceneSet.bake(scene, scene.root)
 end
 
 return CutsceneSet
