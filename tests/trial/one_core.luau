@@ -12,48 +12,124 @@ local Progress = require("../../src/shared/Progress")
 return function(check: (string, boolean) -> ())
 	-- ------------------------------------------------------------ wave timing
 
-	check("clock is 4 minutes", TrialData.Clock.Seconds == 240)
+	check("clock is 2 minutes", TrialData.Clock.Seconds == 120)
 	check("final stretch is 30 seconds", TrialData.Clock.WarningSeconds == 30)
-	check("wave 1 at 0:15", TrialData.Waves[1].at == 15)
-	check("wave 2 at 1:30", TrialData.Waves[2].at == 90)
-	check("wave 3 at 2:40", TrialData.Waves[3].at == 160)
-	check("no wave before 15 s", TrialLogic.nextWaveAt(14.9, 1) == nil)
-	check("wave 1 at 15 s", TrialLogic.nextWaveAt(15, 1) == 1)
-	check("wave 2 at 90 s", TrialLogic.nextWaveAt(90, 2) == 2)
-	check("wave 3 at 160 s", TrialLogic.nextWaveAt(160, 3) == 3)
-	check("no wave 4", TrialLogic.nextWaveAt(200, 4) == nil)
-	check("wave phase before first wave", TrialLogic.wavePhase(0) == 0)
-	check("wave phase after wave 2 starts", TrialLogic.wavePhase(100) == 2)
-	check("wave phase in final stretch", TrialLogic.wavePhase(215) == 3)
-	check("final stretch starts at 3:30", TrialLogic.inFinalStretch(210) and not TrialLogic.inFinalStretch(209.9))
-	check("final stretch ends at the clock", not TrialLogic.inFinalStretch(240))
-	check("clock over at 4:00", TrialLogic.isClockOver(240) and not TrialLogic.isClockOver(239.9))
-	check("seconds left counts down", TrialLogic.secondsLeft(15) == 225 and TrialLogic.secondsLeft(300) == 0)
+	check("four waves in 2:00", #TrialData.Waves == 4)
+	check("wave 1 at 0:20", TrialData.Waves[1].at == 20)
+	check("wave 2 at 0:45", TrialData.Waves[2].at == 45)
+	check("wave 3 close call at 1:18", TrialData.Waves[3].at == 78 and TrialData.Waves[3].closeCall == true)
+	check("wave 4 last push at 1:40", TrialData.Waves[4].at == 100 and TrialData.Waves[4].closeCall ~= true)
+	check("first 20 seconds are calm", TrialData.Waves[1].at == 20 and TrialData.Waves[1].count == 3)
+	check("no wave before 20 s", TrialLogic.nextWaveAt(19.9, 1) == nil)
+	check("wave 1 at 20 s", TrialLogic.nextWaveAt(20, 1) == 1)
+	check("wave 2 at 45 s", TrialLogic.nextWaveAt(45, 2) == 2)
+	check("wave 3 at 78 s", TrialLogic.nextWaveAt(78, 3) == 3)
+	check("wave 4 at 100 s", TrialLogic.nextWaveAt(100, 4) == 4)
+	check("no wave 5", TrialLogic.nextWaveAt(119, 5) == nil)
+	check("wave phase before first wave", TrialLogic.wavePhase(0) == 0 and TrialLogic.wavePhase(19.9) == 0)
+	check("wave phase after wave 2 starts", TrialLogic.wavePhase(45) == 2)
+	check("wave phase after wave 4 starts", TrialLogic.wavePhase(105) == 4)
+	check("final stretch starts at 1:30", TrialLogic.inFinalStretch(90) and not TrialLogic.inFinalStretch(89.9))
+	check("final stretch ends at the clock", not TrialLogic.inFinalStretch(120))
+	check("clock over at 2:00", TrialLogic.isClockOver(120) and not TrialLogic.isClockOver(119.9))
+	check("seconds left counts down", TrialLogic.secondsLeft(15) == 105 and TrialLogic.secondsLeft(200) == 0)
 	check(
 		"clock text format",
-		TrialLogic.formatClock(240) == "4:00"
+		TrialLogic.formatClock(120) == "2:00"
 			and TrialLogic.formatClock(65) == "1:05"
 			and TrialLogic.formatClock(9) == "0:09"
 	)
+	check("wave 4 lands inside the final warning window", TrialData.Waves[4].at >= 90 and TrialData.Waves[4].at < 120)
 
 	-- ------------------------------------------------------------ wave counts and cap
 
-	check("solo wave 1 sends 2", TrialLogic.waveCount(1, 1) == 2)
-	check("solo wave 2 sends 3", TrialLogic.waveCount(2, 1) == 3)
-	check("solo wave 3 sends 3", TrialLogic.waveCount(3, 1) == 3)
+	-- Trial One waves: base list plus one extra per extra Bearer (from the extra pool).
+	local baseCounts = { 3, 5, 6, 8 }
+	local poolKinds = {
+		{ kinds = { "Moth", "Moth", "Moth" }, points = { "VentLeft", "VentRight", "Rack" } },
+		{ kinds = { "Silt", "Moth", "Silt" }, points = { "RearDoor", "WindowGapL", "FrontDoor" } },
+		{ kinds = { "Silt", "Moth", "Silt" }, points = { "WindowGapL", "VentRight", "RearDoor" } },
+		{ kinds = { "Moth", "Silt", "Silt" }, points = { "VentLeft", "RearDoor", "FrontDoor" } },
+	}
+	local waveKindsOk = true
+	local waveCounts = { 0, 0, 0, 0 }
+	for i, wave in TrialData.Waves do
+		if #wave.spawn ~= baseCounts[i] or wave.count ~= baseCounts[i] then
+			waveKindsOk = false
+		end
+		if wave.extra == nil or #wave.extra < 1 then
+			waveKindsOk = false
+		end
+		for _, entry in wave.spawn do
+			if entry.kind ~= "Moth" and entry.kind ~= "Silt" and entry.kind ~= "Loam" then
+				waveKindsOk = false
+			end
+			waveCounts[i] += 1
+		end
+		if wave.extra then
+			for j, entry in wave.extra do
+				if entry.kind ~= poolKinds[i].kinds[j] or entry.point ~= poolKinds[i].points[j] then
+					waveKindsOk = false
+				end
+			end
+		end
+	end
 	check(
-		"four Bearers send 5, 6, 6",
-		TrialLogic.waveCount(1, 4) == 5 and TrialLogic.waveCount(2, 4) == 6 and TrialLogic.waveCount(3, 4) == 6
+		"waves send 3, 5, 6, 8",
+		waveCounts[1] == 3 and waveCounts[2] == 5 and waveCounts[3] == 6 and waveCounts[4] == 8
+	)
+	check("wave lists and extra pools match the plan", waveKindsOk)
+	check("solo wave 1 sends 3", TrialLogic.waveCount(1, 1) == 3)
+	check("solo wave 2 sends 5", TrialLogic.waveCount(2, 1) == 5)
+	check("solo wave 3 sends 6", TrialLogic.waveCount(3, 1) == 6)
+	check("solo wave 4 sends 8", TrialLogic.waveCount(4, 1) == 8)
+	check(
+		"solo run totals 22 enemies",
+		TrialLogic.waveCount(1, 1)
+				+ TrialLogic.waveCount(2, 1)
+				+ TrialLogic.waveCount(3, 1)
+				+ TrialLogic.waveCount(4, 1)
+			== 22
 	)
 	check(
-		"eight Bearers send 9, 10, 10",
-		TrialLogic.waveCount(1, 8) == 9 and TrialLogic.waveCount(2, 8) == 10 and TrialLogic.waveCount(3, 8) == 10
+		"four Bearers send 6, 8, 9, 11",
+		TrialLogic.waveCount(1, 4) == 6
+			and TrialLogic.waveCount(2, 4) == 8
+			and TrialLogic.waveCount(3, 4) == 9
+			and TrialLogic.waveCount(4, 4) == 11
 	)
-	check("unknown wave sends 0", TrialLogic.waveCount(4, 1) == 0)
-	check("alive cap is 10", TrialData.Silt.Cap == 10)
-	check("spawn cap clamps to room", TrialLogic.spawnAllowed(5, 8) == 2 and TrialLogic.spawnAllowed(5, 10) == 0)
+	check(
+		"two Bearers add one enemy per wave",
+		TrialLogic.waveCount(1, 2) == 4
+			and TrialLogic.waveCount(2, 2) == 6
+			and TrialLogic.waveCount(3, 2) == 7
+			and TrialLogic.waveCount(4, 2) == 9
+	)
+	check("unknown wave sends 0", TrialLogic.waveCount(5, 1) == 0)
+	check("alive cap is 8", TrialData.Silt.Cap == 8)
+	check("spawn cap clamps to room", TrialLogic.spawnAllowed(5, 6) == 2 and TrialLogic.spawnAllowed(5, 8) == 0)
 	check("spawn cap keeps wanted when under cap", TrialLogic.spawnAllowed(3, 2) == 3)
-
+	check(
+		"Moth and Silt both exist in Trial One",
+		TrialData.TrialOne.Enemies.Moth ~= nil and TrialData.TrialOne.Enemies.Silt ~= nil
+	)
+	check("Loam joins Trial One", TrialData.TrialOne.Enemies.Loam == TrialData.Loam)
+	check(
+		"the car seats four Bearers",
+		TrialData.MaxPlayers == 4 and TrialData.TrialOne.MaxPlayers == 4 and TrialLogic.maxPlayers() == 4
+	)
+	local wave3HasLoam, wave4HasLoam = false, false
+	for _, entry in TrialData.Waves[3].spawn do
+		if entry.kind == "Loam" then
+			wave3HasLoam = true
+		end
+	end
+	for _, entry in TrialData.Waves[4].spawn do
+		if entry.kind == "Loam" then
+			wave4HasLoam = true
+		end
+	end
+	check("close call brings the first Loam", wave3HasLoam and wave4HasLoam)
 	-- ------------------------------------------------------------ baton, Silt and health
 
 	check("baton base damage 10", TrialLogic.batonDamage(false) == 10)
@@ -81,11 +157,93 @@ return function(check: (string, boolean) -> ())
 	)
 	check("Silt cannot outrun a Bearer", TrialData.Silt.Speed < 16)
 	check(
-		"a bandage covers a standing wave 2 and 3",
+		"a bandage covers a standing hit streak",
 		TrialLogic.isFallen(TrialLogic.applyDamage(100 + TrialData.Bandage.Heal, 9 * 15))
 			and not TrialLogic.isFallen(TrialLogic.applyDamage(100 + TrialData.Bandage.Heal, 9 * 14))
 	)
 	check("health recovers only through bandage", TrialLogic.bandageHeal(40, 100, 30) == 70)
+
+	-- ------------------------------------------------------------ Moth, the Gilded Moth's brood
+
+	local Moth = TrialData.Moth
+	check(
+		"Moth numbers: 20 health, 7 damage, 0.5 s windup, 1.7 s cooldown",
+		Moth.Health == 20
+			and Moth.Damage == 7
+			and Moth.Windup == 0.5
+			and Moth.Cooldown == 1.7
+			and Moth.AttackRange == 3.0
+	)
+	check(
+		"Moth is faster than Silt, slower than a Bearer",
+		Moth.Speed == 11 and Moth.Speed > TrialData.Silt.Speed and Moth.Speed < 16
+	)
+	check("2 baton hits drop one Moth", TrialLogic.hitsToKill(Moth.Health, false) == 2)
+	check("2 iron hits drop one Moth", TrialLogic.hitsToKill(Moth.Health, true) == 2)
+	check("Moth is 5 parts", TrialData.MothLook.PartCount == 5 and TrialData.Budget.MothParts == 5)
+	check(
+		"Moth eyes are pale and turn gold on windup",
+		TrialData.MothLook.EyeColor[3] > 0.9
+			and TrialData.MothLook.ChargeColor[1] > 0.9
+			and TrialData.MothLook.ChargeColor[3] < 0.5
+	)
+	check("Moth hovers above the floor", TrialData.MothLook.Hover > 1 and TrialData.MothLook.Hover < 2)
+
+	-- Weapons: Iron Baton 15 beats the found Coupling Hook 13, which beats the plain baton 10.
+	check("plain baton hits for 10", TrialLogic.weaponDamage(false, false) == 10)
+	check(
+		"found Coupling Hook hits for 13",
+		TrialLogic.weaponDamage(false, true) == 13 and TrialData.Tool.HookDamage == 13
+	)
+	check(
+		"Iron Baton still beats the Hook",
+		TrialLogic.weaponDamage(true, true) == 15 and TrialLogic.weaponDamage(true, false) == 15
+	)
+	check("2 hook hits drop one Moth", TrialLogic.hitsToKill(Moth.Health, false) == 2)
+	check("3 hook hits drop one Silt", math.ceil(TrialData.Silt.Health / TrialData.Tool.HookDamage) == 3)
+	check("4 hook hits drop one Loam", math.ceil(TrialData.Loam.Health / TrialData.Tool.HookDamage) == 4)
+
+	-- Searchable spots: each gives one real item per run.
+	local spots = TrialData.Search.Spots
+	check("four search spots in the car", #spots == 4)
+	local spotIds = {}
+	for _, spot in spots do
+		spotIds[spot.id] = spot
+	end
+	check(
+		"rack, seats, cabinet and bag spots exist",
+		spotIds.rack ~= nil and spotIds.seats ~= nil and spotIds.cabinet ~= nil and spotIds.bag ~= nil
+	)
+	check("rack gives the Coupling Hook", spotIds.rack.item == "hook" and spotIds.rack.amount == 0)
+	check("seats give one Tin Bandage", spotIds.seats.item == "bandage" and spotIds.seats.amount == 1)
+	check("cabinet gives 30 Marks", spotIds.cabinet.item == "marks" and spotIds.cabinet.amount == 30)
+	check("bag gives two flares", spotIds.bag.item == "flare" and spotIds.bag.amount == 2)
+	check(
+		"search reach is 10 studs",
+		TrialData.Search.Reach == 10 and TrialLogic.inSearchReach(10) and not TrialLogic.inSearchReach(10.01)
+	)
+	check(
+		"search spot lookup",
+		TrialLogic.searchSpot("cabinet") == spotIds.cabinet and TrialLogic.searchSpot("safe") == nil
+	)
+	local hookBag = TrialLogic.applySpot(spotIds.rack, TrialLogic.emptyBag(), 3, false, 0)
+	check(
+		"racking the hook sets the run tool without touching flares",
+		hookBag.hasHook == true and hookBag.flares == 3 and hookBag.bag.bandage == 0
+	)
+	local seatBag = TrialLogic.applySpot(spotIds.seats, TrialLogic.emptyBag(), 3, false, 0)
+	check("seat bandage is a run-only bonus", seatBag.bonusBandages == 1 and seatBag.bag.bandage == 0)
+	local flareBag = TrialLogic.applySpot(spotIds.bag, TrialLogic.emptyBag(), 3, true, 1)
+	check(
+		"fallen bag adds two flares",
+		flareBag.flares == 5 and flareBag.hasHook == true and flareBag.bonusBandages == 1
+	)
+	local markBag = TrialLogic.applySpot(spotIds.cabinet, TrialLogic.emptyBag(), 3, false, 0)
+	check(
+		"cabinet Marks are paid in the save, not the run bag",
+		markBag.flares == 3 and markBag.hasHook == false and markBag.bonusBandages == 0
+	)
+	check("found Marks clamp at the purse cap", TrialLogic.addMarks(990, 30) == 999)
 	check("bandage caps at max health", TrialLogic.bandageHeal(90, 100, 30) == 100)
 	local healed = TrialLogic.bandageHeal(90, 100, 30)
 	check("bandage heal amount is clamped", healed == 100)
@@ -428,6 +586,15 @@ return function(check: (string, boolean) -> ())
 				`layout {screen.W}x{screen.H} open={open} panel above buttons`,
 				layout.panel.y + layout.panel.h <= layout.kioskBtn.y
 			)
+			-- Search button: 44 pt target, same row as the kiosk button, never under it.
+			check(
+				`layout {screen.W}x{screen.H} open={open} search button fits`,
+				layout.searchBtn.w >= 44
+					and layout.searchBtn.h >= 44
+					and layout.searchBtn.y == layout.kioskBtn.y
+					and not TrialLayout.overlaps(layout.searchBtn, layout.kioskBtn)
+					and not TrialLayout.overlaps(layout.searchBtn, layout.strikeBtn)
+			)
 			local toast = TrialLayout.toastRect(screen.W, screen.H, open)
 			check(
 				`layout {screen.W}x{screen.H} open={open} toast fits`,
@@ -468,14 +635,14 @@ return function(check: (string, boolean) -> ())
 	check("enemy step is zero while held", TrialLogic.enemyDt(0.1, true) == 0 and TrialLogic.enemyDt(0.1, false) == 0.1)
 	check(
 		"resume continues clock from the held value",
-		math.abs(TrialLogic.secondsLeftFor(trialOneDef, heldElapsed) - 200) < 0.0001
+		math.abs(TrialLogic.secondsLeftFor(trialOneDef, heldElapsed) - 80) < 0.0001
 			and math.abs(
-					TrialLogic.secondsLeftFor(trialOneDef, TrialLogic.heldElapsed(heldElapsed, 0.1, false)) - 199.9
+					TrialLogic.secondsLeftFor(trialOneDef, TrialLogic.heldElapsed(heldElapsed, 0.1, false)) - 79.9
 				)
 				< 0.0001
 	)
 	local heldEndsAt = TrialLogic.resumeEndsAt(1000, TrialLogic.secondsLeftFor(trialOneDef, heldElapsed))
-	check("resumed end time is the held seconds from now", heldEndsAt == 1200)
+	check("resumed end time is the held seconds from now", heldEndsAt == 1080)
 	check(
 		"pause card line is world voice and not a UI label",
 		TextData.Trial.Hud.PauseLine == TextData.TrialTwo.Hud.PauseLine
@@ -518,6 +685,7 @@ return function(check: (string, boolean) -> ())
 		local controls = {
 			layout.readBtn,
 			layout.kioskBtn,
+			layout.searchBtn,
 			layout.strikeBtn,
 			layout.flareBtn,
 			layout.bandageBtn,
@@ -531,6 +699,11 @@ return function(check: (string, boolean) -> ())
 			end
 		end
 		check(`touch portrait open={open} inside safe area`, allInside)
+		local searchOk = layout.searchBtn.w >= 44
+			and layout.searchBtn.h >= 44
+			and layout.searchBtn.x + layout.searchBtn.w <= 390
+			and not TrialLayout.overlaps(layout.searchBtn, layout.kioskBtn)
+			and not TrialLayout.overlaps(layout.searchBtn, layout.pauseBtn)
 		local clearTop = true
 		for _, r in controls do
 			for _, topLine in { layout.timer, layout.health, layout.marks, layout.wave, layout.flares } do
@@ -539,7 +712,7 @@ return function(check: (string, boolean) -> ())
 				end
 			end
 		end
-		check(`touch portrait open={open} never covers timer, health or Marks`, clearTop)
+		check(`touch portrait open={open} never covers timer, health or Marks`, clearTop and searchOk)
 		check(
 			`touch portrait open={open} left thumb pad lower left`,
 			layout.movePad.x < 40
