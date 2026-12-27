@@ -40,6 +40,25 @@ SoundHooks.Ids = {
 	CUT_VO_Toll_Line2 = "",
 	CUT_SFX_Window_Type = "",
 	CUT_SFX_Gold_Wink = "",
+	-- Trial One cues. Names match docs/sound-list.md and shared/TrialData.Sounds.
+	-- Empty until a real, owned upload is pasted here.
+	SFX_Sys_MessageAppear_01 = "",
+	SFX_Sys_TypewriterTick_01 = "",
+	SFX_Sys_Warning_01 = "",
+	SFX_Sys_ScenarioStart_01 = "",
+	SFX_Sys_Reward_01 = "",
+	SFX_UI_Confirm_01 = "",
+	SFX_UI_Error_01 = "",
+	SFX_UI_Toast_01 = "",
+	SFX_Interact_01 = "",
+	SFX_Swing_01 = "",
+	SFX_Hit_Light_01 = "",
+	SFX_Hit_Heavy_01 = "",
+	SFX_Pickup_01 = "",
+	SFX_Fail_01 = "",
+	SFX_Guide_Alert_01 = "",
+	SFX_Stinger_Victory_01 = "",
+	SFX_Stinger_Defeat_01 = "",
 } :: { [string]: string }
 
 local groups: { [string]: SoundGroup } = {}

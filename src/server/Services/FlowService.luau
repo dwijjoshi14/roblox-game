@@ -171,6 +171,7 @@ local function onContinue(player: Player): Net.ContinuePayload?
 		message = MenuData.Quiet.SaveFailed
 	end
 	setState(player, "Playing")
+	FlowSignals.TrialRequested:Fire(player)
 	return payload(player, mode, saved, message)
 end
 
@@ -198,6 +199,7 @@ local function onCutsceneCompleted(player: Player)
 	if start then
 		Net.TrialStart:FireClient(player, start)
 	end
+	FlowSignals.TrialRequested:Fire(player)
 end
 
 function FlowService.init()
