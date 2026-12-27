@@ -19,6 +19,8 @@
 
 local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Anim = require(Shared:WaitForChild("Anim"))
+local Ease = require(Shared:WaitForChild("Ease"))
 local MaterialLibrary = require(Shared:WaitForChild("MaterialLibrary"))
 local DeviceTier = require(Shared:WaitForChild("DeviceTier"))
 
@@ -35,12 +37,15 @@ local RENDER_NAME = "TrialRideCamera"
 -- Tunnel slide: one wrap spans the visible car, fast enough to read as a train.
 local SPAN = 48
 local SPEED = 24
--- Gentle carriage sway: a small roll and a soft floor bob.
-local SWAY_ROLL = 0.008
-local SWAY_BOB = 0.03
+-- Carriage motion comes from shared/Anim.luau. The rock is the only part that
+-- Reduce Motion removes; lamps, curtain, straps and glass keep moving.
+local TRAIN = Anim.Train
 -- Tunnel light pulse: a slow breath that follows the car, never a strobe.
-local PULSE_SPEED = 2.1
+local PULSE_SPEED = TRAIN.GlassPulse.Speed
 local COLD_AIR = Color3.fromRGB(168, 198, 255)
+local GLASS_PULSE = Color3.fromRGB(126, 178, 244)
+local CURTAIN_COLOR = Color3.fromRGB(64, 42, 50)
+local STRAP_COLOR = Color3.fromRGB(172, 134, 72)
 
 type Mover = {
 	part: BasePart,
@@ -61,6 +66,30 @@ type PulsingLight = {
 	depth: number,
 }
 
+type LampRig = {
+	part: BasePart,
+	base: CFrame,
+	phase: number,
+}
+
+type GlassPane = {
+	part: BasePart,
+	baseColor: Color3,
+	baseTransparency: number,
+	baseReflectance: number,
+	phase: number,
+}
+
+type SwayRig = {
+	top: Attachment,
+	bottom: Attachment,
+	base: Vector3,
+	phase: number,
+	ampX: number,
+	ampZ: number,
+	period: number,
+}
+
 function TrialRide.new(): Ride
 	local bound = false
 	local active = false
@@ -70,6 +99,9 @@ function TrialRide.new(): Ride
 	local eyes: { Eye } = {}
 	local decor: { Instance } = {}
 	local pulsing: { PulsingLight } = {}
+	local lampRig: { LampRig } = {}
+	local glassPanes: { GlassPane } = {}
+	local sways: { SwayRig } = {}
 
 	local function setBase(part: BasePart)
 		if part.Name:sub(1, 10) == "WatcherEye" then
@@ -174,6 +206,115 @@ function TrialRide.new(): Ride
 			table.insert(decor, mist)
 		end
 
+		-- Glass carries the tunnel light pulse: every window pane breathes cooler
+		-- and brighter as the tunnel lamps pass, with a phase offset from bow to stern.
+		local panes = groups.Glass
+		if panes then
+			for index, pane in panes do
+				local sideOffset = if pane.Position.Z < 0 then 0 else 0.6
+				table.insert(glassPanes, {
+					part = pane,
+					baseColor = pane.Color,
+					baseTransparency = pane.Transparency,
+					baseReflectance = pane.Reflectance,
+					phase = ((index - 1) % 3) * 1.05 + sideOffset,
+				})
+			end
+		end
+
+		-- Lamps swing a little from the ceiling as the car rocks.
+		local warmLamps = groups.LampWarm
+		if warmLamps then
+			for index, lamp in warmLamps do
+				table.insert(
+					lampRig,
+					{ part = lamp, base = lamp.CFrame, phase = if index == 1 then 0 else math.pi * 0.85 }
+				)
+			end
+		end
+
+		-- Door curtain and hanging straps: thin client Beams between two attachments
+		-- on the ceiling part. No parts and no lights are added to the sets.
+		local ceilingPart = folder:FindFirstChild("CarriageCeiling")
+		if ceilingPart and ceilingPart:IsA("BasePart") then
+			local function addSway(
+				name: string,
+				topWorld: Vector3,
+				length: number,
+				phase: number,
+				amplitude: number,
+				period: number,
+				width0: number,
+				width1: number,
+				color: Color3
+			)
+				local top = Instance.new("Attachment")
+				top.Name = name .. "Top"
+				top.Parent = ceilingPart
+				top.WorldPosition = topWorld
+				local bottom = Instance.new("Attachment")
+				bottom.Name = name .. "Bottom"
+				bottom.Parent = ceilingPart
+				bottom.WorldPosition = topWorld - Vector3.new(0, length, 0)
+				local beam = Instance.new("Beam")
+				beam.Name = name
+				beam.Attachment0 = top
+				beam.Attachment1 = bottom
+				beam.Color = ColorSequence.new(color)
+				beam.Width0 = width0
+				beam.Width1 = width1
+				beam.Segments = 4
+				beam.LightEmission = 0.1
+				beam.LightInfluence = 0.35
+				beam.FaceCamera = false
+				beam.Parent = folder
+				table.insert(decor, top)
+				table.insert(decor, bottom)
+				table.insert(decor, beam)
+				table.insert(sways, {
+					top = top,
+					bottom = bottom,
+					base = bottom.Position,
+					phase = phase,
+					ampX = amplitude,
+					ampZ = length * math.sin(TRAIN.Strap.Angle) * 0.4,
+					period = period,
+				})
+			end
+			-- The door curtain hangs over the torn front doorway in three soft folds.
+			local curtain = TRAIN.Curtain
+			for fold = 1, 3 do
+				local z = 0.9 + (fold - 1) * 1.1
+				addSway(
+					`DoorCurtain{fold}`,
+					Vector3.new(-23.32, 6.98, z),
+					5.5,
+					fold * 0.7,
+					curtain.Angle * 5.5,
+					curtain.Period + fold * 0.12,
+					0.9,
+					1.05,
+					CURTAIN_COLOR
+				)
+			end
+			-- Four hanging straps over the aisle.
+			local strap = TRAIN.Strap
+			local strapXs = { -15, -5, 5, 15 }
+			for index, x in strapXs do
+				addSway(
+					`CarriageStrap{index}`,
+					Vector3.new(x, 7.02, 0),
+					strap.Length,
+					index * 1.35,
+					strap.Length * math.sin(strap.Angle),
+					strap.Period + (index % 2) * 0.18,
+					0.16,
+					0.16,
+					STRAP_COLOR
+				)
+			end
+		end
+
 		-- Far tunnel light: the one cold source down the tunnel, opposite the
 		-- fixed TunnelLight. It pulses with the train on the render step.
 		local farLamp = folder:FindFirstChild("TunnelLamp4")
@@ -228,6 +369,18 @@ function TrialRide.new(): Ride
 				entry.part.CFrame = entry.base
 			end
 		end
+		for _, entry in lampRig do
+			if entry.part.Parent ~= nil then
+				entry.part.CFrame = entry.base
+			end
+		end
+		for _, pane in glassPanes do
+			if pane.part.Parent ~= nil then
+				pane.part.Color = pane.baseColor
+				pane.part.Transparency = pane.baseTransparency
+				pane.part.Reflectance = pane.baseReflectance
+			end
+		end
 		for _, entry in eyes do
 			if entry.part.Parent ~= nil then
 				entry.part.CFrame = entry.base
@@ -236,6 +389,9 @@ function TrialRide.new(): Ride
 		end
 		movers = {}
 		eyes = {}
+		lampRig = {}
+		glassPanes = {}
+		sways = {}
 		restoreDecor()
 	end
 
@@ -246,7 +402,13 @@ function TrialRide.new(): Ride
 		if folder == nil then
 			return
 		end
-		local groups: { [string]: { BasePart } } = { TunnelLamp = {}, TunnelRib = {}, TunnelCable = {} }
+		local groups: { [string]: { BasePart } } = {
+			TunnelLamp = {},
+			TunnelRib = {},
+			TunnelCable = {},
+			LampWarm = {},
+			Glass = {},
+		}
 		for _, child in folder:GetDescendants() do
 			if child:IsA("BasePart") then
 				for key in groups do
@@ -260,13 +422,15 @@ function TrialRide.new(): Ride
 				end
 			end
 		end
-		for _, list in groups do
-			for index, part in list do
-				table.insert(movers, {
-					part = part,
-					base = part.CFrame,
-					phase = ((index - 1) / math.max(1, #list)) * SPAN,
-				})
+		for key, list in groups do
+			if key ~= "LampWarm" and key ~= "Glass" then
+				for index, part in list do
+					table.insert(movers, {
+						part = part,
+						base = part.CFrame,
+						phase = ((index - 1) / math.max(1, #list)) * SPAN,
+					})
+				end
 			end
 		end
 		buildAtmosphere(folder, groups)
@@ -278,10 +442,46 @@ function TrialRide.new(): Ride
 		end
 		elapsed += dt
 		local camera = workspace.CurrentCamera
+		-- Slow rocking body. Reduce Motion turns this block off and leaves the rest.
 		if swayEnabled and camera ~= nil and camera.CameraType ~= Enum.CameraType.Scriptable then
-			local roll = math.sin(elapsed * 0.9) * SWAY_ROLL
-			local bob = math.sin(elapsed * 1.7) * SWAY_BOB
+			local rock = TRAIN.Rock
+			local angle = elapsed * (math.pi * 2 / rock.Period)
+			local roll = math.sin(angle) * rock.Roll + math.sin(angle * 1.7 + 0.6) * rock.Roll * 0.35
+			local bob = math.sin(angle * 2 + 0.4) * rock.Bob
 			camera.CFrame = camera.CFrame * CFrame.new(0, bob, 0) * CFrame.Angles(0, 0, roll)
+		end
+		-- Carriage lamps swing a little, always on.
+		for _, entry in lampRig do
+			if entry.part.Parent ~= nil then
+				local swing = math.sin(elapsed * (math.pi * 2 / TRAIN.Lamp.Period) + entry.phase) * TRAIN.Lamp.Angle
+				entry.part.CFrame = entry.base
+					* CFrame.new(0, 0.09, 0)
+					* CFrame.Angles(swing * 0.25, 0, swing)
+					* CFrame.new(0, -0.09, 0)
+			end
+		end
+		-- Door curtain and hanging straps sway with the ride, always on.
+		for _, entry in sways do
+			if entry.bottom.Parent ~= nil and entry.top.Parent ~= nil then
+				local wave = math.sin(elapsed * (math.pi * 2 / entry.period) + entry.phase)
+				local cross = math.sin(elapsed * (math.pi * 2 / entry.period) * 0.62 + entry.phase * 1.4)
+				entry.bottom.Position = entry.base
+					+ Vector3.new(
+						wave * entry.ampX + cross * entry.ampZ * 0.6,
+						0,
+						cross * entry.ampZ + wave * entry.ampX * 0.25
+					)
+			end
+		end
+		-- The tunnel light pulse carries through every glass pane, always on.
+		for _, pane in glassPanes do
+			if pane.part.Parent ~= nil then
+				local pulse = 0.5 + 0.5 * math.sin(elapsed * PULSE_SPEED + pane.phase)
+				local glow = Ease.inOutSine(pulse)
+				pane.part.Color = pane.baseColor:Lerp(GLASS_PULSE, TRAIN.GlassPulse.Depth * 1.5 * glow)
+				pane.part.Transparency = pane.baseTransparency - 0.1 * glow
+				pane.part.Reflectance = pane.baseReflectance + 0.16 * glow
+			end
 		end
 		for _, entry in movers do
 			if entry.part.Parent ~= nil then
