@@ -39,7 +39,7 @@ export type LoadingScreen = {
 }
 
 type Drift = {
-	frame: Frame,
+	frame: ImageLabel,
 	rule: Frame?,
 	x: number,
 	y: number,
@@ -376,7 +376,13 @@ local function new(): LoadingScreen
 				page.frame.Position = UDim2.fromOffset(page.x + drawX * burstK * 1.15, page.y + drawY * burstK * 1.15)
 				page.frame.Rotation = page.rot + burstK * 120
 				local fadeOut = 1 - burstK
-				page.frame.BackgroundTransparency = 1 - (1 - page.alpha) * fadeOut
+				local shown = 1 - (1 - page.alpha) * fadeOut
+				if page.frame.Image ~= "" then
+					page.frame.BackgroundTransparency = 1
+					page.frame.ImageTransparency = 1 - shown
+				else
+					page.frame.BackgroundTransparency = 1 - shown
+				end
 				if page.rule then
 					page.rule.BackgroundTransparency = 1 - 0.55 * fadeOut
 				end
