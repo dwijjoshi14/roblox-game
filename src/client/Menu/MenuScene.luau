@@ -27,6 +27,7 @@ local MenuData = require(Shared:WaitForChild("MenuData"))
 local MenuStation = require(script.Parent:WaitForChild("MenuStation"))
 local MenuBackdrop = require(script.Parent:WaitForChild("MenuBackdrop"))
 local Kit = require(script.Parent:WaitForChild("MenuKit"))
+local MenuTextures = require(script.Parent:WaitForChild("MenuTextures"))
 
 local SITE = Kit.SITE
 local FOG_COLOR = Kit.FOG_COLOR
@@ -119,6 +120,17 @@ local function new(): MenuScene
 	sky.CelestialBodiesShown = true
 	sky.SunAngularSize = 0
 	sky.MoonAngularSize = 0
+	-- Star field (sky_star_field.png) as the skybox once its id is in; the default Roblox
+	-- sky stays while Id is empty, so nothing changes before the upload.
+	local starSky = MenuTextures.url("StarField")
+	if starSky ~= "" then
+		sky.SkyboxBk = starSky
+		sky.SkyboxDn = starSky
+		sky.SkyboxFt = starSky
+		sky.SkyboxLf = starSky
+		sky.SkyboxRt = starSky
+		sky.SkyboxUp = starSky
+	end
 	sky.Parent = Lighting
 	local atmosphere = Instance.new("Atmosphere")
 	atmosphere.Name = "MenuAtmosphere"
@@ -301,7 +313,7 @@ local function new(): MenuScene
 		for index, lamp in lamps do
 			local ripple = 0.88 + 0.12 * math.sin(elapsed * 23 + index * 2.1)
 			local dip = math.max(0, math.sin(elapsed * 1.1 + index * 1.7)) ^ 28
-			lamp.light.Brightness = 1.6 * ripple * (1 - 0.7 * dip)
+			lamp.light.Brightness = 2.2 * ripple * (1 - 0.7 * dip)
 			lamp.bulb.Transparency = 0.05 + dip * 0.55
 			lamp.halo.Transparency = 0.78 + dip * 0.2
 		end
