@@ -13,6 +13,7 @@
 local fs = require("@lune/fs")
 
 local Flow = require("../src/shared/Flow")
+local LoadingLayout = require("../src/client/Menu/LoadingLayout")
 local MenuData = require("../src/shared/MenuData")
 local Progress = require("../src/shared/Progress")
 
@@ -186,6 +187,63 @@ check("menu has continue gated on save", string.find(uiSource, "if options.hasSa
 local loadingSource = fs.readFile("src/client/Menu/LoadingScreen.luau")
 check("loading has the title", string.find(loadingSource, "MenuData.Loading.Title", 1, true) ~= nil)
 check("loading has the single update loop", string.find(loadingSource, "RenderStepped:Connect", 1, true) ~= nil)
+check("loading builds from LoadingLayout", string.find(loadingSource, "LoadingLayout.compute", 1, true) ~= nil)
+check("loading has one update loop", select(2, string.gsub(loadingSource, "RenderStepped:Connect", "")) == 1)
+check("loading has the fourth wall lines", string.find(loadingSource, "FourthWallLine", 1, true) ~= nil)
+check("loading has the progress label", string.find(loadingSource, "LoadingLayout.progressLabel", 1, true) ~= nil)
+
+local layoutSource = fs.readFile("src/client/Menu/LoadingLayout.luau")
+check("layout has no asset ids", string.find(layoutSource, "rbxassetid://", 1, true) == nil)
+check("layout has no roblox globals", string.find(layoutSource, "game:GetService", 1, true) == nil)
+
+-- 10. Loading screen layout fit, frame budget and copy.
+local fourthWall = MenuData.Loading.FourthWall
+check("fourth wall has three lines", #fourthWall == 3)
+check("fourth wall line 1 names the fourth wall", string.find(fourthWall[1], "Fourth Wall", 1, true) ~= nil)
+check("fourth wall line 3 is about the reader", string.find(fourthWall[3], "reader", 1, true) ~= nil)
+check("fourth wall line 2 keeps the story line", string.find(fourthWall[2], "She counted the windows.", 1, true) ~= nil)
+for _, line in fourthWall do
+	check(`fourth wall line short: {line}`, #line <= 90)
+end
+check("serial is NOCTURNE", MenuData.Loading.Serial == "NOCTURNE")
+check("twelve roman numerals", #MenuData.Loading.Numerals == 12 and MenuData.Loading.Numerals[1] == "XII")
+check("phase loading line", MenuData.Loading.Phase.Loading == "LOADING THE WORLD LINE")
+check("phase opening line", MenuData.Loading.Phase.Opening == "OPENING THE LINE")
+check("phase ready line", MenuData.Loading.Phase.Ready == "READY")
+check(
+	"progress label format",
+	LoadingLayout.progressLabel(MenuData.Loading.Phase.Loading, 0.87) == "[ LOADING THE WORLD LINE 87% ]"
+)
+check("menu has three system lines", #MenuData.Menu.SystemLines == 3)
+
+local planTotal = LoadingLayout.frameCount()
+check(`frame plan within budget ({planTotal})`, planTotal <= LoadingLayout.FrameBudget)
+check("frame budget is 130", LoadingLayout.FrameBudget == 130)
+for _, size in { { 568, 320 }, { 390, 844 } } do
+	local label = `loading {size[1]}x{size[2]}`
+	local layout = LoadingLayout.compute(size[1], size[2], fourthWall)
+	local problems = LoadingLayout.problems(layout, label, fourthWall)
+	check(`${label} fits ({#problems} problems)`, #problems == 0)
+	for _, problem in problems do
+		print(`  {problem}`)
+	end
+end
+check("568x320 is compact", LoadingLayout.modeFor(568, 320) == "compact")
+check("390x844 is tall", LoadingLayout.modeFor(390, 844) == "tall")
+check(
+	"no rbxassetid in loading docs",
+	string.find(fs.readFile("src/shared/MenuData.luau"), "rbxassetid://", 1, true) == nil
+)
+
+local menuSceneSource = fs.readFile("src/client/Menu/MenuScene.luau")
+check("menu scene has the nebula", string.find(menuSceneSource, "NebulaGlow", 1, true) ~= nil)
+check("menu scene has constellation links", string.find(menuSceneSource, "ConstellationLink", 1, true) ~= nil)
+check("menu scene has gold system lines", string.find(menuSceneSource, "SystemLine", 1, true) ~= nil)
+check("menu scene has near pages", string.find(menuSceneSource, "NearPage", 1, true) ~= nil)
+check("menu scene uses the art direction bloom", string.find(menuSceneSource, "Intensity = 0.55", 1, true) ~= nil)
+local flowCheckSource = fs.readFile("src/client/Controllers/FlowController.luau")
+check("flow waits for the fourth wall intro", string.find(flowCheckSource, "loading.readyToFade()", 1, true) ~= nil)
+check("menu waits for the boot gate", string.find(flowCheckSource, "FlowController.waitForBoot()", 1, true) ~= nil)
 
 local sceneSource = fs.readFile("src/client/Menu/MenuScene.luau")
 check("menu scene has the clock hands", string.find(sceneSource, "ClockFace", 1, true) ~= nil)
