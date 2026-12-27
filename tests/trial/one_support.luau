@@ -556,4 +556,359 @@ return function(check: (string, boolean) -> ())
 		string.find(serverSet, "look.BodySize", 1, true) ~= nil
 			and string.find(serverSet, "look.HemSize", 1, true) ~= nil
 	)
+
+	-- ------------------------------------------------------------ Trial One train set, Moth and shared room
+
+	local trainSource = readSource("src/server/TrialTrain.luau")
+	local rideSource = readSource("src/client/Trial/TrialRide.luau")
+	local textSource = readSource("src/shared/TextData.luau")
+	local TrialSetModule = Mock.loadModule("src/server/TrialSet.luau")
+	local TrialTrain = Mock.loadModule("src/server/TrialTrain.luau")
+	local MaterialLibrary = require("../../src/shared/MaterialLibrary")
+	local TextData = require("../../src/shared/TextData")
+
+	local train = TrialTrain.build()
+	local function stats(root: any): any
+		local out = { parts = 0, lights = 0, emitters = 0, textures = 0, emptyTextures = 0, meshes = 0 }
+		for _, child in root:GetDescendants() do
+			if child:IsA("BasePart") then
+				out.parts += 1
+				if child:IsA("MeshPart") then
+					out.meshes += 1
+				end
+			elseif child:IsA("Light") then
+				out.lights += 1
+			elseif child:IsA("ParticleEmitter") then
+				out.emitters += 1
+			elseif child:IsA("Texture") then
+				out.textures += 1
+				if child.Texture == "" then
+					out.emptyTextures += 1
+				end
+			end
+		end
+		return out
+	end
+	local trainStats = stats(train.folder)
+	print(
+		`trial train static: parts={trainStats.parts} lights={trainStats.lights} emitters={trainStats.emitters} textures={trainStats.textures}`
+	)
+	check("train folder is TrialOneSet", train.folder.Name == "TrialOneSet")
+	check("platform folder is TrialTwoSet", TrialSetModule.build().folder.Name == "TrialTwoSet")
+	check("train static parts are 54", trainStats.parts == 54 and train.parts == 54)
+	check("train lights are 4", trainStats.lights == 4 and train.lights == 4)
+	check("train emitters are 3", trainStats.emitters == 3 and train.emitters == 3)
+	check(
+		"train uses no meshes",
+		trainStats.meshes == 0
+			and string.find(trainSource, "MeshPart", 1, true) == nil
+			and string.find(trainSource, "SpecialMesh", 1, true) == nil
+	)
+	check(
+		"train textures are real ids only",
+		trainStats.emptyTextures == 0 and train.textureIds == 3 and trainStats.textures <= 16
+	)
+	local realIds = {
+		MaterialLibrary.Materials.steel_plate_rust.albedo,
+		MaterialLibrary.Materials.carriage_enamel.albedo,
+		MaterialLibrary.Materials.soot_stone.albedo,
+	}
+	local usedIds = {}
+	for _, child in train.folder:GetDescendants() do
+		if child:IsA("Texture") then
+			usedIds[child.Texture] = true
+		end
+	end
+	local idsOk = true
+	for _, id in realIds do
+		if not usedIds["rbxassetid://" .. id] then
+			idsOk = false
+		end
+	end
+	check("train uses carriage_enamel, steel_plate_rust and soot_stone", idsOk)
+
+	-- Shell: floor, ceiling, walls, pillars, glass and end walls hold the Bearers in.
+	local shellNames = {
+		"CarriageFloor",
+		"CarriageCeiling",
+		"WallLowerL",
+		"WallLowerR",
+		"WallUpperL",
+		"WallUpperR",
+		"PillarL1",
+		"PillarL4",
+		"PillarR1",
+		"PillarR4",
+		"GlassL1",
+		"GlassL2",
+		"GlassL3",
+		"GlassR1",
+		"GlassR2",
+		"GlassR3",
+		"EndWallFront",
+		"EndWallRear",
+	}
+	local shellSealed = true
+	for _, name in shellNames do
+		local part = train.folder:FindFirstChild(name)
+		if part == nil or part.CanCollide ~= true then
+			shellSealed = false
+		end
+	end
+	check("carriage shell parts all hold the Bearer in", shellSealed)
+	check(
+		"no platform or exit inside the train set",
+		train.folder:FindFirstChild("PlatformFloor") == nil
+			and train.folder:FindFirstChild("Exit") == nil
+			and train.folder:FindFirstChild("DoorOut") == nil
+	)
+	local bounds = train.bounds
+	local insideAll = true
+	for _, point in train.points do
+		if point.X < bounds.minX or point.X > bounds.maxX or point.Z < bounds.minZ or point.Z > bounds.maxZ then
+			insideAll = false
+		end
+	end
+	check("every spawn point sits inside the car", insideAll)
+	check("four player seats", #train.spawns == 4 and #train.spawns >= TrialData.MaxPlayers)
+	local spawnsInside = true
+	for _, cf in train.spawns do
+		if cf.X < bounds.minX or cf.X > bounds.maxX or cf.Z < bounds.minZ or cf.Z > bounds.maxZ then
+			spawnsInside = false
+		end
+	end
+	check("four seat marks inside the car", spawnsInside)
+
+	-- Search spots: real parts with TextData labels, all four present and reachable.
+	local spotsOk = true
+	for _, spot in TrialData.Search.Spots do
+		local handle = train.spots[spot.id]
+		if
+			handle == nil
+			or handle.part == nil
+			or handle.label == nil
+			or handle.label.Text ~= spot.name
+			or handle.part:FindFirstChild(`Spot_{spot.id}`) == nil
+			or handle.position.X < -23.8
+			or handle.position.X > 23.8
+			or handle.position.Z < -5.8
+			or handle.position.Z > 5.8
+		then
+			spotsOk = false
+		end
+	end
+	check("four search spots with BillboardGui labels from TextData", spotsOk and #train.spotOrder == 4)
+	TrialTrain.markSearched(train, "bag")
+	check(
+		"searched spot label turns EMPTY",
+		train.spots.bag.label.Text == TextData.Trial.Search.Empty
+			and train.spots.bag.label.Text ~= TextData.Trial.Search.Bag
+	)
+
+	-- Moving tunnel pieces and Watcher eyes sit outside the glass.
+	local outsideOk = #train.lamps == 4 and #train.ribs == 2 and #train.cables == 2 and #train.eyes == 3
+	for _, list in { train.lamps, train.ribs, train.cables, train.eyes } do
+		for _, part in list do
+			if math.abs(part.CFrame.Z) < 6.3 then
+				outsideOk = false
+			end
+		end
+	end
+	check("tunnel lamps, ribs, cables and three Watcher eyes sit outside the glass", outsideOk)
+	check(
+		"warm carriage lamps carry two warm point lights",
+		train.folder:FindFirstChild("LampWarmL"):FindFirstChildWhichIsA("PointLight") ~= nil
+			and train.folder:FindFirstChild("LampWarmR"):FindFirstChildWhichIsA("PointLight") ~= nil
+	)
+	check(
+		"train flare parts start hidden",
+		train.flareCore.Transparency == 1 and train.flareZone.Transparency == 1 and train.flareLight.Brightness == 0
+	)
+	check(
+		"train has ash dust and ground mist emitters",
+		train.ashEmitter.Name == "Ash" and train.mistEmitter.Name == "Mist"
+	)
+
+	-- Moth rig: 5 parts, glowing eyes, no lights, no emitters.
+	local mothFolder = Mock.Instance.new("Folder")
+	mothFolder.Name = "MothMax"
+	mothFolder.Parent = Mock.workspace
+	local moths = {}
+	for i = 0, 7 do
+		table.insert(moths, TrialSetModule.makeMoth(mothFolder, i))
+	end
+	local mothStats = stats(mothFolder)
+	local mothOne = moths[1]
+	local mothModelStats = stats(mothOne.model)
+	check("Moth is 5 parts", #mothOne.parts == 5 and mothModelStats.parts == 5 and TrialData.MothLook.PartCount == 5)
+	check("Moth model is named Moth<i>", mothOne.model.Name == "Moth0")
+	check(
+		"Moth has two wings and two glowing eyes",
+		mothOne.wingL ~= nil and mothOne.wingR ~= nil and #mothOne.eyes == 2 and mothOne.eyes[1].Material.Name == "Neon"
+	)
+	check(
+		"Moth has no lights and no emitters",
+		mothStats.lights == 0 and mothStats.emitters == 0 and mothStats.meshes == 0
+	)
+	local trainLoamFolder = Mock.Instance.new("Folder")
+	trainLoamFolder.Name = "TrainLoamMax"
+	trainLoamFolder.Parent = Mock.workspace
+	for i = 0, 7 do
+		table.insert(moths, TrialSetModule.makeLoam(trainLoamFolder, i))
+	end
+	local worstTrain = trainStats.parts + stats(trainLoamFolder).parts
+	print(`trial train full wave: parts={worstTrain} lights={trainStats.lights} emitters={trainStats.emitters}`)
+	check(
+		"train full wave (8 Loam) stays under 120 parts",
+		worstTrain == 118 and worstTrain <= TrialData.Budget.ArenaParts
+	)
+	check(
+		"train full wave stays under light and emitter ceilings",
+		trainStats.lights <= TrialData.Budget.ArenaLights and trainStats.emitters <= TrialData.Budget.ArenaEmitters
+	)
+	check(
+		"TrialTrain has markSearched helper",
+		string.find(trainSource, "function TrialTrain.markSearched", 1, true) ~= nil
+	)
+
+	-- Shared room: up to 4 Bearers, one shared clock, one shared wave list.
+	check(
+		"server seats up to four in one room",
+		string.find(serverSource, "local function findOpenRoom", 1, true) ~= nil
+			and string.find(serverSource, "TrialData.MaxPlayers", 1, true) ~= nil
+	)
+	check(
+		"server shares one clock per room",
+		string.find(serverSource, "local function createRoom", 1, true) ~= nil
+			and string.find(serverSource, "tickRooms", 1, true) ~= nil
+			and string.find(serverSource, "room.elapsed", 1, true) ~= nil
+	)
+	check(
+		"server builds the train for Trial One and the platform for Trial Two",
+		string.find(serverSource, "TrialTrain.build", 1, true) ~= nil
+			and string.find(serverSource, "TrialSet.build", 1, true) ~= nil
+			and string.find(serverSource, "function setFor", 1, true) ~= nil
+	)
+	check(
+		"server spawns Moth, Loam and Silt",
+		string.find(serverSource, "TrialSet.makeMoth", 1, true) ~= nil
+			and string.find(serverSource, "TrialSet.makeLoam", 1, true) ~= nil
+			and string.find(serverSource, "TrialSet.makeSilt", 1, true) ~= nil
+	)
+	check(
+		"server handles search with weapon, bandage, flares and Marks",
+		string.find(serverSource, "local function handleSearch", 1, true) ~= nil
+			and string.find(serverSource, "TrialLogic.applySpot", 1, true) ~= nil
+			and string.find(serverSource, "TrialLogic.addMarks", 1, true) ~= nil
+			and string.find(serverSource, "TrialTrain.markSearched", 1, true) ~= nil
+	)
+	check(
+		"server uses the Hook weapon damage and the close call event",
+		string.find(serverSource, "TrialLogic.weaponDamage", 1, true) ~= nil
+			and string.find(serverSource, "TrialData.Events.CloseCall", 1, true) ~= nil
+	)
+	check(
+		"server keeps a fallen Bearer out of the room and still lets the party clear",
+		string.find(serverSource, "local function failMember", 1, true) ~= nil
+			and string.find(serverSource, "room.allStanding = false", 1, true) ~= nil
+			and string.find(serverSource, "TrialLogic.clearReward(room.trialId, allStanding)", 1, true) ~= nil
+	)
+	check(
+		"server keeps Bearers inside the car",
+		string.find(serverSource, "local function keepInside", 1, true) ~= nil
+			and string.find(serverSource, "teleportToSpawn(member.player, member.spawn)", 1, true) ~= nil
+	)
+	check(
+		"server sends found extras, spots and reward in the snapshot",
+		string.find(netSource, "foundBandages: number?", 1, true) ~= nil
+			and string.find(netSource, "hasHook: boolean?", 1, true) ~= nil
+			and string.find(netSource, "spots: { [string]: boolean }?", 1, true) ~= nil
+			and string.find(netSource, "reward: number?", 1, true) ~= nil
+	)
+	check(
+		"server fills the new snapshot fields",
+		string.find(serverSource, "foundBandages = trial.bonusBandages", 1, true) ~= nil
+			and string.find(serverSource, "hasHook = trial.hasHook", 1, true) ~= nil
+			and string.find(serverSource, "reward = trial.reward", 1, true) ~= nil
+			and string.find(serverSource, "spots = spots", 1, true) ~= nil
+	)
+
+	-- Client: train ride, search button, Moth hit lookup, HUD extras.
+	check(
+		"TrialEffects finds Moth models for hit flash",
+		string.find(trialEffectsSource, "`Moth{hitId}`", 1, true) ~= nil
+			or string.find(trialEffectsSource, 'for _, prefix in { "Silt", "Loam", "Moth" }', 1, true) ~= nil
+	)
+	check(
+		"TrialEffects picks the folder by trial id",
+		string.find(trialEffectsSource, 'if trialId == "trial-two" then "TrialTwoSet" else "TrialOneSet"', 1, true)
+			~= nil
+	)
+	check(
+		"TrialEffects gives the close call a small kick",
+		string.find(trialEffectsSource, "TrialData.Events.CloseCall", 1, true) ~= nil
+	)
+	check(
+		"HUD has a Search button wired to the server",
+		string.find(clientHud, '"SearchButton"', 1, true) ~= nil
+			and string.find(clientHud, 'onAction("Search", nil)', 1, true) ~= nil
+			and string.find(clientHud, "layout.searchBtn", 1, true) ~= nil
+	)
+	check(
+		"HUD hides Search outside Trial One",
+		string.find(clientHud, 'searchBtn.Visible = (snapshot.trialId or "trial-one") ~= "trial-two"', 1, true) ~= nil
+	)
+	check(
+		"HUD shows found bandages in the total",
+		string.find(clientHud, "snapshot.bandage + (snapshot.foundBandages or 0)", 1, true) ~= nil
+	)
+	check(
+		"HUD uses the server clear reward",
+		string.find(clientHud, "snapshot.reward", 1, true) ~= nil
+			and string.find(clientHud, "ClearGainSolo", 1, true) ~= nil
+	)
+	check(
+		"HUD shows hook and found bandage in the modal signature",
+		string.find(clientHud, "snapshot.hasHook", 1, true) ~= nil
+			and string.find(clientHud, "snapshot.foundBandages", 1, true) ~= nil
+	)
+	check(
+		"controller plays the train ride and tunnel beds",
+		string.find(clientController, "TrialRide.new", 1, true) ~= nil
+			and string.find(clientController, "ride:start(currentTrialId)", 1, true) ~= nil
+			and string.find(clientController, 'AudioDirector.fadeIn("CUT_SFX_Tunnel_Rush"', 1, true) ~= nil
+			and string.find(clientController, 'AudioDirector.fadeIn("CUT_Amb_Train_Loop"', 1, true) ~= nil
+	)
+	check(
+		"controller maps close call, search and wave sounds",
+		string.find(clientController, "[TrialData.Events.CloseCall] = TrialData.Sounds.Warning", 1, true) ~= nil
+			and string.find(clientController, "[TrialData.Events.Search] = TrialData.Sounds.Pickup", 1, true) ~= nil
+			and string.find(clientController, "[TrialData.Events.Wave] = TrialData.Sounds.MothWings", 1, true)
+				~= nil
+	)
+	check(
+		"controller binds E to Search",
+		string.find(clientController, "Enum.KeyCode.E", 1, true) ~= nil
+			and string.find(clientController, 'sendAction("Search", nil)', 1, true) ~= nil
+	)
+	check(
+		"controller turns sway off with Reduce Motion",
+		string.find(clientController, "ride:setSway(not reduceMotionOn)", 1, true) ~= nil
+	)
+	check(
+		"TrialRide slides tunnel pieces and pulses the eyes",
+		string.find(rideSource, "BindToRenderStep(RENDER_NAME, Enum.RenderPriority.Camera.Value + 2", 1, true) ~= nil
+			and string.find(rideSource, "TunnelLamp", 1, true) ~= nil
+			and string.find(rideSource, "TunnelRib", 1, true) ~= nil
+			and string.find(rideSource, "TunnelCable", 1, true) ~= nil
+			and string.find(rideSource, "WatcherEye", 1, true) ~= nil
+	)
+	check("TrialRide creates no Sound instances", string.find(rideSource, 'Instance.new("Sound")', 1, true) == nil)
+	check(
+		"train search labels and button copy come from TextData",
+		string.find(textSource, "Search = {", 1, true) ~= nil
+			and string.find(textSource, 'Empty = "EMPTY"', 1, true) ~= nil
+			and string.find(trainSource, "TextData.Trial.Search.Empty", 1, true) ~= nil
+			and string.find(trainSource, "TrialData.Search.Spots", 1, true) ~= nil
+	)
 end
