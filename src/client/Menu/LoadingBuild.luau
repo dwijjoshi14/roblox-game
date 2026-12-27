@@ -10,6 +10,7 @@ local MenuData = require(Shared:WaitForChild("MenuData"))
 local Palette = require(Shared:WaitForChild("Palette"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local LoadingLayout = require(script.Parent:WaitForChild("LoadingLayout"))
+local MenuTextures = require(script.Parent:WaitForChild("MenuTextures"))
 local GOLD = Palette.StarGold
 local PAPER = Palette.Paper
 local NIGHT = Color3.fromHex("#0B1426")
@@ -75,7 +76,7 @@ type SkyLine = {
 	delay: number,
 }
 
-type Gear = { frame: Frame, speed: number, phase: number }
+type Gear = { frame: ImageLabel, speed: number, phase: number }
 
 local LoadingBuild = {}
 
@@ -93,7 +94,9 @@ function LoadingBuild.build(root: Frame, width: number, height: number): Handles
 		Parent = root,
 	})
 
-	local field = make("Frame", {
+	-- Flat colour until the star field id is pasted in; then the field shows the
+	-- seamless star tile (sky_star_field.png) over the same gradient.
+	local field = make("ImageLabel", {
 		Name = "Field",
 		Position = UDim2.fromOffset(-24, -24),
 		Size = UDim2.new(1, 48, 1, 48),
@@ -102,6 +105,7 @@ function LoadingBuild.build(root: Frame, width: number, height: number): Handles
 		ZIndex = 1,
 		Parent = farLayer,
 	})
+	MenuTextures.applyImage(field, "StarField", { Transparency = 0.2 })
 	local fieldGradient = Instance.new("UIGradient")
 	fieldGradient.Rotation = 90
 	fieldGradient.Color = ColorSequence.new(NIGHT, DEEP)
@@ -114,7 +118,9 @@ function LoadingBuild.build(root: Frame, width: number, height: number): Handles
 		{ nx = 0.56, ny = 0.84, size = 0.52, color = Color3.fromHex("#4A2A8A"), alpha = 0.46, phase = 3.1 },
 	}
 	for _, spec in nebulaSpecs do
-		local blob = make("Frame", {
+		-- Flat nebula disc by default; the nebula gradient image tints over it once the id
+		-- is in. The disc stays the fallback colour.
+		local blob = make("ImageLabel", {
 			Name = "Nebula",
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Size = UDim2.fromScale(spec.size, spec.size),
@@ -125,6 +131,7 @@ function LoadingBuild.build(root: Frame, width: number, height: number): Handles
 			Parent = farLayer,
 		})
 		circle(blob)
+		MenuTextures.applyImage(blob, "Nebula", { Tint = spec.color, Transparency = 0.24 })
 		local aspect = Instance.new("UIAspectRatioConstraint")
 		aspect.AspectRatio = 1
 		aspect.Parent = blob
@@ -236,7 +243,7 @@ function LoadingBuild.build(root: Frame, width: number, height: number): Handles
 	}
 	for _, spec in gearSpecs do
 		local sizePx = math.min(width, height) * spec.size
-		local gear = make("Frame", {
+		local gear = make("ImageLabel", {
 			Name = "Gear",
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Size = UDim2.fromOffset(sizePx, sizePx),
@@ -246,6 +253,7 @@ function LoadingBuild.build(root: Frame, width: number, height: number): Handles
 			ZIndex = 4,
 			Parent = midLayer,
 		})
+		MenuTextures.applyImage(gear, "BrassPatina", { Tint = BRASS_LIGHT, Transparency = 0.3 })
 		gear:SetAttribute("NX", spec.nx)
 		gear:SetAttribute("NY", spec.ny)
 		circle(gear)
@@ -276,17 +284,20 @@ function LoadingBuild.build(root: Frame, width: number, height: number): Handles
 		local depth = if index <= 4 then 1 elseif index <= 7 then 2 else 3
 		local wSize = if depth == 1 then 10 elseif depth == 2 then 16 else 25
 		local hSize = if depth == 1 then 13 elseif depth == 2 then 21 else 33
-		local page = make("Frame", {
+		local pageAlpha = if depth == 1 then 0.86 elseif depth == 2 then 0.78 else 0.62
+		local page = make("ImageLabel", {
 			Name = if depth == 3 then "NearPage" else "Page",
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Size = UDim2.fromOffset(wSize + math.random() * 4, hSize + math.random() * 5),
 			BorderSizePixel = 0,
 			BackgroundColor3 = PAPER,
-			BackgroundTransparency = if depth == 1 then 0.86 elseif depth == 2 then 0.78 else 0.62,
+			BackgroundTransparency = pageAlpha,
 			Rotation = math.random() * 360,
 			ZIndex = if depth == 3 then 12 else depth + 3,
 			Parent = midLayer,
 		})
+		-- Real paper fibres (paper_fibre.png) once the id is in; flat paper colour until then.
+		MenuTextures.applyImage(page, "Paper", { Transparency = pageAlpha })
 		local rule: Frame? = nil
 		if depth == 3 and index > pageCount - rulePages then
 			local ink = make("Frame", {
@@ -368,7 +379,8 @@ function LoadingBuild.build(root: Frame, width: number, height: number): Handles
 	})
 	circle(bloomInner)
 
-	local face = make("Frame", {
+	-- Dial face: deep navy by default; gold leaf glints across it once the id is in.
+	local face = make("ImageLabel", {
 		Name = "Face",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
@@ -379,6 +391,7 @@ function LoadingBuild.build(root: Frame, width: number, height: number): Handles
 		ZIndex = 2,
 		Parent = dial,
 	})
+	MenuTextures.applyImage(face, "GoldLeaf", { Tint = BRASS_LIGHT, Transparency = 0.62 })
 	circle(face)
 	local faceStroke = stroke(face, BRASS_LIGHT, 4, 0.05)
 	faceStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
@@ -449,6 +462,25 @@ function LoadingBuild.build(root: Frame, width: number, height: number): Handles
 		limit.Parent = label
 	end
 
+	-- Gold leaf sheen over the rim and the numerals: one textured disc, fully clear
+	-- until the gold leaf id is pasted in (then the rim and numerals read as leaf).
+	local goldLeafBand = make("ImageLabel", {
+		Name = "GoldLeafBand",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.97, 0.97),
+		BorderSizePixel = 0,
+		BackgroundTransparency = 1,
+		ZIndex = 6,
+		Parent = dial,
+	})
+	circle(goldLeafBand)
+	MenuTextures.applyImage(goldLeafBand, "GoldLeaf", {
+		Tint = Color3.fromHex("#FFE6AE"),
+		Transparency = 0.7,
+		EmptyTransparent = true,
+	})
+
 	-- 12 progress segments on the outer ring. They light from 12 o'clock clockwise as
 	-- real work reports in. The second hand below is the actual progress bar.
 	local progressSegments: { Frame } = {}
@@ -486,7 +518,8 @@ function LoadingBuild.build(root: Frame, width: number, height: number): Handles
 	local minuteHand = makeHand("MinuteHand", 0.36, 0.018, PAPER, 0.15)
 	local secondHand = makeHand("ProgressSecondHand", 0.445, 0.012, GOLD, 0.02)
 
-	local hub = make("Frame", {
+	-- Hub: soot stone once the id is in, flat dark navy until then.
+	local hub = make("ImageLabel", {
 		Name = "Hub",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
@@ -497,6 +530,7 @@ function LoadingBuild.build(root: Frame, width: number, height: number): Handles
 		ZIndex = 8,
 		Parent = dial,
 	})
+	MenuTextures.applyImage(hub, "SootStone", { Transparency = 0.12 })
 	circle(hub)
 	stroke(hub, GOLD, 2, 0.1)
 
@@ -621,6 +655,7 @@ function LoadingBuild.build(root: Frame, width: number, height: number): Handles
 		outerRim = outerRim,
 		innerRing = innerRing,
 		progressSegments = progressSegments,
+		goldLeafBand = goldLeafBand,
 		makeHand = makeHand,
 		hourHand = hourHand,
 		minuteHand = minuteHand,
