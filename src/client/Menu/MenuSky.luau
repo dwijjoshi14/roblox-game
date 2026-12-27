@@ -10,7 +10,11 @@
 	on every screen size change and update() from its one render loop.
 --]]
 
+local UserInputService = game:GetService("UserInputService")
+
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Anim = require(Shared:WaitForChild("Anim"))
+local Ease = require(Shared:WaitForChild("Ease"))
 local MenuData = require(Shared:WaitForChild("MenuData"))
 local Palette = require(Shared:WaitForChild("Palette"))
 local Theme = require(Shared:WaitForChild("Theme"))
@@ -460,22 +464,35 @@ function MenuSky.update(sky: Handles, elapsed: number, width: number, height: nu
 	if halo then
 		halo.BackgroundTransparency = 0.78 + 0.1 * (0.5 + 0.5 * math.sin(elapsed * 1.2))
 	end
-	local cycle = (elapsed % 5.2) / 5.2
-	local glide = math.clamp((cycle - 0.15) / 0.6, 0, 1)
-	local eased = 1 - (1 - glide) * (1 - glide)
+	local rule = Anim.World.GoldRule
+	local cycle = (elapsed % rule.Period) / rule.Period
+	local glide = math.clamp((cycle - rule.Start) / (rule.End - rule.Start), 0, 1)
+	local eased = Ease.apply(rule.Ease, glide)
 	sky.ruleGlint.Position = UDim2.new(0.12 + eased * 0.76, 0, 0.5, 0)
-	sky.ruleGlint.BackgroundTransparency = if cycle > 0.15 and cycle < 0.75 then 0.1 else 1
-	local blinkCycle = elapsed % 6.4
+	sky.ruleGlint.BackgroundTransparency = if cycle > rule.Start and cycle < rule.End then 0.1 else 1
+	local watcher = Anim.Watcher
+	local blinkCycle = elapsed % watcher.BlinkPeriod
+	local blinkStart = watcher.BlinkPeriod - watcher.BlinkSeconds
 	local open = 1
-	if blinkCycle >= 5.9 and blinkCycle < 5.95 then
-		open = 1 - 0.88 * ((blinkCycle - 5.9) / 0.05)
-	elseif blinkCycle >= 5.95 and blinkCycle < 6.08 then
-		open = 0.12
-	elseif blinkCycle >= 6.08 and blinkCycle < 6.2 then
-		open = 0.12 + 0.88 * ((blinkCycle - 6.08) / 0.12)
+	if blinkCycle >= blinkStart then
+		local b = (blinkCycle - blinkStart) / watcher.BlinkSeconds
+		local close = if b < 0.45 then Ease.inQuad(b / 0.45) else 1 - Ease.outQuad((b - 0.45) / 0.55)
+		open = 1 - 0.88 * close
 	end
 	sky.eye.Size = UDim2.fromOffset(sky.eyeBaseW, math.max(3, math.floor(sky.eyeBaseH * open)))
-	sky.pupil.Position = UDim2.fromScale(0.5 + math.sin(elapsed * 0.23) * 0.16, 0.5 + math.sin(elapsed * 0.31) * 0.05)
+	-- Scan gently on its own, then lean toward the pointer when it is near.
+	local scanX = math.sin(elapsed * 0.23) * 0.16
+	local scanY = math.sin(elapsed * 0.31) * 0.05
+	local pointer = UserInputService:GetMouseLocation()
+	local eyeX = sky.eye.Position.X.Offset
+	local eyeY = sky.eye.Position.Y.Offset
+	local leanX = math.clamp((pointer.X - eyeX) / math.max(1, width) * 0.9, -0.2, 0.2)
+	local leanY = math.clamp((pointer.Y - eyeY) / math.max(1, height) * 1.2, -0.12, 0.12)
+	local attention = Ease.inOutSine(Ease.wave(elapsed, 3.6, 0.2))
+	sky.pupil.Position = UDim2.fromScale(
+		0.5 + scanX * (1 - attention * 0.4) + leanX * attention,
+		0.5 + scanY * (1 - attention * 0.4) + leanY * attention
+	)
 end
 
 return MenuSky

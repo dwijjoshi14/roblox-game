@@ -25,6 +25,8 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local AirRule = require(Shared:WaitForChild("AirRule"))
+local Anim = require(Shared:WaitForChild("Anim"))
+local Ease = require(Shared:WaitForChild("Ease"))
 local HubLogic = require(Shared:WaitForChild("HubLogic"))
 local MenuData = require(Shared:WaitForChild("MenuData"))
 local MenuStation = require(script.Parent:WaitForChild("MenuStation"))
@@ -270,6 +272,7 @@ local function new(options: MenuSceneOptions?): MenuScene
 	local started = false
 	local beatElapsed = 0
 	local beatDone = beat.result == "none"
+	local watcherTrack: { any } = {}
 
 	local function placeHand(hand: Part, length: number, angleDegrees: number, zOffset: number)
 		local radians = math.rad(angleDegrees)
@@ -289,7 +292,7 @@ local function new(options: MenuSceneOptions?): MenuScene
 			beatElapsed += dt
 			if beat.result == "clear" then
 				local alpha = math.clamp(beatElapsed / 0.9, 0, 1)
-				local eased = alpha * alpha * (3 - 2 * alpha)
+				local eased = Ease.inOutCubic(alpha)
 				local playerPoint = Vector3.new(SITE.X - 30, 0, SITE.Z + 14.5)
 				for _, watcher in hub.watchers do
 					local target =
@@ -315,6 +318,43 @@ local function new(options: MenuSceneOptions?): MenuScene
 			end
 		end
 
+		-- Watchers never freeze: the eye blinks on the shared timer and, once the
+		-- return beat is done, the head turns softly to follow the camera.
+		if camera ~= nil then
+			local camPos = camera.CFrame.Position
+			local blinkCycle = elapsed % Anim.Watcher.BlinkPeriod
+			local blinkStart = Anim.Watcher.BlinkPeriod - Anim.Watcher.BlinkSeconds
+			local blink = 0
+			if blinkCycle >= blinkStart then
+				local b = (blinkCycle - blinkStart) / Anim.Watcher.BlinkSeconds
+				local close = if b < 0.45 then Ease.inQuad(b / 0.45) else 1 - Ease.outQuad((b - 0.45) / 0.55)
+				blink = close
+			end
+			for index, watcher in hub.watchers do
+				local state = watcherTrack[index]
+				if state == nil then
+					state = { cf = watcher.baseHead, eyeSize = watcher.eyes.Size }
+					watcherTrack[index] = state
+				end
+				if beatDone then
+					local desired = CFrame.lookAt(watcher.headPos, Vector3.new(camPos.X, watcher.headPos.Y, camPos.Z))
+					local alphaTrack = 1 - math.exp(-0.55 * dt)
+					state.cf = state.cf:Lerp(desired, alphaTrack)
+					watcher.head.CFrame = state.cf
+					watcher.eyes.CFrame = state.cf * watcher.baseHead:ToObjectSpace(watcher.baseEyes)
+					local baseSize = state.eyeSize
+					watcher.eyes.Size = Vector3.new(
+						baseSize.X * (1 - 0.25 * blink),
+						math.max(0.015, baseSize.Y * (1 - 0.82 * blink)),
+						baseSize.Z
+					)
+					watcher.eyes.Transparency = 0.04 + 0.3 * blink
+				else
+					state.cf = watcher.head.CFrame
+				end
+			end
+		end
+
 		-- The night sky (dome, dust lanes, constellation) drifts slowly around the
 		-- harbour with a small tilt wobble and a soft bob. The drift is slow on
 		-- purpose: the sky should feel alive, never spin.
@@ -327,22 +367,29 @@ local function new(options: MenuSceneOptions?): MenuScene
 		)
 
 		-- Ghost echo train: 16 s loop with its own cyan glow and a soft shake.
-		local cycle = elapsed % 16
+		-- It arrives heavy, leans through the stop and coasts away, easing every phase.
+		local ghostCfg = Anim.World.Ghost
+		local cycle = elapsed % ghostCfg.Period
 		local ghostX: number? = nil
 		local ghostAlpha = 0
-		if cycle < 4.2 then
-			ghostX = -170 + cycle * 36
-			ghostAlpha = cycle / 1.4
-		elseif cycle < 5.9 then
-			ghostX = -18.8 + (cycle - 4.2) * 24
+		if cycle < ghostCfg.ApproachEnd then
+			local t = cycle / ghostCfg.ApproachEnd
+			ghostX = -170 + 151.2 * Ease.inQuad(t)
+			ghostAlpha = Ease.outQuad(math.clamp(cycle / 1.4, 0, 1))
+		elseif cycle < ghostCfg.PassEnd then
+			local t = (cycle - ghostCfg.ApproachEnd) / (ghostCfg.PassEnd - ghostCfg.ApproachEnd)
+			ghostX = -18.8 + 40.8 * Ease.inOutSine(t)
 			ghostAlpha = 1
-		elseif cycle < 10.2 then
-			ghostX = 22 + (cycle - 5.9) * 58
-			ghostAlpha = math.max(0, 1 - (cycle - 5.9) / 4.3)
+		elseif cycle < ghostCfg.End then
+			local t = (cycle - ghostCfg.PassEnd) / (ghostCfg.End - ghostCfg.PassEnd)
+			ghostX = 22 + 249.4 * Ease.outCubic(t)
+			ghostAlpha = math.max(0, 1 - Ease.outQuad(t))
 		end
 		local alpha = math.clamp(ghostAlpha, 0, 1)
 		if ghostX then
-			ghost:PivotTo(at(ghostX, 0, 4.2))
+			local weightBob = math.sin(cycle * 2.4) * ghostCfg.Bob * alpha
+			local weightRoll = math.sin(cycle * 1.9 + 0.4) * ghostCfg.Roll * alpha
+			ghost:PivotTo(at(ghostX, weightBob, 4.2) * CFrame.Angles(0, 0, weightRoll))
 			ghostBody.Transparency = 0.35 + (1 - alpha) * 0.65
 			for _, child in ghost:GetChildren() do
 				if child:IsA("BasePart") and child ~= ghostBody then
@@ -361,7 +408,7 @@ local function new(options: MenuSceneOptions?): MenuScene
 		-- A soft jolt when the ghost reaches its stop, and a low rumble while it passes.
 		local jolt = 0
 		if cycle < 9 then
-			jolt = math.max(0, 1 - math.abs(cycle - 4.2) / 1.3)
+			jolt = Ease.outQuad(math.max(0, 1 - math.abs(cycle - ghostCfg.ApproachEnd) / 1.3))
 		end
 		local shake = math.clamp(math.max(alpha * 0.5, jolt * 0.85), 0, 1)
 
@@ -402,27 +449,38 @@ local function new(options: MenuSceneOptions?): MenuScene
 			fog.sheet.Transparency = 0.87 + 0.04 * math.sin(elapsed * 0.19 + fog.phase)
 		end
 
-		-- Page shards drift.
+		-- Page shards drift and turn over on eased flutter curves.
+		local pageTurn = Anim.World.PageTurn
 		for _, shard in shards do
 			local x = shard.base.X + math.sin(elapsed * shard.speed + shard.phase) * shard.amplitude
 			local y = shard.base.Y + math.cos(elapsed * shard.speed * 0.7 + shard.phase) * 0.9
 			local z = shard.base.Z + math.sin(elapsed * shard.speed * 0.5 + shard.phase) * 0.8
+			local turn = Ease.wave(elapsed, pageTurn.Period + (shard.phase % 1.3), shard.phase * 0.17)
+			local roll = Ease.wave(elapsed, 5.4, shard.phase * 0.31)
 			shard.part.CFrame = at(x, y, z)
-				* CFrame.Angles(elapsed * 0.4 + shard.phase, elapsed * 0.3 + shard.phase, elapsed * 0.2)
+				* CFrame.Angles(
+					(Ease.inOutSine(turn) - 0.5) * 2 * pageTurn.Tilt + math.sin(elapsed * 0.4 + shard.phase) * 0.2,
+					(Ease.inOutSine(roll) - 0.5) * 2 * pageTurn.Roll + elapsed * 0.08,
+					(Ease.inOutSine(turn) - 0.5) * pageTurn.Roll
+				)
 		end
 
-		-- Big near pages drift past the camera.
+		-- Big near pages drift past the camera and turn as they go.
 		for _, page in nearPages do
 			local span = 30
 			local travel = (elapsed * page.speed + page.offset) % span
 			local x = -8 - travel
 			local y = page.baseY + math.sin(elapsed * 0.5 + page.offset) * 0.5
 			local sway = if page.offset == 0 then 1 else -1
+			local flip = Ease.inOutSine(
+				Ease.wave(elapsed, pageTurn.Period + (if page.offset == 0 then 0 else 0.6), page.offset * 0.13)
+			)
+			local settle = Ease.inOutSine(Ease.wave(elapsed, 5.8, page.offset * 0.21))
 			page.part.CFrame = at(x, y, page.baseZ)
 				* CFrame.Angles(
-					sway * (0.35 + math.sin(elapsed * 0.6 + page.offset) * 0.25),
-					sway * (0.25 + elapsed * 0.12),
-					sway * 0.2
+					sway * (0.35 + (flip - 0.5) * pageTurn.Tilt * 1.4),
+					sway * (0.25 + (settle - 0.5) * pageTurn.Roll),
+					sway * (0.2 + (flip - 0.5) * pageTurn.Roll * 1.2)
 				)
 		end
 
@@ -450,7 +508,7 @@ local function new(options: MenuSceneOptions?): MenuScene
 			-- The reveal: start behind the gold window gate and push through it into the
 			-- platform. A low camera path, 42 to 55 degrees of view, ease out cubic.
 			local introT = math.clamp(elapsed / 2.6, 0, 1)
-			local introEase = 1 - (1 - introT) * (1 - introT) * (1 - introT)
+			local introEase = Ease.outCubic(introT)
 			local introStart = Vector3.new(SITE.X - 62, 8.2, 9.5)
 			local introLook = Vector3.new(SITE.X - 42, 8.4, 8.5)
 			local camPos = introStart:Lerp(pos, introEase)
