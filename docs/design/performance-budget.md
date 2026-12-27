@@ -1,0 +1,226 @@
+# Phone performance budget
+
+Target: **30 fps on a midrange Android phone**. This budget covers the three
+runtime-built scenes (menu, opening cutscene, trial arena) and the baked asset
+templates shipped in the place. It was written from a read-only audit: no
+geometry, lighting, material or `LoadingScreen.luau` was changed.
+
+Status: the **cutscene set and its city subset are over the part ceiling**, and
+the cutscene set is over the light ceiling. Cutting is left for the next pass
+(see [Worst offenders](#worst-offenders-not-cut-yet)). `tests/performance.spec.luau`
+fails until those cuts land.
+
+## Where the numbers come from
+
+- **Built place (`build/Place.rbxlx`)**: counted by parsing the file produced by
+  `rojo build` from the current source. This is what actually ships in the place:
+  scripts, services, and the baked mesh templates under `ReplicatedStorage.Assets`.
+- **Runtime scenes**: counted by running the real builder modules unchanged under
+  a small Lune mock of the Roblox API (`tools/perf/mock.luau`), driven by
+  `tools/perf/audit.luau` and `tests/performance.spec.luau`. The mock counts every
+  `Instance.new` and clone the source asks for. It loads the six mesh templates
+  parsed from `Place.rbxlx`, so `CutsceneSet.assetMesh` clones fire the same way
+  they do in Play. No hand counts and no invented numbers are used.
+- **Counted from source, not from Studio**: triangles, per-frame draw calls,
+  Render Stats timing, GPU memory, and real device fps are **not** measured here.
+  The builder counts are exact for the instance trees the code creates, but they
+  are not a Profiler run. Do the on-device check with MicroProfiler and Render
+  Stats before trusting the margin (see [Not measurable from source](#not-measurable-from-source)).
+- **Not in the runtime counts**: the cutscene phone (`CutsceneScene:_buildPhone`,
+  built on seat/close, not in `Scene:build`), menu UI, avatars, Terrain clouds,
+  Lighting effects and post-processing instances.
+- **Menu texture slots**: `MenuData.Menu.Textures` is empty in the source at audit
+  time. If the PC chat's texture upload fills those slots, rebuild the place and
+  run the check again; menu texture counts will change.
+
+## Counts
+
+### Built in `Place.rbxlx`
+
+| Item | Count |
+| --- | ---: |
+| Parts in Workspace (baked scene geometry) | 0 |
+| MeshParts (under `ReplicatedStorage.Assets`, 6 Models) | 6 |
+| SurfaceAppearances | 5 (5 of 6 MeshParts; `GiantHead` has none) |
+| Parts with a SurfaceAppearance or texture | 5 of 6 MeshParts |
+| Unique mesh asset IDs | 6 |
+| Unique texture asset IDs | 17 (20 maps referenced; Metalness maps shared: `120428578145583` x2, `90906064540388` x3) |
+| Unique asset URIs (mesh + texture) | 23 |
+| MeshParts anchored / unanchored | 6 / 0 |
+| Material tokens on MeshParts | 2 (`Plastic` x5, `SmoothPlastic` x1) |
+| Lights, beams, trails, particle emitters, decals, Texture instances | 0 each |
+| Scripts | 58 ModuleScript, 1 Script, 1 LocalScript |
+| Folders / Models | 9 / 6 |
+
+The built place holds no scene parts, lights, emitters, decals or textures of its
+own. All scene content is built at runtime by the source.
+
+### Runtime scenes (from source via the mock)
+
+Scene rows are the budget units. City, platform and train are **subsets** of the
+cutscene set and overlap it, so do not add them to the cutscene total.
+
+| Scene (source definition) | Parts | MeshParts | Anchored | Materials | Lights | Beams | Trails | Emitters | Decals | Texture insts | SurfaceAppearances | Parts with SA or texture | Unique texture IDs | Texture MiB at 512 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Cutscene set** (`CutsceneScene:build`, all 15 builders) | **1080** | 7 | 1080 | 5 | **15** | 0 | 0 | 8 | 0 | 0 | 6 | 6 | 17 | 22.7 |
+| City subset (Water 3, Viaduct 13, City 335, Street 117, HarbourBridge 68, Giant 50, NightSea 85) | **671** | 4 | 671 | - | 5 | 0 | 0 | 2 | 0 | 0 | 3 | 3 | shared with set | shared |
+| Platform subset (Station) | 22 | 2 | 22 | - | 2 | 0 | 0 | 0 | 0 | 0 | 2 | 2 | shared with set | shared |
+| Train subset (TrainExterior 65, CarriageInterior 200, Watchers 82, Tunnel 14, Rain 1, Toll 13, Rig 12) | 387 | 1 | 387 | - | 8 | 0 | 0 | 6 | 0 | 0 | 1 | 1 | shared with set | shared |
+| **Trial arena** (`TrialSet.build` 38 static + max 10 Silt x 4 = 40) | **78** | 0 | 78 | 2 | 6 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
+| **Menu scene** (`MenuStation.build` + `MenuBackdrop.build`, default) | **335** | 0 | 335 | 4 | 8 | 12 | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Menu scene, touch low-tier path | 335 | 0 | 335 | 4 | 8 | 12 | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+All parts in every scene are anchored; unanchored parts = 0 everywhere. All
+materials in the project across the three scenes and the place: `Plastic`,
+`SmoothPlastic`, `Neon`, `Glass`, `Metal`, `Concrete` (6 unique). Menu top-level
+breakdown: `Set` 222 parts, `Train` 92, `SkyDressing` 21. Material names:
+- Trial arena: `Neon`, `SmoothPlastic`.
+- Menu scene: `Glass`, `Metal`, `Neon`, `SmoothPlastic`.
+- Cutscene set: `Concrete`, `Metal`, `Neon`, `Plastic`, `SmoothPlastic`.
+
+### Cutscene set by builder / folder
+
+| Builder (model or loose folder in `scene.root`) | Parts | MeshParts | Lights | Emitters |
+| --- | ---: | ---: | ---: | ---: |
+| Water | 3 | 0 | 0 | 0 |
+| Viaduct | 13 | 0 | 0 | 0 |
+| City | 335 | 1 | 0 | 0 |
+| Station | 22 | 2 | 2 | 0 |
+| Street (`QuayStreet`) | 117 | 0 | 4 | 2 |
+| HarbourBridge | 68 | 0 | 1 | 0 |
+| Giant | 50 | 2 | 0 | 0 |
+| NightSea | 85 | 1 | 0 | 0 |
+| TrainExterior | 65 | 1 | 1 | 0 |
+| CarriageInterior | 200 | 0 | 3 | 0 |
+| Watchers | 82 | 0 | 0 | 0 |
+| Tunnel (`TunnelDressing`) | 14 | 0 | 0 | 0 |
+| Rain | 1 | 0 | 0 | 2 |
+| Toll | 13 | 0 | 1 | 1 |
+| Rig (`CutsceneRig`) | 12 | 0 | 3 | 3 |
+| **Total** | **1080** | **7** | **15** | **8** |
+
+Named models in the cutscene root: `QuayStreet` 117, `HarbourBridge` 68, `Giant`
+40, `GiantHaloModel` 9, `SharkFin` 6, `StillWaterFX` 25, `NightSky` 46,
+`TrainExterior` 65, `CarriageInterior` 200, `Watchers` 82, `TunnelDressing` 14,
+`Toll` 13, `CutsceneRig` 12. The rest (382 parts) are loose top-level parts
+parented straight to `scene.root` (city, water, viaduct, platform dressing, sky
+and weather pieces).
+
+## Ceilings
+
+Every ceiling applies to each runtime scene after it is built, and the place
+asset row applies to the templates in `Place.rbxlx`. `tests/performance.spec.luau`
+enforces these numbers from the same source.
+
+| Metric | Ceiling | Why this number (Roblox guidance) |
+| --- | ---: | --- |
+| Total BaseParts per scene | **450** | Roblox staff whole-scene target for 60 fps on 90%+ of phones is 500 draw calls and 500,000 triangles ([staff post, Aug 2024](https://devforum.roblox.com/t/real-world-building-and-scripting-optimization-for-roblox/3127146)). In the worst case one unbatched part is about one draw call, so 450 leaves about 50 draw calls for particles, beams and UI. The official docs give a looser whole-game baseline of about 1,000 draw calls / 1,000,000 triangles ([Improve performance](https://create.roblox.com/docs/performance-optimization/improve), [Design](https://create.roblox.com/docs/performance-optimization/design)); that is not a 30 fps midrange-phone target. The menu scene already had a 360-part budget of its own. |
+| Draw calls from unique textures | **32 unique texture IDs per scene** | Roblox docs: decals, textures and particles do not batch well and add draw calls; unique TextureIds and DecalIds count as their own materials ([Improve performance](https://create.roblox.com/docs/performance-optimization/improve)). 32 is about 6% of the 500 draw-call target, which leaves room for geometry, beams and particles. This is a proxy count of distinct texture asset IDs, not a Render Stats measurement. |
+| Streamed texture bytes | **32 MiB resident per scene** | Roblox sizes textures by need: 256 px for 5x5 stud objects, 512 px for 10x10, 1024 px for 20x20; max 4096 ([Texture specifications](https://create.roblox.com/docs/art/modeling/texture-specifications)). A 1024x1024 texture uses four times the graphics memory of a 512x512 one ([Improve performance](https://create.roblox.com/docs/performance-optimization/improve)). Texture streaming loads baseline mips first and raises quality only within the device's memory budget ([Textures and decals](https://create.roblox.com/docs/parts/textures-decals)). Our ceiling: 32 MiB = 24 maps at 512x512 RGBA with a full mip chain (512 x 512 x 4 bytes x 4/3 = 1.33 MiB each). Most of our textures map to 10-stud-scale objects, so keep them at 512 or below. |
+| Lights | **12 per scene**, with `Shadows = false` | Roblox docs: shadow casting is expensive; use fewer light instances, limit range and angle, disable `Light.Shadows` and `BasePart.CastShadow`; the engine disables shadows below graphics quality 4 ([Improve performance](https://create.roblox.com/docs/performance-optimization/improve)). Roblox staff say to be sparing with large and shadow-casting lights ([staff post](https://devforum.roblox.com/t/real-world-building-and-scripting-optimization-for-roblox/3127146)); shadowed lights are much more expensive than non-shadowed ones ([Future is Bright Phase 3](https://devforum.roblox.com/t/future-is-bright-phase-3-released/878634)); larger ranges cost more, so use fewer lights ([Extended Light Ranges](https://devforum.roblox.com/t/extended-light-ranges-doubling-the-limit-to-120/3954367)). The menu scene already budgets 8 lights; this budget is 12 for every scene. |
+| Particle emitters | **8 per scene**, each Rate **100/s or less on mobile** | Roblox docs: one emitter can reach 400 particles/s on desktop but **100/s on mobile**; particle size and overdraw are the real fill-rate cost; keep rates low and fewer emitters ([Particle emitters](https://create.roblox.com/docs/effects/particle-emitters)). Emitters and particles add draw calls ([Improve performance](https://create.roblox.com/docs/performance-optimization/improve)). 8 emitters leaves most of the 500 draw-call target for geometry. |
+| Beams | 14 per scene | Beams are transparent strips that cost draw calls; the menu scene already has a 14-beam budget and uses 12. |
+| Trails | 4 per scene | Same transparent-strip cost; no scene uses trails today. |
+| Decals + Texture instances | 16 per scene | Decals and textures do not batch well and count as their own materials ([Improve performance](https://create.roblox.com/docs/performance-optimization/improve)); no scene uses them today. |
+
+`tests/performance.spec.luau` also checks the built place asset set: unique
+texture IDs (17 <= 32) and the 512-based byte estimate (22.7 MiB <= 32 MiB).
+
+### Budget status now
+
+| Scene | Parts / 450 | Lights / 12 | Emitters / 8 | Beams / 14 | Trails / 4 | Decals / 16 | Texture draws / 32 | Texture MiB / 32 | Status |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Cutscene set | **1080** | **15** | 8 | 0 | 0 | 0 | 17 | 22.7 | **OVER** (parts, lights) |
+| City subset | **671** | 5 | 2 | 0 | 0 | 0 | shared | shared | **OVER** (parts) |
+| Platform subset | 22 | 2 | 0 | 0 | 0 | 0 | shared | shared | OK |
+| Train subset | 387 | 8 | 6 | 0 | 0 | 0 | shared | shared | OK |
+| Trial arena (with 10 Silt) | 78 | 6 | 1 | 0 | 0 | 0 | 0 | 0 | OK |
+| Menu scene (default) | 335 | 8 | 6 | 12 | 0 | 0 | 0 | 0 | OK |
+| Menu scene (touch low tier) | 335 | 8 | 6 | 12 | 0 | 0 | 0 | 0 | OK |
+| Place.rbxlx assets | - | - | - | - | - | - | 17 | 22.7 | OK |
+
+**Scenes already over**: cutscene set (parts 2.4x, lights 1.25x) and its city
+subset (parts 1.49x). The cutscene emitter count is exactly at the ceiling, so
+any new emitter fails. Everything else is inside budget.
+
+The old plan (`docs/design/visual-upgrade-plan.md`, section 7) said the cutscene
+baseline was "about 380 parts, 5 or so lights, 2 emitters" but marked it not
+measured. The measured build is 1080 parts, 15 lights and 8 emitters. The menu
+docs said 327 parts; measured now is 335 (Set 222, Train 92, SkyDressing 21),
+still under its 360-part budget.
+
+## Worst offenders (not cut yet)
+
+Ranked by measured part count / excess. Savings are estimates for the next pass
+and are **not applied** here. No art or geometry was touched in this audit.
+
+| Rank | Offender | Measured | Cheapest cut with no look loss |
+| ---: | --- | ---: | --- |
+| 1 | **Cutscene city set** (`City` builder, mostly loose parts: towers, tower/window Neon lights, far skyline, cranes, boats, sky pieces) | 335 parts | Delete or skip the hidden fallback parts when a baked mesh is active (see rank 8: about 20 parts, zero visual change). Then merge repeated static pieces into shared MeshParts/instanced meshes with the existing Blender pipeline + one atlas: far-skyline boxes into one mesh, sky stars/nebula/constellations into one mesh, each tower's window/light quads into one strip or mesh. Look is identical; estimate 100+ parts saved. |
+| 2 | **`CarriageInterior` model** | 200 parts | Join static non-animated seat, trim, strap, rail and window-frame pieces into a few shared MeshParts (one material atlas) using the existing cutscene asset pipeline. Same silhouette and colours; estimate 100 parts saved. Build it once during the title instead of every frame. |
+| 3 | **`QuayStreet` (Street) model** | 117 parts | Merge repeated lane dashes, rail posts, kerb/gutter trims and street lights into per-row parts or shared instanced meshes. Estimate 50 parts saved. |
+| 4 | **`NightSea` (NightSky 46, StillWaterFX 25, SharkFin 6, water glints)** | 85 parts | Collapse sky stars, constellations and nebula pieces into one shared sky MeshPart (or the existing `Sky` star field) and merge water-glint pieces into fewer parts. Same dots and glints; estimate 40 parts saved. |
+| 5 | **`Watchers` model** | 82 parts | Each watcher is built from several parts. Make one watcher silhouette MeshPart and instance it for all watchers, or one part per watcher. Same glow shapes and spacing; estimate 70+ parts saved. Also removes repeated Neon material draw overhead. |
+| 6 | **`HarbourBridge` model** | 68 parts | Join truss posts, braces, rails and deck strips into shared MeshParts; all copies use the same mesh IDs so they instance into fewer draw calls. Estimate 40 parts saved. |
+| 7 | **`TrainExterior` model** | 65 parts | 24 `CarWindow` panes (3 cars x 2 sides x 4) can become 6 strips (one per side per car); body strips and bogies can join the baked carriage mesh. Estimate 20-30 parts saved. |
+| 8 | **`Giant` model hidden fallback parts** | 20 hidden of 50 | When the baked `GiantBody` and `MonsterFin` meshes are present, 18 Giant body parts and 2 fin parts are still created and then set to `Transparency = 1`. Do not create them when the mesh clone succeeds. **Zero look change**, -20 parts immediately and less build time. (`GiantHead` fallback is already skipped when its mesh is present.) |
+| 9 | **Menu `Set` model** | 222 parts | Under the 450 ceiling; no cut now. Recheck when the menu textures land, because the menu scene is at 335 of its 360 budget. |
+| 10 | **Station / Tunnel / Toll / Rig / Viaduct** | 22 / 14 / 13 / 12 / 13 | Small; not worth cutting for parts. Only Rig's 3 lights and 3 emitters are worth trimming for the light/emitter caps. |
+
+### Lights over ceiling (15 > 12)
+
+Cutscene lights by builder: Street 4, CarriageInterior 3, Rig 3, Station 2,
+HarbourBridge 1, TrainExterior 1, Toll 1. Most are already `Shadows = false` in
+source (the Rig copies its `spec.shadows` flag; callers leave it off). Cheapest
+candidates for next pass, lowest visual risk first:
+
+1. Rig: drop the 2 fill SpotLights and keep 1 key/rim where the shot needs it
+   (-2), or keep one rig light per shot instead of 3 always.
+2. Toll: fold its single PointLight into the Rig/key light (-1) or merge it with
+   the carriage fill, to reach 12. Verify the Toll close-up in Studio before
+   cutting; these are candidates, not applied.
+
+### Texture bytes warning
+
+The 17 texture IDs currently referenced are 22.7 MiB at 512x512 RGBA with mips,
+inside the 32 MiB budget. The repo's 36 PNGs total 39.0 MiB uncompressed at their
+current sizes (all 512 or 256). Actual uploaded pixel dimensions are not in the
+source, so 22.7 MiB is only an estimate at the 512 guidance; if any uploaded map
+is 1024, the same 17 maps would be 90.7 MiB (1024 uses 4x the memory of 512).
+Separately, `MenuData.Menu.Textures` is empty now, but the menu material sets
+(10 material triples, about 30 maps at 512 = 40 MiB) would be over the 32 MiB
+streamed texture ceiling if all 30 maps are applied to the menu scene at once. Check the
+real upload sizes in Studio and rerun the spec after the PC chat's texture work.
+
+## Not measurable from source
+
+- **FPS and frame time** on a real midrange Android phone. Roblox recommends
+  profiling on mobile itself because phones have thermal and power limits
+  ([MicroProfiler](https://create.roblox.com/docs/performance-optimization/microprofiler)).
+  Studio device emulation is the first check; a real phone run is still needed.
+- **True draw calls, triangles and GPU memory**. We can count instances, unique
+  texture IDs and texture maps, but the engine batches/instances some geometry and
+  culls others; only Studio Render Stats and a device Profiler run show the real
+  numbers.
+- **Actual bytes of the uploaded texture IDs.** Source files are 512 or 256 px,
+  but asset dimensions live on Roblox servers and cannot be read from this repo.
+- **Per-shot visibility.** The cutscene set counts every builder in
+  `CutsceneScene:build` at once. The scene may hide or move groups per shot and
+  the engine frustum-culls off-screen parts; source alone does not tell us what
+  is on screen in a given frame.
+
+## How the check works
+
+- `tests/performance.spec.luau` runs the real builders through
+  `tools/perf/mock.luau` and parses the built `Place.rbxlx` asset templates.
+  It prints each scene's counts and fails with `FAIL <scene>: <metric> <value>
+  is over ceiling <ceiling>` when any ceiling is crossed. City, platform and
+  train are checked for parts, lights, emitters, beams, trails and decals;
+  their texture IDs are covered by the cutscene set and place rows because the
+  assets are shared.
+- `scripts/check.sh` now creates `build/`, builds `build/Place.rbxlx` before the
+  specs, and runs `lune run tests/performance.spec.luau` after the trial spec.
+- `tools/perf/` is un-ignored in `.gitignore` so fresh clones can run the check.
+- **Current result**: the spec fails on 3 metrics (cutscene set parts, cutscene
+  set lights, city subset parts). That is the honest current state; the cuts are
+  listed above for the next pass.
