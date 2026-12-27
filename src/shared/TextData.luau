@@ -428,6 +428,31 @@ TextData.TrialTwo = {
 	},
 }
 
+-- The platform hub: record board, sealed doors and the return beats.
+TextData.Hub = {
+	Board = {
+		Title = "THE RECORD",
+		TrialOne = "TRIAL ONE: NEXT STOP",
+		TrialTwo = "TRIAL TWO: THE LONG PLATFORM",
+		Cleared = "CLEARED {count} TIMES",
+		NotCleared = "NOT YET CLEARED",
+		Locked = "SEALED BEHIND TRIAL ONE",
+		Best = "BEST TIME  {time}",
+		NoBest = "NO BEST TIME",
+		Patron = "CARRIED BACK BY A PATRON  {count}",
+		NoPatron = "NOT CARRIED BACK YET",
+	},
+	-- Two sealed doors past Trial Two. One line each, no promise and no date.
+	Doors = {
+		"The next platform is already counting its passengers.",
+		"The dark keeps a seat warm for the rest of the line.",
+	},
+	Keeper = {
+		Fail = "The purse still holds {marks} Marks. The counter is still open.",
+	},
+	PlatformLine = "The platform holds you. The next trial is not open.",
+}
+
 -- HUD, guide, settings and save prompts read by UIController.
 TextData.Ui = {
 	ServerChip = "SERVER v{version}",
