@@ -162,10 +162,13 @@ local function newHarness(options: HarnessOptions): any
 	rawset(configModule, "Name", "Config")
 	local settingsModule = newInstance("ModuleScript")
 	rawset(settingsModule, "Name", "Settings")
+	local progressModule = newInstance("ModuleScript")
+	rawset(progressModule, "Name", "Progress")
 	local netModuleInstance = newInstance("ModuleScript")
 	rawset(netModuleInstance, "Name", "Net")
 	shared:AddChild(configModule)
 	shared:AddChild(settingsModule)
+	shared:AddChild(progressModule)
 	shared:AddChild(netModuleInstance)
 
 	local modules: { [any]: any } = {}
@@ -275,16 +278,13 @@ local function newHarness(options: HarnessOptions): any
 	})
 	modules[configModule] = config
 	modules[settingsModule] = realSettings
+	modules[progressModule] = loadModule("src/shared/Progress.luau", "Progress", {})
 
 	local net = loadModule("src/shared/Net.luau", "Net", {
 		script = { Parent = shared },
 		require = requireFake,
 	})
 	modules[netModuleInstance] = net
-
-	local dataService = loadModule("src/server/Services/DataService.luau", "DataService", {
-		require = requireFake,
-	})
 
 	local serverScript = newInstance("Script")
 	rawset(serverScript, "Name", "Server")
@@ -297,12 +297,23 @@ local function newHarness(options: HarnessOptions): any
 	rawset(validateModule, "Name", "Validate")
 	serverScript:AddChild(rateLimiterModule)
 	serverScript:AddChild(validateModule)
+	local sessionLockModule = newInstance("ModuleScript")
+	rawset(sessionLockModule, "Name", "SessionLock")
+	serverScript:AddChild(sessionLockModule)
 	local dataServiceModule = newInstance("ModuleScript")
 	rawset(dataServiceModule, "Name", "DataService")
 	local remoteServiceModule = newInstance("ModuleScript")
 	rawset(remoteServiceModule, "Name", "RemoteService")
 	servicesFolder:AddChild(dataServiceModule)
 	servicesFolder:AddChild(remoteServiceModule)
+
+	modules[sessionLockModule] = loadModule("src/server/SessionLock.luau", "SessionLock", {
+		require = requireFake,
+	})
+	local dataService = loadModule("src/server/Services/DataService.luau", "DataService", {
+		script = dataServiceModule,
+		require = requireFake,
+	})
 	modules[dataServiceModule] = dataService
 
 	modules[rateLimiterModule] = loadModule("src/server/RateLimiter.luau", "RateLimiter", {
@@ -427,6 +438,8 @@ do
 	local record = h.dataService.get(player)
 	check("stored in memory", record ~= nil and record.data.settings.ReduceMotion == true)
 	check("new profile has not seen the cutscene", record ~= nil and record.data.cutsceneSeen == false)
+	check("new profile has no save", record ~= nil and record.data.hasSave == false)
+	check("new profile checkpoint is empty", record ~= nil and record.data.progress.checkpoint == "")
 
 	-- Bad values are refused and do not notify the client.
 	local refusedType = h.net.SetSetting.OnServerInvoke(player, "ReduceMotion", "yes")
@@ -441,13 +454,16 @@ do
 	h.net.Ping.OnServerEvent:Fire(player, 0)
 	check("pong sent", #h.pongs == 1 and h.pongs[1].player == player)
 
-	-- Leaving saves the profile and clears memory.
+	-- Leaving saves the profile, releases the session lock and clears memory.
+	-- Writes so far: lock acquire on load, save on leave, lock release on leave.
 	h.removePlayer(player)
 	check("profile cleared on leave", h.dataService.get(player) == nil)
-	check("one write on leave", h.writeCount() == 1)
+	check("three writes: lock, save, unlock", h.writeCount() == 3)
+	check("session lock released on leave", h.saved["User_101_lock"] == nil)
 	local stored = h.saved["User_101"]
 	check("saved data has setting", stored ~= nil and stored.settings.ReduceMotion == true)
 	check("saved data has cutscene flag", stored ~= nil and stored.cutsceneSeen == false)
+	check("saved data starts with no checkpoint", stored ~= nil and stored.hasSave == false)
 	check("store name", h.storeNames[1] == h.config.DataStoreName)
 
 	-- Rejoining reads the saved setting back.
