@@ -435,6 +435,109 @@ return function(check: (string, boolean) -> ())
 		end
 	end
 
+	-- ------------------------------------------------------------ touch layout on phones
+
+	check(
+		"touch controls only when touch is active and no keyboard is present",
+		TrialLayout.isTouch(true, false)
+			and not TrialLayout.isTouch(false, false)
+			and not TrialLayout.isTouch(true, true)
+			and not TrialLayout.isTouch(nil, false)
+	)
+	check(
+		"touch controls fade low on the end card",
+		TrialLayout.touchControlAlpha("Active") == 1
+			and TrialLayout.touchControlAlpha("Clear") == TrialLayout.TouchFade
+			and TrialLayout.touchControlAlpha("Fail") == TrialLayout.TouchFade
+			and TrialLayout.TouchFade < 0.5
+	)
+	local touchScreens = {
+		{ W = 390, H = 844 },
+		{ W = 844, H = 390 },
+		{ W = 568, H = 320 },
+		{ W = 568, H = 276 },
+		{ W = 1280, H = 720 },
+	}
+	for _, screen in touchScreens do
+		for _, open in { true, false } do
+			local layout = TrialLayout.compute(screen.W, screen.H, open, true)
+			local problems = TrialLayout.validate(layout, screen.W, screen.H)
+			check(`touch layout {screen.W}x{screen.H} open={open} clean`, layout.touch and #problems == 0)
+			if #problems > 0 then
+				for _, problem in problems do
+					print(`  {problem}`)
+				end
+			end
+			check(
+				`touch layout {screen.W}x{screen.H} open={open} card above move pad`,
+				layout.panel.y + layout.panel.h <= layout.movePad.y
+			)
+			local toast = TrialLayout.toastRect(screen.W, screen.H, open, true)
+			check(
+				`touch layout {screen.W}x{screen.H} open={open} toast fits`,
+				toast.x >= 0 and toast.x + toast.w <= screen.W and toast.y + toast.h <= screen.H and toast.w >= 80
+			)
+		end
+	end
+
+	-- 390 x 844 portrait: safe area, thumb arc, timer and health lines, and target sizes.
+	for _, open in { true, false } do
+		local layout = TrialLayout.compute(390, 844, open, true)
+		check(`touch portrait open={open} layout clean`, #TrialLayout.validate(layout, 390, 844) == 0)
+		local controls = {
+			layout.readBtn,
+			layout.kioskBtn,
+			layout.strikeBtn,
+			layout.flareBtn,
+			layout.bandageBtn,
+			layout.movePad,
+			layout.pauseBtn,
+		}
+		local allInside = true
+		for _, r in controls do
+			if r.x < 0 or r.y < 0 or r.x + r.w > 390 or r.y + r.h > 844 then
+				allInside = false
+			end
+		end
+		check(`touch portrait open={open} inside safe area`, allInside)
+		local clearTop = true
+		for _, r in controls do
+			for _, topLine in { layout.timer, layout.health, layout.marks, layout.wave, layout.flares } do
+				if TrialLayout.overlaps(r, topLine) then
+					clearTop = false
+				end
+			end
+		end
+		check(`touch portrait open={open} never covers timer, health or Marks`, clearTop)
+		check(
+			`touch portrait open={open} left thumb pad lower left`,
+			layout.movePad.x < 40
+				and layout.movePad.y > 422
+				and layout.movePad.w >= 88
+				and layout.moveKnob.w >= 44
+				and layout.moveKnob.x >= layout.movePad.x
+				and layout.moveKnob.x + layout.moveKnob.w <= layout.movePad.x + layout.movePad.w
+		)
+		check(
+			`touch portrait open={open} right swing large and flare smaller above`,
+			layout.strikeBtn.x > 195
+				and layout.strikeBtn.y > 422
+				and layout.strikeBtn.w >= 80
+				and layout.flareBtn.w < layout.strikeBtn.w
+				and layout.flareBtn.y + layout.flareBtn.h <= layout.strikeBtn.y
+				and layout.bandageBtn.w >= 44
+				and layout.bandageBtn.h >= 44
+		)
+		check(
+			`touch portrait open={open} pause top corner away from notch`,
+			layout.pauseBtn.x + layout.pauseBtn.w <= 390 - 6
+				and layout.pauseBtn.y >= 6
+				and layout.pauseBtn.x > 195
+				and layout.pauseBtn.w >= 44
+				and layout.pauseBtn.h >= 44
+		)
+	end
+
 	-- Fight view: on 568x320 the centre 55 percent of the screen stays clear of HUD panels.
 	local phone = TrialLayout.compute(568, 320, true)
 	check("phone fight centre clear", phone.panel.x + phone.panel.w <= 568 * 0.45)
