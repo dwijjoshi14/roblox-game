@@ -39,3 +39,7 @@ __pycache__/
 Thumbs.db
 .vscode/
 *.log
+
+# Performance audit helper used by tests/performance.spec.luau.
+!tools/perf/
+!tools/perf/**

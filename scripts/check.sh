@@ -26,7 +26,9 @@ step "profile flow tests (lune)" lune run tests/profile.spec.luau
 step "cutscene data tests (lune)" lune run tests/cutscene.spec.luau
 step "progress flow tests (lune)" lune run tests/progress.spec.luau
 step "trial one tests (lune)" lune run tests/trial.spec.luau
+mkdir -p build
 step "build place (rojo)" rojo build -o build/Place.rbxlx
+step "performance budget tests (lune)" lune run tests/performance.spec.luau
 
 echo ""
 if [ "$status" -eq 0 ]; then
