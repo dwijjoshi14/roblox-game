@@ -50,6 +50,10 @@ export type SaveData = {
 	trialTwoClearCount: number,
 	trialTwoPurseGranted: boolean,
 	trialTwoPatron: string,
+	-- Hub record: how many times a Patron Mark carried the player back after a
+	-- fall, and the last result ("", "clear" or "fail") for the platform beat.
+	patronCarried: number,
+	lastResult: string,
 }
 
 export type BeatDef = {
@@ -122,6 +126,8 @@ function Progress.empty(): SaveData
 		trialTwoClearCount = 0,
 		trialTwoPurseGranted = false,
 		trialTwoPatron = "",
+		patronCarried = 0,
+		lastResult = "",
 	}
 end
 
@@ -238,6 +244,8 @@ function Progress.sanitize(input: unknown): SaveData
 	end
 	out.patronMarkHeld = (out.patron ~= "" and out.patron ~= "none")
 		or (out.trialTwoPatron ~= "" and out.trialTwoPatron ~= "none")
+	out.patronCarried = clampInt(source.patronCarried, 0, Progress.MaxClearCount, 0)
+	out.lastResult = if source.lastResult == "clear" or source.lastResult == "fail" then source.lastResult else ""
 	return out
 end
 
@@ -268,6 +276,7 @@ function Progress.recordClear(save: SaveData, elapsedSeconds: number, reward: nu
 	out.checkpoint = "chapter1.clear"
 	out.chapter = 1
 	out.trialOneCleared = true
+	out.lastResult = "clear"
 	out.savedAt = math.max(0, math.floor(now))
 	if not table.find(out.unlockedChapters, 2) then
 		table.insert(out.unlockedChapters, 2)
@@ -292,11 +301,24 @@ function Progress.recordTrialTwoClear(save: SaveData, elapsedSeconds: number, re
 		end
 	end
 	out.chapter = 2
+	out.lastResult = "clear"
 	out.savedAt = math.max(0, math.floor(now))
 	if not table.find(out.unlockedChapters, 2) then
 		table.insert(out.unlockedChapters, 2)
 		table.sort(out.unlockedChapters)
 	end
+	return out
+end
+
+-- Record one failed run for the platform beat. The purse, goods and records
+-- stay untouched. A held Patron Mark carries the player back one more time.
+function Progress.recordFail(save: SaveData, now: number): SaveData
+	local out = Progress.sanitize(save)
+	out.lastResult = "fail"
+	if out.patronMarkHeld then
+		out.patronCarried = clampInt(out.patronCarried + 1, 0, Progress.MaxClearCount, 0)
+	end
+	out.savedAt = math.max(0, math.floor(now))
 	return out
 end
 
