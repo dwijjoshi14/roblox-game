@@ -109,9 +109,13 @@ end
 check("decline toast keeps 30", string.find(TrialData.Lines.Decline, "30", 1, true) ~= nil)
 check("bandage heal is 30", TrialData.Bandage.Heal == 30)
 check("channel blurb keeps 30 health", string.find(TrialData.Kiosk.Bandage.blurb, "30", 1, true) ~= nil)
-check("clock is 240 seconds", TrialData.Clock.Seconds == 240)
-check("window clock reads 4:00", TrialData.Window.Clock == "4:00")
-check("window clock row reads 4:00", TrialData.Window.Pages[1].rows[3].value == "4:00")
+check("clock is 120 seconds", TrialData.Clock.Seconds == 120)
+check("window clock reads 2:00", TrialData.Window.Clock == "2:00")
+check("window clock row reads 2:00", TrialData.Window.Pages[1].rows[3].value == "2:00")
+check(
+	"train terms tell the Bearer to stand until the tunnel clears",
+	TrialData.Window.Terms == TextData.Trial.Window.Terms
+)
 check("bandage price is 20", TrialData.Kiosk.Bandage.price == 20)
 check("baton price is 60", TrialData.Kiosk.IronBaton.price == 60)
 check(

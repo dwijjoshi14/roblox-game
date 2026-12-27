@@ -27,6 +27,7 @@ export type Layout = {
 	readBtn: Rect,
 	panel: Rect,
 	kioskBtn: Rect,
+	searchBtn: Rect,
 	strikeBtn: Rect,
 	flareBtn: Rect,
 	bandageBtn: Rect,
@@ -118,15 +119,17 @@ local function computeDesktop(width: number, height: number, panelOpen: boolean)
 		then rect(INSET, readBtn.y + READ_H + GDIM + 1, panelW, 118)
 		else rect(INSET, readBtn.y, 118, READ_H)
 
-	-- Bottom action row: kiosk left, baton/flare/bandage right.
+	-- Bottom action row: kiosk and search left, baton/flare/bandage right.
 	local btnY = height - INSET - BTN_H
 	local kioskW = 66
+	local searchW = 84
 	local strikeW = 72
 	local flareW = 62
 	local bandageW = 68
 	local clusterW = strikeW + flareW + bandageW + GDIM * 2
 	local clusterX = width - INSET - clusterW
 	local kioskBtn = rect(INSET, btnY, kioskW, BTN_H)
+	local searchBtn = rect(kioskBtn.x + kioskW + GDIM, btnY, searchW, BTN_H)
 	local strikeBtn = rect(clusterX, btnY, strikeW, BTN_H)
 	local flareBtn = rect(clusterX + strikeW + GDIM, btnY, flareW, BTN_H)
 	local bandageBtn = rect(clusterX + strikeW + GDIM + flareW + GDIM, btnY, bandageW, BTN_H)
@@ -142,6 +145,7 @@ local function computeDesktop(width: number, height: number, panelOpen: boolean)
 		readBtn = readBtn,
 		panel = panel,
 		kioskBtn = kioskBtn,
+		searchBtn = searchBtn,
 		strikeBtn = strikeBtn,
 		flareBtn = flareBtn,
 		bandageBtn = bandageBtn,
@@ -158,9 +162,10 @@ local function computeTouch(width: number, height: number, panelOpen: boolean): 
 	local bar = rect(INSET, INSET, width - INSET * 2 - PAUSE_SIZE - GDIM, BAR_H)
 	local top = topBar(bar)
 
-	-- Read and kiosk stay small at the top-left, below the bar and clear of the notch.
+	-- Read, kiosk and search stay small at the top-left, below the bar and clear of the notch.
 	local readBtn = rect(INSET, bar.y + bar.h + INSET, 104, READ_H)
 	local kioskBtn = rect(readBtn.x + readBtn.w + GDIM, readBtn.y, 84, READ_H)
+	local searchBtn = rect(kioskBtn.x + kioskBtn.w + GDIM, readBtn.y, 68, READ_H)
 	local narrow = width < 520
 	local panelW = if narrow then math.floor(width * 0.45) - INSET - 1 else math.min(214, math.floor(width * 0.42))
 	local panelH = math.clamp(math.floor(height * 0.27), 64, 108)
@@ -202,6 +207,7 @@ local function computeTouch(width: number, height: number, panelOpen: boolean): 
 		readBtn = readBtn,
 		panel = panel,
 		kioskBtn = kioskBtn,
+		searchBtn = searchBtn,
 		strikeBtn = swingBtn,
 		flareBtn = flareBtn,
 		bandageBtn = bandageBtn,
@@ -241,11 +247,12 @@ function TrialLayout.validate(layout: Layout, W: number, H: number): { string }
 	local interactive: { [string]: Rect } = {
 		readBtn = layout.readBtn,
 		kioskBtn = layout.kioskBtn,
+		searchBtn = layout.searchBtn,
 		strikeBtn = layout.strikeBtn,
 		flareBtn = layout.flareBtn,
 		bandageBtn = layout.bandageBtn,
 	}
-	local buttonNames = { "readBtn", "kioskBtn", "strikeBtn", "flareBtn", "bandageBtn" }
+	local buttonNames = { "readBtn", "kioskBtn", "searchBtn", "strikeBtn", "flareBtn", "bandageBtn" }
 	local all: { [string]: Rect } = {
 		bar = layout.bar,
 		timer = layout.timer,
@@ -256,6 +263,7 @@ function TrialLayout.validate(layout: Layout, W: number, H: number): { string }
 		readBtn = layout.readBtn,
 		panel = layout.panel,
 		kioskBtn = layout.kioskBtn,
+		searchBtn = layout.searchBtn,
 		strikeBtn = layout.strikeBtn,
 		flareBtn = layout.flareBtn,
 		bandageBtn = layout.bandageBtn,
@@ -270,11 +278,12 @@ function TrialLayout.validate(layout: Layout, W: number, H: number): { string }
 		"readBtn",
 		"panel",
 		"kioskBtn",
+		"searchBtn",
 		"strikeBtn",
 		"flareBtn",
 		"bandageBtn",
 	}
-	local boxes = { "bar", "readBtn", "panel", "kioskBtn", "strikeBtn", "flareBtn", "bandageBtn" }
+	local boxes = { "bar", "readBtn", "panel", "kioskBtn", "searchBtn", "strikeBtn", "flareBtn", "bandageBtn" }
 	if layout.touch then
 		all.movePad = layout.movePad
 		all.moveKnob = layout.moveKnob
@@ -306,7 +315,9 @@ function TrialLayout.validate(layout: Layout, W: number, H: number): { string }
 		if layout.movePad.w < MOVE_MIN or layout.movePad.h < MOVE_MIN then
 			table.insert(problems, "movePad below rest ring size")
 		end
-		for _, name in { "readBtn", "kioskBtn", "strikeBtn", "flareBtn", "bandageBtn", "movePad", "pauseBtn" } do
+		for _, name in
+			{ "readBtn", "kioskBtn", "searchBtn", "strikeBtn", "flareBtn", "bandageBtn", "movePad", "pauseBtn" }
+		do
 			for _, topName in { "timer", "health", "marks", "wave", "flares" } do
 				if overlaps(all[name], all[topName]) then
 					table.insert(problems, `{name} overlaps {topName}`)
