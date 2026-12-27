@@ -114,7 +114,12 @@ local function configureMeshPart(part: any, info: any)
 	part.Transparency = info.transparency or 0
 	part.Reflectance = info.reflectance or 0
 	if info.textureUrl then
-		part.TextureID = info.textureUrl
+		local okTex, texErr = pcall(function()
+			part.TextureID = info.textureUrl
+		end)
+		if not okTex then
+			warn(`[BakeDiag] TextureID write refused on {info.name}: {tostring(texErr)}`)
+		end
 	end
 	if info.baseAlpha ~= nil then
 		part:SetAttribute("BaseAlpha", info.baseAlpha)
@@ -127,6 +132,7 @@ local function buildMesh(entries: { any }, info: any): any?
 		return AssetService:CreateEditableMesh()
 	end)
 	if not okEm or em == nil then
+		warn(`[BakeDiag] CreateEditableMesh failed: {tostring(em)}`)
 		return nil
 	end
 
@@ -352,7 +358,7 @@ local function buildMesh(entries: { any }, info: any): any?
 		return true
 	end
 
-	local okBuild = pcall(function()
+	local okBuild, buildErr = pcall(function()
 		for _, entry in entries do
 			local part = entry.part
 			local shape = part.Shape
@@ -375,6 +381,7 @@ local function buildMesh(entries: { any }, info: any): any?
 		end
 	end)
 	if not okBuild then
+		warn(`[BakeDiag] mesh build failed for {info.name}: {tostring(buildErr)}`)
 		pcall(function()
 			em:Destroy()
 		end)
@@ -390,6 +397,9 @@ local function buildMesh(entries: { any }, info: any): any?
 	local okCook, res, content = pcall(function()
 		return AssetService:CreateDataModelContentAsync(Content.fromObject(em), fidelity)
 	end)
+	if not okCook then
+		warn(`[BakeDiag] CreateDataModelContentAsync failed for {info.name}: {tostring(res)}`)
+	end
 	if okCook and res == Enum.CreateContentResult.Success and content ~= nil then
 		pcall(function()
 			em:Destroy()
@@ -410,12 +420,14 @@ local function buildMesh(entries: { any }, info: any): any?
 		end)
 	end
 	if not okPart or meshPart == nil then
+		warn(`[BakeDiag] CreateMeshPartAsync failed for {info.name}: {tostring(meshPart)}`)
 		pcall(function()
 			em:Destroy()
 		end)
 		return nil
 	end
 	configureMeshPart(meshPart, info)
+	warn(`[BakeDiag] built {info.name} from {#entries} parts`)
 	return meshPart
 end
 
@@ -505,6 +517,7 @@ local function processParts(parts: { any }, parent: any, opts: any): any
 	for _, group in groups do
 		local mesh = buildMesh(group.entries, group.info)
 		if mesh == nil then
+			warn(`[BakeDiag] group failed ({#group.entries} parts), keeping source parts`)
 			for _, item in built do
 				item.mesh:Destroy()
 			end

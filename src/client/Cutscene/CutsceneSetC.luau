@@ -434,6 +434,50 @@ function M.buildGiant(scene: any)
 	scene.giantYaw = 0
 	model:PivotTo(scene.giantBase * CFrame.new(0, scene.giantDrop, 0))
 	head:PivotTo(model:GetPivot() * CFrame.new(HX, HY, HZ))
+
+	-- [GiantDiag] temporary: report what the giant set holds at build time.
+	do
+		local bodyParts = 0
+		local bodyMeshes = 0
+		for _, item in model:GetDescendants() do
+			if item:IsA("BasePart") then
+				bodyParts += 1
+				if item:IsA("MeshPart") then
+					bodyMeshes += 1
+					local mesh = item :: MeshPart
+					local okSize, meshSize = pcall(function()
+						return (mesh :: any):GetMeshSize()
+					end)
+					local okLoaded, loaded = pcall(function()
+						return (mesh :: any):IsLoaded()
+					end)
+					warn(
+						`[GiantDiag] build mesh {mesh.Name}: size={tostring(mesh.Size)} transparency={mesh.Transparency} meshId={mesh.MeshId} meshSize={if okSize
+							then tostring(meshSize)
+							else "ERR:" .. tostring(meshSize)} loaded={if okLoaded
+							then tostring(loaded)
+							else "ERR:" .. tostring(loaded)}`
+					)
+				end
+			end
+		end
+		local headParts = 0
+		for _, item in head:GetDescendants() do
+			if item:IsA("BasePart") then
+				headParts += 1
+			end
+		end
+		warn(
+			`[GiantDiag] build: body parts={bodyParts} body meshes={bodyMeshes} head parts={headParts} body children={#model:GetChildren()} head children={#head:GetChildren()}`
+		)
+		for _, item in model:GetChildren() do
+			if item:IsA("BasePart") then
+				warn(
+					`[GiantDiag] build child {item.Name}: class={item.ClassName} size={tostring(item.Size)} transparency={item.Transparency}`
+				)
+			end
+		end
+	end
 end
 
 -- 7c / 7d. Shark fin and wake ring in the water, water reflection glints, the

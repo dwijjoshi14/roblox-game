@@ -86,30 +86,57 @@ function MenuTextures.applyImage(label: ImageLabel, name: string, options: Image
 	return true
 end
 
+-- The baked SurfaceAppearance template for an albedo slot, from
+-- ReplicatedStorage.Assets.menu. Its ColorMap/NormalMap/RoughnessMap ids sit in
+-- the place at build time (assets/models/menu/<slot>.rbxmx), so a clone carries
+-- them. A live client refuses a runtime write to those maps, so the maps are
+-- never written here.
+local function bakedTemplate(albedo: string): any
+	local assets: any = game:GetService("ReplicatedStorage"):FindFirstChild("Assets")
+	local folder: any = if assets then assets:FindFirstChild("menu") else nil
+	local template: any = if folder then folder:FindFirstChild(albedo) else nil
+	if template == nil then
+		return nil
+	end
+	return template:FindFirstChildOfClass("SurfaceAppearance")
+end
+
 -- Attach a SurfaceAppearance with the albedo, normal and roughness slots.
--- Returns nil and leaves the part's flat colour when the albedo id is empty.
-function MenuTextures.applyPart(part: BasePart, albedo: string, normal: string?, roughness: string?): SurfaceAppearance?
+-- The look comes from a clone of the baked template, because a live client
+-- cannot write the map properties. Returns nil and leaves the part's flat
+-- colour (with a warning) when the albedo id or the baked template is missing.
+function MenuTextures.applyPart(
+	part: BasePart,
+	albedo: string,
+	_normal: string?,
+	_roughness: string?
+): SurfaceAppearance?
 	local albedoUrl = MenuTextures.url(albedo)
 	if albedoUrl == "" then
 		return nil
 	end
-	local appearance = Instance.new("SurfaceAppearance")
-	appearance.Name = "Material"
-	appearance.ColorMap = albedoUrl
-	if normal then
-		local normalUrl = MenuTextures.url(normal)
-		if normalUrl ~= "" then
-			appearance.NormalMap = normalUrl
-		end
+	local source: any = bakedTemplate(albedo)
+	if source == nil then
+		warn(`[MenuTextures] no baked SurfaceAppearance for {albedo}; {part.Name} keeps its flat colour`)
+		return nil
 	end
-	if roughness then
-		local roughUrl = MenuTextures.url(roughness)
-		if roughUrl ~= "" then
-			appearance.RoughnessMap = roughUrl
-		end
+	local okClone, copy: any = pcall(function()
+		return source:Clone()
+	end)
+	if not okClone or copy == nil or not copy:IsA("SurfaceAppearance") then
+		warn(`[MenuTextures] could not clone the baked SurfaceAppearance for {albedo}: {tostring(copy)}`)
+		return nil
 	end
-	appearance.Parent = part
-	return appearance
+	copy.Name = "Material"
+	local okParent, parentErr = pcall(function()
+		copy.Parent = part
+	end)
+	if not okParent then
+		warn(`[MenuTextures] could not attach the baked SurfaceAppearance to {part.Name}: {tostring(parentErr)}`)
+		copy:Destroy()
+		return nil
+	end
+	return copy
 end
 
 return MenuTextures

@@ -108,7 +108,15 @@ and weather pieces).
 
 ## Ceilings
 
-Every ceiling applies to each runtime scene after it is built, and the place
+The place asset row has its own texture byte ceiling of **40 MiB (30 maps)**. The
+place ships 6 mesh templates plus 4 menu SurfaceAppearance templates under
+`ReplicatedStorage.Assets.menu` (albedo, normal and roughness for ConcreteWet,
+StationTile, CarriageGlass and SteelPlate). The live client refuses a runtime
+write to SurfaceAppearance maps, so those ids must sit in the place at build time.
+That makes 29 unique texture ids in the place (38.7 MiB at 512). Scene rows keep
+the 32 MiB ceiling below.
+
+Every scene ceiling applies to each runtime scene after it is built, and the place
 asset row applies to the templates in `Place.rbxlx`. `tests/performance.spec.luau`
 enforces these numbers from the same source.
 

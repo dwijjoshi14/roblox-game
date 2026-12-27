@@ -686,6 +686,7 @@ function Scene:build()
 	CutsceneRig.build(self)
 	-- v9: the uploaded texture library on the cutscene set (non-menu parts).
 	MaterialLibrary.paintTree(root)
+	warn(`[BakeDiag] cutscene set built: parts={self:_countParts()}`)
 end
 
 -- ---------------------------------------------------------------- cues
@@ -825,6 +826,19 @@ function Scene:_setTunnelWalls(visible: boolean)
 end
 
 function Scene:onShot(id: string)
+	-- [GiantDiag] temporary: report the giant per shot and before/after the rise.
+	if id == "Giant" or id == "HarbourDark" then
+		self:_giantDiag(id)
+		if id == "Giant" then
+			task.delay(2.8, function()
+				self:_giantDiag("Giant+2.8")
+			end)
+			task.delay(4.4, function()
+				self:_giantDiag("Giant+4.4")
+			end)
+		end
+	end
+	warn(`[Open] parts at {id}: {self:_countParts()}`)
 	CutsceneRig.apply(self, id)
 	-- Tunnel dressing only exists inside the Tunnel shot (its own cue turns it
 	-- on at 0 s). Reset it here so a pose or a skipped cue can never leave dark
@@ -1293,6 +1307,74 @@ function Scene:onCue(id: string)
 end
 
 -- ---------------------------------------------------------------- per frame
+
+function Scene:_countParts(): number
+	local count = 0
+	if self.root then
+		for _, item in self.root:GetDescendants() do
+			if item:IsA("BasePart") then
+				count += 1
+			end
+		end
+	end
+	return count
+end
+
+-- [GiantDiag] temporary: dump the giant state to the Player log.
+function Scene:_giantDiag(tag: string)
+	local giant = self.giant
+	if not giant then
+		warn(`[GiantDiag] {tag}: giant model is nil`)
+		return
+	end
+	local parts = 0
+	local meshes = 0
+	local sample: { string } = {}
+	for _, item in giant:GetDescendants() do
+		if item:IsA("BasePart") then
+			parts += 1
+			if item:IsA("MeshPart") then
+				meshes += 1
+				local mesh = item :: MeshPart
+				local okLoaded, loaded = pcall(function()
+					return (mesh :: any):IsLoaded()
+				end)
+				warn(
+					`[GiantDiag] {tag} mesh {mesh.Name}: size={tostring(mesh.Size)} transparency={mesh.Transparency} meshId={mesh.MeshId} loaded={if okLoaded
+						then tostring(loaded)
+						else "ERR:" .. tostring(loaded)}`
+				)
+			elseif #sample < 5 then
+				table.insert(sample, `{item.Name}({item.ClassName} size={tostring(item.Size)} t={item.Transparency})`)
+			end
+		end
+	end
+	local okPivot, pivot = pcall(function()
+		return giant:GetPivot()
+	end)
+	local okBox, boxSize = pcall(function()
+		local _, size = giant:GetBoundingBox()
+		return size
+	end)
+	local okPrimary, primary = pcall(function()
+		return giant.PrimaryPart
+	end)
+	local headParts = 0
+	if self.giantHead then
+		for _, item in self.giantHead:GetDescendants() do
+			if item:IsA("BasePart") then
+				headParts += 1
+			end
+		end
+	end
+	warn(
+		`[GiantDiag] {tag}: parts={parts} meshes={meshes} head parts={headParts} shown={tostring(self.giantShown)} riseAt={self.giantRiseAt} dropNow={self.giantDropNow} time={self.time} pivot={if okPivot
+			then tostring((pivot :: CFrame).Position)
+			else "ERR"} box={if okBox then tostring(boxSize) else "ERR"} primary={if okPrimary
+			then tostring(primary)
+			else "ERR"} sample={table.concat(sample, "; ")}`
+	)
+end
 
 function Scene:update(dt: number, time: number, cameraPosition: Vector3?, cameraLook: Vector3?)
 	self.time = time
