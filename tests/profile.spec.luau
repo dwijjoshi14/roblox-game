@@ -502,7 +502,7 @@ do
 	local late = h.addPlayer(304)
 	check("late join gets own hello", #h.hellos == 2 and h.hellos[2].player == late)
 	local lateProfile = h.net.RequestProfile.OnServerInvoke(late)
-	check("late join has profile", lateProfile ~= nil and lateProfile.fallback == false)
+	check("late join has profile", lateProfile ~= nil and lateProfile.joinCount == 1)
 
 	h.removePlayer(early)
 	check("leaving player cleared", h.dataService.get(early) == nil)
