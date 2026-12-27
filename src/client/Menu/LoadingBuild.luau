@@ -74,6 +74,7 @@ type SkyLine = {
 	bx: number,
 	by: number,
 	delay: number,
+	height: number,
 }
 
 type Gear = { frame: ImageLabel, speed: number, phase: number }
@@ -138,6 +139,30 @@ function LoadingBuild.build(root: Frame, width: number, height: number): Handles
 		table.insert(nebulae, { frame = blob, nx = spec.nx, ny = spec.ny, phase = spec.phase })
 	end
 
+	-- Dust lanes: two dark pills that cross the nebula band, so the sky reads as
+	-- layered depth instead of a flat gradient. They drift slowly in LoadingScreen.
+	local dustLanes: { { frame: Frame, nx: number, ny: number, rot: number, phase: number } } = {}
+	local dustSpecs = {
+		{ nx = 0.4, ny = 0.3, w = 0.86, h = 0.05, rot = -16, alpha = 0.42, phase = 0.0 },
+		{ nx = 0.62, ny = 0.68, w = 0.92, h = 0.062, rot = 13, alpha = 0.48, phase = 1.3 },
+	}
+	for _, spec in dustSpecs do
+		local lane = make("Frame", {
+			Name = "DustLane",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(spec.nx, spec.ny),
+			Size = UDim2.fromScale(spec.w, spec.h),
+			BorderSizePixel = 0,
+			BackgroundColor3 = DEEP,
+			BackgroundTransparency = spec.alpha,
+			Rotation = spec.rot,
+			ZIndex = 1,
+			Parent = farLayer,
+		})
+		circle(lane)
+		table.insert(dustLanes, { frame = lane, nx = spec.nx, ny = spec.ny, rot = spec.rot, phase = spec.phase })
+	end
+
 	local stars: { Star } = {}
 	local starCount = LoadingLayout.FramePlan.stars
 	for index = 1, starCount do
@@ -155,30 +180,35 @@ function LoadingBuild.build(root: Frame, width: number, height: number): Handles
 			nx = 0.04 + ((index * 0.37) % 0.9)
 			ny = 0.04 + ((index * 0.23) % 0.9)
 		end
-		local size = if index <= 12 then 3 else 2
+		-- Star 7 is the one gold accent star: the story's single warm point.
+		local isGold = index == 7
+		local size = if isGold then 4 elseif index <= 12 then 3 else 2
 		local frame = make("Frame", {
-			Name = if index <= 12 then "StarNode" else "Star",
+			Name = if isGold then "GoldStar" elseif index <= 12 then "StarNode" else "Star",
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Size = UDim2.fromOffset(size, size),
 			BorderSizePixel = 0,
-			BackgroundColor3 = if index <= 12 then STAR_CYAN else PAPER,
-			BackgroundTransparency = if index <= 12 then 0.05 else 0.45,
-			ZIndex = 2,
+			BackgroundColor3 = if isGold then GOLD elseif index <= 12 then STAR_CYAN else PAPER,
+			BackgroundTransparency = if isGold then 0.02 elseif index <= 12 then 0.05 else 0.45,
+			ZIndex = 3,
 			Parent = farLayer,
 		})
 		circle(frame)
 		table.insert(stars, { frame = frame, nx = nx, ny = ny, phase = index * 0.7, base = size })
 	end
 
+	-- Constellation lines: cold and faint, with exactly one gold accent line from
+	-- the gold star down to the last star of its chain.
 	local skyLines: { SkyLine } = {}
-	local function addLine(a: number, b: number, delay: number)
+	local function addLine(a: number, b: number, delay: number, accent: boolean?)
+		local lineHeight = if accent then 2 else 1
 		local line = make("Frame", {
-			Name = "ConstellationLine",
+			Name = if accent then "ConstellationLineGold" else "ConstellationLine",
 			AnchorPoint = Vector2.new(0, 0.5),
-			Size = UDim2.fromOffset(0, 1),
+			Size = UDim2.fromOffset(0, lineHeight),
 			BorderSizePixel = 0,
-			BackgroundColor3 = GOLD,
-			BackgroundTransparency = 0.3,
+			BackgroundColor3 = if accent then GOLD else STAR_CYAN,
+			BackgroundTransparency = if accent then 0.12 else 0.58,
 			ZIndex = 2,
 			Parent = farLayer,
 		})
@@ -189,6 +219,7 @@ function LoadingBuild.build(root: Frame, width: number, height: number): Handles
 			bx = stars[b].nx,
 			by = stars[b].ny,
 			delay = delay,
+			height = lineHeight,
 		})
 	end
 	addLine(1, 2, 0.5)
@@ -196,7 +227,7 @@ function LoadingBuild.build(root: Frame, width: number, height: number): Handles
 	addLine(3, 4, 0.9)
 	addLine(4, 5, 1.1)
 	addLine(5, 6, 1.3)
-	addLine(6, 7, 1.5)
+	addLine(6, 7, 1.5, true)
 	addLine(8, 9, 2.2)
 	addLine(9, 10, 2.4)
 	addLine(10, 11, 2.6)
@@ -634,6 +665,7 @@ function LoadingBuild.build(root: Frame, width: number, height: number): Handles
 		fieldGradient = fieldGradient,
 		nebulae = nebulae,
 		nebulaSpecs = nebulaSpecs,
+		dustLanes = dustLanes,
 		stars = stars,
 		starCount = starCount,
 		skyLines = skyLines,

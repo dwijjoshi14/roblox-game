@@ -77,6 +77,7 @@ local function new(): LoadingScreen
 	})
 	local farLayer = built.farLayer
 	local nebulae = built.nebulae
+	local dustLanes = built.dustLanes
 	local stars = built.stars
 	local skyLines = built.skyLines
 	local shootingHead = built.shootingHead
@@ -236,15 +237,27 @@ local function new(): LoadingScreen
 				blob.ny + math.cos(elapsed * 0.05 + blob.phase) * 0.025
 			)
 		end
+		-- Dust lanes drift on their own slow path across the nebula band.
+		for _, lane in dustLanes do
+			lane.frame.Position = UDim2.fromScale(
+				lane.nx + math.sin(elapsed * 0.05 + lane.phase) * 0.04,
+				lane.ny + math.cos(elapsed * 0.04 + lane.phase) * 0.015
+			)
+			lane.frame.Rotation = lane.rot + math.sin(elapsed * 0.06 + lane.phase) * 2.5
+		end
 		for _, star in stars do
-			star.frame.BackgroundTransparency = 0.05 + 0.22 * (0.5 + 0.5 * math.sin(elapsed * 1.6 + star.phase))
+			if star.frame.Name == "GoldStar" then
+				star.frame.BackgroundTransparency = 0.02 + 0.14 * (0.5 + 0.5 * math.sin(elapsed * 1.1 + star.phase))
+			else
+				star.frame.BackgroundTransparency = 0.05 + 0.22 * (0.5 + 0.5 * math.sin(elapsed * 1.6 + star.phase))
+			end
 		end
 
 		-- Constellation links draw themselves in point by point.
 		for _, line in skyLines do
 			local draw = math.clamp((elapsed - line.delay) / 0.4, 0, 1)
 			if draw <= 0 then
-				line.frame.Size = UDim2.fromOffset(0, 1)
+				line.frame.Size = UDim2.fromOffset(0, line.height)
 			else
 				local ax, ay = line.ax * width, line.ay * height
 				local bx, by = line.bx * width, line.by * height
@@ -253,7 +266,7 @@ local function new(): LoadingScreen
 				local len = math.sqrt(dx * dx + dy * dy)
 				line.frame.Position = UDim2.fromOffset(ax, ay)
 				line.frame.Rotation = math.deg(math.atan2(dy, dx))
-				line.frame.Size = UDim2.fromOffset(len * draw, 1)
+				line.frame.Size = UDim2.fromOffset(len * draw, line.height)
 			end
 		end
 

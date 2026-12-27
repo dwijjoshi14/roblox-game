@@ -70,6 +70,7 @@ LoadingLayout.FramePlan = {
 	farLayer = 1,
 	field = 1,
 	nebula = 3,
+	dustLanes = 2,
 	stars = 12,
 	constellationLines = 10,
 	shootingStar = 2,
