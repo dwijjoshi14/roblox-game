@@ -876,7 +876,6 @@ local runService = gameObj:GetService("RunService")
 runService.RenderStepped = signal.new()
 runService.Heartbeat = signal.new()
 runService.Stepped = signal.new()
-runService.PreRender = signal.new()
 runService.PreAnimation = signal.new()
 runService.PostSimulation = signal.new()
 function runService:IsServer()
@@ -939,7 +938,69 @@ end
 function httpService:GenerateGUID()
 return "guid"
 end
+local assetService = newObj("AssetService")
+assetService.Name = "AssetService"
+local function newEditableMesh()
+local em = { _verts = {}, _tris = {}, _colors = {}, _normals = {}, _uvs = {} }
+function em:AddVertex(v)
+table.insert(self._verts, v)
+return #self._verts
+end
+function em:AddColor(c, a)
+table.insert(self._colors, { color = c, alpha = a or 1 })
+return #self._colors
+end
+function em:AddNormal(n)
+table.insert(self._normals, n)
+return #self._normals
+end
+function em:AddUV(uv)
+table.insert(self._uvs, uv)
+return #self._uvs
+end
+function em:AddTriangle(a, b, c)
+table.insert(self._tris, { a, b, c })
+return #self._tris
+end
+function em:SetFaceColors() end
+function em:SetFaceNormals() end
+function em:SetFaceUVs() end
+function em:Destroy()
+self._destroyed = true
+end
+return em
+end
+function assetService:CreateEditableMesh()
+return newEditableMesh()
+end
+function assetService:CreateDataModelContentAsync(content, options)
+if type(content) ~= "table" or content._object == nil then
+return Enum.CreateContentResult.Failure, nil
+end
+return Enum.CreateContentResult.Success, { _object = content._object }
+end
+function assetService:CreateMeshPartAsync(content, options)
+local part = newObj("MeshPart")
+part.MeshContent = content
+part.Color = Color3.new(1, 1, 1)
+part.Material = Enum.Material.SmoothPlastic
+part.Transparency = 0
+part.Reflectance = 0
+part.Anchored = true
+part.CanCollide = false
+part.CastShadow = false
+return part
+end
+local Content = {
+fromObject = function(object)
+return { _object = object }
+end,
+fromAssetId = function(id)
+return { _assetId = id }
+end,
+}
 local services = {
+AssetService = assetService,
 Workspace = workspace,
 Lighting = lighting,
 Players = players,
@@ -1031,6 +1092,8 @@ elseif k == "CFrame" then
 return CFrame
 elseif k == "Color3" then
 return Color3
+elseif k == "Content" then
+return Content
 elseif k == "UDim" then
 return UDim
 elseif k == "UDim2" then
