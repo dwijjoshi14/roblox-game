@@ -20,11 +20,13 @@ local AudioDirector = require(script.Parent.Parent:WaitForChild("Audio"):WaitFor
 local TrialEffects = require(script.Parent:WaitForChild("TrialEffects"))
 local TrialGrade = require(script.Parent:WaitForChild("TrialGrade"))
 local TrialHud = require(script.Parent:WaitForChild("TrialHud"))
+local TrialRide = require(script.Parent:WaitForChild("TrialRide"))
 
 local TrialController = {}
 
 local view: TrialHud.View? = nil
 local fx: TrialEffects.Effects? = nil
+local ride = TrialRide.new()
 local started = false
 local sessionActive = false
 local sessionToken = 0
@@ -35,6 +37,7 @@ local lastEventId = 0
 local lastFlareId = 0
 local lowHealthOn = false
 local clockOn = false
+local tunnelOn = false
 local cameraKickOn = true
 local reduceMotionOn = false
 local touchMode = TrialLayout.isTouch(UserInputService.TouchEnabled, UserInputService.KeyboardEnabled)
@@ -47,7 +50,9 @@ local FLARE_BLAST_DELAY = 0.4
 
 local EVENT_SOUNDS: { [string]: string } = {
 	[TrialData.Events.Start] = TrialData.Sounds.RunStart,
-	[TrialData.Events.Wave] = TrialData.Sounds.RunStart,
+	[TrialData.Events.Wave] = TrialData.Sounds.MothWings,
+	[TrialData.Events.CloseCall] = TrialData.Sounds.Warning,
+	[TrialData.Events.Search] = TrialData.Sounds.Pickup,
 	[TrialData.Events.FinalWarning] = TrialData.Sounds.GuideAlert,
 	[TrialData.Events.Hit] = TrialData.Sounds.Hit,
 	[TrialData.Events.Kill] = TrialData.Sounds.Heavy,
@@ -74,8 +79,10 @@ local function localPart(): BasePart?
 	return character:FindFirstChild("HumanoidRootPart") :: BasePart?
 end
 
+-- Each trial has its own set folder: the train for Trial One, the platform for Trial Two.
 local function setPart(name: string): BasePart?
-	local set = workspace:FindFirstChild("TrialOneSet")
+	local folderName = if currentTrialId == "trial-two" then "TrialTwoSet" else "TrialOneSet"
+	local set = workspace:FindFirstChild(folderName)
 	if set == nil then
 		return nil
 	end
@@ -109,6 +116,19 @@ end
 
 local function sendAction(action: string, value: string?)
 	Net.TrialAction:FireServer(action, value)
+end
+
+-- Tunnel and carriage beds run under the whole Trial One ride.
+local function setTunnelBeds(on: boolean)
+	if on and not tunnelOn then
+		tunnelOn = true
+		AudioDirector.fadeIn("CUT_SFX_Tunnel_Rush", 0.5)
+		AudioDirector.fadeIn("CUT_Amb_Train_Loop", 0.5)
+	elseif not on and tunnelOn then
+		tunnelOn = false
+		AudioDirector.fadeOut("CUT_SFX_Tunnel_Rush", 0.3)
+		AudioDirector.fadeOut("CUT_Amb_Train_Loop", 0.3)
+	end
 end
 
 local function setTouchControlsEnabled(enabled: boolean)
@@ -185,6 +205,7 @@ local function stopSession()
 	if fx then
 		fx:stop()
 	end
+	ride:stop()
 	TrialGrade.restore()
 	if clockOn then
 		clockOn = false
@@ -194,6 +215,7 @@ local function stopSession()
 		lowHealthOn = false
 		AudioDirector.fadeOut("AMB_Trial_LowHealth_Loop", 0.2)
 	end
+	tunnelOn = false
 	AudioDirector.stopAll()
 	lastEventId = 0
 	lastFlareId = 0
@@ -223,6 +245,8 @@ function TrialController.start()
 		end
 		local effects = fx :: TrialEffects.Effects
 		effects:setCameraKick(cameraKickOn and not reduceMotionOn)
+		ride:setSway(not reduceMotionOn)
+		ride:start(currentTrialId)
 		TrialGrade.apply()
 		hud:show()
 		effects:show()
@@ -244,6 +268,7 @@ function TrialController.start()
 		if fx then
 			fx:setCameraKick(cameraKickOn and not reduceMotionOn)
 		end
+		ride:setSway(not reduceMotionOn)
 	end
 
 	task.spawn(function()
@@ -266,6 +291,7 @@ function TrialController.start()
 			if fx then
 				fx:setCameraKick(cameraKickOn and not reduceMotionOn)
 			end
+			ride:setSway(not reduceMotionOn)
 		end
 	end)
 
@@ -316,6 +342,8 @@ function TrialController.start()
 			clockOn = false
 			AudioDirector.fadeOut("AMB_Trial_Clock_Loop", 0.5)
 		end
+		-- Tunnel rush and carriage hum play under the Trial One ride only.
+		setTunnelBeds(data.active and trialId == "trial-one")
 		local lowNow = data.active and data.health < LOW_HEALTH
 		if lowNow and not lowHealthOn then
 			lowHealthOn = true
@@ -399,6 +427,8 @@ function TrialController.start()
 			sendAction("Flare", nil)
 		elseif key == Enum.KeyCode.B then
 			sendAction("Bandage", nil)
+		elseif key == Enum.KeyCode.E then
+			sendAction("Search", nil)
 		elseif key == Enum.KeyCode.K then
 			if view then
 				view:toggleKiosk()

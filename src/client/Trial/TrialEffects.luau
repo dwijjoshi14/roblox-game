@@ -36,8 +36,13 @@ local function rgb(c: { number }): Color3
 	return Color3.fromRGB(c[1] * 255, c[2] * 255, c[3] * 255)
 end
 
-local function findSetPart(name: string): BasePart?
-	local set = workspace:FindFirstChild("TrialOneSet")
+-- Each trial has its own set folder: the train for Trial One, the platform for Trial Two.
+local function setFolder(trialId: string?): Instance?
+	return workspace:FindFirstChild(if trialId == "trial-two" then "TrialTwoSet" else "TrialOneSet")
+end
+
+local function findSetPart(name: string, trialId: string?): BasePart?
+	local set = setFolder(trialId)
 	if set == nil then
 		return nil
 	end
@@ -48,8 +53,8 @@ local function findSetPart(name: string): BasePart?
 	return nil
 end
 
-local function findFlareLight(): PointLight?
-	local set = workspace:FindFirstChild("TrialOneSet")
+local function findFlareLight(trialId: string?): PointLight?
+	local set = setFolder(trialId)
 	if set == nil then
 		return nil
 	end
@@ -60,12 +65,16 @@ local function findFlareLight(): PointLight?
 	return nil
 end
 
-local function findSiltModel(hitId: number): Model?
-	local set = workspace:FindFirstChild("TrialOneSet")
+local function findSiltModel(hitId: number, trialId: string?): Model?
+	local set = setFolder(trialId)
 	if set == nil then
 		return nil
 	end
-	local found = set:FindFirstChild(`Silt{hitId}`)
+	local found = set:FindFirstChild(`Moth{hitId}`)
+	if found and found:IsA("Model") then
+		return found
+	end
+	found = set:FindFirstChild(`Silt{hitId}`)
 	if found and found:IsA("Model") then
 		return found
 	end
@@ -147,19 +156,31 @@ function TrialEffects.new(): Effects
 	local state = TrialFeedback.new()
 	local active = false
 	local cameraKickEnabled = true
+	local activeTrialId = "trial-one"
 	local flareCore: BasePart? = nil
 	local flareZone: BasePart? = nil
 	local flareLight: PointLight? = nil
 
+	-- Switching trial swaps the set folder; drop any cached parts from the other set.
+	local function setActiveTrial(trialId: string?)
+		local id = trialId or "trial-one"
+		if id ~= activeTrialId then
+			activeTrialId = id
+			flareCore = nil
+			flareZone = nil
+			flareLight = nil
+		end
+	end
+
 	local function refreshFlareParts()
 		if flareCore == nil or flareCore.Parent == nil then
-			flareCore = findSetPart("FlareCore")
+			flareCore = findSetPart("FlareCore", activeTrialId)
 		end
 		if flareZone == nil or flareZone.Parent == nil then
-			flareZone = findSetPart("FlareZone")
+			flareZone = findSetPart("FlareZone", activeTrialId)
 		end
 		if flareLight == nil or flareLight.Parent == nil then
-			flareLight = findFlareLight()
+			flareLight = findFlareLight(activeTrialId)
 		end
 	end
 
@@ -237,26 +258,29 @@ function TrialEffects.new(): Effects
 	local effects: Effects
 
 	local function onEvent(eventName: string, data: Net.TrialSnapshot)
+		setActiveTrial(data.trialId)
 		if eventName == TrialData.Events.Hit or eventName == TrialData.Events.Kill then
 			local kill = eventName == TrialData.Events.Kill
 			TrialFeedback.onHit(state, kill)
 			local id = data.hitId
 			if typeof(id) == "number" then
-				local model = findSiltModel(id)
+				local model = findSiltModel(id, activeTrialId)
 				if model then
 					flash.Adornee = model
 					flash.Enabled = true
 					flash.FillTransparency = 0
 				end
 			end
-		elseif eventName == TrialData.Events.Swing then
+		elseif eventName == TrialData.Events.Swing or eventName == TrialData.Events.CloseCall then
+			-- A close call gives a small kick and no flash, like a near miss.
 			TrialFeedback.onMiss(state)
 		elseif eventName == TrialData.Events.Hurt or eventName == TrialData.Events.Fail then
 			TrialFeedback.onHurt(state)
 		end
 	end
 
-	local function onFlare(_data: Net.TrialSnapshot)
+	local function onFlare(data: Net.TrialSnapshot)
+		setActiveTrial(data.trialId)
 		TrialFeedback.onFlare(state)
 		refreshFlareParts()
 		flash.Adornee = nil
