@@ -10,10 +10,19 @@
 	docs/design/scenario-one-part2.md (section 4) and docs/sound-list.md.
 --]]
 
+export type SpawnItemDef = {
+	kind: string,
+	point: string,
+}
+
 export type WaveDef = {
 	at: number,
 	count: number,
 	name: string,
+	-- true on Trial One's close call wave: the lamps gutter and a heavy step lands.
+	closeCall: boolean?,
+	spawn: { SpawnItemDef }?,
+	extra: { SpawnItemDef }?,
 }
 
 export type KioskItem = {
@@ -44,8 +53,8 @@ TrialData.Station = T.Station
 TrialData.Site = { x = 0, y = 0, z = 0 }
 
 TrialData.Clock = {
-	Seconds = 240, -- 4:00
-	WarningSeconds = 30, -- final 30 seconds: no new Silt
+	Seconds = 120, -- 2:00, the ride through the tunnel to Pier Nine
+	WarningSeconds = 30, -- final 30 seconds: hold the car to the end
 }
 
 TrialData.Health = {
@@ -66,8 +75,20 @@ TrialData.Silt = {
 	Cooldown = 2.0, -- longer recovery between hits; the kite route stays open (Speed 8 vs 16)
 	Speed = 8, -- slow: a walking Bearer (16) can back away
 	AttackRange = 3.2,
-	Cap = 10,
+	Cap = 8, -- alive cap: 8 Loam = 64 parts, plus 54 static parts, stays inside 120
 	TickSeconds = 0.1,
+}
+
+-- Moth: the Gilded Moth's brood. Tunnel insects drawn to the warm carriage lamps.
+-- They dart out of the vents, gaps and the luggage rack, with glowing pale eyes
+-- that turn gold before a strike.
+TrialData.Moth = {
+	Health = 20, -- 2 baton hits, 2 hook hits or 2 iron hits
+	Damage = 7,
+	Windup = 0.5,
+	Cooldown = 1.7,
+	Speed = 11, -- faster than Silt, still slower than a walking Bearer (16)
+	AttackRange = 3.0,
 }
 
 TrialData.Flare = {
@@ -81,14 +102,15 @@ TrialData.Flare = {
 	SmokePuffs = 14,
 }
 
--- Trial One arena budgets. The trial spec fails when a full wave of 10 Silt
--- pushes the set over these numbers.
+-- Trial One arena budgets. The trial room spec fails when 8 waves worth of
+-- enemies (worst case 8 Loam = 64 parts) plus the train set pass these numbers.
 TrialData.Budget = {
 	ArenaParts = 120,
 	ArenaLights = 12,
 	ArenaEmitters = 8,
 	SiltParts = 8,
 	SiltEmitters = 2,
+	MothParts = 5,
 }
 
 -- Trial feel tuning: hit weight, hurt overlay, flare burst and ambient air.
@@ -127,12 +149,107 @@ TrialData.Ambient = {
 	MistSize = { 1.6, 2.6 },
 }
 
--- Waves start at 0:15, 1:30 and 2:40. Solo counts are 2, 3, 3.
+-- Trial One runs inside the train through the tunnel for 2:00.
+-- 0:00 to 0:20 is calm: search the car.
+-- 0:20 Wave 1: 3 Moths at the vents and rack.
+-- 0:45 Wave 2: 5 (3 Moths, 2 Silt under the doors).
+-- 1:18 Wave 3, the close call: 6 (3 Moths, 2 Silt, 1 Loam at the broken door).
+-- 1:40 Wave 4, the last push: 8 (3 Moths, 3 Silt, 2 Loam) with 20 s on the clock.
+-- Extra Bearers add one enemy per wave from the extra pool. Alive cap is 8.
 TrialData.Waves = {
-	{ at = 15, count = 2, name = "WAVE 1" },
-	{ at = 90, count = 3, name = "WAVE 2" },
-	{ at = 160, count = 3, name = "WAVE 3" },
+	{
+		at = 20,
+		count = 3,
+		name = "WAVE 1",
+		spawn = {
+			{ kind = "Moth", point = "VentLeft" },
+			{ kind = "Moth", point = "VentRight" },
+			{ kind = "Moth", point = "Rack" },
+		},
+		extra = {
+			{ kind = "Moth", point = "VentLeft" },
+			{ kind = "Moth", point = "VentRight" },
+			{ kind = "Moth", point = "Rack" },
+		},
+	},
+	{
+		at = 45,
+		count = 5,
+		name = "WAVE 2",
+		spawn = {
+			{ kind = "Moth", point = "VentLeft" },
+			{ kind = "Silt", point = "RearDoor" },
+			{ kind = "Moth", point = "VentRight" },
+			{ kind = "Silt", point = "FrontDoor" },
+			{ kind = "Moth", point = "Rack" },
+		},
+		extra = {
+			{ kind = "Silt", point = "RearDoor" },
+			{ kind = "Moth", point = "WindowGapL" },
+			{ kind = "Silt", point = "FrontDoor" },
+		},
+	},
+	{
+		at = 78,
+		count = 6,
+		name = "WAVE 3",
+		closeCall = true,
+		spawn = {
+			{ kind = "Moth", point = "VentLeft" },
+			{ kind = "Moth", point = "VentRight" },
+			{ kind = "Silt", point = "WindowGapL" },
+			{ kind = "Silt", point = "WindowGapR" },
+			{ kind = "Moth", point = "Rack" },
+			{ kind = "Loam", point = "FrontDoor" },
+		},
+		extra = {
+			{ kind = "Silt", point = "WindowGapL" },
+			{ kind = "Moth", point = "VentRight" },
+			{ kind = "Silt", point = "RearDoor" },
+		},
+	},
+	{
+		at = 100,
+		count = 8,
+		name = "WAVE 4",
+		spawn = {
+			{ kind = "Moth", point = "VentLeft" },
+			{ kind = "Moth", point = "VentRight" },
+			{ kind = "Silt", point = "FrontDoor" },
+			{ kind = "Silt", point = "RearDoor" },
+			{ kind = "Silt", point = "WindowGapL" },
+			{ kind = "Moth", point = "Rack" },
+			{ kind = "Loam", point = "FrontDoor" },
+			{ kind = "Loam", point = "RearDoor" },
+		},
+		extra = {
+			{ kind = "Moth", point = "VentLeft" },
+			{ kind = "Silt", point = "RearDoor" },
+			{ kind = "Silt", point = "FrontDoor" },
+		},
+	},
 } :: { WaveDef }
+
+-- The car seats up to 4 Bearers in one shared room with one shared wave clock.
+TrialData.MaxPlayers = 4
+
+-- Search spots inside the carriage. Each gives one real item per run.
+TrialData.Search = {
+	Reach = 10,
+	Spots = {
+		{ id = "rack", name = T.Search.Rack, item = "hook", amount = 0, line = T.Lines.FoundHook },
+		{ id = "seats", name = T.Search.Seats, item = "bandage", amount = 1, line = T.Lines.FoundBandage },
+		{ id = "cabinet", name = T.Search.Cabinet, item = "marks", amount = 30, line = T.Lines.FoundMarks },
+		{ id = "bag", name = T.Search.Bag, item = "flare", amount = 2, line = T.Lines.FoundFlares },
+	} :: { any },
+}
+
+-- The Coupling Hook from the luggage rack is a one-run tool weapon (13 damage).
+-- The Iron Baton (15) bought at the kiosk still wins when both are carried.
+TrialData.Tool = {
+	HookDamage = 13,
+	Name = T.Search.Hook,
+}
 
 -- Clear reward stays 150 plus 25 team bonus. First run also gets a starting purse once,
 -- so a Tin Bandage (20 Marks) is buyable before wave 1.
@@ -230,6 +347,7 @@ TrialData.SiltLook = {
 -- empty key in client/Audio/SoundHooks.Ids, so attaching audio later needs no code change.
 TrialData.Sounds = {
 	RunStart = "SFX_Sys_ScenarioStart_01",
+	MothWings = "SFX_Moth_Wings",
 	WindowOpen = "CUT_SFX_Gold_Window_Open",
 	PageTurn = "CUT_SFX_Window_Type",
 	WindowClose = "CUT_SFX_Gold_Window_Close",
@@ -256,6 +374,8 @@ TrialData.Sounds = {
 TrialData.Events = {
 	Start = "Start",
 	Wave = "Wave",
+	CloseCall = "CloseCall",
+	Search = "Search",
 	FinalWarning = "FinalWarning",
 	Hit = "Hit",
 	Kill = "Kill",
@@ -283,43 +403,39 @@ TrialData.Service = T.Service
 
 TrialData.KioskList = { TrialData.Kiosk.Bandage, TrialData.Kiosk.IronBaton }
 
-TrialData.TrialOne = {
-	Id = "trial-one",
-	Name = "Trial One: Next Stop",
-	Title = TrialData.Title,
-	Station = TrialData.Station,
-	HasNext = true,
-	Clock = TrialData.Clock,
-	Health = TrialData.Health,
-	Baton = TrialData.Baton,
-	Silt = TrialData.Silt,
-	Loam = nil,
-	Enemies = { Silt = TrialData.Silt },
-	SiltLook = TrialData.SiltLook,
-	LoamLook = nil,
-	Flare = TrialData.Flare,
-	Waves = TrialData.Waves,
-	Purse = TrialData.Purse,
-	TeamBonus = TrialData.TeamBonus,
-	StartingPurse = TrialData.StartingPurse,
-	DeclineMarks = TrialData.DeclineMarks,
-	Kiosk = TrialData.Kiosk,
-	KioskList = TrialData.KioskList,
-	Bandage = TrialData.Bandage,
-	PatronCall = TrialData.PatronCall,
-	Patrons = TrialData.Patrons,
-	Lines = TrialData.Lines,
-	Hud = TrialData.Hud,
-	Service = TrialData.Service,
-	Window = TrialData.Window,
-	Clear = TrialData.Clear,
-	Budget = TrialData.Budget,
+-- Moth look: dark body, pale dry wings and two glowing eyes. 5 parts each,
+-- no lights, no emitters, no meshes.
+TrialData.MothLook = {
+	BodyColor = { 0.161, 0.173, 0.204 },
+	WingColor = { 0.659, 0.698, 0.722 },
+	EyeColor = { 0.863, 0.941, 1.0 },
+	ChargeColor = { 1.0, 0.784, 0.341 },
+	BodySize = { 0.95, 0.5, 1.05 },
+	WingSize = { 1.15, 0.1, 0.85 },
+	WingOffsetX = 0.62,
+	WingOffsetY = 0.1,
+	WingOffsetZ = 0.05,
+	EyeSize = { 0.16, 0.16, 0.1 },
+	EyeOffsetX = 0.22,
+	EyeOffsetY = 0.1,
+	EyeOffsetZ = -0.52,
+	Hover = 1.45,
+	Wobble = 0.14,
+	WingFlap = 34,
+	Lean = 0.08,
+	Sway = 0.12,
+	Breath = 0.04,
+	BreathSpeed = 1.4,
+	HurtTime = 0.16,
+	FlinchAngle = 0.3,
+	DeathSeconds = 0.6,
+	DeathSink = 1.7,
+	DeathFall = 1.1,
+	WindupRise = 0.25,
+	PartCount = 5,
 }
 
--- Trial Two: "The Long Platform". Unlocked after Trial One is cleared.
--- One stop further down the Harbor Line. Four waves inside 4:30, Loam joins Silt.
-local T2 = TextData.TrialTwo
-
+-- Loam arrives at the close call in Trial One and is the heavy enemy of Trial Two.
 local Loam = {
 	Health = 40,
 	Damage = 15, -- 6 harder than Silt
@@ -370,6 +486,48 @@ local LoamLook = {
 
 TrialData.Loam = Loam
 TrialData.LoamLook = LoamLook
+
+TrialData.TrialOne = {
+	Id = "trial-one",
+	Name = "Trial One: Next Stop",
+	Title = TrialData.Title,
+	Station = TrialData.Station,
+	HasNext = true,
+	Clock = TrialData.Clock,
+	Health = TrialData.Health,
+	Baton = TrialData.Baton,
+	Silt = TrialData.Silt,
+	Moth = TrialData.Moth,
+	Loam = Loam,
+	Enemies = { Silt = TrialData.Silt, Loam = Loam, Moth = TrialData.Moth },
+	SiltLook = TrialData.SiltLook,
+	MothLook = TrialData.MothLook,
+	LoamLook = LoamLook,
+	Flare = TrialData.Flare,
+	Waves = TrialData.Waves,
+	MaxPlayers = TrialData.MaxPlayers,
+	Search = TrialData.Search,
+	Tool = TrialData.Tool,
+	Purse = TrialData.Purse,
+	TeamBonus = TrialData.TeamBonus,
+	StartingPurse = TrialData.StartingPurse,
+	DeclineMarks = TrialData.DeclineMarks,
+	Kiosk = TrialData.Kiosk,
+	KioskList = TrialData.KioskList,
+	Bandage = TrialData.Bandage,
+	PatronCall = TrialData.PatronCall,
+	Patrons = TrialData.Patrons,
+	Lines = TrialData.Lines,
+	Hud = TrialData.Hud,
+	Service = TrialData.Service,
+	Window = TrialData.Window,
+	Clear = TrialData.Clear,
+	Budget = TrialData.Budget,
+}
+
+-- Trial Two: "The Long Platform". Unlocked after Trial One is cleared.
+-- One stop further down the Harbor Line. Four waves inside 4:30, Loam joins Silt.
+local T2 = TextData.TrialTwo
 
 local TrialTwoKiosk = {
 	Bandage = {
