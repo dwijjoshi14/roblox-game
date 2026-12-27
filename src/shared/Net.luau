@@ -58,6 +58,8 @@ export type ProfileSnapshot = {
 export type ContinuePayload = {
 	ok: boolean,
 	mode: "Continue" | "Enter",
+	target: "trial" | "platform"?,
+	trialId: string?,
 	saved: boolean,
 	message: string,
 	progress: {
@@ -79,6 +81,8 @@ export type ContinuePayload = {
 		trialTwoClearCount: number,
 		trialTwoPurseGranted: boolean,
 		trialTwoPatron: string,
+		patronCarried: number,
+		lastResult: string,
 	},
 }
 
@@ -106,6 +110,8 @@ export type FlowSnapshot = {
 		trialTwoClearCount: number,
 		trialTwoPurseGranted: boolean,
 		trialTwoPatron: string,
+		patronCarried: number,
+		lastResult: string,
 	},
 }
 
