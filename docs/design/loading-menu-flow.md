@@ -42,15 +42,53 @@ join
 - The server decides the Continue mode. The client sends its button, the server reads the save and answers.
 - A save failure never blocks the player. They get in at the start of the current chapter and the reply carries a quiet line: `Progress is not saving right now. You can keep playing.`
 
-## 2. Loading screen (`Menu/LoadingScreen.luau`)
+## 2. Loading screen (`Menu/LoadingScreen.luau`, `Menu/LoadingLayout.luau`)
 
-- Deep blue field (own gradient, not a texture). 20 white pages with two faint text rules and 6 cyan shards drift and tumble. All are Frames with one colour each.
-- A black silhouette (head and coat, two Frames) falls slowly through the pages.
-- A large clock dial behind the title: ring, 12 ticks, hour and minute hands, gold hub. The hands run backwards. Every 5.5 s they snap forward for one frame.
-- MERIDIAN in Michroma, white caps, thin gold rule, star compass mark (ring, two crossed rays, gold dot), tagline `HARBOR LINE  ·  21:07`.
-- One thin gold progress line tied to real work in `FlowController`: instance preload progress maps 0.06 to 0.72, profile ready 0.90, settle 1.0. A short minimum display time (`Config.Save.MinLoadingSeconds`, 1.2 s) stops the screen from blinking.
-- One rotating line of Nocturne text from `MenuData.Loading.Lines`.
-- Phone cost: 2D only, about 45 Frames, one RenderStepped loop, no images, no asset ids.
+Rebuilt to the reference level, and it moves. Everything is 2D Frames and TextLabels drawn from `LoadingLayout`; there are no images and no asset ids.
+
+**Layers, back to front**
+
+- Deep navy field (UIGradient) with three circular nebula blobs (violet, blue, plum) that drift slowly.
+- A star field of 16 points, 12 of them the four-point tips of two constellations. Ten gold constellation links draw themselves in point by point between 0.5 s and 3.2 s. One shooting star crosses the upper sky every 6.5 s.
+- A giant brass clock face: outer rim, inner ring, 12 tick marks, 12 roman numerals (XII to XI) as text, three gears behind the face that each turn at their own speed and direction (3 teeth per gear), gold hub, hour, minute and second hands. The hands run backwards; the whole dial turns slowly backwards at 0.6 degrees per second, and every 4.5 s the whole clock snaps forward 12 degrees for 0.03 s (one or two frames).
+- A train silhouette with a cab, three lit gold windows and a headlight, sliding along the bottom edge (20 px per second), fading at both edges.
+- 16 paper pages at three depths: far slow blurred pages, mid pages, and near tumbling pages (4 of the near pages carry an ink rule). All drift inward toward the clock and respawn at the edge when they reach the dial.
+- A small glowing wisp with a halo and a three-dot trail circles the dial once every 11.4 s and blinks for 0.12 s every 3.1 s.
+- Title block: `MERIDIAN` in Michroma gold, a 96 px gold rule, the serial `NOCTURNE` in white Michroma, and the tagline `HARBOR LINE  ·  21:07` in cyan Roboto Mono.
+- The fourth wall bracket box: a thin cyan glass panel with a cyan stroke, two gold bracket corner marks, a gold glyph dot, and three lines in Roboto Mono that type in one character at a time with a soft `Guide_Blip` every third character:
+  1. `[ The Fourth Wall is activating. ]` (starts at 0.35 s)
+  2. `[ The Fourth Wall says: She counted the windows. ]` (starts after line 1 plus 0.25 s)
+  3. `[ The Fourth Wall says: The reader is watching from outside the page. ]` (starts 1.0 s after line 2 finishes; shows once per loading screen, so once per boot)
+- One italic story line low on screen from `MenuData.Loading.Lines`, rotating every 2.8 s with a short fade in.
+- The progress row: a gold fill bar with a gold clock hand sweeping from the left pivot (0 to 360 degrees with the load), and the label `[ LOADING THE WORLD LINE 87% ]` with a live percent. `FlowController` passes the phase word (`LOADING THE WORLD LINE`, `OPENING THE LINE`, `READY`).
+- Black fade overlay, ZIndex 100.
+
+**Second by second (fast join, real work finishes first)**
+
+| Time | What the player sees |
+| --- | --- |
+| 0.0 s | Field, nebula and stars in. Clock, gears, train, pages and wisp already moving. Title, rule, serial, tagline and the empty bracket panel in. Progress bar from the real preload (0.06 to 0.72). |
+| 0.35 s | Line 1 starts typing. Constellation A draws link by link from 0.5 s. |
+| 1.4 s | Line 1 done. Line 2 starts at about 1.65 s. First story line fades in at 2.8 s. Constellation B draws from 2.2 s. First clock snap at 4.5 s. |
+| 3.9 s | Line 2 done. First shooting star at 6.5 s. |
+| 4.9 s | Line 3 (the reader line) starts typing once. |
+| 5.5 s | Line 3 done. Fade is allowed from about 4.1 s (line 2 done plus 0.15 s, capped at 4.6 s by `Timing.TypingLimit`); in practice the settle time sets the pace. |
+| fade | `fadeOut(0.45)` yields 0.5 s, then destroys the GUI and opens the boot gate. |
+
+**Progression and flow rules**
+
+- Progress follows real work in `FlowController`: instance preload maps 0.06 to 0.72, profile ready 0.90, settle 1.0, and the screen smooths the bar toward each value.
+- The fade waits for `loading.readyToFade()` (line 2 typed, or the 4.6 s limit), so a fast join still shows the fourth wall intro, and a slow join never cuts the intro.
+- `fadeOut` yields until the screen is destroyed, and only then does `FlowController` set `booted` and fire the boot gate. `CutsceneController` and the menu's `FlowState` handler both wait on that gate, so neither can start under the loading screen.
+- `Config.Save.MinLoadingSeconds` (1.2 s) still stops the screen from blinking.
+- A rejoin still takes the menu route from the server; nothing here changes `FlowService`.
+
+**Layout and budget**
+
+- `LoadingLayout.luau` is pure (no Roblox globals). It returns every rect in pixels and `LoadingScreen` builds from those rects, then re-applies them when PlayerGui size changes.
+- Modes: `compact` for wide short screens (dial left at x 16, y 92, size 216; text column right from x 248) and `tall` for portrait (title 110, dial at y 216 centred, bracket below, progress row near the bottom).
+- 125 GuiObjects (see `LoadingLayout.FramePlan`), budget 130. One `RenderStepped` loop.
+- Test result in `tests/progress.spec.luau`: 0 problems at 568 x 320 (compact, 5 bracket rows) and 0 problems at 390 x 844 (tall, 5 bracket rows). The checks cover off-screen rects, text overlaps, text sitting on the dial, title/serial/tagline/label width, bracket height, and fourth wall lines over 90 chars or 3 wrapped rows. This is a maths check of the rects, not a Studio render.
 
 ## 3. Main menu (`Menu/MenuScene.luau`, `Menu/MenuUI.luau`, `Menu/MenuController.luau`)
 
@@ -59,12 +97,13 @@ join
 - The last train stopped at Marlow Street: two cars, lit gold windows, a warm headlight SpotLight facing the camera, a rust stripe, the wet platform with a sheen strip, a safety line, canopy and posts, a `MARLOW STREET / 21:07` sign.
 - A clock tower behind the train with a bright face, one gold PointLight, and two hands that tick backwards and snap forward for one frame every 5.5 s.
 - A ghost echo of the same train (cyan, semi-transparent) arrives from the west, pauses, leaves to the east and fades, on a 16 s loop.
-- 12 white page shards drifting and tumbling past the camera.
+- 12 white page shards drifting and tumbling past the camera, plus 2 big near pages close to the lens (`NearPage`) that slide past the camera in front of it, one every 30 to 50 s, with a slow tumble.
+- Same motifs as the loading screen: two large far Neon balls (`NebulaGlow`, violet `#3A2A6E` and blue `#1F3A8A`), two constellations of 7 and 5 Neon stars with 11 gold `ConstellationLink` Beams (LightEmission 1, LightInfluence 0, FaceCamera true, width 0.8 studs so they read at distance), and 3 gold bracketed system lines from `MenuData.Menu.SystemLines` as world-space BillboardGuis (`SystemLine`, AlwaysOnTop, gold Roboto Mono).
 - Rain: one fast particle emitter on a rig that follows the camera. Rate 45.
 - Slow drift camera: Scriptable, about 2 studs of Lissajous movement, FOV 55.
-- Grade from `visual-upgrade-plan.md` section 2: Realistic lighting style where present, ClockTime 21.1, cold blue Ambient and OutdoorAmbient, EnvironmentDiffuseScale 0.6, EnvironmentSpecularScale 0.9, Atmosphere (0.34, offset 0.25, StartDistance 60), cold ColorCorrection, Bloom 0.35. Gold is the only warm light (train windows and headlight, clock face, gold rule, gold buttons).
+- Grade from `docs/design/cinematic-art-direction.md` (shared with the new cutscene): Realistic lighting style where present, ClockTime 21.1, cold blue Ambient and OutdoorAmbient, EnvironmentDiffuseScale 0.6, EnvironmentSpecularScale 1.0, Sky with StarCount 3000 and CelestialBodiesShown true (Sun and Moon angular size 0), Atmosphere (density 0.36, offset 0.35, StartDistance 120, Haze 2.4, Glare 0.15, colour `#16223C`, decay `#3A2E66`), ColorCorrection (brightness -0.02, contrast 0.18, saturation -0.08, tint `#D6E2FF`), Bloom (intensity 0.55, size 18, threshold 0.95). Gold is the only warm light (train windows and headlight, clock face, gold rule, gold buttons, system lines).
 - Everything is captured on start and restored on close: camera type, CFrame and FOV, the Lighting properties and the four effect objects.
-- Phone budget: about 80 anchored parts, 3 lights with no shadows, 1 emitter, 1 SurfaceGui, 4 post objects. One RenderStepped loop.
+- Phone budget: about 100 anchored parts (about 80 before, plus 2 nebula balls, 12 stars, 3 anchors and 2 near pages), 3 lights with no shadows, 1 emitter, 1 SurfaceGui, 4 post objects, 11 Beams and 3 BillboardGuis. One RenderStepped loop.
 
 **Menu UI:**
 
@@ -130,6 +169,7 @@ The trial code is not built yet. When it lands, it calls `FlowService.autosave(p
 | `src/server/Services/DataService.luau` | hasSave/progress fields, lock, merge guard |
 | `src/server/Services/FlowService.luau` | boot route, Continue, cutscene handoff, autosave, hub heartbeat |
 | `src/server/Services/CutsceneService.luau` | fires `CutsceneCompleted` in `onDone` |
+| `src/client/Menu/LoadingLayout.luau` | pure layout maths, frame plan and timing for the loading screen |
 | `src/client/Menu/LoadingScreen.luau` | loading screen |
 | `src/client/Menu/MenuScene.luau` | 3D menu scene and grade |
 | `src/client/Menu/MenuUI.luau` | menu buttons, ledger, settings, input |
@@ -146,7 +186,7 @@ Run `./scripts/check.sh` on the PC first. Then in Studio:
 **A. First ever join (cutscene once)**
 
 1. Use a fresh profile, or API access off (memory profile). Press Play.
-2. The loading screen should appear at once: deep blue, pages drifting, clock hands running backwards (watch for the single forward snap), MERIDIAN, the gold progress line filling, the small line of text changing, then a fade.
+2. The loading screen should appear at once: navy field, nebula blobs, stars, two constellation drawings, the brass clock with roman numerals and gears (whole dial turning backwards, a forward snap every 4.5 s), the train silhouette sliding past with gold windows, pages at three depths drifting inward, the wisp circling the dial and blinking, MERIDIAN gold with NOCTURNE under it, the cyan bracket box typing its three lines with a blip, the rotating italic story line, and the gold bar with a sweeping clock hand and `[ LOADING THE WORLD LINE 87% ]`. Then a fade.
 3. The fade must happen before the cutscene starts. The cutscene must never open under the loading screen.
 4. Let the cutscene play to the end. After the handover, check the HUD is back and a quiet line reads `TRIAL ONE // NEXT STOP // checkpoint saved.` (or without "checkpoint saved" if the save failed).
 5. Stop play. In the Server command bar, `require(game.ServerScriptService.Server.Services.FlowService).getState(player)` should be `"Playing"` and the profile progress checkpoint should be `chapter1.start`.
@@ -154,7 +194,7 @@ Run `./scripts/check.sh` on the PC first. Then in Studio:
 **B. Later join (menu)**
 
 1. With API access on and the profile saved, Play again. Loading screen, then the menu over the 3D scene. No cutscene.
-2. Check the scene: train at the platform, gold windows and headlight, Marlow Street sign, clock tower with hands ticking backwards, rain, page shards, the ghost train arriving and leaving about every 16 s, slow camera drift.
+2. Check the scene: train at the platform, gold windows and headlight, Marlow Street sign, clock tower with hands ticking backwards, rain, page shards, two big near pages sliding past the lens, violet and blue nebula glow, two gold constellations, three gold bracketed system lines in the sky, the ghost train arriving and leaving about every 16 s, slow camera drift.
 3. Check the buttons: ENTER THE LINE, CONTINUE, THE LEDGER, SETTINGS. Hover each: it should lock gold and stop flickering. Idle buttons should flicker cyan now and then.
 4. Keyboard: Up/Down moves the gold lock. Enter activates. Gamepad: D-pad and A. Touch: tap.
 5. THE LEDGER: chapter, checkpoint, Marks, Gifts, unlocked chapters, last saved time. B or Esc closes it.
@@ -168,15 +208,18 @@ Run `./scripts/check.sh` on the PC first. Then in Studio:
 2. A seen player with no save (wipe the progress fields, keep `cutsceneSeen = true`): the menu shows ENTER THE LINE but no CONTINUE. ENTER THE LINE starts chapter 1 and writes the start checkpoint.
 3. Menu Continue with API access off: the quiet line says progress is not saving and the player still enters.
 4. Two players or two Studio sessions on one profile: the second should not overwrite the first. Check Output for the session lock message.
-5. Small phone emulator (smallest phone profile): loading title, menu buttons, ledger and settings must all fit and every button must be easy to tap. Note any clipped text or overlap with the 3D scene.
+5. Small phone emulator (smallest phone profile): loading title and bracket lines (check line 3 wraps cleanly), menu buttons, ledger and settings must all fit and every button must be easy to tap. Check the loading screen at 568 x 320 and 390 x 844 in particular: the layout maths says it fits, the render has not been seen yet. Note any clipped text or overlap with the 3D scene.
 6. Low graphics quality: the menu scene should stay readable; Bloom and blue haze are reduced by the engine.
 
 **To report back:** the time and device profile of any frame drop, any clipped UI on a small phone, any Output error (copy the full line), whether the loading screen ever overlapped the cutscene, and whether CONTINUE landed on the right checkpoint.
 
 ## 7. Known limits (not verified yet)
 
-- No Studio or phone run yet. All sizes and timings are first pass.
+- No Studio or phone run yet. The layout is checked by maths in `tests/progress.spec.luau` (0 problems at 568 x 320 and 390 x 844); the pixels were not seen in Studio or on a phone. Real Roboto Mono glyph widths may differ from the 0.62 factor, and the roman numerals and the wisp blink were not viewed.
 - The loading screen uses a minimum 1.2 s display; on a slow join the preload and profile wait can take longer, and the progress line follows them.
+- The fade waits for fourth wall line 2 (about 4.0 s) or the 4.6 s typing limit, whichever comes first. On a very fast join the minimum display is therefore about 4.6 s plus the fade.
+- Line 3 (the reader line) shows once per loading screen, so once per join in this build. Persisting it across joins needs a server profile flag and a new remote, which is out of scope for this pass.
+- The menu scene's nebula balls, constellations and system lines are fixed parts with `AlwaysOnTop` billboards; the system lines sit above the world but below all ScreenGui UI, so they can overlap the 3D train in the lower half. Move their anchor spots if that reads badly in Studio.
 - `ContentProvider:PreloadAsync` on GUI frames mainly warms fonts and instances. The true load time comes from the server profile wait.
 - The menu scene's ghost train and clock are client-side animation only. They do not exist on the server.
 - Trial gameplay does not exist yet, so `Wave1` to `Wave3`, `TrialClear` and `HubEnter` have no in-game caller. They are ready in `FlowService.autosave` and tested through `Progress`.
