@@ -70,6 +70,7 @@ export type ContinuePayload = {
 		savedAt: number,
 		patron: string,
 		kiosk: { bandage: number, ironBaton: boolean },
+		purseGranted: boolean,
 	},
 }
 
@@ -88,6 +89,7 @@ export type FlowSnapshot = {
 		savedAt: number,
 		patron: string,
 		kiosk: { bandage: number, ironBaton: boolean },
+		purseGranted: boolean,
 	},
 }
 
