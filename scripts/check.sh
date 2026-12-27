@@ -29,6 +29,7 @@ step "trial one tests (lune)" lune run tests/trial.spec.luau
 step "hub memory tests (lune)" lune run tests/hub.spec.luau
 step "copy table tests (lune)" lune run tests/text.spec.luau
 step "air and sky tests (lune)" lune run tests/air.spec.luau
+step "menu and loading tests (lune)" lune run tests/menu.spec.luau
 mkdir -p build
 step "build place (rojo)" rojo build -o build/Place.rbxlx
 step "performance budget tests (lune)" lune run tests/performance.spec.luau
