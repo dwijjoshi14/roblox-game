@@ -827,6 +827,33 @@ function Scene:onShot(id: string)
 	elseif id == "HarbourDark" or id == "StillWater" then
 		self:_setAir(GRADE.AtmosphereOffset.Harbour, GRADE.StartDistance.Harbour)
 	end
+	-- Still water shot only: slate blue surface, dressing on, and a lifted
+	-- ambient so the fin and the surface read against the sky. Every other shot
+	-- keeps the base grade, the dark water and the dressing hidden.
+	local stillOn = id == "StillWater"
+	if self.stillFx then
+		for _, entry in self.stillFx do
+			entry.part.Transparency = if stillOn then entry.transparency else 1
+		end
+	end
+	if self.waterPart then
+		if stillOn then
+			self.waterPart.Reflectance = 0.5
+			self.waterPart.Color = Color3.fromRGB(58, 82, 118)
+		else
+			self.waterPart.Reflectance = 0.8
+			self.waterPart.Color = Color3.fromRGB(4, 8, 16)
+		end
+	end
+	if stillOn then
+		Lighting.Ambient = Color3.fromRGB(56, 78, 112)
+		Lighting.OutdoorAmbient = Color3.fromRGB(58, 86, 128)
+		Lighting.Brightness = GRADE.Brightness + 0.5
+	else
+		Lighting.Ambient = rgb(GRADE.Ambient)
+		Lighting.OutdoorAmbient = rgb(GRADE.OutdoorAmbient)
+		Lighting.Brightness = GRADE.Brightness
+	end
 	-- v3 exterior beats: rain, deep focus, harbour bridge lamps.
 	if id == "StreetsOut" or id == "Giant" or id == "WatcherRows" then
 		if self.rain then
@@ -881,10 +908,6 @@ function Scene:onShot(id: string)
 		end
 		for _, ember in self.streetEmbers do
 			ember.Transparency = 1
-		end
-		if self.waterPart then
-			self.waterPart.Reflectance = 0.97
-			self.waterPart.Color = Color3.fromRGB(14, 22, 40)
 		end
 	elseif id == "Panel" then
 		self:_setWideDoF(false)
@@ -1081,7 +1104,10 @@ function Scene:onCue(id: string)
 	elseif id == "TollTip" then
 		-- Small bow toward the player, played out in update.
 		self.tollTipAt = self.time
-	elseif id == "StreetIn" or id == "GiantWake" then
+	elseif id == "StreetIn" then
+		self.streetsAt = self.time
+		self.lastHook = "open:" .. id
+	elseif id == "GiantWake" then
 		self.lastHook = "open:" .. id
 	elseif id == "LampOut1" then
 		self:_lampOut(6)
@@ -1300,6 +1326,51 @@ function Scene:update(dt: number, time: number, cameraPosition: Vector3?, camera
 				0.04,
 				6.2 + 1.3 * math.sin(self.time * 2.3 + glint.index * 1.3)
 			)
+		end
+	end
+
+	-- Halo: a slight slow spin so the gradient disc stops reading as a flat plate.
+	if self.haloModel and self.haloAt then
+		local angle = self.time * 6
+		if math.abs(angle - self.haloSpin) > 0.05 then
+			self.haloSpin = angle
+			self.haloModel:PivotTo(self.haloAt * CFrame.Angles(0, 0, math.rad(angle)))
+		end
+	end
+
+	-- Still water: ripple stripes drift sideways with parallax, the mist bands
+	-- slide along the surface and the lamp streaks shimmer a little.
+	for _, ripple in self.stillRipples do
+		ripple.part.Position = ripple.base
+			+ Vector3.new(math.sin(self.time * ripple.speed + ripple.phase) * ripple.amp, 0, 0)
+	end
+	for _, band in self.stillMist do
+		band.part.Position = band.base + Vector3.new(math.sin(self.time * 0.22 + band.phase) * 6, 0, 0)
+	end
+	for _, streak in self.stillStreaks do
+		local wobble = math.sin(self.time * 1.9 + streak.phase) * 0.5
+		streak.part.Position = streak.base + Vector3.new(wobble, 0, 0)
+	end
+
+	-- StreetsOut sky: cloud bars slide across the skyline, two shooting stars.
+	if self.streetsAt and self.streetsAt >= 0 then
+		for _, cloud in self.streetClouds do
+			cloud.part.Position = cloud.base
+				+ Vector3.new(0, 0, math.sin(self.time * 0.12 * cloud.speed + cloud.phase) * 9)
+		end
+		for _, star in self.streetShooters do
+			local p = (self.time - self.streetsAt - star.at) / star.dur
+			if p >= 0 and p <= 1 then
+				local pos = star.from + star.dir * (p * 110)
+				local fade = math.sin(p * math.pi)
+				star.part.CFrame = CFrame.new(pos)
+				star.part.Transparency = 1 - fade
+				star.tail.CFrame = CFrame.lookAt(pos - star.dir * 15, pos)
+				star.tail.Transparency = 1 - 0.45 * fade
+			elseif star.part.Transparency < 1 then
+				star.part.Transparency = 1
+				star.tail.Transparency = 1
+			end
 		end
 	end
 

@@ -291,6 +291,31 @@ def build():
     add_box(bm, (0, 104, 34), (5, 36, 16), "hide")
     built.append(finish("Mrd_GiantSilhouette", bm, bevel=1.4))
 
+    # v4: giant head and shoulders. A real mesh with a rounded, stepped crown,
+    # uneven spikes, brow, snout, jaw, cheek fins and a shoulder collar. Origin
+    # at the neck pivot (head part of the Giant model in CutsceneSet).
+    bm = bmesh.new()
+    bm.loops.layers.uv.new("UVMap")
+    add_box(bm, (0, -24, 0), (52, 14, 26), "hide")
+    add_box(bm, (-25, -20, 1), (20, 16, 24), "hide")
+    add_box(bm, (25, -20, 1), (20, 16, 24), "hide")
+    add_box(bm, (-40, -24, 2), (10, 22, 16), "hide")
+    add_box(bm, (40, -24, 2), (10, 22, 16), "hide")
+    add_box(bm, (0, -10, 0), (16, 12, 18), "hide")
+    add_box(bm, (0, 2, 0), (24, 18, 23), "hide")
+    add_box(bm, (0, 12.5, 1), (19, 5, 19), "hide")
+    add_box(bm, (0, 16, 1), (13, 4, 14), "hide")
+    add_box(bm, (0, 18.6, 1), (7, 3, 9), "hide")
+    add_box(bm, (-8, 20, 8), (4.5, 17, 8), "hide")
+    add_box(bm, (9, 18, 8), (4, 12, 7), "hide")
+    add_box(bm, (0, 23, 12), (5, 22, 9), "hide")
+    add_box(bm, (0, 10.5, -6), (27, 4.5, 12), "hide")
+    add_box(bm, (0, -1, -16), (13, 8, 15), "hide")
+    add_box(bm, (0, -7, -14), (11, 4, 13), "hide")
+    add_box(bm, (-14, 0, 3), (4.5, 20, 13), "hide")
+    add_box(bm, (14, 0, 3), (4.5, 20, 13), "hide")
+    built.append(finish("Mrd_GiantHead", bm, bevel=1.0))
+
     # Shark fin: a swept wedge cut from a tilted box pair.
     bm = bmesh.new()
     bm.loops.layers.uv.new("UVMap")

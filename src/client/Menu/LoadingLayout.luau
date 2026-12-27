@@ -194,6 +194,16 @@ function LoadingLayout.compute(w: number, h: number, fourthWall: { string }?): L
 	local dialSize = clamp(math.floor(w * 0.84), 180, 360)
 	local dialX = (w - dialSize) / 2
 	local dialY = 216
+	-- Short wide viewports (a small Studio window, a split screen) cannot hold a
+	-- 360 dial plus the bracket box, the story line and the progress row. Shrink
+	-- the dial so the whole stack stays on screen. At 1080 and 844 tall nothing
+	-- changes here.
+	local progressY0 = h - 52
+	local stackNeeded = dialY + 15 + 122 + 10 + 22 + 12 -- dial top to story bottom
+	local lowest = progressY0 - 6
+	if stackNeeded + dialSize > lowest then
+		dialSize = math.max(120, lowest - stackNeeded)
+	end
 	local colX = margin
 	local colW = w - margin * 2
 	local bracketTop = dialY + dialSize + 15
@@ -201,7 +211,7 @@ function LoadingLayout.compute(w: number, h: number, fourthWall: { string }?): L
 	local bracketSize = 13
 	local innerW = colW - 16
 	local storyY = bracketTop + bracketH + 10
-	local progressY = h - 52
+	local progressY = progressY0
 	return {
 		mode = mode,
 		w = w,

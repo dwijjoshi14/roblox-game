@@ -116,7 +116,8 @@ end
 
 local function new(): LoadingScreen
 	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
-	local viewport = playerGui.AbsoluteSize
+	local camera = workspace.CurrentCamera
+	local viewport = if camera then camera.ViewportSize else Vector2.new(1920, 1080)
 	local width = math.max(1, viewport.X)
 	local height = math.max(1, viewport.Y)
 
@@ -769,7 +770,13 @@ local function new(): LoadingScreen
 	local layout: LoadingLayout.Layout = LoadingLayout.compute(width, height, FOURTH_WALL)
 
 	local function applyLayout()
-		local size = playerGui.AbsoluteSize
+		-- PlayerGui has no AbsoluteSize. The ScreenGui's own AbsoluteSize is the
+		-- full screen (IgnoreGuiInset), and it is zero before the GUI is parented.
+		local size = gui.AbsoluteSize
+		if size.X < 1 or size.Y < 1 then
+			local cam = workspace.CurrentCamera
+			size = if cam then cam.ViewportSize else Vector2.new(1920, 1080)
+		end
 		width = math.max(1, size.X)
 		height = math.max(1, size.Y)
 		layout = LoadingLayout.compute(width, height, FOURTH_WALL)
@@ -1055,7 +1062,7 @@ local function new(): LoadingScreen
 
 	story.Text = "<i>" .. MenuData.Loading.Lines[1] .. "</i>"
 	local updateConnection = RunService.RenderStepped:Connect(update)
-	local sizeConnection = playerGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(applyLayout)
+	local sizeConnection = gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(applyLayout)
 
 	local frameCount = 0
 	for _, descendant in gui:GetDescendants() do

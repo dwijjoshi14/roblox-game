@@ -502,11 +502,11 @@ function CutsceneSet.buildStreet(scene: any)
 			{ material = Enum.Material.Concrete, parent = model }
 		)
 	end
-	for index = 0, 9 do
+	for index = 0, 7 do
 		CutsceneSet.newPart(
 			"LaneDash",
 			Vector3.new(4.2, 0.04, 0.34),
-			CutsceneSet.lc(40 + index * 15, 0.125, -15.5),
+			CutsceneSet.lc(44 + index * 18.5, 0.125, -15.5),
 			Color3.fromRGB(186, 176, 142),
 			{ material = Enum.Material.SmoothPlastic, transparency = 0.32, parent = model }
 		)
@@ -745,6 +745,147 @@ function CutsceneSet.buildStreet(scene: any)
 	fireLight.Shadows = false
 	fireLight.Parent = fireRig
 	scene.streetFireLight = fireLight
+
+	-- Sky over the quay for StreetsOut. The camera looks along +X from the wet
+	-- road, so the ring, bridge, haze, clouds and shooting stars sit far out on
+	-- +X behind the street: a full skyline instead of an empty sky.
+	local sky = Instance.new("Model")
+	sky.Name = "StreetSky"
+	sky.Parent = model
+	CutsceneSet.newPart(
+		"StreetHazeLow",
+		Vector3.new(1.2, 6, 180),
+		CutsceneSet.lc(168, 2.6, -14),
+		Color3.fromRGB(82, 108, 152),
+		{ material = Enum.Material.Neon, transparency = 0.84, parent = sky }
+	)
+	CutsceneSet.newPart(
+		"StreetHazeHigh",
+		Vector3.new(1.2, 3.4, 180),
+		CutsceneSet.lc(168, 7.4, -14),
+		Color3.fromRGB(104, 132, 178),
+		{ material = Enum.Material.Neon, transparency = 0.9, parent = sky }
+	)
+	-- Skyline ring: towers of different heights, with a gap for the bridge.
+	local blockDark = Color3.fromRGB(15, 21, 36)
+	local blockLit = Color3.fromRGB(26, 34, 54)
+	local towerSpec = {
+		{ -78, 12, 22 },
+		{ -65, 11, 32 },
+		{ -53, 12, 18 },
+		{ -40, 10, 26 },
+		{ -28, 10, 12 },
+		{ 6, 11, 13 },
+		{ 19, 11, 42 },
+		{ 33, 13, 31 },
+	}
+	for index, tower in towerSpec do
+		local z, depth, height = tower[1], tower[2], tower[3]
+		CutsceneSet.newPart(
+			"StreetTower",
+			Vector3.new(7, height, depth),
+			CutsceneSet.lc(160 + (index % 3) * 5, height / 2 - 1, z),
+			if index % 2 == 0 then blockDark else blockLit,
+			{ material = Enum.Material.SmoothPlastic, parent = sky }
+		)
+	end
+	CutsceneSet.newPart(
+		"StreetTowerLights",
+		Vector3.new(0.6, 0.8, 7),
+		CutsceneSet.lc(151, 22, -65),
+		Color3.fromRGB(255, 210, 140),
+		{ material = Enum.Material.Neon, transparency = 0.25, parent = sky }
+	)
+	CutsceneSet.newPart(
+		"StreetTowerLights",
+		Vector3.new(0.6, 0.8, 9),
+		CutsceneSet.lc(150, 30, 19),
+		Color3.fromRGB(170, 208, 255),
+		{ material = Enum.Material.Neon, transparency = 0.3, parent = sky }
+	)
+	CutsceneSet.newPart(
+		"StreetTowerLights",
+		Vector3.new(0.6, 0.8, 8),
+		CutsceneSet.lc(152, 18, 33),
+		Color3.fromRGB(255, 210, 140),
+		{ material = Enum.Material.Neon, transparency = 0.35, parent = sky }
+	)
+	-- Bridge silhouette across the gap: deck, two pylons, four fan cables.
+	local steel = Color3.fromRGB(21, 28, 46)
+	CutsceneSet.newPart(
+		"StreetBridgeDeck",
+		Vector3.new(3, 1.1, 30),
+		CutsceneSet.lc(150, 9.0, -10),
+		steel,
+		{ material = Enum.Material.Concrete, parent = sky }
+	)
+	for _, pz in { -19, -1 } do
+		CutsceneSet.newPart(
+			"StreetBridgePylon",
+			Vector3.new(2.2, 18, 1.5),
+			CutsceneSet.lc(150, 16.0, pz),
+			steel,
+			{ material = Enum.Material.Concrete, parent = sky }
+		)
+	end
+	for _, cable in { { -19, -27, 9.6 }, { -19, -11, 9.6 }, { -1, -9, 9.6 } } do
+		rod(
+			"StreetBridgeCable",
+			CutsceneSet.world(150, 24.6, cable[1]),
+			CutsceneSet.world(150, cable[3], cable[2]),
+			0.22,
+			steel,
+			{ material = Enum.Material.Concrete, parent = sky }
+		)
+	end
+	-- Cloud bars that slide slowly across the skyline.
+	scene.streetClouds = {}
+	for index, c in { { 32, -56, 26 }, { 40, -22, 34 }, { 36, 12, 22 }, { 44, 30, 24 } } do
+		local cloud = CutsceneSet.newPart(
+			"StreetCloud",
+			Vector3.new(2.4, 2.6, c[3]),
+			CutsceneSet.lc(146, c[1], c[2]),
+			Color3.fromRGB(62, 80, 116),
+			{ material = Enum.Material.Neon, transparency = 0.76, parent = sky }
+		)
+		table.insert(scene.streetClouds, {
+			part = cloud,
+			base = cloud.Position,
+			speed = 0.6 + (index % 2) * 0.5,
+			phase = index * 1.3,
+		})
+	end
+	-- Two shooting stars timed inside the shot (cue StreetIn sets the clock).
+	scene.streetShooters = {}
+	local shootSpecs = {
+		{ from = Vector3.new(144, 46, 16), dir = Vector3.new(0, -0.55, -1), at = 0.55, dur = 0.7 },
+		{ from = Vector3.new(143, 40, -46), dir = Vector3.new(0, -0.45, 1), at = 2.35, dur = 0.65 },
+	}
+	for _, spec in shootSpecs do
+		local from = CutsceneSet.lc(spec.from.X, spec.from.Y, spec.from.Z)
+		local head = CutsceneSet.newPart(
+			"StreetShootHead",
+			Vector3.new(1.6, 1.6, 1.6),
+			from,
+			Color3.fromRGB(232, 244, 255),
+			{ material = Enum.Material.Neon, shape = Enum.PartType.Ball, transparency = 1, parent = sky }
+		)
+		local tail = CutsceneSet.newPart(
+			"StreetShootTail",
+			Vector3.new(0.28, 0.28, 18),
+			from,
+			Color3.fromRGB(250, 236, 200),
+			{ material = Enum.Material.Neon, transparency = 1, parent = sky }
+		)
+		table.insert(scene.streetShooters, {
+			part = head,
+			tail = tail,
+			from = CutsceneSet.world(spec.from.X, spec.from.Y, spec.from.Z),
+			dir = spec.dir.Unit,
+			at = spec.at,
+			dur = spec.dur,
+		})
+	end
 end
 
 -- 7b. The harbour bridge: deck, trusses, two pylons and fan cables, gold deck lamps.
@@ -905,8 +1046,12 @@ function CutsceneSet.buildGiant(scene: any)
 	)
 	model.PrimaryPart = root
 
-	local function body(name: string, size: Vector3, cf: CFrame, color: Color3?)
-		return CutsceneSet.newPart(name, size, cf, color or bodyColor, { parent = model })
+	local function body(name: string, size: Vector3, cf: CFrame, color: Color3?, transparency: number?, material: any?)
+		return CutsceneSet.newPart(name, size, cf, color or bodyColor, {
+			parent = model,
+			transparency = transparency or 0,
+			material = material,
+		})
 	end
 	-- Lower body, narrow torso, swept shoulders and long arm fins.
 	body("GiantHip", Vector3.new(50, 26, 34), g(0, 10, 2))
@@ -922,6 +1067,36 @@ function CutsceneSet.buildGiant(scene: any)
 	body("GiantDorsalFin", Vector3.new(6, 50, 24), g(0, 104, 30) * CFrame.Angles(math.rad(28), 0, 0), farColor)
 	body("GiantDorsalFin2", Vector3.new(5, 30, 16), g(0, 80, 36) * CFrame.Angles(math.rad(42), 0, 0), bodyColor)
 	body("GiantNeck", Vector3.new(16, 34, 18), g(0, 86, 6) * CFrame.Angles(math.rad(-12), 0, 0))
+	-- Soft glow shell: two broad unlit covers a little outside torso and shoulders
+	-- so no straight dark edge sits against the sky.
+	body("GiantGlowTorso", Vector3.new(50, 78, 38), g(0, 40, 4), Color3.fromRGB(30, 50, 86), 0.9, Enum.Material.Neon)
+	body(
+		"GiantGlowShoulders",
+		Vector3.new(88, 32, 38),
+		g(0, 62, 4),
+		Color3.fromRGB(28, 46, 80),
+		0.92,
+		Enum.Material.Neon
+	)
+	-- Spikes of different lengths along back and shoulders: a slanted, uneven top.
+	body(
+		"GiantSpikeBackA",
+		Vector3.new(5, 26, 8),
+		g(-20, 74, 12) * CFrame.Angles(math.rad(18), 0, math.rad(-34)),
+		farColor
+	)
+	body(
+		"GiantSpikeBackB",
+		Vector3.new(4.5, 38, 9),
+		g(21, 76, 12) * CFrame.Angles(math.rad(22), 0, math.rad(30)),
+		farColor
+	)
+	body(
+		"GiantSpikeBackC",
+		Vector3.new(4, 18, 7),
+		g(-9, 84, 22) * CFrame.Angles(math.rad(-10), 0, math.rad(-16)),
+		bodyColor
+	)
 
 	-- Head in its own model so it can turn about the neck. Flat face plate so
 	-- the eyes sit on the surface and stick out toward the camera.
@@ -937,12 +1112,28 @@ function CutsceneSet.buildGiant(scene: any)
 		{ transparency = 1, parent = head }
 	)
 	head.PrimaryPart = headRoot
-	local function hd(name: string, size: Vector3, dx: number, dy: number, dz: number, cf: CFrame?, color: Color3?)
+	local function hd(
+		name: string,
+		size: Vector3,
+		dx: number,
+		dy: number,
+		dz: number,
+		cf: CFrame?,
+		color: Color3?,
+		transparency: number?,
+		shape: any?,
+		material: any?
+	)
 		local base = g(HX + dx, HY + dy, HZ + dz)
 		if cf then
 			base = base * cf
 		end
-		return CutsceneSet.newPart(name, size, base, color or bodyColor, { parent = head })
+		return CutsceneSet.newPart(name, size, base, color or bodyColor, {
+			parent = head,
+			transparency = transparency or 0,
+			shape = shape,
+			material = material,
+		})
 	end
 	hd("GiantSkull", Vector3.new(23, 18, 22), 0, 0, 1)
 	hd("GiantSnout", Vector3.new(12, 8, 14), 0, -5, -16, CFrame.Angles(math.rad(-8), 0, 0))
@@ -951,6 +1142,23 @@ function CutsceneSet.buildGiant(scene: any)
 	hd("GiantHeadFin", Vector3.new(5, 34, 14), 0, 20, 10, CFrame.Angles(math.rad(24), 0, 0), farColor)
 	hd("GiantCheekL", Vector3.new(4.5, 20, 12), -13.4, -3, 3, CFrame.Angles(0, 0, math.rad(20)), farColor)
 	hd("GiantCheekR", Vector3.new(4.5, 20, 12), 13.4, -3, 3, CFrame.Angles(0, 0, math.rad(-20)), farColor)
+	-- Rounded crown, two spikes of different length and a soft glow shell round
+	-- the head, so the outline never ends in a flat rectangle.
+	hd("GiantCrown", Vector3.new(22, 13, 20), 0, 7.0, 2, nil, farColor, 0, Enum.PartType.Ball)
+	hd("GiantSpikeA", Vector3.new(4.5, 28, 10), -8, 18, 8, CFrame.Angles(math.rad(20), 0, math.rad(-30)), farColor)
+	hd("GiantSpikeB", Vector3.new(4, 16, 8), 9, 14, 9, CFrame.Angles(math.rad(26), 0, math.rad(26)), bodyColor)
+	hd(
+		"GiantHeadGlow",
+		Vector3.new(32, 27, 30),
+		0,
+		1,
+		1,
+		nil,
+		Color3.fromRGB(30, 50, 88),
+		0.88,
+		nil,
+		Enum.Material.Neon
+	)
 
 	-- Too many eyes. Cold white and gold, scattered in pairs across the face.
 	-- Every eye stands proud of the skull front (z -10) or the snout front (z -23).
@@ -987,22 +1195,52 @@ function CutsceneSet.buildGiant(scene: any)
 		table.insert(scene.giantEyes, { part = eye, size = spec[4], delay = (index - 1) * 0.07 })
 	end
 
-	-- Backlight: two soft pale discs behind the giant (round edges, no slabs) and
-	-- a thin horizon glow line on the water.
-	CutsceneSet.newPart(
-		"GiantHalo",
-		Vector3.new(1.2, 150, 150),
-		CutsceneSet.lc(PX, 66, 182) * CFrame.Angles(0, math.rad(90), 0),
-		Color3.fromRGB(70, 106, 164),
-		{ material = Enum.Material.Neon, shape = Enum.PartType.Cylinder, transparency = 0.9, parent = scene.root }
+	-- Backlight: a halo with a bright core that fades to nothing at the rim, a
+	-- faint inner ring and two arc ticks, so a slow spin reads. Discs run from
+	-- the faint outer rim to the bright centre.
+	local halo = Instance.new("Model")
+	halo.Name = "GiantHaloModel"
+	halo.Parent = scene.root
+	local haloAt = CutsceneSet.lc(PX, 66, 184)
+	local haloRoot = CutsceneSet.newPart(
+		"GiantHaloRoot",
+		Vector3.new(0.4, 0.4, 0.4),
+		haloAt,
+		bodyColor,
+		{ transparency = 1, parent = halo }
 	)
-	CutsceneSet.newPart(
-		"GiantHaloCore",
-		Vector3.new(1.2, 76, 76),
-		CutsceneSet.lc(PX, 58, 180) * CFrame.Angles(0, math.rad(90), 0),
-		Color3.fromRGB(112, 162, 224),
-		{ material = Enum.Material.Neon, shape = Enum.PartType.Cylinder, transparency = 0.93, parent = scene.root }
-	)
+	halo.PrimaryPart = haloRoot
+	local haloSpecs = {
+		{ 184, 176, Color3.fromRGB(34, 54, 96), 0.955 },
+		{ 185, 138, Color3.fromRGB(52, 82, 132), 0.935 },
+		{ 186, 100, Color3.fromRGB(80, 118, 174), 0.905 },
+		{ 187, 66, Color3.fromRGB(116, 158, 214), 0.86 },
+		{ 188, 46, Color3.fromRGB(204, 228, 255), 0.72 },
+		{ 189, 30, Color3.fromRGB(234, 244, 255), 0.58 },
+	}
+	for _, spec in haloSpecs do
+		CutsceneSet.newPart(
+			"GiantHaloDisc",
+			Vector3.new(0.6, spec[2], spec[2]),
+			haloAt * CFrame.new(0, 0, spec[1] - 184) * CFrame.Angles(0, math.rad(90), 0),
+			spec[3],
+			{ material = Enum.Material.Neon, shape = Enum.PartType.Cylinder, transparency = spec[4], parent = halo }
+		)
+	end
+	for _, arc in { { 22, 54, 12 }, { 202, 54, 10 } } do
+		local a = math.rad(arc[1])
+		local radius = arc[2]
+		CutsceneSet.newPart(
+			"GiantHaloArc",
+			Vector3.new(0.4, arc[3], 1.4),
+			haloAt * CFrame.new(0, math.cos(a) * radius, math.sin(a) * radius) * CFrame.Angles(a, 0, 0),
+			Color3.fromRGB(150, 186, 232),
+			{ material = Enum.Material.Neon, transparency = 0.7, parent = halo }
+		)
+	end
+	scene.haloModel = halo
+	scene.haloAt = haloAt
+	scene.haloSpin = -1
 	CutsceneSet.newPart(
 		"GiantWaterGlow",
 		Vector3.new(140, 1.4, 0.5),
@@ -1077,7 +1315,7 @@ function CutsceneSet.buildNightSea(scene: any)
 	-- Reflection glints: two rows of the watcher lights laid on the still water.
 	scene.waterGlints = {}
 	for row = 0, 1 do
-		for col = 0, 6 do
+		for col = 0, 3 do
 			local x = -6 + col * 8.5 + row * 2
 			local z = 40 + row * 12
 			local glint = CutsceneSet.newPart(
@@ -1089,6 +1327,90 @@ function CutsceneSet.buildNightSea(scene: any)
 			)
 			table.insert(scene.waterGlints, { part = glint, index = row * 7 + col })
 		end
+	end
+
+	-- Still water dressing (StillWater shot only, hidden elsewhere): a fresnel
+	-- sheen, a horizon glow band, lamp streaks, ripple stripes and low mist.
+	local still = Instance.new("Model")
+	still.Name = "StillWaterFX"
+	still.Parent = scene.root
+	scene.stillFx = {}
+	local function fx(
+		name: string,
+		size: Vector3,
+		x: number,
+		y: number,
+		z: number,
+		color: Color3,
+		transparency: number,
+		material: any?
+	)
+		local part = CutsceneSet.newPart(name, size, CutsceneSet.lc(x, y, z), color, {
+			material = material or Enum.Material.Neon,
+			parent = still,
+		})
+		part.Transparency = 1
+		table.insert(scene.stillFx, { part = part, transparency = transparency })
+		return part
+	end
+	-- Fresnel sheen: a wide pale strip lying on the near water.
+	fx("StillSheen", Vector3.new(230, 0.05, 28), 22, -0.96, 26, Color3.fromRGB(122, 158, 206), 0.94)
+	-- Horizon glow band behind the bridge: haze, a soft band, a warm line.
+	fx("StillHazeBand", Vector3.new(520, 14, 0.4), 30, 4.6, 181, Color3.fromRGB(54, 82, 128), 0.82)
+	fx("StillHorizonBand", Vector3.new(460, 5.5, 0.4), 30, 0.6, 179, Color3.fromRGB(84, 124, 178), 0.84)
+	fx("StillHorizonCore", Vector3.new(260, 2.0, 0.4), 24, 0.2, 177.5, Color3.fromRGB(140, 182, 226), 0.78)
+	-- Lamp reflections: long streaks that run along the water toward the camera.
+	scene.stillStreaks = {}
+	for index = 1, 8 do
+		local x = 14 + (index - 1) * 13
+		local gold = index == 2 or index == 6
+		local streak = fx(
+			"LampStreak",
+			Vector3.new(1.5 - (index % 3) * 0.25, 0.05, 30 - (index % 3) * 4),
+			x,
+			-0.93,
+			46 + (index % 2) * 3,
+			if gold then Color3.fromRGB(255, 214, 150) else Color3.fromRGB(150, 198, 244),
+			if gold then 0.62 else 0.7
+		)
+		table.insert(scene.stillStreaks, { part = streak, base = streak.Position, phase = index * 0.9 })
+	end
+	-- Ripple stripes: thin strips across the surface that drift sideways at
+	-- different speeds, so the flat water still has parallax and movement.
+	scene.stillRipples = {}
+	for index = 1, 10 do
+		local bright = index % 3 == 0
+		local ripple = fx(
+			"RippleStripe",
+			Vector3.new(34 + (index % 4) * 14, 0.05, 0.3 + (index % 2) * 0.2),
+			26 - (index % 3) * 5,
+			-0.95,
+			14 + index * 4.2 + (index % 3) * 1.6,
+			if bright then Color3.fromRGB(104, 132, 172) else Color3.fromRGB(44, 64, 96),
+			if bright then 0.78 else 0.66,
+			Enum.Material.SmoothPlastic
+		)
+		table.insert(scene.stillRipples, {
+			part = ripple,
+			base = ripple.Position,
+			amp = 1.4 + (index % 3) * 0.6,
+			speed = 0.35 + (index % 4) * 0.1,
+			phase = index * 1.7,
+		})
+	end
+	-- Mist: three low bands that drift along the surface over the water.
+	scene.stillMist = {}
+	for index, spec in { { 0.2, 34, 160, 0.94 }, { 1.1, 48, 190, 0.95 }, { 2.2, 66, 210, 0.96 } } do
+		local band = fx(
+			"MistBand",
+			Vector3.new(spec[3], 0.7, 5 + index * 1.5),
+			26,
+			spec[1],
+			spec[2],
+			Color3.fromRGB(126, 148, 184),
+			spec[4]
+		)
+		table.insert(scene.stillMist, { part = band, base = band.Position, phase = index * 2.1 })
 	end
 
 	-- Night dome: nebula bands, 64 stars, two constellations in cold white points
@@ -1115,7 +1437,7 @@ function CutsceneSet.buildNightSea(scene: any)
 		Color3.fromRGB(196, 220, 255),
 		Color3.fromRGB(255, 232, 190),
 	}
-	for index = 1, 56 do
+	for index = 1, 20 do
 		local size = 1.3 + CutsceneSet.rand() * 1.5
 		CutsceneSet.newPart(
 			"Star" .. index,
