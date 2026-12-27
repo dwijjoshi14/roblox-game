@@ -24,7 +24,7 @@ export type BuyResult = {
 	bag: KioskBag,
 }
 
-local MAX_MARKS = 1000000000
+local MAX_MARKS = TrialData.PurseCap
 
 local function clampInt(value: number, min: number, max: number): number
 	return math.clamp(math.floor(value), min, max)

@@ -32,11 +32,15 @@ export type SaveData = {
 	gifts: { string },
 	unlockedChapters: { number },
 	savedAt: number,
-	-- Trial One extras: chosen Patron ("", "none" or a Patron id), kiosk goods and
-	-- whether the one-time starting purse (40 Marks) has been granted.
+	-- Trial One extras: chosen Patron ("", "none" or a Patron id), kiosk goods,
+	-- the one-time starting purse flag, best clear time (seconds, 0 = none),
+	-- clear count and whether the Patron Mark is still held.
 	patron: string,
 	kiosk: KioskData,
 	purseGranted: boolean,
+	bestClearSeconds: number,
+	clearCount: number,
+	patronMarkHeld: boolean,
 }
 
 export type BeatDef = {
@@ -49,7 +53,9 @@ export type BeatDef = {
 local Progress = {}
 
 Progress.MaxChapter = 2
-Progress.MaxMarks = 1000000000
+Progress.MaxMarks = 999
+Progress.MaxBestSeconds = 86400
+Progress.MaxClearCount = 1000000000
 Progress.MaxHealth = 100
 Progress.MinHealth = 0
 Progress.MaxGifts = 8
@@ -98,6 +104,9 @@ function Progress.empty(): SaveData
 		patron = "",
 		kiosk = { bandage = 0, ironBaton = false },
 		purseGranted = false,
+		bestClearSeconds = 0,
+		clearCount = 0,
+		patronMarkHeld = false,
 	}
 end
 
@@ -189,6 +198,38 @@ function Progress.sanitize(input: unknown): SaveData
 		out.kiosk.ironBaton = kiosk.ironBaton == true
 	end
 	out.purseGranted = source.purseGranted == true
+	out.bestClearSeconds = if typeof(source.bestClearSeconds) == "number"
+			and math.isfinite(source.bestClearSeconds)
+		then math.clamp(source.bestClearSeconds, 0, Progress.MaxBestSeconds)
+		else 0
+	out.clearCount = clampInt(source.clearCount, 0, Progress.MaxClearCount, 0)
+	out.patronMarkHeld = out.patron ~= "" and out.patron ~= "none"
+	return out
+end
+
+-- Record one cleared trial: add reward up to the purse cap, count the clear,
+-- keep only a faster time, and write the TrialClear checkpoint. Pure and immediate,
+-- so a later save failure can never hold back the result card.
+function Progress.recordClear(save: SaveData, elapsedSeconds: number, reward: number, now: number): SaveData
+	local out = Progress.sanitize(save)
+	local cleanReward = if typeof(reward) == "number" and math.isfinite(reward)
+		then math.max(0, math.floor(reward))
+		else 0
+	out.marks = clampInt(out.marks + cleanReward, 0, Progress.MaxMarks, 0)
+	out.clearCount = clampInt(out.clearCount + 1, 0, Progress.MaxClearCount, 0)
+	if typeof(elapsedSeconds) == "number" and math.isfinite(elapsedSeconds) and elapsedSeconds > 0 then
+		local cleanTime = math.min(elapsedSeconds, Progress.MaxBestSeconds)
+		if out.bestClearSeconds <= 0 or cleanTime < out.bestClearSeconds then
+			out.bestClearSeconds = cleanTime
+		end
+	end
+	out.checkpoint = "chapter1.clear"
+	out.chapter = 1
+	out.savedAt = math.max(0, math.floor(now))
+	if not table.find(out.unlockedChapters, 2) then
+		table.insert(out.unlockedChapters, 2)
+		table.sort(out.unlockedChapters)
+	end
 	return out
 end
 

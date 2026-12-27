@@ -138,6 +138,7 @@ TrialData.Waves = {
 -- so a Tin Bandage (20 Marks) is buyable before wave 1.
 TrialData.Purse = 150
 TrialData.TeamBonus = 25
+TrialData.PurseCap = 999
 TrialData.StartingPurse = 40
 TrialData.DeclineMarks = 30
 
