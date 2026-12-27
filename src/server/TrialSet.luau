@@ -28,6 +28,7 @@ export type SiltRig = {
 	hood: BasePart,
 	armL: BasePart,
 	armR: BasePart,
+	brow: BasePart?,
 	parts: { BasePart },
 }
 
@@ -385,13 +386,11 @@ function TrialSet.build(): Handles
 	}
 end
 
--- Build one Silt: a low grey thing with a wet-cloth hem, hood, two arms and two
--- pale face marks. Seven parts, no lights, no emitters, no meshes.
--- Body, hem and marks keep their exact old sizes and offsets.
-function TrialSet.makeSilt(parent: Instance, index: number): SiltRig
-	local look = TrialData.SiltLook
+-- Build one enemy from a look table. Silt is 7 parts; Loam adds a heavy brow
+-- ridge for its pre-strike tell, for 8 parts total. No lights, no emitters, no meshes.
+local function buildEnemy(parent: Instance, index: number, modelName: string, look: any, withBrow: boolean): SiltRig
 	local model = Instance.new("Model")
-	model.Name = `Silt{index}`
+	model.Name = `{modelName}{index}`
 
 	local bodyColor = color(look.BodyColor[1] * 255, look.BodyColor[2] * 255, look.BodyColor[3] * 255)
 	local hemColor = color(look.HemColor[1] * 255, look.HemColor[2] * 255, look.HemColor[3] * 255)
@@ -406,7 +405,7 @@ function TrialSet.makeSilt(parent: Instance, index: number): SiltRig
 	)
 	body.CanCollide = false
 	body.Massless = true
-	-- Wet cloth: soft fabric material with a little sheen.
+	-- Wet clay: soft fabric material with a little sheen.
 	body.Material = Enum.Material.Fabric
 	body.Reflectance = 0.18
 
@@ -469,6 +468,25 @@ function TrialSet.makeSilt(parent: Instance, index: number): SiltRig
 		table.insert(marks, mark)
 	end
 
+	local brow: BasePart? = nil
+	local parts: { BasePart } = { body, hood, hem, armL, armR, marks[1], marks[2] }
+	if withBrow and look.BrowSize ~= nil then
+		local browColor = color(look.BrowColor[1] * 255, look.BrowColor[2] * 255, look.BrowColor[3] * 255)
+		local browPart = newPart(
+			model,
+			"Brow",
+			Vector3.new(look.BrowSize[1], look.BrowSize[2], look.BrowSize[3]),
+			CFrame.new(look.BrowOffset[1], look.BrowOffset[2], look.BrowOffset[3]),
+			browColor
+		)
+		browPart.CanCollide = false
+		browPart.CanQuery = false
+		browPart.Massless = true
+		browPart.Material = Enum.Material.SmoothPlastic
+		brow = browPart
+		table.insert(parts, browPart)
+	end
+
 	model.PrimaryPart = body
 	model.Parent = parent
 	return {
@@ -479,8 +497,21 @@ function TrialSet.makeSilt(parent: Instance, index: number): SiltRig
 		hood = hood,
 		armL = armL,
 		armR = armR,
-		parts = { body, hood, hem, armL, armR, marks[1], marks[2] },
+		brow = brow,
+		parts = parts,
 	}
+end
+
+-- Build one Silt: a low grey thing with a wet-cloth hem, hood, two arms and two
+-- pale face marks. Seven parts, no lights, no emitters, no meshes.
+function TrialSet.makeSilt(parent: Instance, index: number): SiltRig
+	return buildEnemy(parent, index, "Silt", TrialData.SiltLook, false)
+end
+
+-- Build one Loam: broader, darker, slow clay with a heavy brow ridge that turns
+-- orange during the windup. Eight parts, no lights, no emitters, no meshes.
+function TrialSet.makeLoam(parent: Instance, index: number): SiltRig
+	return buildEnemy(parent, index, "Loam", TrialData.LoamLook, true)
 end
 
 return TrialSet

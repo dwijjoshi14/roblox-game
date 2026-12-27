@@ -28,6 +28,7 @@ local sessionActive = false
 local sessionToken = 0
 local gameGuiHidden = false
 local lastPhase = ""
+local currentTrialId = ""
 local lastEventId = 0
 local lastFlareId = 0
 local lowHealthOn = false
@@ -138,6 +139,7 @@ local function stopSession()
 	lastEventId = 0
 	lastFlareId = 0
 	lastPhase = ""
+	currentTrialId = ""
 end
 
 function TrialController.start()
@@ -222,6 +224,13 @@ function TrialController.start()
 		if data.closed == true or data.phase == "Idle" then
 			stopSession()
 			return
+		end
+		local trialId = data.trialId or "trial-one"
+		if trialId ~= currentTrialId then
+			if sessionActive then
+				stopSession()
+			end
+			currentTrialId = trialId
 		end
 		if data.phase ~= lastPhase then
 			if data.phase == "Active" then

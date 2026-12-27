@@ -69,6 +69,10 @@ local function findSiltModel(hitId: number): Model?
 	if found and found:IsA("Model") then
 		return found
 	end
+	found = set:FindFirstChild(`Loam{hitId}`)
+	if found and found:IsA("Model") then
+		return found
+	end
 	return nil
 end
 
