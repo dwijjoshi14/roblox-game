@@ -65,6 +65,13 @@ local Net = {
 	Pong = getRemote("RemoteEvent", Config.Remotes.Pong) :: RemoteEvent,
 	ServerHello = getRemote("RemoteEvent", Config.Remotes.ServerHello) :: RemoteEvent,
 	SettingChanged = getRemote("RemoteEvent", Config.Remotes.SettingChanged) :: RemoteEvent,
+	-- Opening cutscene handshake:
+	--   client  -> server  CutsceneReady  "my side is listening, what should I do?"
+	--   server  -> client  CutsceneStart  "you have not seen it yet, play it now"
+	--   client  -> server  CutsceneDone   "it played to the end, save the flag"
+	CutsceneReady = getRemote("RemoteEvent", Config.Remotes.CutsceneReady) :: RemoteEvent,
+	CutsceneStart = getRemote("RemoteEvent", Config.Remotes.CutsceneStart) :: RemoteEvent,
+	CutsceneDone = getRemote("RemoteEvent", Config.Remotes.CutsceneDone) :: RemoteEvent,
 }
 
 return Net

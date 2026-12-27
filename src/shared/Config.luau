@@ -5,12 +5,13 @@
 --]]
 
 local Config = {
-	GameName = "ROBLOX GAME SCAFFOLD",
-	Version = "0.1.0",
+	GameName = "MERIDIAN",
+	SerialName = "Nocturne",
+	Version = "0.2.0",
 
 	-- DataStore
 	DataStoreName = "PlayerProfile",
-	DataStoreVersion = 1,
+	DataStoreVersion = 2,
 	AutosaveSeconds = 120,
 	-- Studio uses a separate store name, so tests never touch live data.
 	StudioStoreSuffix = "_studio",
@@ -21,6 +22,12 @@ local Config = {
 		ActiveSeconds = 60,
 		ResultsSeconds = 10,
 		MinPlayers = 1,
+	},
+
+	-- Opening cutscene. Mandatory, plays once per player, ever.
+	Cutscene = {
+		Enabled = true,
+		RemoteTimeoutSeconds = 15,
 	},
 
 	-- Client input
@@ -36,6 +43,9 @@ local Config = {
 		Pong = "Pong",
 		ServerHello = "ServerHello",
 		SettingChanged = "SettingChanged",
+		CutsceneReady = "CutsceneReady",
+		CutsceneStart = "CutsceneStart",
+		CutsceneDone = "CutsceneDone",
 	},
 } :: any
 

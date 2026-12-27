@@ -13,12 +13,33 @@ local SoundService = game:GetService("SoundService")
 
 local SoundHooks = {}
 
+-- Opening cutscene cues. Names match docs/sound-list.md and shared/CutsceneData.Sounds.
+-- Every value stays empty until a real, owned upload ID is pasted here.
 SoundHooks.Ids = {
 	UI_Click = "",
 	UI_Hover = "",
 	UI_Back = "",
 	System_Message = "",
 	Guide_Blip = "",
+	CUT_Music_Open = "",
+	CUT_Amb_Rain_Loop = "",
+	CUT_Amb_Train_Loop = "",
+	CUT_SFX_Tunnel_Rush = "",
+	CUT_SFX_Train_Arrive = "",
+	CUT_SFX_Brake_Hiss = "",
+	CUT_SFX_Dive = "",
+	CUT_SFX_Glass_Slide = "",
+	CUT_SFX_Lights_Out = "",
+	CUT_SFX_PA_Chime = "",
+	CUT_VO_PA_Line = "",
+	CUT_SFX_Gold_Window_Open = "",
+	CUT_SFX_Gold_Window_Close = "",
+	CUT_SFX_Gold_Window_Hum = "",
+	CUT_SFX_Toll_Appear = "",
+	CUT_VO_Toll_Line1 = "",
+	CUT_VO_Toll_Line2 = "",
+	CUT_SFX_Window_Type = "",
+	CUT_SFX_Gold_Wink = "",
 } :: { [string]: string }
 
 local groups: { [string]: SoundGroup } = {}
