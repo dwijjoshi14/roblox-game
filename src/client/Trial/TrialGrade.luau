@@ -1,19 +1,20 @@
 --!strict
 --[[
 	TrialGrade.luau (client)
-	Puts the Trial One set under the same night grade as the cutscene: cold ambient,
-	Atmosphere haze, low colour correction and a soft bloom. Values come from
-	CutsceneData.Grade so the two scenes stay in step. restore() puts the previous
-	lighting back.
+	Puts the Trial One carriage and tunnel under the one air rule
+	(shared/AirRule.luau, space "Trial"): cold blue ambient, thick fog that grows
+	with distance, heavy haze, low colour correction and a soft bloom. The sky
+	is hidden inside the tunnel, so the grade, fog and lights carry the world.
+	restore() puts the previous lighting back.
 --]]
 
 local Lighting = game:GetService("Lighting")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local CutsceneData = require(Shared:WaitForChild("CutsceneData"))
+local AirRule = require(Shared:WaitForChild("AirRule"))
+local DeviceTier = require(Shared:WaitForChild("DeviceTier"))
 
 local TrialGrade = {}
 
-local GRADE = CutsceneData.Grade
 local applied = false
 local restoreProps: { [string]: any } = {}
 local oldStyle: any = nil
@@ -29,6 +30,7 @@ function TrialGrade.apply()
 		return
 	end
 	applied = true
+	local air = AirRule.resolve("Trial", DeviceTier.isLowTier())
 	local lightingAny: any = Lighting
 	for _, prop in
 		{
@@ -50,43 +52,41 @@ function TrialGrade.apply()
 	oldStyle = lightingAny.LightingStyle
 	oldPriority = lightingAny.PrioritizeLightingQuality
 
-	Lighting.Ambient = rgb(GRADE.Ambient)
-	Lighting.OutdoorAmbient = rgb(GRADE.OutdoorAmbient)
-	Lighting.Brightness = GRADE.Brightness
-	Lighting.ClockTime = GRADE.CloudClockTime
+	Lighting.Ambient = rgb(air.ambient)
+	Lighting.OutdoorAmbient = rgb(air.outdoorAmbient)
+	Lighting.Brightness = air.brightness
+	Lighting.ClockTime = air.clockTime
 	Lighting.GlobalShadows = false
-	Lighting.FogEnd = 520
-	Lighting.FogStart = GRADE.StartDistance.City
-	Lighting.FogColor = Color3.fromRGB(10, 18, 32)
-	Lighting.EnvironmentDiffuseScale = GRADE.EnvironmentDiffuseScale
-	Lighting.EnvironmentSpecularScale = GRADE.EnvironmentSpecularScale
+	Lighting.FogEnd = air.fogEnd
+	Lighting.FogStart = air.fogStart
+	Lighting.FogColor = rgb(air.fogColor)
+	Lighting.EnvironmentDiffuseScale = air.diffuse
+	Lighting.EnvironmentSpecularScale = air.specular
 	pcall(function()
-		Lighting.ExposureCompensation = GRADE.ExposureCompensation
+		Lighting.ExposureCompensation = air.exposure
 		lightingAny.PrioritizeLightingQuality = true
-		if GRADE.LightingStyle == "Realistic" then
-			lightingAny.LightingStyle = (Enum :: any).LightingStyle.Realistic
-		end
+		lightingAny.LightingStyle = (Enum :: any).LightingStyle.Realistic
 	end)
 
-	-- Sky without sun or moon: the Atmosphere and the Sky glow set the mood, and the
-	-- wet floor has something cold to reflect.
+	-- The sky is hidden inside the tunnel and the carriage: no sun, moon or stars.
+	-- The Atmosphere haze and the warm tunnel lamps carry the air.
 	local sky = Instance.new("Sky")
 	sky.Name = "TrialSky"
-	sky.StarCount = 3000
+	sky.StarCount = 0
 	sky.CelestialBodiesShown = false
 	sky.Parent = Lighting
 	table.insert(created, sky)
 
 	local atmosphere = Instance.new("Atmosphere")
 	atmosphere.Name = "TrialAtmosphere"
-	atmosphere.Density = GRADE.Atmosphere.Density
-	atmosphere.Offset = GRADE.AtmosphereOffset.City
-	atmosphere.Color = rgb(GRADE.Atmosphere.Color)
-	atmosphere.Decay = rgb(GRADE.Atmosphere.Decay)
-	atmosphere.Glare = GRADE.Atmosphere.Glare
-	atmosphere.Haze = GRADE.Atmosphere.Haze
+	atmosphere.Density = air.density
+	atmosphere.Offset = air.offset
+	atmosphere.Color = rgb(air.airColor)
+	atmosphere.Decay = rgb(air.decay)
+	atmosphere.Glare = air.glare
+	atmosphere.Haze = air.haze
 	pcall(function()
-		atmosphere.StartDistance = GRADE.StartDistance.City
+		atmosphere.StartDistance = air.startDistance
 	end)
 	atmosphere.Parent = Lighting
 	table.insert(created, atmosphere)
@@ -94,17 +94,17 @@ function TrialGrade.apply()
 	local correction = Instance.new("ColorCorrectionEffect")
 	correction.Name = "TrialGrade"
 	correction.Brightness = 0
-	correction.Contrast = GRADE.Contrast
-	correction.Saturation = GRADE.Saturation
-	correction.TintColor = rgb(GRADE.Tint)
+	correction.Contrast = air.contrast
+	correction.Saturation = air.saturation
+	correction.TintColor = rgb(air.tint)
 	correction.Parent = Lighting
 	table.insert(created, correction)
 
 	local bloom = Instance.new("BloomEffect")
 	bloom.Name = "TrialBloom"
-	bloom.Intensity = GRADE.Bloom.Intensity
-	bloom.Size = GRADE.Bloom.Size
-	bloom.Threshold = GRADE.Bloom.Threshold
+	bloom.Intensity = air.bloomIntensity
+	bloom.Size = air.bloomSize
+	bloom.Threshold = air.bloomThreshold
 	bloom.Parent = Lighting
 	table.insert(created, bloom)
 end

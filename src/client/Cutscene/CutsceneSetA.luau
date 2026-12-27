@@ -8,6 +8,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local CutsceneData = require(Shared:WaitForChild("CutsceneData"))
 local Palette = require(Shared:WaitForChild("Palette"))
 local Theme = require(Shared:WaitForChild("Theme"))
+local MaterialLibrary = require(Shared:WaitForChild("MaterialLibrary"))
 
 local GOLD = Palette.StarGold
 local PAPER = Palette.Paper
@@ -263,55 +264,142 @@ function M.buildCity(scene: any)
 	)
 	scene:_addDistrictPart(3, craneBeacon)
 
-	-- Nebula band and a constellation line behind the far skyline. The night
-	-- dome in buildNightSea belongs to the giant shots; this one backs the city.
-	for band = 1, 3 do
-		local neb = CutsceneSet.newPart(
-			"SkyNebula",
-			Vector3.new(520, 9 + band * 4, 0.4),
-			CutsceneSet.lc(-160 + band * 30, 150 + band * 32, -430 - band * 8)
-				* CFrame.Angles(0, 0, math.rad(-9 + band * 5)),
-			Color3.fromRGB(54 + band * 10, 66 + band * 6, 128 + band * 12),
-			{ material = Enum.Material.Neon, transparency = 0.88, parent = scene.root }
-		)
-		scene:_addDistrictPart(2, neb)
-		if band == 1 then
-			neb:SetAttribute("Nebula", true)
+	-- Night sky behind the city: the same dome recipe as the menu (AirRule.Sky),
+	-- laid into the cutscene's sky band. One deep dome, a star shell, two nebula
+	-- shells, two dark dust lanes and a seven star constellation with one gold
+	-- accent star and one gold accent line. Same part count as the old flat band
+	-- (14 parts); the constellation lines are Beams, so they cost no parts. The
+	-- whole band shows in the City shot only (see CutsceneScene:_setShot).
+	local nebulaUrl = MaterialLibrary.imageUrl("sky_nebula_gradient")
+	local starUrl = MaterialLibrary.imageUrl("sky_star_field")
+	local skyFacesList = {
+		Enum.NormalId.Front,
+		Enum.NormalId.Back,
+		Enum.NormalId.Left,
+		Enum.NormalId.Right,
+		Enum.NormalId.Top,
+		Enum.NormalId.Bottom,
+	}
+	local function skyFaces(part: Part, url: string, tile: number, tint: Color3)
+		if url == "" then
+			return
+		end
+		for _, face in skyFacesList do
+			local tex = Instance.new("Texture")
+			tex.Name = "SkyTexture"
+			tex.Face = face
+			tex.Texture = url
+			tex.StudsPerTileU = tile
+			tex.StudsPerTileV = tile
+			tex.Color3 = tint
+			tex.Parent = part
 		end
 	end
-	local starPts = { { -300, 168 }, { -250, 190 }, { -196, 176 }, { -150, 210 }, { -96, 190 }, { -40, 214 } }
-	for i, p in starPts do
-		local star = CutsceneSet.newPart(
-			"SkyStar",
-			Vector3.new(2.4, 2.4, 2.4),
-			CutsceneSet.lc(p[1], p[2], -412),
-			Color3.fromRGB(214, 226, 255),
-			{ material = Enum.Material.Neon, parent = scene.root }
+	local function skyShell(name: string, pos: { number }, size: number, color: Color3, alpha: number): Part
+		local shell = CutsceneSet.newPart(
+			name,
+			Vector3.new(size, size, size),
+			CutsceneSet.lc(pos[1], pos[2], pos[3]),
+			color,
+			{ material = Enum.Material.Neon, transparency = alpha, parent = scene.root }
 		)
-		scene:_addDistrictPart(2, star)
-		if i > 1 then
-			local prev = starPts[i - 1]
-			local a = CutsceneSet.lc(prev[1], prev[2], -412).Position
-			local b = CutsceneSet.lc(p[1], p[2], -412).Position
-			local line = CutsceneSet.newPart(
-				"SkyConstellation",
-				Vector3.new(0.35, 0.35, (b - a).Magnitude),
-				CFrame.lookAt((a + b) * 0.5, b),
-				Color3.fromRGB(150, 176, 232),
-				{ material = Enum.Material.Neon, transparency = 0.25, parent = scene.root }
-			)
-			scene:_addDistrictPart(2, line)
-		end
+		shell.Shape = Enum.PartType.Ball
+		return shell
+	end
+	local dome = skyShell("SkyDome", { -160, 160, -470 }, 470, Color3.fromHex("#070D1E"), 0.12)
+	skyFaces(dome, nebulaUrl, 240, Color3.fromRGB(140, 160, 235))
+	local starDome = skyShell("SkyStarDome", { -160, 160, -470 }, 446, Color3.fromHex("#050A16"), 0.78)
+	skyFaces(starDome, starUrl, 170, Color3.fromRGB(205, 220, 255))
+	local shellA = skyShell("SkyNebulaCore", { -120, 184, -500 }, 250, Color3.fromHex("#1A1F4A"), 0.55)
+	skyFaces(shellA, nebulaUrl, 120, Color3.fromRGB(120, 110, 230))
+	local shellB = skyShell("SkyNebulaBlue", { -236, 142, -496 }, 200, Color3.fromHex("#0D2148"), 0.6)
+	skyFaces(shellB, nebulaUrl, 100, Color3.fromRGB(90, 150, 240))
+	local laneA = skyShell("SkyDustLane1", { -160, 178, -446 }, 60, Color3.fromHex("#050912"), 0.6)
+	laneA.Size = Vector3.new(360, 34, 30)
+	laneA.CFrame = CutsceneSet.lc(-160, 178, -446) * CFrame.Angles(0, math.rad(12), math.rad(-16))
+	local laneB = skyShell("SkyDustLane2", { -200, 150, -444 }, 50, Color3.fromHex("#050912"), 0.66)
+	laneB.Size = Vector3.new(280, 26, 24)
+	laneB.CFrame = CutsceneSet.lc(-200, 150, -444) * CFrame.Angles(0, math.rad(-14), math.rad(19))
+	-- Constellation nodes mapped from AirRule.Sky so the menu and the cutscene
+	-- show the same pattern. The sixth star is the gold accent.
+	local skyNodes = {
+		{ -300, 194 },
+		{ -251, 210 },
+		{ -206, 198 },
+		{ -160, 215 },
+		{ -116, 203 },
+		{ -71, 183 },
+		{ -40, 150 },
+	}
+	local rig = CutsceneSet.newPart(
+		"SkyRig",
+		Vector3.new(1, 1, 1),
+		CutsceneSet.lc(-160, 180, -408),
+		Color3.new(0, 0, 0),
+		{ transparency = 1, parent = scene.root }
+	)
+	local points: { Attachment } = {}
+	for index, p in skyNodes do
+		local isGold = index == 6
+		local starSize = if isGold then 4.2 else 2.4
+		local star = CutsceneSet.newPart(
+			if isGold then "GoldStar" else "SkyStar",
+			Vector3.new(starSize, starSize, starSize),
+			CutsceneSet.lc(p[1], p[2], -408),
+			if isGold then GOLD else Color3.fromRGB(214, 226, 255),
+			{
+				material = Enum.Material.Neon,
+				transparency = if isGold then 0.02 else 0.12,
+				parent = scene.root,
+			}
+		)
+		star.Shape = Enum.PartType.Ball
+		-- Offset from the rig origin (set-local -160, 180, -408), so the beam ends
+		-- sit exactly on the star parts.
+		local att = Instance.new("Attachment")
+		att.Position = Vector3.new(p[1] + 160, p[2] - 180, 0)
+		att.Parent = rig
+		table.insert(points, att)
+	end
+	local skyBeams = {}
+	for index = 1, #points - 1 do
+		local isGold = index == 5
+		local beam = Instance.new("Beam")
+		beam.Name = if isGold then "GoldLine" else "SkyLink"
+		beam.Attachment0 = points[index]
+		beam.Attachment1 = points[index + 1]
+		beam.Width0 = if isGold then 0.9 else 0.5
+		beam.Width1 = if isGold then 0.55 else 0.38
+		beam.LightEmission = 1
+		beam.LightInfluence = 0
+		beam.FaceCamera = true
+		beam.Color = ColorSequence.new(if isGold then GOLD else Color3.fromRGB(150, 176, 232))
+		beam.Transparency = NumberSequence.new(if isGold then 0.15 else 0.5)
+		beam.Enabled = false
+		beam.Parent = scene.root
+		table.insert(skyBeams, beam)
 	end
 
-	-- Kept in a list so the scene can show the city sky band in the City shot only.
+	-- Kept in a list so the scene shows the city sky in the City shot only.
 	scene.citySky = {}
+	local skyNames = {
+		SkyDome = true,
+		SkyStarDome = true,
+		SkyNebulaCore = true,
+		SkyNebulaBlue = true,
+		SkyDustLane1 = true,
+		SkyDustLane2 = true,
+		SkyRig = true,
+		SkyStar = true,
+		GoldStar = true,
+	}
 	for _, d in scene.root:GetChildren() do
-		if d.Name == "SkyNebula" or d.Name == "SkyStar" or d.Name == "SkyConstellation" then
+		if skyNames[d.Name] then
 			d:SetAttribute("BaseAlpha", d.Transparency)
 			table.insert(scene.citySky, d)
 		end
 	end
+	scene.citySkyBeams = skyBeams
 
 	-- Far skyline ring: one depth layer behind the districts. Silhouettes only,
 	-- no windows, so the Atmosphere hazes them into the sky and the city reads huge.

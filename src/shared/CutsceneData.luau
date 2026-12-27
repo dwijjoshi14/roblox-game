@@ -33,6 +33,13 @@ export type Shot = {
 	cues: { Cue },
 }
 
+-- One air rule for the whole game (shared/AirRule.luau). Works in Roblox and Lune.
+local AirRule = if script ~= nil then require(script.Parent:WaitForChild("AirRule")) else require("./AirRule")
+local AIR = AirRule.Spaces
+local function airRGB(c: { number }): { number }
+	return { c[1], c[2], c[3] }
+end
+
 local CutsceneData = {}
 
 -- The set is built far from the origin so it never touches game space.
@@ -565,58 +572,69 @@ CutsceneData.Tuning = {
 -- Colour and lighting grade for the whole opening. Values from
 -- docs/design/visual-upgrade-plan.md section 2. Set once in CutsceneScene, and the
 -- Atmosphere values tween per shot.
+-- Colour and lighting grade for the whole opening. Every value comes from the one
+-- air rule in shared/AirRule.luau, so the cutscene, the tunnel, the trial carriage,
+-- the hub and the menu all share the same cold blue base, one gold source and fog
+-- that grows with distance. Interior is the base mood; City, Harbour and Tunnel
+-- are set per shot (a wider space has thinner air, a tighter space thicker air).
 CutsceneData.Grade = {
-	-- Global lighting
-	-- Tuned in Studio: the first pass (plan values 8,12,22 / -0.2 exposure / dark
-	-- atmosphere Decay) crushed the city to black. These keep shapes readable.
-	Ambient = { 18, 26, 44 },
-	OutdoorAmbient = { 30, 46, 76 },
-	Brightness = 2.2,
+	Ambient = airRGB(AIR.Interior.ambient),
+	OutdoorAmbient = airRGB(AIR.Interior.outdoorAmbient),
+	Brightness = AIR.Interior.brightness,
 	ClockTime = 21.1,
-	EnvironmentDiffuseScale = 0.6,
-	EnvironmentSpecularScale = 0.9,
-	ExposureCompensation = 0.0,
+	EnvironmentDiffuseScale = AIR.Interior.diffuse,
+	EnvironmentSpecularScale = AIR.Interior.specular,
+	ExposureCompensation = AIR.Interior.exposure,
 	LightingStyle = "Realistic",
 	-- ClockTime 0 with the Sky's sun and moon hidden: the Atmosphere and the Sky
 	-- glow set the mood, and the Clouds render blue grey. At 21.1 the cloud layer
 	-- caught a red dusk glow behind the train in the Dive and WindowIn views.
 	CloudClockTime = 0,
-	-- Atmosphere (one object, two moods). The Sky has no faces, so the sky colour
-	-- comes from the Atmosphere glow here.
 	Atmosphere = {
-		Density = 0.36,
-		Color = { 30, 46, 78 },
-		Decay = { 26, 42, 74 },
-		Haze = 2.15,
-		Glare = 0.09,
+		Density = AIR.Interior.density,
+		Color = airRGB(AIR.Interior.airColor),
+		Decay = airRGB(AIR.Interior.decay),
+		Haze = AIR.Interior.haze,
+		Glare = AIR.Interior.glare,
 	},
 	AtmosphereOffset = {
-		City = 0.22,
-		Interior = 0.3,
-		Harbour = 0.4,
+		City = AIR.City.offset,
+		Interior = AIR.Interior.offset,
+		Harbour = AIR.Harbour.offset,
+		Tunnel = AIR.Tunnel.offset,
 	},
 	StartDistance = {
-		City = 80,
-		Interior = 100,
-		Harbour = 120,
+		City = AIR.City.startDistance,
+		Interior = AIR.Interior.startDistance,
+		Harbour = AIR.Harbour.startDistance,
+		Tunnel = AIR.Tunnel.startDistance,
 	},
 	-- Post effects
-	Saturation = -0.1,
-	Contrast = 0.1,
-	Tint = { 214, 228, 255 },
-	Bloom = { Intensity = 0.35, Size = 16, Threshold = 0.86 },
-	-- Dynamic cloud layer over the harbour (Terrain.Clouds)
+	Saturation = AIR.Interior.saturation,
+	Contrast = AIR.Interior.contrast,
+	Tint = airRGB(AIR.Interior.tint),
+	Bloom = {
+		Intensity = AIR.Interior.bloomIntensity,
+		Size = AIR.Interior.bloomSize,
+		Threshold = AIR.Interior.bloomThreshold,
+	},
+	-- Dynamic cloud layer over the harbour (Terrain.Clouds). Desktop only.
 	Clouds = { Cover = 0.3, Density = 0.18, Color = { 52, 64, 92 } },
-	-- City shot only (the first look at the outside world). The base grade hides
-	-- the city: at Density 0.36 and Haze 2.15 the haze swallows every tower and
-	-- lit window past 100 studs. The City air pulls the haze back and lifts the
-	-- ambient, so the dark towers and the windows read against the night sky.
+	-- City shot: open air, thin haze, long fog reach, lifted exposure.
 	CityAir = {
-		Density = 0.10,
-		Haze = 0.35,
-		FogStart = 220,
-		FogEnd = 1600,
-		Exposure = 0.8,
+		Density = AIR.City.density,
+		Haze = AIR.City.haze,
+		FogStart = AIR.City.fogStart,
+		FogEnd = AIR.City.fogEnd,
+		Exposure = AIR.City.exposure,
+	},
+	-- Tunnel shot: tight air, heavy haze, short fog reach.
+	TunnelAir = {
+		Density = AIR.Tunnel.density,
+		Haze = AIR.Tunnel.haze,
+		FogStart = AIR.Tunnel.fogStart,
+		FogEnd = AIR.Tunnel.fogEnd,
+		Exposure = AIR.Tunnel.exposure,
 	},
 }
 

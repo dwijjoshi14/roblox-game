@@ -27,6 +27,8 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local AirRule = require(Shared:WaitForChild("AirRule"))
+local DeviceTier = require(Shared:WaitForChild("DeviceTier"))
 local CutsceneData = require(Shared:WaitForChild("CutsceneData"))
 local Palette = require(Shared:WaitForChild("Palette"))
 local Theme = require(Shared:WaitForChild("Theme"))
@@ -177,21 +179,26 @@ function Scene:_saveLighting()
 	end
 end
 
--- Cold, wet, deep blue grade. Gold is the only warm light. See
--- docs/design/visual-upgrade-plan.md section 2.
+-- Cold, wet, deep blue grade from the one air rule (shared/AirRule.luau).
+-- Gold is the only warm light. Interior is the base mood; each shot sets its
+-- own air below.
 function Scene:_applyGlobals()
-	Lighting.Ambient = rgb(GRADE.Ambient)
-	Lighting.OutdoorAmbient = rgb(GRADE.OutdoorAmbient)
-	Lighting.Brightness = GRADE.Brightness
-	Lighting.ClockTime = GRADE.CloudClockTime
+	-- Low end phones (touch only, no keyboard) get the lighter air. The check
+	-- lives in DeviceTier, so the cutscene itself has no input hooks.
+	self.lowTier = DeviceTier.isLowTier()
+	local air = AirRule.resolve("Interior", self.lowTier)
+	Lighting.Ambient = rgb(air.ambient)
+	Lighting.OutdoorAmbient = rgb(air.outdoorAmbient)
+	Lighting.Brightness = air.brightness
+	Lighting.ClockTime = air.clockTime
 	Lighting.GlobalShadows = true
-	Lighting.FogEnd = 520
-	Lighting.FogStart = GRADE.StartDistance.City
-	Lighting.FogColor = Color3.fromRGB(10, 18, 32)
-	Lighting.EnvironmentDiffuseScale = GRADE.EnvironmentDiffuseScale
-	Lighting.EnvironmentSpecularScale = GRADE.EnvironmentSpecularScale
+	Lighting.FogEnd = air.fogEnd
+	Lighting.FogStart = air.fogStart
+	Lighting.FogColor = rgb(air.fogColor)
+	Lighting.EnvironmentDiffuseScale = air.diffuse
+	Lighting.EnvironmentSpecularScale = air.specular
 	pcall(function()
-		Lighting.ExposureCompensation = GRADE.ExposureCompensation
+		Lighting.ExposureCompensation = air.exposure
 	end)
 	-- Style and quality priority are place properties (default.project.json):
 	-- a LocalScript write to LightingStyle is dropped in Play. Set them here too
@@ -208,6 +215,7 @@ end
 function Scene:_applyLighting()
 	self:_saveLighting()
 	self:_applyGlobals()
+	local air = AirRule.resolve("Interior", self.lowTier)
 
 	local sky = Instance.new("Sky")
 	sky.Name = "CutsceneSky"
@@ -218,19 +226,20 @@ function Scene:_applyLighting()
 
 	local atmosphere = Instance.new("Atmosphere")
 	atmosphere.Name = "CutsceneAtmosphere"
-	atmosphere.Density = GRADE.Atmosphere.Density
-	atmosphere.Offset = GRADE.AtmosphereOffset.City
-	atmosphere.Color = rgb(GRADE.Atmosphere.Color)
-	atmosphere.Decay = rgb(GRADE.Atmosphere.Decay)
-	atmosphere.Glare = GRADE.Atmosphere.Glare
-	atmosphere.Haze = GRADE.Atmosphere.Haze
+	atmosphere.Density = air.density
+	atmosphere.Offset = air.offset
+	atmosphere.Color = rgb(air.airColor)
+	atmosphere.Decay = rgb(air.decay)
+	atmosphere.Glare = air.glare
+	atmosphere.Haze = air.haze
 	pcall(function()
-		atmosphere.StartDistance = GRADE.StartDistance.City
+		atmosphere.StartDistance = air.startDistance
 	end)
 	atmosphere.Parent = Lighting
 	self.atmosphere = atmosphere
 
 	-- Moving cloud layer over the harbour. Needs the Atmosphere to show.
+	-- Desktop only: AirRule turns clouds off on touch only phones.
 	local terrain = workspace:FindFirstChildOfClass("Terrain")
 	if terrain then
 		local clouds = terrain:FindFirstChildOfClass("Clouds")
@@ -242,38 +251,45 @@ function Scene:_applyLighting()
 		self.clouds = clouds
 		self.cloudsRestore =
 			{ Cover = clouds.Cover, Density = clouds.Density, Color = clouds.Color, Enabled = clouds.Enabled }
-		clouds.Cover = GRADE.Clouds.Cover
-		clouds.Density = GRADE.Clouds.Density
-		clouds.Color = rgb(GRADE.Clouds.Color)
-		clouds.Enabled = true
+		if air.clouds then
+			clouds.Cover = GRADE.Clouds.Cover
+			clouds.Density = GRADE.Clouds.Density
+			clouds.Color = rgb(GRADE.Clouds.Color)
+			clouds.Enabled = true
+		else
+			clouds.Enabled = false
+		end
 	end
 
 	local correction = Instance.new("ColorCorrectionEffect")
 	correction.Name = "CutsceneGrade"
 	correction.Brightness = 0
-	correction.Contrast = GRADE.Contrast
-	correction.Saturation = GRADE.Saturation
-	correction.TintColor = rgb(GRADE.Tint)
+	correction.Contrast = air.contrast
+	correction.Saturation = air.saturation
+	correction.TintColor = rgb(air.tint)
 	correction.Parent = Lighting
 	self.colorCorrection = correction
 
 	local bloom = Instance.new("BloomEffect")
 	bloom.Name = "CutsceneBloom"
-	bloom.Intensity = GRADE.Bloom.Intensity
-	bloom.Size = GRADE.Bloom.Size
-	bloom.Threshold = GRADE.Bloom.Threshold
+	bloom.Intensity = air.bloomIntensity
+	bloom.Size = air.bloomSize
+	bloom.Threshold = air.bloomThreshold
 	bloom.Parent = Lighting
 	self.bloom = bloom
 
-	local dof = Instance.new("DepthOfFieldEffect")
-	dof.Name = "CutsceneDepth"
-	dof.Enabled = false
-	dof.FarIntensity = 0.2
-	dof.FocusDistance = TUNING.DoFFocusDistance
-	dof.InFocusRadius = TUNING.DoFInFocusRadius
-	dof.NearIntensity = 0.15
-	dof.Parent = Lighting
-	self.dof = dof
+	-- Soft focus is desktop only; touch only phones skip the effect entirely.
+	if air.dof then
+		local dof = Instance.new("DepthOfFieldEffect")
+		dof.Name = "CutsceneDepth"
+		dof.Enabled = false
+		dof.FarIntensity = 0.2
+		dof.FocusDistance = TUNING.DoFFocusDistance
+		dof.InFocusRadius = TUNING.DoFInFocusRadius
+		dof.NearIntensity = 0.15
+		dof.Parent = Lighting
+		self.dof = dof
+	end
 end
 
 function Scene:_clearLighting()
@@ -887,10 +903,16 @@ function Scene:onShot(id: string)
 		else
 			self:_setAir(GRADE.AtmosphereOffset.City, GRADE.StartDistance.City)
 		end
+	elseif id == "Tunnel" and GRADE.TunnelAir then
+		self:_setAir(
+			GRADE.AtmosphereOffset.Tunnel,
+			GRADE.StartDistance.Tunnel,
+			GRADE.TunnelAir.Density,
+			GRADE.TunnelAir.Haze
+		)
 	elseif
 		id == "WindowIn"
 		or id == "Hero"
-		or id == "Tunnel"
 		or id == "StopPA"
 		or id == "Panel"
 		or id == "WindowOpens"
@@ -915,6 +937,9 @@ function Scene:onShot(id: string)
 		local skyOn = id == "City"
 		for _, part in self.citySky do
 			part.Transparency = if skyOn then part:GetAttribute("BaseAlpha") :: number else 1
+		end
+		for _, beam in self.citySkyBeams or {} do
+			beam.Enabled = skyOn
 		end
 	end
 	-- Exterior train windows glow amber only while the train is seen arriving or
@@ -981,15 +1006,28 @@ function Scene:onShot(id: string)
 	-- shorter fog and more exposure so the skyline reads. Every other shot keeps
 	-- the base grade values restored here.
 	local cityAir = GRADE.CityAir
+	local tunnelAir = GRADE.TunnelAir
 	if id == "City" and cityAir then
 		Lighting.FogStart = cityAir.FogStart
 		Lighting.FogEnd = cityAir.FogEnd
 		pcall(function()
 			Lighting.ExposureCompensation = cityAir.Exposure
 		end)
+	elseif id == "Tunnel" and tunnelAir then
+		Lighting.FogStart = tunnelAir.FogStart
+		Lighting.FogEnd = tunnelAir.FogEnd
+		pcall(function()
+			Lighting.ExposureCompensation = tunnelAir.Exposure
+		end)
+	elseif id == "HarbourDark" or id == "StillWater" then
+		Lighting.FogStart = AirRule.Spaces.Harbour.fogStart
+		Lighting.FogEnd = AirRule.Spaces.Harbour.fogEnd
+		pcall(function()
+			Lighting.ExposureCompensation = GRADE.ExposureCompensation
+		end)
 	else
-		Lighting.FogStart = GRADE.StartDistance.City
-		Lighting.FogEnd = 520
+		Lighting.FogStart = AirRule.Spaces.Interior.fogStart
+		Lighting.FogEnd = AirRule.Spaces.Interior.fogEnd
 		pcall(function()
 			Lighting.ExposureCompensation = GRADE.ExposureCompensation
 		end)
