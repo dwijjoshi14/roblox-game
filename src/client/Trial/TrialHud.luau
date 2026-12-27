@@ -22,7 +22,8 @@ local TrialData = require(Shared:WaitForChild("TrialData"))
 local TrialLayout = require(Shared:WaitForChild("TrialLayout"))
 local TrialLogic = require(Shared:WaitForChild("TrialLogic"))
 local TextData = require(Shared:WaitForChild("TextData"))
-local Hud = TextData.Trial.Hud
+local def: any = TrialData.TrialOne
+local Hud: any = TextData.Trial.Hud
 
 local SoundHooks = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("SoundHooks"))
 
@@ -187,8 +188,8 @@ local function fill(template: string, values: { [string]: string | number }): st
 	)
 end
 
-local function pageText(pageIndex: number): string
-	local page = TrialData.Window.Pages[pageIndex]
+local function pageText(d: any, pageIndex: number): string
+	local page = d.Window.Pages[pageIndex]
 	if page == nil then
 		return ""
 	end
@@ -199,8 +200,8 @@ local function pageText(pageIndex: number): string
 	return table.concat(lines, "\n")
 end
 
-local function pageLabel(pageIndex: number): string
-	local page = TrialData.Window.Pages[pageIndex]
+local function pageLabel(d: any, pageIndex: number): string
+	local page = d.Window.Pages[pageIndex]
 	return if page then page.label else ""
 end
 
@@ -227,6 +228,7 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 
 	local snapshot: Net.TrialSnapshot = {
 		active = false,
+		trialId = "trial-one",
 		phase = "Idle",
 		secondsLeft = TrialData.Clock.Seconds,
 		endsAt = 0,
@@ -239,8 +241,10 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 		siltAlive = 0,
 		bandage = 0,
 		ironBaton = false,
+		signalFlare = false,
 		canBuyBandage = false,
 		canBuyBaton = false,
+		canBuySignalFlare = false,
 		patronChosen = "",
 		patronDone = false,
 		eventId = 0,
@@ -311,11 +315,11 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 	local panel = glassFrame(root, "ScenarioPanel", GOLD)
 	panel.ZIndex = 2
 	addBrackets(panel)
-	local panelTitle = makeLabel(panel, "Title", TrialData.Window.Title, Theme.Font.Holo, 10, GOLD)
+	local panelTitle = makeLabel(panel, "Title", def.Window.Title, Theme.Font.Holo, 10, GOLD)
 	panelTitle.Position = UDim2.fromOffset(8, 5)
 	panelTitle.Size = UDim2.new(1, -58, 0, 14)
 	panelTitle.ZIndex = 3
-	local panelPage = makeLabel(panel, "Page", pageLabel(1), Theme.Font.Mono, 9, CYAN)
+	local panelPage = makeLabel(panel, "Page", pageLabel(def, 1), Theme.Font.Mono, 9, CYAN)
 	panelPage.Position = UDim2.new(1, -52, 0, 5)
 	panelPage.Size = UDim2.fromOffset(46, 14)
 	panelPage.TextXAlignment = Enum.TextXAlignment.Right
@@ -328,7 +332,7 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 	goldRule.Size = UDim2.new(1, -16, 0, 1)
 	goldRule.ZIndex = 3
 	goldRule.Parent = panel
-	local panelBody = makeLabel(panel, "Body", pageText(1), Theme.Font.Mono, 10, Palette.Paper)
+	local panelBody = makeLabel(panel, "Body", pageText(def, 1), Theme.Font.Mono, 10, Palette.Paper)
 	panelBody.Position = UDim2.fromOffset(8, 25)
 	panelBody.Size = UDim2.new(1, -16, 1, -30)
 	panelBody.TextWrapped = true
@@ -347,9 +351,9 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 		if not panelOpen then
 			return
 		end
-		page = if page >= #TrialData.Window.Pages then 1 else page + 1
-		panelBody.Text = pageText(page)
-		panelPage.Text = pageLabel(page)
+		page = if page >= #def.Window.Pages then 1 else page + 1
+		panelBody.Text = pageText(def, page)
+		panelPage.Text = pageLabel(def, page)
 		SoundHooks.play(TrialData.Sounds.PageTurn, 0.6)
 	end)
 
@@ -483,30 +487,45 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 	local function kioskView()
 		modalTitle(Hud.KioskTitle, GOLD)
 		modalText(fill(Hud.Marks, { marks = snapshot.marks }), 34, 14, GOLD)
-		local y = 50
-		local items = {
-			{
-				item = TrialData.Kiosk.Bandage,
-				owned = snapshot.bandage >= TrialData.Bandage.Max,
-				canBuy = snapshot.canBuyBandage,
-				action = "BuyBandage",
-			},
-			{
-				item = TrialData.Kiosk.IronBaton,
-				owned = snapshot.ironBaton,
-				canBuy = snapshot.canBuyBaton,
-				action = "BuyBaton",
-			},
-		}
-		for _, entry in items do
+		local scroller = Instance.new("ScrollingFrame")
+		scroller.Name = "KioskItems"
+		scroller.BackgroundTransparency = 1
+		scroller.BorderSizePixel = 0
+		scroller.Position = UDim2.fromOffset(12, 50)
+		scroller.Size = UDim2.new(1, -24, 1, -50 - 58)
+		scroller.CanvasSize = UDim2.new(0, 0, 0, 0)
+		scroller.AutomaticCanvasSize = Enum.AutomaticSize.Y
+		scroller.ScrollBarThickness = 3
+		scroller.ScrollBarImageColor3 = CYAN
+		scroller.ZIndex = 8
+		scroller.Parent = modalContent
+		local y = 0
+		for _, item in def.KioskList do
+			local owned = false
+			local canBuy = false
+			local action = "BuyBandage"
+			if item.id == "bandage" then
+				owned = snapshot.bandage >= def.Bandage.Max
+				canBuy = snapshot.canBuyBandage
+				action = "BuyBandage"
+			elseif item.id == "ironBaton" then
+				owned = snapshot.ironBaton
+				canBuy = snapshot.canBuyBaton
+				action = "BuyBaton"
+			elseif item.id == "signalFlare" then
+				owned = snapshot.signalFlare == true
+				canBuy = snapshot.canBuySignalFlare == true
+				action = "BuySignal"
+			end
+			local entry = { item = item, owned = owned, canBuy = canBuy, action = action }
 			local row = Instance.new("Frame")
 			row.BackgroundColor3 = GLASS_DARK
 			row.BackgroundTransparency = 0.25
 			row.BorderSizePixel = 0
-			row.Position = UDim2.fromOffset(12, y)
-			row.Size = UDim2.new(1, -24, 0, 58)
+			row.Position = UDim2.fromOffset(0, y)
+			row.Size = UDim2.new(1, -4, 0, 54)
 			row.ZIndex = 8
-			row.Parent = modalContent
+			row.Parent = scroller
 			local name = makeLabel(
 				row,
 				"Name",
@@ -518,9 +537,9 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 			name.Position = UDim2.fromOffset(6, 4)
 			name.Size = UDim2.new(1, -76, 0, 16)
 			name.ZIndex = 9
-			local blurb = makeLabel(row, "Blurb", entry.item.blurb, Theme.Font.Mono, 10, SOFT)
+			local blurb = makeLabel(row, "Blurb", entry.item.blurb, Theme.Font.Mono, 9, SOFT)
 			blurb.Position = UDim2.fromOffset(6, 20)
-			blurb.Size = UDim2.new(1, -76, 0, 34)
+			blurb.Size = UDim2.new(1, -76, 0, 32)
 			blurb.TextWrapped = true
 			blurb.TextYAlignment = Enum.TextYAlignment.Top
 			blurb.TextTruncate = Enum.TextTruncate.None
@@ -531,13 +550,13 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 					return
 				end
 				onAction(entry.action, nil)
-			end, 44)
-			buy.Position = UDim2.new(1, -64, 0, 7)
-			buy.Size = UDim2.fromOffset(58, 44)
+			end, 42)
+			buy.Position = UDim2.new(1, -64, 0, 6)
+			buy.Size = UDim2.fromOffset(58, 42)
 			buy.ZIndex = 9
 			buy.Active = not entry.owned and entry.canBuy
 			buy.BackgroundTransparency = if entry.owned or not entry.canBuy then 0.5 else 0.12
-			y += 62
+			y += 58
 		end
 		local back = makeButton(modalContent, "Back", Hud.Back, Palette.Paper, function()
 			kioskOpen = false
@@ -551,18 +570,18 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 	end
 
 	local function patronName(id: string): string
-		for _, patron in TrialData.Patrons do
+		for _, patron in def.Patrons do
 			if patron.id == id then
 				return patron.name
 			end
 		end
-		return TrialData.PatronCall.DeclineName
+		return def.PatronCall.DeclineName
 	end
 
 	-- Decline beat: three short exchange lines, scene dim and window shrink,
 	-- then the 30 Marks reward line drops in.
 	local function declineView()
-		local exchange = TrialData.PatronCall.Exchange
+		local exchange = def.PatronCall.Exchange
 		local rows = {
 			{ text = exchange.Offer, color = GOLD },
 			{ text = exchange.Refuse, color = Palette.Paper },
@@ -576,7 +595,7 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 			y += 14
 		end
 		local rewardY = y + 2
-		local reward = makeLabel(modalContent, "RewardLine", TrialData.PatronCall.RewardLine, Theme.Font.Holo, 12, GOLD)
+		local reward = makeLabel(modalContent, "RewardLine", def.PatronCall.RewardLine, Theme.Font.Holo, 12, GOLD)
 		reward.Position = UDim2.fromOffset(12, rewardY)
 		reward.Size = UDim2.new(1, -24, 0, 20)
 		reward.ZIndex = 8
@@ -621,9 +640,9 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 	end
 
 	local function clearView()
-		modalTitle(TrialData.Clear.Title, GOLD)
-		modalText(TrialData.Clear.Line, 34, 14, Palette.Paper)
-		local gain = TrialLogic.clearMarks(true)
+		modalTitle(def.Clear.Title, GOLD)
+		modalText(def.Clear.Line, 34, 14, Palette.Paper)
+		local gain = TrialLogic.clearReward(snapshot.trialId, true)
 		modalText(fill(Hud.ClearGain, { gain = gain }), 50, 14, GOLD)
 		local best = snapshot.bestTime
 		if typeof(best) == "number" and best > 0 then
@@ -634,14 +653,14 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 				declineView()
 			else
 				local name = patronName(snapshot.patronChosen)
-				modalText(fill(TrialData.PatronCall.AcceptCard, { name = name }), 96, 26, SOFT)
-				modalText(TrialLogic.patronWatchLine(name), 122, 28, GOLD, 12)
+				modalText(fill(def.PatronCall.AcceptCard, { name = name }), 96, 26, SOFT)
+				modalText(TrialLogic.patronWatchLine(name, def.PatronCall.WatchLine), 122, 28, GOLD, 12)
 			end
 		else
 			local heading = makeLabel(
 				modalContent,
 				"PatronCall",
-				fill(Hud.PatronHeading, { sub = TrialData.PatronCall.Sub }),
+				fill(Hud.PatronHeading, { sub = def.PatronCall.Sub }),
 				Theme.Font.Holo,
 				10,
 				CYAN
@@ -664,7 +683,7 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 			scroller.Parent = modalContent
 
 			local y = 0
-			for _, patron in TrialData.Patrons do
+			for _, patron in def.Patrons do
 				local card = Instance.new("Frame")
 				card.BackgroundColor3 = GLASS_DARK
 				card.BackgroundTransparency = 0.25
@@ -709,10 +728,17 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 			declineCard.Size = UDim2.new(1, -4, 0, 58)
 			declineCard.ZIndex = 8
 			declineCard.Parent = scroller
+			local declineValues = {
+				name = def.PatronCall.DeclineName,
+				marks = def.DeclineMarks,
+				cost = def.PatronCall.DeclineCost or def.DeclineMarks,
+				term = def.PatronCall.DeclineTerm,
+				short = def.PatronCall.DeclineShort,
+			}
 			local declineName = makeLabel(
 				declineCard,
 				"Name",
-				fill(Hud.DeclineCardName, { name = TrialData.PatronCall.DeclineName, marks = TrialData.DeclineMarks }),
+				fill(Hud.DeclineCardName, declineValues),
 				Theme.Font.Holo,
 				10,
 				Palette.Paper
@@ -720,17 +746,8 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 			declineName.Position = UDim2.fromOffset(6, 3)
 			declineName.Size = UDim2.new(1, -70, 0, 14)
 			declineName.ZIndex = 9
-			local declineTerm = makeLabel(
-				declineCard,
-				"Term",
-				fill(
-					Hud.DeclineCardLine,
-					{ term = TrialData.PatronCall.DeclineTerm, short = TrialData.PatronCall.DeclineShort }
-				),
-				Theme.Font.Mono,
-				9,
-				SOFT
-			)
+			local declineTerm =
+				makeLabel(declineCard, "Term", fill(Hud.DeclineCardLine, declineValues), Theme.Font.Mono, 9, SOFT)
 			declineTerm.Position = UDim2.fromOffset(6, 17)
 			declineTerm.Size = UDim2.new(1, -70, 0, 38)
 			declineTerm.TextWrapped = true
@@ -745,21 +762,29 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 			decline.ZIndex = 9
 		end
 
-		-- The next trial is sealed: one line above the single return button.
-		modalText(TrialData.Clear.NextSealed, 166, 14, SOFT, 10)
+		modalText(def.Clear.NextSealed, 166, 14, SOFT, 10)
 		local back = makeButton(modalContent, "ReturnToPlatform", Hud.Return, CYAN, function()
 			onAction("ReturnToPlatform", nil)
 		end, 44)
 		back.AnchorPoint = Vector2.new(1, 1)
 		back.Position = UDim2.new(1, -12, 1, -10)
-		back.Size = UDim2.fromOffset(176, 44)
+		back.Size = UDim2.fromOffset(if def.HasNext then 160 else 176, 44)
 		back.ZIndex = 9
+		if def.HasNext then
+			local step = makeButton(modalContent, "StepThrough", Hud.StepThrough, GOLD, function()
+				onAction("StepThrough", nil)
+			end, 44)
+			step.AnchorPoint = Vector2.new(0, 1)
+			step.Position = UDim2.new(0, 12, 1, -10)
+			step.Size = UDim2.fromOffset(88, 44)
+			step.ZIndex = 9
+		end
 	end
 
 	local function failView()
-		modalTitle(TrialData.Clear.FailTitle, ERROR_RED)
-		modalText(TrialData.Clear.FailLine, 36, 30, Palette.Paper, 13)
-		modalText(TrialData.Clear.FailSub, 68, 30, SOFT)
+		modalTitle(def.Clear.FailTitle, ERROR_RED)
+		modalText(def.Clear.FailLine, 36, 30, Palette.Paper, 13)
+		modalText(def.Clear.FailSub, 68, 30, SOFT)
 		local best = snapshot.bestTime
 		if typeof(best) == "number" and best > 0 then
 			modalText(fill(Hud.BestTime, { time = TrialLogic.formatClock(best) }), 100, 14, CYAN)
@@ -782,14 +807,17 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 
 	local function rebuildModal()
 		local signature = table.concat({
+			snapshot.trialId or "trial-one",
 			snapshot.phase,
 			tostring(snapshot.patronDone),
 			snapshot.patronChosen,
 			tostring(kioskOpen),
 			tostring(snapshot.bandage),
 			tostring(snapshot.ironBaton),
+			tostring(snapshot.signalFlare == true),
 			tostring(snapshot.canBuyBandage),
 			tostring(snapshot.canBuyBaton),
+			tostring(snapshot.canBuySignalFlare == true),
 			tostring(snapshot.marks),
 			tostring(snapshot.bestTime or 0),
 			tostring(snapshot.clearCount or 0),
@@ -858,7 +886,7 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 		healthLabel.TextColor3 = Palette.Paper
 		waveLabel.Text = fill(Hud.Wave, { wave = snapshot.wave, total = snapshot.waveCount })
 		marksLabel.Text = fill(Hud.Marks, { marks = snapshot.marks })
-		marksLabel.TextColor3 = if snapshot.marks >= TrialData.Kiosk.Bandage.price then CYAN else GOLD
+		marksLabel.TextColor3 = if snapshot.marks >= def.Kiosk.Bandage.price then CYAN else GOLD
 		flaresLabel.Text = fill(Hud.Flares, { flares = snapshot.flares })
 		flaresLabel.TextColor3 = if snapshot.flares > 0 then CYAN else SOFT
 		flareBtn.Text = fill(Hud.Flares, { flares = snapshot.flares })
@@ -867,7 +895,7 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 		bandageBtn.TextColor3 = if snapshot.bandage > 0 and snapshot.health < snapshot.maxHealth
 			then Palette.Good
 			else SOFT
-		timerLabel.TextColor3 = if snapshot.active and snapshot.secondsLeft <= TrialData.Clock.WarningSeconds
+		timerLabel.TextColor3 = if snapshot.active and snapshot.secondsLeft <= def.Clock.WarningSeconds
 			then GOLD
 			else CYAN
 		toast.Visible = toastLine ~= "" and os.clock() < toastUntil
@@ -901,7 +929,21 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 			end
 		end,
 		apply = function(_self: View, nextSnapshot: Net.TrialSnapshot)
+			local switched = (nextSnapshot.trialId or "trial-one") ~= (snapshot.trialId or "trial-one")
 			snapshot = nextSnapshot
+			if switched then
+				def = TrialData.getTrial(nextSnapshot.trialId)
+				Hud = def.Hud
+				page = 1
+				kioskOpen = false
+				modalSignature = ""
+				declinePlayed = false
+				panelTitle.Text = def.Window.Title
+				panelBody.Text = pageText(def, page)
+				panelPage.Text = pageLabel(def, page)
+				readBtn.Text = if panelOpen then Hud.FoldWindow else Hud.ReadWindow
+				kioskBtn.Text = Hud.Kiosk
+			end
 			if nextSnapshot.line ~= "" and nextSnapshot.eventId ~= lastEventId then
 				toastLine = nextSnapshot.line
 				toastUntil = os.clock() + 4.2
@@ -939,7 +981,7 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 		end
 		if snapshot.active and snapshot.endsAt > 0 then
 			timerLabel.Text = TrialLogic.formatClock(math.max(0, snapshot.endsAt - workspace:GetServerTimeNow()))
-			if snapshot.secondsLeft <= TrialData.Clock.WarningSeconds then
+			if snapshot.secondsLeft <= def.Clock.WarningSeconds then
 				timerLabel.TextColor3 = GOLD
 			end
 		end
