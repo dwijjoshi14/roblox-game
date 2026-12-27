@@ -81,15 +81,26 @@ check("swing cooldown 0.6 s", TrialData.Baton.Cooldown == 0.6)
 check("swing blocked during cooldown", not TrialLogic.canSwing(1.0, 1.4))
 check("swing allowed after 0.6 s", TrialLogic.canSwing(1.0, 1.6))
 check("swing reach 6 studs", TrialLogic.inReach(6) and not TrialLogic.inReach(6.01) and TrialLogic.inReach(0))
-check("Silt hit does 12", TrialData.Silt.Damage == 12)
+check("Silt hit does 9", TrialData.Silt.Damage == 9)
 check("Silt windup 0.6 s", TrialData.Silt.Windup == 0.6)
+check("Silt hit cooldown is 2.0 s", TrialData.Silt.Cooldown == 2.0 and TrialData.Silt.Cooldown > 1.6)
 check("health 100", TrialData.Health.Max == 100)
 check(
-	"9 Silt hits drop a Bearer",
-	TrialLogic.isFallen(TrialLogic.applyDamage(100, 12 * 9))
-		and not TrialLogic.isFallen(TrialLogic.applyDamage(100, 12 * 8))
+	"12 Silt hits drop a Bearer",
+	TrialLogic.isFallen(TrialLogic.applyDamage(100, 9 * 12))
+		and not TrialLogic.isFallen(TrialLogic.applyDamage(100, 9 * 11))
 )
-check("damage never goes below zero", TrialLogic.applyDamage(5, 12) == 0)
+check("damage never goes below zero", TrialLogic.applyDamage(5, 9) == 0)
+check(
+	"standing pressure is lower than 12 damage at 1.6 s cooldown",
+	TrialData.Silt.Damage / (TrialData.Silt.Windup + TrialData.Silt.Cooldown) < 12 / (0.6 + 1.6)
+)
+check("Silt cannot outrun a Bearer", TrialData.Silt.Speed < 16)
+check(
+	"a bandage covers a standing wave 2 and 3",
+	TrialLogic.isFallen(TrialLogic.applyDamage(100 + TrialData.Bandage.Heal, 9 * 15))
+		and not TrialLogic.isFallen(TrialLogic.applyDamage(100 + TrialData.Bandage.Heal, 9 * 14))
+)
 check("health recovers only through bandage", TrialLogic.bandageHeal(40, 100, 30) == 70)
 check("bandage caps at max health", TrialLogic.bandageHeal(90, 100, 30) == 100)
 local healed = TrialLogic.bandageHeal(90, 100, 30)
@@ -115,8 +126,19 @@ check("flare stun lasts 3 s", TrialData.Flare.StunSeconds == 3)
 
 check("clear pays 150 plus 25 team bonus", TrialLogic.clearMarks(true) == 175)
 check("clear without team bonus pays 150", TrialLogic.clearMarks(false) == 150)
+check("starting purse is 40", TrialData.StartingPurse == 40)
+check("starting purse buys a bandage before wave 1", TrialLogic.buy(TrialData.StartingPurse, "bandage", emptyBag).ok)
+local startMarks, startGranted = TrialLogic.claimStartingPurse(0, false)
+check("first run claims the starting purse once", startMarks == 40 and startGranted == true)
+local againMarks, againGranted = TrialLogic.claimStartingPurse(35, true)
+check("starting purse is never claimed twice", againMarks == 35 and againGranted == true)
+check("intro line names the starting purse", string.find(TrialData.Lines.Arrived, "40", 1, true) ~= nil)
+check("empty save has no starting purse yet", Progress.empty().purseGranted == false)
+check("sanitize keeps the starting purse flag", Progress.sanitize({ purseGranted = true }).purseGranted == true)
+check("sanitize defaults the starting purse flag", Progress.sanitize({}).purseGranted == false)
 check("decline pays 30", TrialLogic.declineMarks(10) == 40)
 check("marks never go negative", TrialLogic.declineMarks(-50) == 0)
+check("decline reward stays 30 Marks", TrialData.DeclineMarks == 30)
 check("marks clamp at max", TrialLogic.addMarks(1000000000, 50) == 1000000000)
 check("kiosk bandage costs 20", TrialData.Kiosk.Bandage.price == 20)
 check("kiosk iron baton costs 60", TrialData.Kiosk.IronBaton.price == 60)
@@ -166,6 +188,44 @@ check("three Patron offers", #TrialData.Patrons == 3)
 check(
 	"decline has its own line",
 	#TrialData.PatronCall.DeclineLine > 10 and string.find(TrialData.PatronCall.DeclineLine, "30") ~= nil
+)
+local exchange = TrialData.PatronCall.Exchange
+check(
+	"decline exchange has three short lines",
+	#exchange.Offer > 10
+		and #exchange.Offer <= 50
+		and #exchange.Refuse > 10
+		and #exchange.Refuse <= 50
+		and #exchange.Withdraw > 10
+		and #exchange.Withdraw <= 50
+		and exchange.Offer ~= exchange.Refuse
+		and exchange.Refuse ~= exchange.Withdraw
+)
+check(
+	"decline exchange is offer, refuse, withdraw",
+	string.find(exchange.Offer, "PATRON", 1, true) == 1
+		and string.find(exchange.Refuse, "YOU", 1, true) == 1
+		and string.find(exchange.Withdraw, "PATRON", 1, true) == 1
+)
+check("decline reward line names 30 Marks", string.find(TrialData.PatronCall.RewardLine, "30", 1, true) ~= nil)
+check(
+	"accept watch line names the Patron and watches",
+	string.find(TrialLogic.patronWatchLine("The Gilded Moth"), "The Gilded Moth", 1, true) ~= nil
+		and string.find(TrialLogic.patronWatchLine("The Gilded Moth"), "watches", 1, true) ~= nil
+)
+check(
+	"accept hook puts a Mark on the player",
+	TrialLogic.hasPatronMark("lamplighter")
+		and TrialLogic.hasPatronMark("tallyman")
+		and TrialLogic.hasPatronMark("moth")
+		and not TrialLogic.hasPatronMark("none")
+		and not TrialLogic.hasPatronMark("")
+)
+check(
+	"accepted Patron and Mark save with the run",
+	Progress.sanitize({ checkpoint = "chapter1.clear", patron = "moth", marks = 120 }).patron == "moth"
+		and TrialLogic.hasPatronMark(Progress.sanitize({ patron = "moth" }).patron)
+		and not TrialLogic.hasPatronMark(Progress.sanitize({ patron = "none" }).patron)
 )
 
 -- ------------------------------------------------------------ save beats
@@ -303,6 +363,25 @@ check(
 		and string.find(serverSource, "TrialLogic.buy", 1, true) ~= nil
 )
 check("server handles decline", string.find(serverSource, "TrialLogic.declineMarks", 1, true) ~= nil)
+check(
+	"server grants the starting purse through TrialLogic",
+	string.find(serverSource, "TrialLogic.claimStartingPurse", 1, true) ~= nil
+)
+check(
+	"server saves the accepted Patron Mark on the player",
+	string.find(serverSource, "applyPatronMark", 1, true) ~= nil
+		and string.find(serverSource, "SetAttribute", 1, true) ~= nil
+		and string.find(serverSource, "TrialData.PatronCall.MarkAttribute", 1, true) ~= nil
+		and string.find(serverSource, "TrialLogic.patronWatchLine", 1, true) ~= nil
+)
+check(
+	"client draws the decline exchange, dim and shrinking window",
+	string.find(clientHud, "TrialData.PatronCall.Exchange", 1, true) ~= nil
+		and string.find(clientHud, "SceneDim", 1, true) ~= nil
+		and string.find(clientHud, "shrinkWindow", 1, true) ~= nil
+		and string.find(clientHud, "TrialData.PatronCall.RewardLine", 1, true) ~= nil
+		and string.find(clientHud, "TrialLogic.patronWatchLine", 1, true) ~= nil
+)
 check(
 	"client never writes Marks or health",
 	string.find(clientHud, "DataService", 1, true) == nil
