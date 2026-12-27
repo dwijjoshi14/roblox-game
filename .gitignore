@@ -4,10 +4,9 @@ build/
 *.rbxlx
 *.rbxl.lock
 *.rbxlx.lock
+*.rbxlx.lock
 *.rbxm
 *.rbxmx
-# Committed imported models (built into the place by Rojo, see default.project.json).
-!assets/models/*.rbxmx
 
 # Toolchain output
 sourcemap.json
@@ -16,7 +15,10 @@ ServerPackages/
 DevPackages/
 
 # Local tools (downloaded, not committed). See tools/README.md.
-tools/
+tools/*
+!tools/make_textures.py
+!tools/texture_core.py
+!tools/texture_maps.py
 
 # Installed agent skills (third-party). Re-create with scripts/install-skills.sh
 .agents/
@@ -36,4 +38,3 @@ __pycache__/
 Thumbs.db
 .vscode/
 *.log
-tools/blender/
