@@ -1,183 +1,157 @@
 --!strict
 --[[
 	CutsceneAudio.luau
-	Sound cues for the opening cutscene. Every ID comes from SoundHooks.Ids
-	(shared with docs/sound-list.md). While an ID is empty the cue does
-	nothing: no errors, no fake asset ids.
+	Sound cues for the opening cutscene, played through AudioDirector. Every cue
+	name comes from src/shared/AudioData.luau; while an Id is empty the call is
+	skipped quietly. No asset id is written here.
 
-	Loops used here:
-	  CUT_Amb_Rain_Loop, CUT_Amb_Train_Loop, CUT_SFX_Tunnel_Rush,
-	  CUT_SFX_Gold_Window_Hum, CUT_Music_Open
-	One shots:
-	  CUT_SFX_Train_Arrive, CUT_SFX_Brake_Hiss, CUT_SFX_Dive, CUT_SFX_Glass_Slide,
-	  CUT_SFX_Lights_Out, CUT_SFX_PA_Chime, CUT_VO_PA_Line, CUT_SFX_Gold_Window_Open,
-	  CUT_SFX_Gold_Window_Close, CUT_SFX_Toll_Appear, CUT_VO_Toll_Line1,
-	  CUT_VO_Toll_Line2, CUT_SFX_Window_Type, CUT_SFX_Gold_Wink
+	Beds (loops) fade in and out:
+	  CUT_Music_Open, CUT_Amb_Rain_Loop, CUT_Amb_Train_Loop,
+	  CUT_SFX_Tunnel_Rush, CUT_SFX_Gold_Window_Hum
+	One-shots and voices are played once by name.
 --]]
-
-local SoundService = game:GetService("SoundService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local CutsceneData = require(Shared:WaitForChild("CutsceneData"))
-local SoundHooks = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("SoundHooks"))
+local AudioDirector = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("AudioDirector"))
 
 local SOUNDS = CutsceneData.Sounds
 
 local Audio = {}
 Audio.__index = Audio
 
-local function groupFor(kind: string): SoundGroup?
-	local existing = SoundService:FindFirstChild(kind)
-	if existing and existing:IsA("SoundGroup") then
-		return existing
-	end
-	local created = Instance.new("SoundGroup")
-	created.Name = kind
-	created.Volume = 1
-	created.Parent = SoundService
-	return created
-end
-
 function Audio.new()
-	local self: any = setmetatable({
-		loops = {} :: { [string]: Sound },
-		owned = {} :: { Sound },
-	}, Audio)
+	local self: any = setmetatable({}, Audio)
 	return self
 end
 
--- One shot. Does nothing when the ID is still empty.
+-- One shot by short key from CutsceneData.Sounds (for example "WindowType").
 function Audio:play(key: string, volume: number?)
-	local id = SoundHooks.Ids[SOUNDS[key]]
-	if not id or id == "" then
-		return
-	end
-	local sound = Instance.new("Sound")
-	sound.Name = SOUNDS[key]
-	sound.SoundId = id
-	sound.Volume = volume or 0.7
-	sound.SoundGroup = groupFor("Sfx") or SoundService
-	sound.Parent = SoundService
-	table.insert(self.owned, sound)
-	sound:Play()
-	sound.Ended:Once(function()
-		sound:Destroy()
-	end)
-end
-
-function Audio:loop(key: string, on: boolean, volume: number?)
-	local id = SoundHooks.Ids[SOUNDS[key]]
-	if not id or id == "" then
-		return
-	end
-	local existing = self.loops[key]
-	if on then
-		if existing and existing.Parent then
-			return
-		end
-		local sound = Instance.new("Sound")
-		sound.Name = SOUNDS[key]
-		sound.SoundId = id
-		sound.Looped = true
-		sound.Volume = volume or 0.6
-		sound.SoundGroup = groupFor("Music") or SoundService
-		sound.Parent = SoundService
-		self.loops[key] = sound
-		sound:Play()
-	elseif existing then
-		existing:Stop()
-		existing:Destroy()
-		self.loops[key] = nil
-	end
-end
-
-function Audio:setVolume(key: string, volume: number)
-	local sound = self.loops[key]
-	if sound and sound.Parent then
-		sound.Volume = volume
-	end
+	local name = SOUNDS[key] or key
+	AudioDirector.play(name, if volume then { Volume = volume } else nil)
 end
 
 function Audio:start()
-	self:loop("MusicOpen", true, 0.55)
+	AudioDirector.fadeIn(SOUNDS.MusicOpen, 0.4)
 end
 
+-- Shot changes: beds that run under whole shots.
 function Audio:onShot(id: string)
 	if id == "City" then
-		self:loop("RainLoop", true, 0.55)
-		self:loop("TrainLoop", true, 0.2)
+		AudioDirector.fadeIn(SOUNDS.RainLoop, 0.6)
+	elseif id == "Arrival" then
+		AudioDirector.fadeIn(SOUNDS.TrainLoop, 0.8)
 	elseif id == "HarbourDark" then
-		self:loop("RainLoop", true, 0.3)
-	elseif id == "StopPA" then
-		self:loop("RainLoop", false)
+		AudioDirector.fadeIn(SOUNDS.RainLoop, 0.5, { Volume = 0.8 })
+	elseif id == "StillWater" or id == "StopPA" then
+		AudioDirector.fadeOut(SOUNDS.RainLoop, 0.6)
 	end
 end
 
+-- Cue beats from CutsceneData.Shots, in timeline order.
 function Audio:onCue(id: string)
-	if id == "RainStart" then
-		self:loop("RainLoop", true, 0.55)
+	if id == "RainStart" or id == "StreetIn" then
+		AudioDirector.fadeIn(SOUNDS.RainLoop, 0.6)
 	elseif id == "TrainArrive" then
-		self:loop("TrainLoop", true, 0.3)
-		self:play("TrainArrive", 0.8)
+		AudioDirector.fadeIn(SOUNDS.TrainLoop, 0.8)
+		AudioDirector.play(SOUNDS.TrainArrive)
 	elseif id == "BrakeHiss" then
-		self:play("Brake", 0.6)
+		AudioDirector.play(SOUNDS.Brake)
 	elseif id == "DiveStart" then
-		self:play("Dive", 0.7)
+		AudioDirector.play(SOUNDS.Dive)
 	elseif id == "GlassCross" then
-		self:loop("RainLoop", false)
-		self:play("Glass", 0.55)
+		AudioDirector.fadeOut(SOUNDS.RainLoop, 0.6)
+		AudioDirector.play(SOUNDS.Glass)
 	elseif id == "TunnelStart" then
-		self:loop("TunnelRush", true, 0.6)
-		self:loop("TrainLoop", true, 0.25)
-	elseif id == "Blackout" then
-		self:loop("TunnelRush", false)
-		self:play("LightsOut", 0.7)
+		AudioDirector.fadeIn(SOUNDS.TunnelRush, 0.3)
+	elseif
+		id == "LightRowOut1"
+		or id == "LightRowOut2"
+		or id == "LightRowOut3"
+		or id == "LightRowOut4"
+		or id == "LightRowOut5"
+		or id == "Blackout"
+	then
+		AudioDirector.play("CUT_SFX_Lights_Out")
+	elseif id == "BlackoutLift" then
+		AudioDirector.fadeIn(SOUNDS.RainLoop, 0.5)
+	elseif
+		id == "DistrictOff1"
+		or id == "DistrictOff2"
+		or id == "DistrictOff3"
+		or id == "DistrictOff4"
+		or id == "LampOut1"
+		or id == "LampOut2"
+		or id == "LampOut3"
+		or id == "LampOut4"
+		or id == "LampOut5"
+		or id == "LampOut6"
+	then
+		AudioDirector.play("CUT_SFX_Power_Down")
+	elseif id == "CrackPulse1" or id == "CrackPulse2" or id == "CrackPulse3" then
+		AudioDirector.play("CUT_SFX_Crack")
+	elseif id == "StreetFires" then
+		AudioDirector.play("CUT_SFX_Street_Fire")
 	elseif id == "TrainSlow" then
-		self:loop("TunnelRush", false)
-		self:setVolume("TrainLoop", 0.15)
+		AudioDirector.fadeOut(SOUNDS.TunnelRush, 0.4)
+		AudioDirector.fadeOut(SOUNDS.TrainLoop, 0.8)
 	elseif id == "TrainStop" then
-		self:loop("TrainLoop", false)
-		self:play("Brake", 0.45)
+		AudioDirector.fadeOut(SOUNDS.TrainLoop, 0.8)
+		AudioDirector.play(SOUNDS.Brake)
+	elseif id == "GiantWake" then
+		AudioDirector.play("CUT_SFX_Giant_Wake")
+	elseif id == "GiantRise" or id == "GiantTurn" then
+		AudioDirector.play("CUT_SFX_Giant_Rise")
+	elseif id == "FinRise" then
+		AudioDirector.play("CUT_SFX_Fin_Rise")
+	elseif
+		id == "WatchersRise1"
+		or id == "WatchersRise2"
+		or id == "WatchersRise3"
+		or id == "GlintsOn"
+		or id == "RowWave1"
+		or id == "RowWave2"
+		or id == "RowWave3"
+		or id == "RowWave4"
+	then
+		AudioDirector.play("CUT_SFX_Watchers_Rise")
+	elseif id == "ShootStar1" or id == "ShootStar2" then
+		AudioDirector.play("CUT_SFX_Shoot_Star")
+	elseif id == "SkyLine1" or id == "SkyLine2" or id == "SkyLine3" or id == "SkyLine4" then
+		AudioDirector.play("CUT_SFX_Sky_Line")
+	elseif id == "DoorSeal" then
+		AudioDirector.play("CUT_SFX_Door_Seal")
 	elseif id == "PAChime" then
-		self:play("PAChime", 0.7)
+		AudioDirector.play(SOUNDS.PAChime)
 	elseif id == "PALine" then
-		self:play("PAVoice", 0.85)
-	elseif id == "PAGone" then
-		self:setVolume("TrainLoop", 0)
+		AudioDirector.play(SOUNDS.PAVoice)
+	elseif id == "PanelIn" then
+		AudioDirector.play("CUT_SFX_Panel_Slide")
+	elseif id == "PanelTear" then
+		AudioDirector.play("CUT_SFX_Panel_Tear")
 	elseif id == "WindowOpen" then
-		self:play("WindowOpen", 0.8)
-		self:loop("WindowHum", true, 0.25)
+		AudioDirector.play(SOUNDS.WindowOpen)
+		AudioDirector.fadeIn(SOUNDS.WindowHum, 0.3)
+	elseif id == "WindowHeader" then
+		AudioDirector.play(SOUNDS.WindowType)
 	elseif id == "TollAppear" then
-		self:play("TollAppear", 0.6)
+		AudioDirector.play(SOUNDS.TollAppear)
 	elseif id == "TollLine1" then
-		self:play("TollLine1", 0.85)
+		AudioDirector.play(SOUNDS.TollLine1)
 	elseif id == "TollLine2" then
-		self:play("TollLine2", 0.85)
+		AudioDirector.play(SOUNDS.TollLine2)
 	elseif id == "TollGone" then
-		self:play("Wink", 0.7)
+		AudioDirector.play(SOUNDS.Wink)
 	elseif id == "WindowClose" then
-		self:loop("WindowHum", false)
-		self:play("WindowClose", 0.7)
+		AudioDirector.fadeOut(SOUNDS.WindowHum, 0.3)
+		AudioDirector.play(SOUNDS.WindowClose)
 	elseif id == "FadeOut" then
-		self:setVolume("MusicOpen", 0.3)
+		AudioDirector.fadeOut(SOUNDS.MusicOpen, 0.6)
 	end
 end
 
 function Audio:stopAll()
-	for key, sound in self.loops do
-		if sound.Parent then
-			sound:Stop()
-			sound:Destroy()
-		end
-		self.loops[key] = nil
-	end
-	for _, sound in self.owned do
-		if sound.Parent then
-			sound:Stop()
-			sound:Destroy()
-		end
-	end
-	table.clear(self.owned)
+	AudioDirector.stopAll()
 end
 
 return {
