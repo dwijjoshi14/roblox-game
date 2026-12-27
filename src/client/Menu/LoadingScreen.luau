@@ -16,7 +16,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local MenuData = require(Shared:WaitForChild("MenuData"))
 local Palette = require(Shared:WaitForChild("Palette"))
 local LoadingLayout = require(script.Parent:WaitForChild("LoadingLayout"))
-local SoundHooks = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("SoundHooks"))
+local AudioDirector = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("AudioDirector"))
 
 local LoadingBuild = require(script.Parent:WaitForChild("LoadingBuild"))
 local LoadingTitle = require(script.Parent:WaitForChild("LoadingTitle"))
@@ -151,6 +151,8 @@ local function new(): LoadingScreen
 
 	local snapped = false
 	local snapAt = 0
+	local snappedSound = false
+	local goldPulsed = false
 	local burstAt = -1
 	local completeAt = -1
 	local fading = false
@@ -285,6 +287,10 @@ local function new(): LoadingScreen
 		if not snapped and elapsed > 0.6 and (shownAlpha >= TIMING.SnapAtProgress or elapsed >= TIMING.SnapAfter) then
 			snapped = true
 			snapAt = elapsed
+		end
+		if snapped and not snappedSound then
+			snappedSound = true
+			AudioDirector.play("SFX_Loading_Dial_Snap")
 		end
 		local snapExtra = 0
 		local kickX, kickY = 0, 0
@@ -437,7 +443,7 @@ local function new(): LoadingScreen
 				local shown = math.clamp(math.floor((elapsed - lineStart[index]) / TIMING.CharSeconds) + 1, 0, #full)
 				if shown > shownChars[index] then
 					if shown % 3 == 1 then
-						SoundHooks.play("Guide_Blip", 0.22)
+						AudioDirector.play("Guide_Blip")
 					end
 					shownChars[index] = shown
 				end
@@ -493,6 +499,10 @@ local function new(): LoadingScreen
 			if nextPhase then
 				phase = nextPhase
 			end
+			if targetAlpha >= 1 and not goldPulsed then
+				goldPulsed = true
+				AudioDirector.play("SFX_Loading_Gold_Pulse")
+			end
 			progressLabel.Text = LoadingLayout.progressLabel(phase, targetAlpha)
 		end,
 		readyToFade = function(): boolean
@@ -506,6 +516,8 @@ local function new(): LoadingScreen
 			burstAt = elapsed
 			fading = true
 			fadeStart = elapsed
+			AudioDirector.play("SFX_Loading_Page_Burst")
+			AudioDirector.play("SFX_Shutter_Wipe")
 			task.wait(fadeDuration + 0.05)
 			screen.destroy()
 		end,
