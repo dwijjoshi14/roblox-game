@@ -19,6 +19,7 @@
 local Players = game:GetService("Players")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local HubLogic = require(Shared:WaitForChild("HubLogic"))
 local Net = require(Shared:WaitForChild("Net"))
 local Progress = require(Shared:WaitForChild("Progress"))
 local TrialData = require(Shared:WaitForChild("TrialData"))
@@ -412,6 +413,17 @@ local function failTrial(player: Player, trial: Trial, line: string)
 	trial.phase = "Fail"
 	clearSilt(trial)
 	mirrorHealth(player, 1)
+	-- Write the fail beat at once in memory, then save in the background so a
+	-- bad DataStore never holds up the failure card. A Patron Mark counts a carry.
+	local record = DataService.get(player)
+	if record then
+		record.data.progress = Progress.recordFail(record.data.progress, os.time())
+		record.data.hasSave = record.data.hasSave == true or Progress.isMeaningful(record.data.progress)
+		DataService.touch(player)
+		task.spawn(function()
+			saveRecord(player)
+		end)
+	end
 	trial.line = line
 	setEvent(trial, TrialData.Events.Fail)
 	send(player, trial, true)
@@ -1239,9 +1251,15 @@ function TrialService.init()
 	FlowSignals.TrialRequested.Event:Connect(function(player: Player)
 		task.spawn(function()
 			local record = DataService.get(player)
-			local progress = if record then Progress.sanitize(record.data.progress) else nil
-			local unlocked = progress ~= nil and Progress.isTrialTwoUnlocked(progress)
-			local trialId = TrialLogic.menuTrialId(unlocked)
+			if record == nil then
+				return
+			end
+			local progress = Progress.sanitize(record.data.progress)
+			local hasSaved = record.data.hasSave == true and Progress.isMeaningful(progress)
+			local trialId = HubLogic.continueTarget(if hasSaved then progress else nil)
+			if trialId == "platform" then
+				return
+			end
 			local results = table.pack(pcall(startTrial, player, trialId, false))
 			if not results[1] then
 				warn(`[TrialService] start failed: {results[2]}`)
