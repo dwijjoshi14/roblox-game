@@ -400,6 +400,7 @@ function CutsceneCarriage.buildInterior(scene: any)
 		)
 		table.insert(scene.pageShards, { part = shard, base = base, index = index })
 	end
+	CutsceneSet.bake(scene, model)
 end
 
 function CutsceneCarriage.buildWatchers(scene: any)
