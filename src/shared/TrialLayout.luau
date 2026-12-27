@@ -7,11 +7,17 @@
 
 	Rect = { x, y, w, h } in pixels from the top-left of the safe area.
 	The fight view is the centre and right of the screen below the top bar.
+
+	Touch layout is the same HUD code with one extra flag. Desktop keeps the
+	original bottom action row. Touch gets a lower-left move pad, a large swing
+	button with a smaller flare button above it, and a top-right pause button.
+	Buttons are only built by TrialHud when TrialLayout.isTouch says so.
 --]]
 
 export type Rect = { x: number, y: number, w: number, h: number }
 
 export type Layout = {
+	touch: boolean,
 	bar: Rect,
 	timer: Rect,
 	health: Rect,
@@ -25,6 +31,9 @@ export type Layout = {
 	flareBtn: Rect,
 	bandageBtn: Rect,
 	window: Rect,
+	movePad: Rect,
+	moveKnob: Rect,
+	pauseBtn: Rect,
 }
 
 local TrialLayout = {}
@@ -34,19 +43,38 @@ local GDIM = 5 -- gap between HUD blocks
 local BAR_H = 30
 local BTN_H = 46
 local READ_H = 44
+local TOUCH_BOTTOM = 10
+local PAUSE_SIZE = 48
+local MOVE_MIN = 88
+local KNOB_MIN = 44
+
+-- Visible opacity of the gameplay touch controls while the clear or fail card is up.
+TrialLayout.TouchFade = 0.25
 
 local function rect(x: number, y: number, w: number, h: number): Rect
 	return { x = x, y = y, w = w, h = h }
 end
 
--- Compute the HUD rectangles for a safe area of W x H pixels.
--- panelOpen shows the scenario card under the READ button; closed leaves the fight clear.
-function TrialLayout.compute(W: number, H: number, panelOpen: boolean): Layout
-	local width = math.max(320, math.floor(W))
-	local height = math.max(240, math.floor(H))
+local function zero(): Rect
+	return rect(0, 0, 0, 0)
+end
 
-	local bar = rect(INSET, INSET, width - INSET * 2, BAR_H)
+-- Touch controls only appear on touch-only devices. A mouse and keyboard, or a
+-- touch laptop with a keyboard attached, keeps the desktop controls exactly.
+function TrialLayout.isTouch(touchEnabled: boolean?, keyboardEnabled: boolean?): boolean
+	return touchEnabled == true and keyboardEnabled ~= true
+end
 
+-- Gameplay touch controls fade low while the end card is up, and return to full
+-- strength for an active run.
+function TrialLayout.touchControlAlpha(phase: string): number
+	if phase == "Clear" or phase == "Fail" then
+		return TrialLayout.TouchFade
+	end
+	return 1
+end
+
+local function topBar(bar: Rect): { timer: Rect, health: Rect, wave: Rect, marks: Rect, flares: Rect }
 	-- Top bar: timer, health, wave, marks, flares in one row. The wave chip is
 	-- wide enough for "WAVE 3/3" at the HUD font (50 px cut it to "WAVE...").
 	local innerPad = 5
@@ -66,6 +94,19 @@ function TrialLayout.compute(W: number, H: number, panelOpen: boolean): Layout
 	local marks = rect(cursor, bar.y, marksW, bar.h)
 	cursor += marksW + GDIM
 	local flares = rect(cursor, bar.y, flaresW, bar.h)
+	return { timer = timer, health = health, wave = wave, marks = marks, flares = flares }
+end
+
+local function modalRect(width: number, height: number): Rect
+	-- Result / Patron window: centred modal card.
+	local winW = math.min(320, width - 24)
+	local winH = math.min(240, height - 16)
+	return rect(math.floor((width - winW) / 2), math.floor((height - winH) / 2), winW, winH)
+end
+
+local function computeDesktop(width: number, height: number, panelOpen: boolean): Layout
+	local bar = rect(INSET, INSET, width - INSET * 2, BAR_H)
+	local top = topBar(bar)
 
 	-- Scenario window: READ button always reachable; the card opens below it.
 	-- On a narrow screen the card uses the full 45 percent column so its title
@@ -90,26 +131,97 @@ function TrialLayout.compute(W: number, H: number, panelOpen: boolean): Layout
 	local flareBtn = rect(clusterX + strikeW + GDIM, btnY, flareW, BTN_H)
 	local bandageBtn = rect(clusterX + strikeW + GDIM + flareW + GDIM, btnY, bandageW, BTN_H)
 
-	-- Result / Patron window: centred modal card.
-	local winW = math.min(320, width - 24)
-	local winH = math.min(240, height - 16)
-	local window = rect(math.floor((width - winW) / 2), math.floor((height - winH) / 2), winW, winH)
-
 	return {
+		touch = false,
 		bar = bar,
-		timer = timer,
-		health = health,
-		wave = wave,
-		marks = marks,
-		flares = flares,
+		timer = top.timer,
+		health = top.health,
+		wave = top.wave,
+		marks = top.marks,
+		flares = top.flares,
 		readBtn = readBtn,
 		panel = panel,
 		kioskBtn = kioskBtn,
 		strikeBtn = strikeBtn,
 		flareBtn = flareBtn,
 		bandageBtn = bandageBtn,
-		window = window,
+		window = modalRect(width, height),
+		movePad = zero(),
+		moveKnob = zero(),
+		pauseBtn = zero(),
 	}
+end
+
+local function computeTouch(width: number, height: number, panelOpen: boolean): Layout
+	-- Pause sits in the top-right safe corner, beside the top bar, never over it.
+	local pauseBtn = rect(width - INSET - PAUSE_SIZE, INSET, PAUSE_SIZE, PAUSE_SIZE)
+	local bar = rect(INSET, INSET, width - INSET * 2 - PAUSE_SIZE - GDIM, BAR_H)
+	local top = topBar(bar)
+
+	-- Read and kiosk stay small at the top-left, below the bar and clear of the notch.
+	local readBtn = rect(INSET, bar.y + bar.h + INSET, 104, READ_H)
+	local kioskBtn = rect(readBtn.x + readBtn.w + GDIM, readBtn.y, 84, READ_H)
+	local narrow = width < 520
+	local panelW = if narrow then math.floor(width * 0.45) - INSET - 1 else math.min(214, math.floor(width * 0.42))
+	local panelH = math.clamp(math.floor(height * 0.27), 64, 108)
+	local panel = if panelOpen
+		then rect(INSET, readBtn.y + READ_H + GDIM + 1, panelW, panelH)
+		else rect(INSET, readBtn.y, readBtn.w, READ_H)
+
+	-- Left thumb: resting move ring in the lower-left corner, with a clear knob.
+	local moveSize = math.clamp(math.floor(math.min(width, height) * 0.32), MOVE_MIN, 124)
+	local knobSize = math.max(KNOB_MIN, math.floor(moveSize * 0.42))
+	local movePad = rect(INSET, height - TOUCH_BOTTOM - moveSize, moveSize, moveSize)
+	local moveKnob = rect(
+		movePad.x + math.floor((moveSize - knobSize) / 2),
+		movePad.y + math.floor((moveSize - knobSize) / 2),
+		knobSize,
+		knobSize
+	)
+
+	-- Right thumb: large swing button lower right, smaller flare above it.
+	local swingSize = math.clamp(math.floor(math.min(width, height) * 0.24), 80, 100)
+	local swingBtn = rect(width - INSET - swingSize, height - TOUCH_BOTTOM - swingSize, swingSize, swingSize)
+	local flareSize = math.clamp(math.floor(swingSize * 0.68), 56, 68)
+	local flareBtn =
+		rect(swingBtn.x + math.floor((swingSize - flareSize) / 2), swingBtn.y - GDIM - flareSize, flareSize, flareSize)
+
+	-- Bandage sits beside the swing button, bottom aligned, inside the thumb arc.
+	local bandageW = 80
+	local bandageH = 48
+	local bandageBtn = rect(swingBtn.x - GDIM - bandageW, swingBtn.y + swingSize - bandageH, bandageW, bandageH)
+
+	return {
+		touch = true,
+		bar = bar,
+		timer = top.timer,
+		health = top.health,
+		wave = top.wave,
+		marks = top.marks,
+		flares = top.flares,
+		readBtn = readBtn,
+		panel = panel,
+		kioskBtn = kioskBtn,
+		strikeBtn = swingBtn,
+		flareBtn = flareBtn,
+		bandageBtn = bandageBtn,
+		window = modalRect(width, height),
+		movePad = movePad,
+		moveKnob = moveKnob,
+		pauseBtn = pauseBtn,
+	}
+end
+
+-- Compute the HUD rectangles for a safe area of W x H pixels.
+-- panelOpen shows the scenario card under the READ button; closed leaves the fight clear.
+-- touch true opens the touch layout; desktop keeps the original compute result.
+function TrialLayout.compute(W: number, H: number, panelOpen: boolean, touch: boolean?): Layout
+	local width = math.max(320, math.floor(W))
+	local height = math.max(240, math.floor(H))
+	if touch == true then
+		return computeTouch(width, height, panelOpen)
+	end
+	return computeDesktop(width, height, panelOpen)
 end
 
 local function overlaps(a: Rect, b: Rect): boolean
@@ -162,6 +274,23 @@ function TrialLayout.validate(layout: Layout, W: number, H: number): { string }
 		"flareBtn",
 		"bandageBtn",
 	}
+	local boxes = { "bar", "readBtn", "panel", "kioskBtn", "strikeBtn", "flareBtn", "bandageBtn" }
+	if layout.touch then
+		all.movePad = layout.movePad
+		all.moveKnob = layout.moveKnob
+		all.pauseBtn = layout.pauseBtn
+		table.insert(names, "movePad")
+		table.insert(names, "moveKnob")
+		table.insert(names, "pauseBtn")
+		interactive.movePad = layout.movePad
+		interactive.moveKnob = layout.moveKnob
+		interactive.pauseBtn = layout.pauseBtn
+		table.insert(buttonNames, "movePad")
+		table.insert(buttonNames, "moveKnob")
+		table.insert(buttonNames, "pauseBtn")
+		table.insert(boxes, "movePad")
+		table.insert(boxes, "pauseBtn")
+	end
 	for _, name in names do
 		if not inside(all[name], W, H) then
 			table.insert(problems, `{name} out of bounds`)
@@ -173,7 +302,18 @@ function TrialLayout.validate(layout: Layout, W: number, H: number): { string }
 			table.insert(problems, `{name} below touch target`)
 		end
 	end
-	local boxes = { "bar", "readBtn", "panel", "kioskBtn", "strikeBtn", "flareBtn", "bandageBtn" }
+	if layout.touch then
+		if layout.movePad.w < MOVE_MIN or layout.movePad.h < MOVE_MIN then
+			table.insert(problems, "movePad below rest ring size")
+		end
+		for _, name in { "readBtn", "kioskBtn", "strikeBtn", "flareBtn", "bandageBtn", "movePad", "pauseBtn" } do
+			for _, topName in { "timer", "health", "marks", "wave", "flares" } do
+				if overlaps(all[name], all[topName]) then
+					table.insert(problems, `{name} overlaps {topName}`)
+				end
+			end
+		end
+	end
 	for i = 1, #boxes do
 		for j = i + 1, #boxes do
 			local a = all[boxes[i]]
@@ -195,9 +335,14 @@ end
 -- Rect of the toast strip, under the top bar and right of the scenario column.
 -- On a portrait screen the card is nearly full width, so the toast goes in the
 -- free band right of the READ button instead (landscape keeps it beside the card).
-function TrialLayout.toastRect(W: number, H: number, panelOpen: boolean): Rect
-	local layout = TrialLayout.compute(W, H, panelOpen)
+function TrialLayout.toastRect(W: number, H: number, panelOpen: boolean, touch: boolean?): Rect
+	local layout = TrialLayout.compute(W, H, panelOpen, touch)
 	local width = math.max(320, math.floor(W))
+	if layout.touch then
+		local y = layout.readBtn.y + layout.readBtn.h + GDIM + 1
+		local left = layout.panel.x + layout.panel.w + GDIM
+		return rect(left, y, math.max(80, width - INSET - left), 28)
+	end
 	local y = layout.bar.y + layout.bar.h + INSET
 	if width < 520 then
 		local left = layout.readBtn.x + layout.readBtn.w + GDIM
