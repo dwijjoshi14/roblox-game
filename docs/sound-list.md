@@ -193,4 +193,4 @@ The trial code already maps these names; the rows here hold the upload IDs. Timi
 | Date | Change | By |
 | --- | --- | --- |
 | 2026-12-26 | Created. All rows are placeholders. No audio uploaded yet. | Buffy |
-| 2026-12-27 | Added outside act and Trial One encue rows as empty placeholders. No audio uploaded yet. | Buffy |
+| 2026-12-27 | Added outside act and Trial One cue rows as empty placeholders. No audio uploaded yet. | Buffy |
