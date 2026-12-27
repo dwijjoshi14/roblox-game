@@ -192,14 +192,16 @@ local shots: { Shot } = {
 		},
 	},
 	{
-		-- High over Brinewick harbour. Rain. The elevated Harbor Line curves to the city.
+		-- High over Brinewick harbour, rain on the lens, drifting west along the
+		-- water toward the west city. The frame holds the train on the viaduct, the
+		-- lit towers behind it and the nebula band and constellation above them.
 		id = "City",
 		length = 8.0,
 		start = 0,
 		ease = "InOutSine",
-		pos = { { 150, 96, 150 }, { 80, 82, 120 }, { 0, 78, 98 }, { -120, 72, 78 } },
-		look = { { 60, 46, 0 }, { 22, 44, 8 }, { -20, 42, 18 }, { -20, 46, 22 } },
-		fov = { 58, 52 },
+		pos = { { -92, 61, 72 }, { -97, 61, 68 }, { -103, 61, 64 }, { -110, 60, 60 } },
+		look = { { -118, 60, -95 }, { -124, 59, -95 }, { -130, 58, -95 }, { -135, 58, -95 } },
+		fov = { 52, 50 },
 		shake = 0.014,
 		cues = {
 			{ offset = 0.0, id = "RainStart" },
@@ -605,6 +607,17 @@ CutsceneData.Grade = {
 	Bloom = { Intensity = 0.35, Size = 16, Threshold = 0.86 },
 	-- Dynamic cloud layer over the harbour (Terrain.Clouds)
 	Clouds = { Cover = 0.3, Density = 0.18, Color = { 52, 64, 92 } },
+	-- City shot only (the first look at the outside world). The base grade hides
+	-- the city: at Density 0.36 and Haze 2.15 the haze swallows every tower and
+	-- lit window past 100 studs. The City air pulls the haze back and lifts the
+	-- ambient, so the dark towers and the windows read against the night sky.
+	CityAir = {
+		Density = 0.10,
+		Haze = 0.35,
+		FogStart = 220,
+		FogEnd = 1600,
+		Exposure = 0.8,
+	},
 }
 
 -- Asset slots. Leave empty to use the built-in part geometry. To use the

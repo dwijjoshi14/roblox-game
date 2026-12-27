@@ -303,10 +303,13 @@ function Scene:_clearLighting()
 	end
 end
 
--- One Atmosphere object, two moods, set per shot.
-function Scene:_setAir(offset: number, startDistance: number)
+-- One Atmosphere object, two moods, set per shot. Density and haze default to
+-- the base grade; the City shot passes its own lighter values.
+function Scene:_setAir(offset: number, startDistance: number, density: number?, haze: number?)
 	if self.atmosphere then
 		self.atmosphere.Offset = offset
+		self.atmosphere.Density = density or GRADE.Atmosphere.Density
+		self.atmosphere.Haze = haze or GRADE.Atmosphere.Haze
 		pcall(function()
 			self.atmosphere.StartDistance = startDistance
 		end)
@@ -840,7 +843,16 @@ function Scene:onShot(id: string)
 		or id == "Giant"
 		or id == "WatcherRows"
 	then
-		self:_setAir(GRADE.AtmosphereOffset.City, GRADE.StartDistance.City)
+		if id == "City" and GRADE.CityAir then
+			self:_setAir(
+				GRADE.AtmosphereOffset.City,
+				GRADE.StartDistance.City,
+				GRADE.CityAir.Density,
+				GRADE.CityAir.Haze
+			)
+		else
+			self:_setAir(GRADE.AtmosphereOffset.City, GRADE.StartDistance.City)
+		end
 	elseif
 		id == "WindowIn"
 		or id == "Hero"
@@ -874,7 +886,7 @@ function Scene:onShot(id: string)
 	-- Exterior train windows glow amber only while the train is seen arriving or
 	-- dived over. Inside the carriage and from the harbour they fade out so the
 	-- panes never wash the lens.
-	local panesLit = id == "Arrival" or id == "Title"
+	local panesLit = id == "Arrival" or id == "Title" or id == "City"
 	-- The baked carriage shell lives on the same spot as the interior set, so
 	-- it only shows from outside the train.
 	if self.trainCarriageMesh then
@@ -891,7 +903,9 @@ function Scene:onShot(id: string)
 			else
 				entry.part.Material = Enum.Material.Neon
 				entry.part.Color = Color3.fromRGB(168, 126, 82)
-				entry.part.Transparency = if panesLit then 0.3 else 1
+				-- The City shot sees the whole train at once, so its panes sit a little
+				-- dimmer than the platform close-ups.
+				entry.part.Transparency = if panesLit then (if id == "City" then 0.5 else 0.3) else 1
 			end
 		end
 	end
@@ -928,6 +942,23 @@ function Scene:onShot(id: string)
 		Lighting.Ambient = rgb(GRADE.Ambient)
 		Lighting.OutdoorAmbient = rgb(GRADE.OutdoorAmbient)
 		Lighting.Brightness = GRADE.Brightness
+	end
+	-- City only: the first look at the outside world gets a lifted ambient, a
+	-- shorter fog and more exposure so the skyline reads. Every other shot keeps
+	-- the base grade values restored here.
+	local cityAir = GRADE.CityAir
+	if id == "City" and cityAir then
+		Lighting.FogStart = cityAir.FogStart
+		Lighting.FogEnd = cityAir.FogEnd
+		pcall(function()
+			Lighting.ExposureCompensation = cityAir.Exposure
+		end)
+	else
+		Lighting.FogStart = GRADE.StartDistance.City
+		Lighting.FogEnd = 520
+		pcall(function()
+			Lighting.ExposureCompensation = GRADE.ExposureCompensation
+		end)
 	end
 	-- v3 exterior beats: rain, deep focus, harbour bridge lamps.
 	if id == "StreetsOut" or id == "Giant" or id == "WatcherRows" then
