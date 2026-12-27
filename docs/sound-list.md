@@ -72,7 +72,7 @@ This is the working list of every sound our Roblox game will need. No game conce
 | SFX_Hit_Light_01 | Light hit | Small hit or tap | 100-200 ms | Short punchy smack | No | | Pitch varies +/-5% |
 | SFX_Hit_Heavy_01 | Heavy hit | Big hit or critical hit | 250-450 ms | Thick impact with low thump and small crackle | No | | Play with screen shake |
 | SFX_Swing_01 | Swing | Weapon or tool swing | 150-300 ms | Fast air whoosh | No | | |
-| SFX_Dash_01 | Dash or sprint | Quick movement ability | 200-400 ms | Soft short jet whoosh | No | | Optional |
+| SFX_Dash_01 | Dash or sprint | Quick movement ability | 200-400 ms | Short jet whoosh | No | | Optional |
 | SFX_Pickup_01 | Pickup | Collect a pickup | 120-250 ms | Rising blip | No | | Pitch up slightly on chains |
 | SFX_LevelUp_01 | Level up | Level or rank up | 700-1200 ms | Rising arpeggio, retro arcade | No | | Optional |
 | SFX_Fail_01 | Fail or lose | Action failed, no health | 400-700 ms | Descending tone, soft | No | | Not punishing |
@@ -107,7 +107,7 @@ Voice is optional. Keep lines short. English only unless the game adds localisat
 | VO_System_System_01 | "System." | Signature opener for system messages | 0.6-1 s | Flat synthetic, calm | No | | Template |
 | VO_System_ScenarioStart_01 | "Scenario started." | Start of a session or round | 1-1.5 s | Calm announcer | No | | Template |
 | VO_System_Warning_01 | "Warning. Conditions have changed." | Hazard or change notice | 1.5-2.5 s | Calm but serious | No | | Template |
-| VO_System_Reward_01 | "Reward granted." | Reward given | 1-1.5 s | Calm synthetic, neutral positive | No | | Template |
+| VO_System_Reward_01 | "Reward granted." | Reward given | 1-1.5 s | Neutral positive | No | | Template |
 | VO_System_SessionComplete_01 | "Session complete." | End of run | 1-1.5 s | Final, neutral | No | | Template |
 | VO_Guide_Welcome_01 | "Hi. I am your guide. Follow me." | Robot guide first greeting | 2-3 s | Friendly, small robot | No | | Template |
 | VO_Guide_TutorialMove_01 | "Use the movement keys to move." | Tutorial step | 2-3 s | Cheerful, short | No | | Template |
@@ -158,10 +158,10 @@ Rows for StreetsOut, Giant, StillWater, WatcherRows, StopPA and Panel. Timings a
 | CUT_SFX_Sky_Line | Golden sky line | A bracketed sky line fades in | 0.3-0.6 s | Quiet gold shimmer tick | No | | Four lines in WatcherRows |
 | CUT_SFX_Giant_Wake | Giant wakes | Something huge moves under the bridge | 2-3 s | Deep water push and sub rumble | No | | First sound of the giant |
 | CUT_SFX_Giant_Rise | Giant stands up | The bridge and the giant strain | 2.5-4 s | Long metal and timber groan, low | No | | |
-| CUT_SFX_Fin_Rise | Fin cuts still water | The fin rises in the mirror water | 1-1.1 s | Soft water slice, no splash | No | | |
+| CUT_SFX_Fin_Rise | Fin cuts still water | The fin rises in the mirror water | 1-1.6 s | Soft water slice, no splash | No | | |
 | CUT_SFX_Door_Seal | Doors seal | Carriage doors shut and lock | 0.5-0.8 s | Pneumatic thunk, then a tight latch | No | | |
 | CUT_SFX_Panel_Slide | Page slides in | The manhwa page slides across the car | 0.8-1.2 s | Paper slide with a dry edge | No | | |
-| CUT_SFX_Panel_Tear | Page tears | The page tears and the gold window shows behind the panel | 0.4-0.8 s | Sharp paper tear, clean and short | No | | Signature beat before the window opens |
+| CUT_SFX_Panel_Tear | Page tears | The page tears and the gold window shows behind it | 0.4-0.8 s | Sharp paper tear, clean and short | No | | Signature beat before the window opens |
 
 ## Trial One: Next Stop
 
