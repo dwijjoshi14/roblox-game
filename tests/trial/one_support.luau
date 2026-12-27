@@ -160,6 +160,55 @@ return function(check: (string, boolean) -> ())
 			and string.find(clientHud, 'onAction("AcceptPatron", patron.id)', 1, true) ~= nil
 			and string.find(clientHud, 'onAction("Decline", nil)', 1, true) ~= nil
 	)
+	-- ------------------------------------------------------------ solo pause
+
+	check(
+		"snapshot carries paused and canPause",
+		string.find(netSource, "paused: boolean?", 1, true) ~= nil
+			and string.find(netSource, "canPause: boolean?", 1, true) ~= nil
+	)
+	check(
+		"server owns solo pause, freezes the tick and rebuilds the held end time",
+		string.find(serverSource, "local function activeTrialCount", 1, true) ~= nil
+			and string.find(serverSource, "local function pauseTrial", 1, true) ~= nil
+			and string.find(serverSource, "local function resumeTrial", 1, true) ~= nil
+			and string.find(serverSource, "TrialLogic.pauseAvailable", 1, true) ~= nil
+			and string.find(serverSource, "if not trial.paused then", 1, true) ~= nil
+			and string.find(serverSource, "TrialLogic.heldElapsed", 1, true) ~= nil
+			and string.find(serverSource, "TrialLogic.resumeEndsAt", 1, true) ~= nil
+			and string.find(serverSource, "and not trial.paused", 1, true) ~= nil
+			and string.find(serverSource, "paused = trial.paused", 1, true) ~= nil
+			and string.find(serverSource, "canPause = TrialLogic.pauseAvailable", 1, true) ~= nil
+	)
+	check(
+		"server pause action is solo, blocks other actions and shifts swing cooldown",
+		string.find(serverSource, 'action == "Pause"', 1, true) ~= nil
+			and string.find(serverSource, "togglePause(player, trial)", 1, true) ~= nil
+			and string.find(serverSource, "if trial ~= nil and trial.paused then", 1, true) ~= nil
+			and string.find(serverSource, "trial.lastSwing += now - trial.pausedAt", 1, true) ~= nil
+			and string.find(serverSource, "if trial.paused and activePlayers > 1 then", 1, true) ~= nil
+			and string.find(serverSource, "resumeTrial(trial)", 1, true) ~= nil
+	)
+	check(
+		"leaving the trial clears paused state by the existing remove rule",
+		string.find(serverSource, "trial.paused = false", 1, true) ~= nil
+			and string.find(serverSource, "trial.pausedAt = 0", 1, true) ~= nil
+			and string.find(serverSource, "clearSilt(trial)", 1, true) ~= nil
+			and string.find(serverSource, "trials[player] = nil", 1, true) ~= nil
+	)
+	check(
+		"touch pause is server driven and hidden in a shared run",
+		string.find(clientHud, 'onAction("Pause", nil)', 1, true) ~= nil
+			and string.find(
+				clientHud,
+				'pauseButton.Visible = snapshot.canPause == true and snapshot.phase == "Active"',
+				1,
+				true
+			) ~= nil
+			and string.find(clientHud, "snapshot.paused == true and snapshot.canPause == true", 1, true) ~= nil
+			and string.find(clientHud, "Hud.PauseLine", 1, true) ~= nil
+			and string.find(clientHud, "pauseOpen = not pauseOpen", 1, true) == nil
+	)
 	check(
 		"server validates actions through TrialLogic",
 		string.find(serverSource, "TrialLogic.canSwing", 1, true) ~= nil
