@@ -426,6 +426,212 @@ check(
 	string.find(clientHud, "GoldRule", 1, true) ~= nil and string.find(clientHud, "addBrackets", 1, true) ~= nil
 )
 
+-- ------------------------------------------------------------ arena budget and counts
+
+local Mock = require("../tools/perf/mock")
+local TrialSet = Mock.loadModule("src/server/TrialSet.luau")
+local handles = TrialSet.build()
+local siltFolder = Mock.Instance.new("Folder")
+siltFolder.Name = "SiltMax"
+siltFolder.Parent = Mock.workspace
+local maxRigs = {}
+for i = 0, 9 do
+	table.insert(maxRigs, TrialSet.makeSilt(siltFolder, i))
+end
+
+local function countStats(root: any): any
+	local stats = { parts = 0, lights = 0, emitters = 0 }
+	for _, child in root:GetDescendants() do
+		if child:IsA("BasePart") then
+			stats.parts += 1
+		elseif child:IsA("Light") then
+			stats.lights += 1
+		elseif child:IsA("ParticleEmitter") then
+			stats.emitters += 1
+		end
+	end
+	return stats
+end
+
+local arenaStats = countStats(handles.folder)
+local siltStats = countStats(siltFolder)
+local fullParts = arenaStats.parts + siltStats.parts
+local fullLights = arenaStats.lights + siltStats.lights
+local fullEmitters = arenaStats.emitters + siltStats.emitters
+print(`trial arena full wave: parts={fullParts} lights={fullLights} emitters={fullEmitters}`)
+check("arena static parts match handles", arenaStats.parts == handles.parts)
+check("arena lights match handles", arenaStats.lights == handles.lights)
+check("arena emitters match handles", arenaStats.emitters == handles.emitters)
+check("full wave stays under 120 parts", fullParts <= TrialData.Budget.ArenaParts)
+check("full wave stays under light ceiling", fullLights <= TrialData.Budget.ArenaLights)
+check("full wave stays under emitter ceiling", fullEmitters <= TrialData.Budget.ArenaEmitters)
+check("10 Silt cost no extra emitters", siltStats.emitters <= TrialData.Budget.SiltEmitters and siltStats.emitters == 0)
+check("10 Silt cost no lights", siltStats.lights == 0)
+
+local maxSiltParts = 0
+for _, rig in maxRigs do
+	local count = #rig.parts
+	maxSiltParts = math.max(maxSiltParts, count)
+	local modelStats = countStats(rig.model)
+	check("Silt part limit", count <= TrialData.Budget.SiltParts and count == TrialData.SiltLook.PartCount)
+	check("Silt model matches rig parts", modelStats.parts == count)
+	check("Silt has no emitter", modelStats.emitters == 0)
+	check("Silt keeps body hitbox", rig.body.Size.X == 1.9 and rig.body.Size.Y == 0.85 and rig.body.Size.Z == 1.5)
+	check("Silt keeps hem hitbox", rig.hem.Size.X == 2.2 and rig.hem.Size.Y == 0.18 and rig.hem.Size.Z == 1.9)
+end
+check("Silt part count is 7", maxSiltParts == 7)
+check("Silt body has silhouette parts", maxRigs[1].hood ~= nil and maxRigs[1].armL ~= nil and maxRigs[1].armR ~= nil)
+
+check("arena has two air emitters", handles.ashEmitter.Name == "Ash" and handles.mistEmitter.Name == "Mist")
+check(
+	"ambient ash drifts at a steady rate",
+	handles.ashEmitter.Rate == TrialData.Ambient.AshRate and handles.ashEmitter.Rate > 0
+)
+check(
+	"ambient ash is lit by the lamps only",
+	handles.ashEmitter.LightInfluence == 1 and handles.ashEmitter.LightEmission == 0
+)
+check(
+	"ground mist stays low",
+	handles.mistPart.CFrame.Y <= 0.3 and handles.mistEmitter.Rate == TrialData.Ambient.MistRate
+)
+check(
+	"flare burst has a light and smoke",
+	handles.flareLight ~= nil and handles.flareSmoke ~= nil and handles.flareZone ~= nil
+)
+check(
+	"flare parts start hidden",
+	handles.flareCore.Transparency == 1 and handles.flareZone.Transparency == 1 and handles.flareLight.Brightness == 0
+)
+
+-- ------------------------------------------------------------ feedback state headless checks
+
+local TrialFeedback = require("../src/shared/TrialFeedback")
+local FB = TrialData.Feedback
+
+local function peakFor(trigger: (any) -> (), cameraOn: boolean): any
+	local state = TrialFeedback.new()
+	trigger(state)
+	local peak = { pitch = 0, yaw = 0, roll = 0, flash = 0, vignette = 0, desat = 0, frozen = false, frozenCount = 0 }
+	for _ = 1, 80 do
+		local sample = TrialFeedback.step(state, 1 / 60, cameraOn)
+		peak.pitch = math.max(peak.pitch, math.abs(sample.kickPitch))
+		peak.yaw = math.max(peak.yaw, math.abs(sample.kickYaw))
+		peak.roll = math.max(peak.roll, math.abs(sample.kickRoll))
+		peak.flash = math.max(peak.flash, sample.flash)
+		peak.vignette = math.max(peak.vignette, sample.vignette)
+		peak.desat = math.max(peak.desat, sample.desat)
+		if sample.frozen then
+			peak.frozen = true
+			peak.frozenCount += 1
+		end
+	end
+	return peak
+end
+
+local hitState = TrialFeedback.new()
+TrialFeedback.onHit(hitState, false)
+check("hit sets one-frame freeze", hitState.freeze == FB.HitFreezeSeconds and FB.HitFreezeSeconds == 1 / 60)
+check("hit sets flash and motes", hitState.flash == 1 and hitState.motes == FB.HitMotes and FB.HitMotes > 0)
+local hitFreezeSample = TrialFeedback.step(hitState, 1 / 60, true)
+check("first frame after hit is frozen", hitFreezeSample.frozen == true)
+local hitAfterFreeze = TrialFeedback.step(hitState, 1 / 60, true)
+check("freeze lasts one frame", hitAfterFreeze.frozen == false)
+
+local hitPeak = peakFor(function(state: any)
+	TrialFeedback.onHit(state, false)
+end, true)
+local missPeak = peakFor(function(state: any)
+	TrialFeedback.onMiss(state)
+end, true)
+check("hit camera kick is visible but tiny", hitPeak.pitch > 0.001 and hitPeak.pitch <= FB.MaxKickRadians)
+check("hit camera kick never reaches queasy range", hitPeak.pitch < 0.02 and hitPeak.roll < 0.01)
+check("hit shows a flash", hitPeak.flash > 0.5)
+check("hit freezes exactly one frame", hitPeak.frozenCount == 1)
+check("miss is quieter than a hit", missPeak.pitch > 0 and missPeak.pitch < hitPeak.pitch * 0.6)
+check("miss has no flash, motes or freeze", missPeak.flash == 0 and missPeak.frozenCount == 0)
+
+local hitOffPeak = peakFor(function(state: any)
+	TrialFeedback.onHit(state, false)
+end, false)
+check("camera kick setting turns kick off", hitOffPeak.pitch == 0 and hitOffPeak.yaw == 0 and hitOffPeak.roll == 0)
+check("camera kick setting keeps the flash", hitOffPeak.flash > 0.5)
+
+local killState = TrialFeedback.new()
+TrialFeedback.onHit(killState, true)
+check("kill sends more dark motes", killState.motes == FB.KillMotes and FB.KillMotes > FB.HitMotes)
+
+local hurtPeak = peakFor(function(state: any)
+	TrialFeedback.onHurt(state)
+end, true)
+check("hurt shows red vignette", hurtPeak.vignette > 0.8)
+check("hurt shows brief desaturation", hurtPeak.desat > 0.8 and FB.HurtDesatAmount > 0)
+check("hurt kick is bounded", hurtPeak.pitch > 0 and hurtPeak.pitch <= FB.MaxKickRadians)
+
+local flareState = TrialFeedback.new()
+TrialFeedback.onFlare(flareState)
+local flareFirst = TrialFeedback.step(flareState, 1 / 60, true)
+check("flare starts bright", flareFirst.flareActive and flareFirst.flareCore > 0.8 and flareFirst.flareLight > 0.8)
+check("flare gold flash starts", flareState.goldFlash > 0.8)
+local maxFlareLight = 0
+local maxFlarePitch = 0
+local zoneHeld = false
+local flareEnded = false
+for frame = 1, 240 do
+	local sample = TrialFeedback.step(flareState, 1 / 60, true)
+	maxFlareLight = math.max(maxFlareLight, sample.flareLight)
+	maxFlarePitch = math.max(maxFlarePitch, math.abs(sample.kickPitch))
+	if frame == 120 and sample.flareZone > 0.5 then
+		zoneHeld = true
+	end
+	if frame == 220 then
+		flareEnded = not sample.flareActive and sample.flareLight == 0 and sample.flareZone == 0
+	end
+end
+check("flare light fades over one second", TrialData.Flare.LightFadeSeconds == 1 and maxFlareLight > 0.8 and flareEnded)
+check("flare safety circle matches stun radius", TrialData.Flare.Radius == 15 and zoneHeld)
+check("flare kick is bounded", maxFlarePitch > 0 and maxFlarePitch <= FB.MaxKickRadians)
+check("flare has smoke puffs", TrialData.Flare.SmokePuffs > 0)
+
+-- ------------------------------------------------------------ feedback source wiring
+
+local effectsSource = readSource("src/client/Trial/TrialEffects.luau")
+check("TrialController uses TrialEffects", string.find(clientController, "TrialEffects", 1, true) ~= nil)
+check("TrialEffects uses pure feedback", string.find(effectsSource, "TrialFeedback.step", 1, true) ~= nil)
+check("TrialEffects draws hit flash", string.find(effectsSource, "Highlight", 1, true) ~= nil)
+check("TrialEffects draws hurt vignette", string.find(effectsSource, "Vignette", 1, true) ~= nil)
+check("TrialEffects desaturates briefly", string.find(effectsSource, "ColorCorrectionEffect", 1, true) ~= nil)
+check("TrialEffects binds camera kick", string.find(effectsSource, "BindToRenderStep", 1, true) ~= nil)
+check(
+	"TrialEffects animates the flare",
+	string.find(effectsSource, "FlareZone", 1, true) ~= nil and string.find(effectsSource, "FlareLight", 1, true) ~= nil
+)
+check(
+	"TrialController sends flare blast and Silt ash through AudioDirector",
+	string.find(clientController, "AudioDirector.play3D(TrialData.Sounds.SiltAsh", 1, true) ~= nil
+		and string.find(clientController, "AudioDirector.play3D(TrialData.Sounds.FlareBlast", 1, true) ~= nil
+)
+check(
+	"TrialService adds flinch on hit",
+	string.find(serverSource, "hurtLeft = TrialData.SiltLook.HurtTime", 1, true) ~= nil
+)
+check(
+	"TrialService collapses dead Silt",
+	string.find(serverSource, "updateDying", 1, true) ~= nil and string.find(serverSource, "DeathSink", 1, true) ~= nil
+)
+check("TrialService emits hit motes", string.find(serverSource, "TrialData.Feedback.HitMotes", 1, true) ~= nil)
+check("TrialService sets flare feedback payload", string.find(serverSource, "trial.flareId", 1, true) ~= nil)
+check(
+	"TrialSet adds hood and arms",
+	string.find(serverSet, '"Hood"', 1, true) ~= nil
+		and string.find(serverSet, '"ArmL"', 1, true) ~= nil
+		and string.find(serverSet, '"ArmR"', 1, true) ~= nil
+)
+check(
+	"TrialSet keeps body and hem unchanged",
+	string.find(serverSet, "look.BodySize", 1, true) ~= nil and string.find(serverSet, "look.HemSize", 1, true) ~= nil
+)
+
 if failures > 0 then
 	print(`trial spec: {failures} FAILED`)
 	error("trial spec failed")
