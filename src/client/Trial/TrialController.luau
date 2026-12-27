@@ -21,6 +21,7 @@ local TrialBody = require(script.Parent:WaitForChild("TrialBody"))
 local TrialEffects = require(script.Parent:WaitForChild("TrialEffects"))
 local TrialEnemyAnim = require(script.Parent:WaitForChild("TrialEnemyAnim"))
 local TrialGrade = require(script.Parent:WaitForChild("TrialGrade"))
+local TrialHands = require(script.Parent:WaitForChild("TrialHands"))
 local TrialHud = require(script.Parent:WaitForChild("TrialHud"))
 local TrialRide = require(script.Parent:WaitForChild("TrialRide"))
 
@@ -29,6 +30,7 @@ local TrialController = {}
 local view: TrialHud.View? = nil
 local fx: TrialEffects.Effects? = nil
 local body: TrialBody.Body? = nil
+local hands: TrialHands.Hands? = nil
 local enemyAnim: TrialEnemyAnim.EnemyAnim? = nil
 local ride = TrialRide.new()
 local started = false
@@ -213,6 +215,9 @@ local function stopSession()
 		body:setTouchMove(0)
 		body:stop()
 	end
+	if hands then
+		hands:stop()
+	end
 	if enemyAnim then
 		enemyAnim:stop()
 	end
@@ -257,6 +262,9 @@ function TrialController.start()
 		if body == nil then
 			body = TrialBody.new()
 		end
+		if hands == nil then
+			hands = TrialHands.new()
+		end
 		if enemyAnim == nil then
 			enemyAnim = TrialEnemyAnim.new()
 		end
@@ -265,10 +273,12 @@ function TrialController.start()
 		ride:setSway(not reduceMotionOn)
 		ride:start(currentTrialId)
 		local activeBody = body :: TrialBody.Body
+		local activeHands = hands :: TrialHands.Hands
 		local activeEnemyAnim = enemyAnim :: TrialEnemyAnim.EnemyAnim
 		activeBody:setReduceMotion(reduceMotionOn)
 		activeBody:setTouchMove(0)
 		activeBody:start(currentTrialId)
+		activeHands:start(currentTrialId)
 		activeEnemyAnim:start(currentTrialId)
 		TrialGrade.apply()
 		hud:show()
@@ -363,6 +373,9 @@ function TrialController.start()
 		hud:apply(data)
 		effects:setHealth(data.health, data.maxHealth)
 		effects:setClock(data.secondsLeft, data.phase, data.trialId)
+		if hands then
+			(hands :: TrialHands.Hands):setLoadout(data)
+		end
 
 		-- Beds: the clock runs while the trial is active; low health fades in under 30
 		-- and out again on heal, clear or fail.
@@ -394,6 +407,9 @@ function TrialController.start()
 			effects:onEvent(data.event, data)
 			if body then
 				(body :: TrialBody.Body):onEvent(data.event, data)
+			end
+			if hands then
+				(hands :: TrialHands.Hands):onEvent(data.event, data)
 			end
 			if enemyAnim then
 				(enemyAnim :: TrialEnemyAnim.EnemyAnim):onEvent(data.event, data)

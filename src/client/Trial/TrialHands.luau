@@ -1,0 +1,361 @@
+--!strict
+--[[
+	TrialHands.luau (client)
+	Shows the Bearer's tools in the right hand and gives each one a short use
+	motion:
+	  * Baton, Iron Baton and Coupling Hook sit in the hand; the swing follows
+	    the same wind up, hit and recovery as the body (0.10 / 0.08 / 0.32 s).
+	  * When the weapon changes (Iron Baton bought, Coupling Hook found) the old
+	    tool drops out and the new one rises in with a gold edge (0.16 s).
+	  * Bandage (0.45 s) rises to the chest and wraps, then lowers.
+	  * Flare (0.35 s) snaps up and forward with a spin and a gold flash.
+
+	The rig is client only: five plain parts in workspace.TrialHandRig, no
+	lights and no emitters. The server trial sets keep their exact counts.
+--]]
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Anim = require(Shared:WaitForChild("Anim"))
+local Ease = require(Shared:WaitForChild("Ease"))
+local TrialData = require(Shared:WaitForChild("TrialData"))
+
+export type Hands = {
+	start: (self: Hands, trialId: string) -> (),
+	stop: (self: Hands) -> (),
+	setLoadout: (self: Hands, data: any) -> (),
+	onEvent: (self: Hands, eventName: string, data: any) -> (),
+	destroy: (self: Hands) -> (),
+}
+
+local TrialHands = {}
+local RENDER_NAME = "TrialHandsHold"
+local GOLD = Color3.fromRGB(255, 214, 110)
+local STEEL = Color3.fromRGB(132, 140, 152)
+local IRON = Color3.fromRGB(58, 63, 72)
+local BRASS = Color3.fromRGB(181, 140, 72)
+local CLOTH = Color3.fromRGB(236, 232, 222)
+
+local function makePart(parent: Instance, name: string, size: Vector3, color: Color3, material: Enum.Material): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Size = size
+	part.Color = color
+	part.Material = material
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Transparency = 1
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Parent = parent
+	return part
+end
+
+function TrialHands.new(): Hands
+	local folder = Instance.new("Folder")
+	folder.Name = "TrialHandRig"
+	folder.Parent = workspace
+
+	-- Long axes run along local X for Cylinder parts. Each tool is drawn along
+	-- the grip's local Y by a 90 degree roll.
+	local baton = makePart(folder, "HandBaton", Vector3.new(2.1, 0.16, 0.16), STEEL, Enum.Material.Metal)
+	baton.Shape = Enum.PartType.Cylinder
+	local hookShaft = makePart(folder, "HandHookShaft", Vector3.new(1.9, 0.14, 0.14), BRASS, Enum.Material.Metal)
+	hookShaft.Shape = Enum.PartType.Cylinder
+	local hookCurve = makePart(folder, "HandHookCurve", Vector3.new(0.12, 0.52, 0.12), BRASS, Enum.Material.Metal)
+	hookCurve.Shape = Enum.PartType.Cylinder
+	local bandage = makePart(folder, "HandBandage", Vector3.new(0.42, 0.34, 0.34), CLOTH, Enum.Material.Fabric)
+	bandage.Shape = Enum.PartType.Cylinder
+	local flare = makePart(folder, "HandFlare", Vector3.new(0.85, 0.12, 0.12), GOLD, Enum.Material.Neon)
+	flare.Shape = Enum.PartType.Cylinder
+
+	local glow = Instance.new("Highlight")
+	glow.Name = "ToolSwitchGlow"
+	glow.FillColor = GOLD
+	glow.FillTransparency = 1
+	glow.OutlineColor = GOLD
+	glow.OutlineTransparency = 1
+	glow.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	glow.Enabled = false
+	glow.Parent = folder
+
+	local bound = false
+	local active = false
+	local elapsed = 0
+	local loadoutSet = false
+	local weapon = "Baton"
+	local oldWeapon = "Baton"
+	local switchT = -1
+	local useKind = ""
+	local useT = -1
+	local bandages = 0
+	local flares = 0
+
+	local function weaponParts(name: string): { BasePart }
+		if name == "Hook" then
+			return { hookShaft, hookCurve }
+		end
+		return { baton }
+	end
+
+	local function styleWeapon()
+		if weapon == "IronBaton" then
+			baton.Size = Vector3.new(2.35, 0.21, 0.21)
+			baton.Color = IRON
+			baton.Material = Enum.Material.Metal
+		else
+			baton.Size = Vector3.new(2.1, 0.16, 0.16)
+			baton.Color = STEEL
+			baton.Material = Enum.Material.Metal
+		end
+	end
+
+	local function hideAll()
+		for _, part in { baton, hookShaft, hookCurve, bandage, flare } do
+			part.Transparency = 1
+		end
+	end
+
+	local function place(part: BasePart, cf: CFrame, transparency: number)
+		part.CFrame = cf
+		part.Transparency = transparency
+	end
+
+	-- Draw the current loadout with the grip frame. Returns nothing.
+	local function draw(dt: number)
+		local character = Players.LocalPlayer.Character
+		local hand: BasePart? = nil
+		if character ~= nil then
+			local found = character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm")
+			if found and found:IsA("BasePart") then
+				hand = found
+			end
+		end
+		if hand == nil then
+			hideAll()
+			glow.Enabled = false
+			return
+		end
+
+		-- Grip frame in the right hand: fingers close around the lower shaft.
+		local grip = hand.CFrame * CFrame.new(0, -0.28, -0.14) * CFrame.Angles(math.rad(-78), 0, 0)
+
+		if switchT >= 0 then
+			switchT += dt
+			local switchSeconds = Anim.Tools.Switch
+			local outTime = switchSeconds * 0.42
+			if switchT >= switchSeconds then
+				switchT = -1
+				glow.Enabled = false
+			elseif switchT >= outTime then
+				local rise = Ease.outBack(Ease.clamp01((switchT - outTime) / (switchSeconds - outTime)))
+				grip = grip * CFrame.new(0, -0.7 * (1 - rise), 0) * CFrame.Angles(math.rad(75) * (1 - rise), 0, 0)
+			end
+		end
+
+		if useKind ~= "" and useT >= 0 then
+			useT += dt
+		end
+
+		hideAll()
+		local switchOut = switchT >= 0 and switchT < Anim.Tools.Switch * 0.42
+
+		if useKind == "Bandage" and useT >= 0 then
+			local tool = Anim.Tools.Bandage
+			local t = Ease.clamp01(useT / tool.Seconds)
+			local rise = Ease.outCubic(Ease.clamp01(t / 0.55))
+			local settle = Ease.outCubic(Ease.clamp01((1 - t) / 0.3))
+			local lift = rise * settle
+			if t < 1 and bandages > 0 then
+				local cf = grip
+					* CFrame.new(-0.18 * lift, 0.42 * lift, 0.2 * lift)
+					* CFrame.Angles(math.rad(55) * lift, 0, t * math.pi * 3)
+					* CFrame.Angles(0, 0, math.rad(90))
+				place(bandage, cf, 1 - Ease.inQuad(Ease.clamp01((t - 0.86) / 0.14)))
+				glow.Adornee = bandage
+			end
+			if useT >= tool.Seconds then
+				useKind = ""
+				useT = -1
+				glow.Enabled = false
+			end
+			return
+		elseif useKind == "Flare" and useT >= 0 then
+			local tool = Anim.Tools.Flare
+			local t = Ease.clamp01(useT / tool.Seconds)
+			local up = Ease.outCubic(Ease.clamp01(t / 0.6))
+			local throw = Ease.inQuad(Ease.clamp01((t - 0.4) / 0.6))
+			if t < 1 and flares > 0 then
+				local cf = grip
+					* CFrame.new(0.05 * up, 0.45 * up, -0.45 * throw)
+					* CFrame.Angles(math.rad(-95) * up, 0, t * math.pi * 4)
+					* CFrame.Angles(0, 0, math.rad(90))
+				place(flare, cf, 1 - Ease.inQuad(Ease.clamp01((t - 0.72) / 0.28)))
+				glow.Adornee = flare
+			end
+			if useT >= tool.Seconds then
+				useKind = ""
+				useT = -1
+				glow.Enabled = false
+			end
+			return
+		end
+
+		-- Swinging the held weapon adds a wrist snap on top of the body swing.
+		if useKind == "Swing" and useT >= 0 then
+			local tool = Anim.Tools[weapon] or Anim.Tools.Baton
+			local windupEnd = tool.Windup
+			local hitEnd = windupEnd + tool.Hit
+			local pitch = 0
+			local twist = 0
+			if useT <= windupEnd then
+				local t = Ease.outQuad(useT / windupEnd)
+				pitch = math.rad(34) * t
+				twist = math.rad(18) * t
+			elseif useT <= hitEnd then
+				local t = Ease.inQuad((useT - windupEnd) / tool.Hit)
+				pitch = math.rad(34) - math.rad(86) * t
+				twist = math.rad(18) - math.rad(40) * t
+			else
+				local t = Ease.clamp01((useT - hitEnd) / tool.Recover)
+				local back = 1 - Ease.outCubic(t)
+				pitch = -math.rad(52) * back + math.sin(t * math.pi) * (1 - t) * math.rad(10)
+				twist = -math.rad(22) * back
+			end
+			grip = grip * CFrame.Angles(pitch, twist, 0)
+			if useT >= tool.Total then
+				useKind = ""
+				useT = -1
+			end
+		end
+
+		-- Idle tilt keeps a held weapon alive without noise.
+		local idleTilt = math.sin(elapsed * 2.2) * 0.035
+		if switchOut then
+			local outT = Ease.inQuad(Ease.clamp01(switchT / (Anim.Tools.Switch * 0.42)))
+			local dropGrip = grip * CFrame.new(0, -0.45 * outT, 0) * CFrame.Angles(math.rad(40) * outT, 0, 0)
+			local alpha = Ease.clamp01(outT * 1.35)
+			for _, part in weaponParts(oldWeapon) do
+				if part == baton then
+					place(part, dropGrip * CFrame.Angles(0, 0, math.rad(90)), alpha)
+				elseif part == hookShaft then
+					place(part, dropGrip * CFrame.new(0, 0.3, 0) * CFrame.Angles(0, 0, math.rad(90)), alpha)
+				elseif part == hookCurve then
+					place(part, dropGrip * CFrame.new(0.42, 0.85, 0) * CFrame.Angles(0, 0, math.rad(180)), alpha)
+				end
+			end
+			return
+		end
+
+		local held = grip * CFrame.Angles(idleTilt, 0, 0)
+		if weapon == "Hook" then
+			place(hookShaft, held * CFrame.new(0, 0.32, 0) * CFrame.Angles(0, 0, math.rad(90)), 0)
+			place(hookCurve, held * CFrame.new(0.2, 0.9, 0) * CFrame.Angles(0, 0, math.rad(180)), 0)
+			glow.Adornee = hookShaft
+		else
+			place(baton, held * CFrame.new(0, 0.36, 0) * CFrame.Angles(0, 0, math.rad(90)), 0)
+			glow.Adornee = baton
+		end
+	end
+
+	local function onRender(dt: number)
+		if not active then
+			return
+		end
+		elapsed += dt
+		draw(dt)
+	end
+
+	local hands: Hands
+	hands = {
+		start = function(_self: Hands, _trialId: string)
+			if active then
+				return
+			end
+			active = true
+			elapsed = 0
+			useKind = ""
+			useT = -1
+			switchT = -1
+			glow.Enabled = false
+			styleWeapon()
+			if not bound then
+				bound = true
+				RunService:BindToRenderStep(RENDER_NAME, Enum.RenderPriority.Camera.Value + 4, onRender)
+			end
+		end,
+		stop = function(_self: Hands)
+			if not active then
+				return
+			end
+			active = false
+			if bound then
+				bound = false
+				RunService:UnbindFromRenderStep(RENDER_NAME)
+			end
+			hideAll()
+			glow.Enabled = false
+			glow.Adornee = nil
+			useKind = ""
+			useT = -1
+			switchT = -1
+		end,
+		setLoadout = function(_self: Hands, data: any)
+			if typeof(data) ~= "table" then
+				return
+			end
+			bandages = (tonumber(data.bandage) or 0) + (tonumber(data.foundBandages) or 0)
+			flares = tonumber(data.flares) or 0
+			local wanted = "Baton"
+			if data.ironBaton == true then
+				wanted = "IronBaton"
+			elseif data.hasHook == true then
+				wanted = "Hook"
+			end
+			if not loadoutSet then
+				loadoutSet = true
+				weapon = wanted
+				oldWeapon = wanted
+				styleWeapon()
+			elseif wanted ~= weapon then
+				oldWeapon = weapon
+				weapon = wanted
+				styleWeapon()
+				switchT = 0
+				glow.Enabled = true
+				glow.OutlineTransparency = 0.08
+			end
+		end,
+		onEvent = function(_self: Hands, eventName: string, _data: any)
+			if not active then
+				return
+			end
+			if
+				eventName == TrialData.Events.Swing
+				or eventName == TrialData.Events.Hit
+				or eventName == TrialData.Events.Kill
+			then
+				useKind = "Swing"
+				useT = 0
+			elseif eventName == TrialData.Events.Bandage then
+				useKind = "Bandage"
+				useT = 0
+			elseif eventName == TrialData.Events.Flare or eventName == TrialData.Events.Stun then
+				useKind = "Flare"
+				useT = 0
+			end
+		end,
+		destroy = function(_self: Hands)
+			_self:stop()
+			folder:Destroy()
+		end,
+	}
+	return hands
+end
+
+return TrialHands
