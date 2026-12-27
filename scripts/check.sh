@@ -24,6 +24,7 @@ step "pure logic tests (lune)" lune run tests/settings.spec.luau
 step "profile flow tests (lune)" lune run tests/profile.spec.luau
 step "cutscene data tests (lune)" lune run tests/cutscene.spec.luau
 step "progress flow tests (lune)" lune run tests/progress.spec.luau
+step "trial one tests (lune)" lune run tests/trial.spec.luau
 step "build place (rojo)" rojo build -o build/Place.rbxlx
 
 echo ""
