@@ -46,6 +46,15 @@ type Silt = {
 	attackCooldown: number,
 	bob: number,
 	charging: boolean,
+	hurtLeft: number,
+	poseBase: CFrame,
+}
+
+type DyingSilt = {
+	rig: TrialSet.SiltRig,
+	base: CFrame,
+	elapsed: number,
+	seed: number,
 }
 
 type Phase = "Idle" | "Active" | "Clear" | "Fail"
@@ -61,6 +70,7 @@ type Trial = {
 	waveCleared: { boolean },
 	flares: number,
 	silt: { Silt },
+	dying: { DyingSilt },
 	nextSiltId: number,
 	lastSwing: number,
 	line: string,
@@ -71,6 +81,14 @@ type Trial = {
 	finalWarned: boolean,
 	patronDone: boolean,
 	patronChosen: string,
+	hitId: number,
+	hitX: number,
+	hitY: number,
+	hitZ: number,
+	flareId: number,
+	fxX: number,
+	fxY: number,
+	fxZ: number,
 }
 
 local TrialService = {}
@@ -91,6 +109,12 @@ local function setHandle(): TrialSet.Handles
 		handles = TrialSet.build()
 	end
 	return handles :: TrialSet.Handles
+end
+
+local function emitMotes(set: TrialSet.Handles, pos: Vector3, count: number)
+	set.ashPart.CFrame = CFrame.new(pos.X, pos.Y, pos.Z)
+	set.ashEmitter:Emit(count)
+	set.ashPart.CFrame = set.ashHome
 end
 
 local function rootOf(player: Player): BasePart?
@@ -213,6 +237,14 @@ local function send(player: Player, trial: Trial, force: boolean)
 		eventId = trial.eventId,
 		event = trial.event,
 		line = trial.line,
+		hitId = trial.hitId,
+		hitX = trial.hitX,
+		hitY = trial.hitY,
+		hitZ = trial.hitZ,
+		flareId = trial.flareId,
+		fxX = trial.fxX,
+		fxY = trial.fxY,
+		fxZ = trial.fxZ,
 	}
 	Net.TrialState:FireClient(player, snapshot)
 end
@@ -222,6 +254,10 @@ local function clearSilt(trial: Trial)
 		silt.rig.model:Destroy()
 	end
 	trial.silt = {}
+	for _, dying in trial.dying do
+		dying.rig.model:Destroy()
+	end
+	trial.dying = {}
 end
 
 local function aliveCount(trial: Trial): number
@@ -285,6 +321,8 @@ local function spawnSilt(trial: Trial, wave: number, pointName: string)
 		attackCooldown = 0,
 		bob = id * 0.7,
 		charging = false,
+		hurtLeft = 0,
+		poseBase = CFrame.lookAt(pos, Vector3.new(0, 0.45, 4)),
 	}
 	table.insert(trial.silt, silt)
 end
@@ -294,10 +332,16 @@ local function removeSiltAt(trial: Trial, index: number, burst: boolean)
 	table.remove(trial.silt, index)
 	if burst then
 		local set = setHandle()
-		set.ashPart.Position = silt.pos + Vector3.new(0, 0.5, 0)
-		set.ashEmitter:Emit(8)
+		emitMotes(set, silt.pos + Vector3.new(0, 0.7, 0), TrialData.Feedback.KillMotes)
+		table.insert(trial.dying, {
+			rig = silt.rig,
+			base = silt.poseBase,
+			elapsed = 0,
+			seed = silt.id,
+		})
+	else
+		silt.rig.model:Destroy()
 	end
-	silt.rig.model:Destroy()
 end
 
 -- ------------------------------------------------------------------ player state changes
@@ -389,6 +433,7 @@ local function startTrial(player: Player, retry: boolean)
 		waveCleared = { false, false, false },
 		flares = TrialData.Flare.Count,
 		silt = {},
+		dying = {},
 		nextSiltId = 0,
 		lastSwing = -10,
 		line = if retry then TrialData.Lines.Retry else TrialData.Lines.Arrived,
@@ -399,6 +444,14 @@ local function startTrial(player: Player, retry: boolean)
 		finalWarned = false,
 		patronDone = progress.patron ~= "",
 		patronChosen = progress.patron,
+		hitId = 0,
+		hitX = 0,
+		hitY = 0,
+		hitZ = 0,
+		flareId = 0,
+		fxX = 0,
+		fxY = 0,
+		fxZ = 0,
 	}
 	trials[player] = trial
 	teleportToSpawn(player, set.spawn)
@@ -468,6 +521,7 @@ end
 
 local function poseSilt(silt: Silt, targetPos: Vector3)
 	local look = TrialData.SiltLook
+	local rig = silt.rig
 	local rise = if silt.state == "Windup" then 0.32 * (1 - silt.windupLeft / TrialData.Silt.Windup) else 0
 	local bob = math.sin(silt.bob) * look.Wobble * 0.4
 	local pos = Vector3.new(silt.pos.X, 0.45 + rise + bob, silt.pos.Z)
@@ -475,28 +529,75 @@ local function poseSilt(silt: Silt, targetPos: Vector3)
 	if flatDistance(silt.pos, targetPos) < 0.05 then
 		face = pos + Vector3.new(0, 0, -1)
 	end
-	-- Wet-cloth motion: the body leans and rolls a little with each step, and the hem
-	-- drags behind it, widening and narrowing like soaked cloth.
-	local roll = math.sin(silt.bob * 0.7 + silt.id * 1.3) * 0.09
-	local pivot = CFrame.lookAt(pos, face) * CFrame.Angles(0, 0, roll)
-	silt.rig.model:PivotTo(pivot)
+	local hurt = if silt.hurtLeft > 0 then math.clamp(silt.hurtLeft / look.HurtTime, 0, 1) else 0
+	local breath = math.sin(silt.bob * look.BreathSpeed + silt.id * 0.9)
+	local breathLift = breath * look.Breath
+	local sway = math.sin(silt.bob * 0.8 + silt.id * 1.3) * look.Sway
+	-- Slight forward lean, a walk sway, and a sharp back flinch on a hit.
+	local lean = look.Lean + rise * 0.25 - hurt * look.FlinchAngle
+	local base = CFrame.lookAt(pos, face) * CFrame.Angles(lean, 0, sway)
+	silt.poseBase = base
+	rig.model:PivotTo(base)
+	rig.body.CFrame = base * CFrame.new(0, breathLift, 0)
+	rig.hood.CFrame = base
+		* CFrame.new(look.HoodOffset[1], look.HoodOffset[2] + breathLift * 1.35 - hurt * 0.06, look.HoodOffset[3])
+		* CFrame.Angles(hurt * 0.22, 0, -sway * 0.5)
+	local armSwing = sway * 0.6 + hurt * 0.35
+	rig.armL.CFrame = base
+		* CFrame.new(-look.ArmOffsetX, look.ArmOffsetY + breathLift * 0.5, look.ArmOffsetZ)
+		* CFrame.Angles(0, 0, -armSwing)
+	rig.armR.CFrame = base
+		* CFrame.new(look.ArmOffsetX, look.ArmOffsetY + breathLift * 0.5, look.ArmOffsetZ)
+		* CFrame.Angles(0, 0, armSwing)
+	for i, mark in rig.marks do
+		local side = if i == 1 then -1 else 1
+		mark.CFrame = base
+			* CFrame.new(side * look.MarkOffsetX, look.MarkOffsetY + breathLift * 0.9, look.MarkOffsetZ - hurt * 0.05)
+	end
+	-- Wet-cloth motion: the hem drags behind the walk, widening and narrowing like soaked cloth.
 	local width = 1 + 0.16 * math.sin(silt.bob * 2.1 + silt.id)
 	local height = 0.86 + 0.22 * math.sin(silt.bob * 1.3 + 1 + silt.id)
 	local depth = 1 + 0.1 * math.sin(silt.bob * 1.7 + silt.id)
-	silt.rig.hem.Size = Vector3.new(look.HemSize[1] * width, look.HemSize[2] * height, look.HemSize[3] * depth)
+	rig.hem.Size = Vector3.new(look.HemSize[1] * width, look.HemSize[2] * height, look.HemSize[3] * depth)
 	local drag = math.sin(silt.bob * 0.9 + silt.id) * look.Wobble
-	local hem = pivot
+	local hem = base
 		* CFrame.new(0, -0.32 - (1 - height) * 0.2, 0.1 + drag)
 		* CFrame.Angles(math.sin(silt.bob * 1.4) * 0.12, drag * 1.1, math.sin(silt.bob * 1.7 + silt.id) * 0.08)
-	silt.rig.hem.CFrame = hem
+	rig.hem.CFrame = hem
 
 	local charging = silt.state == "Windup" and silt.stunLeft <= 0
 	if charging ~= silt.charging then
 		silt.charging = charging
 		local c = if charging then look.ChargeColor else look.MarkColor
 		local markColor = Color3.new(c[1], c[2], c[3])
-		for _, mark in silt.rig.marks do
+		for _, mark in rig.marks do
 			mark.Color = markColor
+		end
+	end
+end
+
+-- Death collapse: the body tips, sinks through the floor and fades, then is destroyed.
+local function updateDying(trial: Trial, dt: number)
+	for i = #trial.dying, 1, -1 do
+		local dying = trial.dying[i]
+		dying.elapsed += dt
+		local look = TrialData.SiltLook
+		local p = math.clamp(dying.elapsed / look.DeathSeconds, 0, 1)
+		local fallT = math.clamp(p / 0.55, 0, 1)
+		local fall = 1 - (1 - fallT) ^ 2
+		local sinkT = math.clamp((p - 0.35) / 0.65, 0, 1)
+		local sink = sinkT * sinkT * look.DeathSink
+		local cf = dying.base
+			* CFrame.new(0, -sink, 0.12 * fall)
+			* CFrame.Angles(-look.DeathFall * fall, 0, math.sin(dying.seed) * 0.18 * fall)
+		dying.rig.model:PivotTo(cf)
+		local alpha = math.clamp((p - 0.7) / 0.3, 0, 1)
+		for _, part in dying.rig.parts do
+			part.Transparency = alpha
+		end
+		if p >= 1 then
+			dying.rig.model:Destroy()
+			table.remove(trial.dying, i)
 		end
 	end
 end
@@ -513,6 +614,9 @@ local function updateSilts(player: Player, trial: Trial, dt: number)
 			continue
 		end
 		silt.bob += dt * 3.5
+		if silt.hurtLeft > 0 then
+			silt.hurtLeft = math.max(0, silt.hurtLeft - dt)
+		end
 		if silt.stunLeft > 0 then
 			silt.stunLeft -= dt
 			silt.state = "Walk"
@@ -636,6 +740,9 @@ local function runTick(dt: number)
 		if trial.phase == "Active" then
 			activeTick(player, trial, dt)
 		end
+		if trials[player] == trial then
+			updateDying(trial, dt)
+		end
 		if trials[player] == trial and (trial.phase ~= "Active" or trial.dirty) then
 			send(player, trial, false)
 		end
@@ -668,6 +775,7 @@ local function handleSwing(player: Player, trial: Trial)
 		end
 	end
 	if bestIndex == 0 then
+		trial.hitId = 0
 		setEvent(trial, TrialData.Events.Swing)
 		return
 	end
@@ -675,11 +783,18 @@ local function handleSwing(player: Player, trial: Trial)
 	local progress = if record then Progress.sanitize(record.data.progress) else Progress.empty()
 	local silt = trial.silt[bestIndex]
 	local damage = TrialLogic.batonDamage(progress.kiosk.ironBaton)
+	local hitPos = Vector3.new(silt.pos.X, 0.8, silt.pos.Z)
+	trial.hitId = silt.id
+	trial.hitX = hitPos.X
+	trial.hitY = hitPos.Y
+	trial.hitZ = hitPos.Z
+	silt.hurtLeft = TrialData.SiltLook.HurtTime
 	silt.hp = TrialLogic.applyDamage(silt.hp, damage)
 	if TrialLogic.isFallen(silt.hp) then
 		removeSiltAt(trial, bestIndex, true)
 		setEvent(trial, TrialData.Events.Kill)
 	else
+		emitMotes(setHandle(), hitPos, TrialData.Feedback.HitMotes)
 		setEvent(trial, TrialData.Events.Hit)
 	end
 end
@@ -699,6 +814,19 @@ local function handleFlare(player: Player, trial: Trial)
 	end
 	trial.flares -= 1
 	local origin = root.Position
+	local set = setHandle()
+	trial.flareId += 1
+	trial.fxX = origin.X
+	trial.fxY = origin.Y
+	trial.fxZ = origin.Z
+	-- Place the floor circle and gold burst, kick the shared light and release the smoke.
+	set.flareZone.CFrame = CFrame.new(origin.X, 0.055, origin.Z) * CFrame.Angles(0, 0, math.rad(90))
+	set.flareZone.Transparency = 0.82
+	set.flareCore.CFrame = CFrame.new(origin.X, origin.Y + 1.3, origin.Z)
+	set.flareCore.Size = Vector3.new(1.2, 1.2, 1.2)
+	set.flareCore.Transparency = 0
+	set.flareLight.Brightness = TrialData.Flare.LightKick
+	set.flareSmoke:Emit(TrialData.Flare.SmokePuffs)
 	local stunned = 0
 	for _, silt in trial.silt do
 		if TrialLogic.inFlareRadius(flatDistance(silt.pos, origin)) then
