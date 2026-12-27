@@ -35,6 +35,7 @@ type Button = {
 
 export type View = {
 	show: (self: View) -> (),
+	hide: (self: View) -> (),
 	apply: (self: View, snapshot: Net.TrialSnapshot) -> (),
 	say: (self: View, line: string) -> (),
 	togglePanel: (self: View) -> (),
@@ -567,14 +568,14 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 			{ text = exchange.Refuse, color = Palette.Paper },
 			{ text = exchange.Withdraw, color = SOFT },
 		}
-		local y = 66
+		local y = 98
 		local labels: { TextLabel } = {}
 		for _, row in rows do
-			local label = modalText(row.text, y, 16, row.color, 10)
+			local label = modalText(row.text, y, 14, row.color, 10)
 			table.insert(labels, label)
-			y += 16
+			y += 14
 		end
-		local rewardY = y + 6
+		local rewardY = y + 2
 		local reward = makeLabel(modalContent, "RewardLine", TrialData.PatronCall.RewardLine, Theme.Font.Holo, 12, GOLD)
 		reward.Position = UDim2.fromOffset(12, rewardY)
 		reward.Size = UDim2.new(1, -24, 0, 20)
@@ -624,13 +625,17 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 		modalText(TrialData.Clear.Line, 34, 14, Palette.Paper)
 		local gain = TrialLogic.clearMarks(true)
 		modalText(fill(Hud.ClearGain, { gain = gain }), 50, 14, GOLD)
+		local best = snapshot.bestTime
+		if typeof(best) == "number" and best > 0 then
+			modalText(fill(Hud.BestTime, { time = TrialLogic.formatClock(best) }), 66, 14, CYAN)
+		end
 		if snapshot.patronDone then
 			if snapshot.patronChosen == "none" then
 				declineView()
 			else
 				local name = patronName(snapshot.patronChosen)
-				modalText(fill(TrialData.PatronCall.AcceptCard, { name = name }), 68, 28, SOFT)
-				modalText(TrialLogic.patronWatchLine(name), 100, 28, GOLD, 12)
+				modalText(fill(TrialData.PatronCall.AcceptCard, { name = name }), 96, 26, SOFT)
+				modalText(TrialLogic.patronWatchLine(name), 122, 28, GOLD, 12)
 			end
 		else
 			local heading = makeLabel(
@@ -641,7 +646,7 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 				10,
 				CYAN
 			)
-			heading.Position = UDim2.fromOffset(12, 68)
+			heading.Position = UDim2.fromOffset(12, 82)
 			heading.Size = UDim2.new(1, -24, 0, 14)
 			heading.ZIndex = 8
 
@@ -649,8 +654,8 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 			scroller.Name = "Patrons"
 			scroller.BackgroundTransparency = 1
 			scroller.BorderSizePixel = 0
-			scroller.Position = UDim2.fromOffset(12, 84)
-			scroller.Size = UDim2.new(1, -24, 1, -84 - 56)
+			scroller.Position = UDim2.fromOffset(12, 98)
+			scroller.Size = UDim2.new(1, -24, 1, -98 - 80)
 			scroller.CanvasSize = UDim2.new(0, 0, 0, 0)
 			scroller.AutomaticCanvasSize = Enum.AutomaticSize.Y
 			scroller.ScrollBarThickness = 3
@@ -740,46 +745,39 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 			decline.ZIndex = 9
 		end
 
-		-- Bottom row: kiosk + ride again.
-		local kioskModal = makeButton(modalContent, "ModalKiosk", Hud.Kiosk, GOLD, function()
-			kioskOpen = true
-			modalSignature = ""
-			refresh()
+		-- The next trial is sealed: one line above the single return button.
+		modalText(TrialData.Clear.NextSealed, 166, 14, SOFT, 10)
+		local back = makeButton(modalContent, "ReturnToPlatform", Hud.Return, CYAN, function()
+			onAction("ReturnToPlatform", nil)
 		end, 44)
-		kioskModal.AnchorPoint = Vector2.new(0, 1)
-		kioskModal.Position = UDim2.new(0, 12, 1, -10)
-		kioskModal.Size = UDim2.fromOffset(76, 44)
-		kioskModal.ZIndex = 9
-
-		local retry = makeButton(modalContent, "Retry", Hud.RideAgain, CYAN, function()
-			onAction("Retry", nil)
-		end, 44)
-		retry.AnchorPoint = Vector2.new(1, 1)
-		retry.Position = UDim2.new(1, -12, 1, -10)
-		retry.Size = UDim2.fromOffset(104, 44)
-		retry.ZIndex = 9
+		back.AnchorPoint = Vector2.new(1, 1)
+		back.Position = UDim2.new(1, -12, 1, -10)
+		back.Size = UDim2.fromOffset(176, 44)
+		back.ZIndex = 9
 	end
 
 	local function failView()
 		modalTitle(TrialData.Clear.FailTitle, ERROR_RED)
-		modalText(TrialData.Clear.FailLine, 36, 34, Palette.Paper, 13)
-		modalText(TrialData.Clear.FailSub, 74, 32, SOFT)
-		local retry = makeButton(modalContent, "Retry", Hud.RideAgain, CYAN, function()
+		modalText(TrialData.Clear.FailLine, 36, 30, Palette.Paper, 13)
+		modalText(TrialData.Clear.FailSub, 68, 30, SOFT)
+		local best = snapshot.bestTime
+		if typeof(best) == "number" and best > 0 then
+			modalText(fill(Hud.BestTime, { time = TrialLogic.formatClock(best) }), 100, 14, CYAN)
+		end
+		local retry = makeButton(modalContent, "Retry", Hud.Retry, CYAN, function()
 			onAction("Retry", nil)
 		end, 44)
-		retry.AnchorPoint = Vector2.new(1, 1)
-		retry.Position = UDim2.new(1, -12, 1, -10)
-		retry.Size = UDim2.fromOffset(104, 44)
+		retry.AnchorPoint = Vector2.new(0, 1)
+		retry.Position = UDim2.new(0, 12, 1, -10)
+		retry.Size = UDim2.fromOffset(76, 44)
 		retry.ZIndex = 9
-		local kioskModal = makeButton(modalContent, "ModalKiosk", Hud.Kiosk, GOLD, function()
-			kioskOpen = true
-			modalSignature = ""
-			refresh()
+		local back = makeButton(modalContent, "ReturnToPlatform", Hud.Return, Palette.Paper, function()
+			onAction("ReturnToPlatform", nil)
 		end, 44)
-		kioskModal.AnchorPoint = Vector2.new(0, 1)
-		kioskModal.Position = UDim2.new(0, 12, 1, -10)
-		kioskModal.Size = UDim2.fromOffset(76, 44)
-		kioskModal.ZIndex = 9
+		back.AnchorPoint = Vector2.new(1, 1)
+		back.Position = UDim2.new(1, -12, 1, -10)
+		back.Size = UDim2.fromOffset(176, 44)
+		back.ZIndex = 9
 	end
 
 	local function rebuildModal()
@@ -793,6 +791,9 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 			tostring(snapshot.canBuyBandage),
 			tostring(snapshot.canBuyBaton),
 			tostring(snapshot.marks),
+			tostring(snapshot.bestTime or 0),
+			tostring(snapshot.clearCount or 0),
+			tostring(snapshot.patronMarkHeld or false),
 		}, "|")
 		if signature == modalSignature then
 			return
@@ -877,6 +878,19 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 	local view: View = {
 		show = function(_self: View)
 			gui.Enabled = true
+		end,
+		hide = function(_self: View)
+			gui.Enabled = false
+			toast.Visible = false
+			toastLine = ""
+			kioskOpen = false
+			modalSignature = ""
+			lastEventId = 0
+			declinePlayed = false
+			clearModal()
+			modal.Visible = false
+			modal.Active = false
+			resetDeclineVisuals()
 		end,
 		say = function(_self: View, line: string)
 			if line ~= "" then
