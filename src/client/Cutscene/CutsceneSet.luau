@@ -77,8 +77,8 @@ function CutsceneSet.buildWater(scene: any)
 		"Water",
 		Vector3.new(1400, 2, 340),
 		CutsceneSet.lc(60, -2, 176),
-		Color3.fromRGB(6, 12, 24),
-		{ material = Enum.Material.SmoothPlastic, reflectance = 0.45, transparency = 0.04, parent = scene.root }
+		Color3.fromRGB(4, 8, 16),
+		{ material = Enum.Material.SmoothPlastic, reflectance = 0.8, transparency = 0.0, parent = scene.root }
 	)
 	water.Name = "Water"
 
@@ -96,8 +96,8 @@ function CutsceneSet.buildWater(scene: any)
 		"WetQuay",
 		Vector3.new(130, 0.1, 3.5),
 		CutsceneSet.lc(84, 0.0, -16.5),
-		Color3.fromRGB(20, 26, 38),
-		{ material = Enum.Material.SmoothPlastic, reflectance = 0.55, transparency = 0.05, parent = scene.root }
+		Color3.fromRGB(16, 22, 36),
+		{ material = Enum.Material.SmoothPlastic, reflectance = 0.85, transparency = 0.0, parent = scene.root }
 	)
 end
 
@@ -106,8 +106,8 @@ function CutsceneSet.buildViaduct(scene: any)
 		"ViaductDeck",
 		Vector3.new(700, 1.5, 14),
 		CutsceneSet.lc(-180, 39.25, 0),
-		Color3.fromRGB(38, 40, 48),
-		{ material = Enum.Material.Concrete, parent = scene.root }
+		Color3.fromRGB(34, 36, 44),
+		{ material = Enum.Material.Concrete, reflectance = 0.28, parent = scene.root }
 	)
 	deck.CastShadow = false
 
@@ -182,6 +182,22 @@ function CutsceneSet.buildCity(scene: any)
 		end
 	end
 
+	-- Far skyline ring: one depth layer behind the districts. Silhouettes only,
+	-- no windows, so the Atmosphere hazes them into the sky and the city reads huge.
+	local farColor = Color3.fromRGB(22, 30, 50)
+	for index = 1, 20 do
+		local x = -680 + (index - 0.5) * 70 + (CutsceneSet.rand() - 0.5) * 36
+		local width = 30 + CutsceneSet.rand() * 30
+		local height = 38 + CutsceneSet.rand() * 58
+		CutsceneSet.newPart(
+			"FarSkyline",
+			Vector3.new(width, height, 22),
+			CutsceneSet.lc(x, height / 2 - 2, -470 - CutsceneSet.rand() * 70),
+			farColor,
+			{ material = Enum.Material.SmoothPlastic, parent = scene.root }
+		)
+	end
+
 	-- Harbour silhouettes: cranes and a moored boat. They stay dark.
 	local craneColor = Color3.fromRGB(12, 14, 20)
 	for _, x in { -360, -260, -150 } do
@@ -234,6 +250,32 @@ function CutsceneSet.buildStation(scene: any)
 		Color3.fromRGB(44, 46, 54),
 		{ material = Enum.Material.Concrete, parent = scene.root }
 	)
+	-- Wet platform: one long sheen strip that picks up the platform lamps, plus
+	-- flat puddles just above the surface that mirror the sky and the train.
+	CutsceneSet.newPart(
+		"PlatformSheen",
+		Vector3.new(88, 0.06, 6.2),
+		CutsceneSet.lc(88, 40.04, -10.2),
+		Color3.fromRGB(22, 28, 42),
+		{ material = Enum.Material.SmoothPlastic, reflectance = 0.85, transparency = 0.3, parent = scene.root }
+	)
+	local puddleSpots = {
+		{ 66, -9.2, 6.2, 2.4 },
+		{ 78, -11.4, 4.6, 1.8 },
+		{ 89, -8.4, 7.4, 2.6 },
+		{ 101, -11.0, 5.2, 2.0 },
+		{ 118, -9.6, 6.6, 2.2 },
+	}
+	for index, spot in puddleSpots do
+		CutsceneSet.newPart(
+			"Puddle" .. index,
+			Vector3.new(spot[3], 0.05, spot[4]),
+			CutsceneSet.lc(spot[1], 40.07, spot[2]),
+			Color3.fromRGB(150, 175, 215),
+			{ material = Enum.Material.SmoothPlastic, transparency = 0.58, reflectance = 0.9, parent = scene.root }
+		)
+	end
+
 	-- Yellow safety line on the platform edge.
 	CutsceneSet.newPart(
 		"SafetyLine",
@@ -354,7 +396,7 @@ function CutsceneSet.buildTrainExterior(scene: any)
 	scene.trainModel = model
 
 	local bodyColor = Color3.fromRGB(34, 36, 44)
-	local stripeColor = Color3.fromRGB(182, 84, 36)
+	local stripeColor = Color3.fromRGB(156, 88, 54)
 	local windowColor = Color3.fromRGB(255, 226, 178)
 
 	local function add(
@@ -368,6 +410,10 @@ function CutsceneSet.buildTrainExterior(scene: any)
 	): Part
 		local part =
 			CutsceneSet.newPart(name, size, CutsceneSet.lc(x, y, z), color, { material = material, parent = model })
+		-- Body panels get a wet clear coat sheen. Neon panes stay flat.
+		if material == nil then
+			part.Reflectance = 0.22
+		end
 		table.insert(scene.trainParts, { part = part, origin = part.CFrame })
 		return part
 	end

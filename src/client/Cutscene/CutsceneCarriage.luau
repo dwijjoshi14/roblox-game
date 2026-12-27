@@ -30,7 +30,7 @@ function CutsceneCarriage.buildInterior(scene: any)
 	model.Parent = scene.root
 	scene.interior = model
 
-	local floorColor = Color3.fromRGB(50, 44, 44)
+	local floorColor = Color3.fromRGB(40, 38, 44)
 	local wallColor = Color3.fromRGB(62, 58, 58)
 	local trimColor = Color3.fromRGB(90, 72, 58)
 	local seatColor = Color3.fromRGB(48, 58, 64)
@@ -40,7 +40,7 @@ function CutsceneCarriage.buildInterior(scene: any)
 		Vector3.new(55, 0.4, 11.2),
 		lc(13, 39.8, 0),
 		floorColor,
-		{ parent = model, reflectance = 0.16, canCollide = true }
+		{ parent = model, reflectance = 0.5, canCollide = true }
 	)
 	floor.CanCollide = false
 	-- The ceiling stops at z = 2.2 so Toll (2.6 studs tall) has headroom on the rack.
@@ -75,6 +75,56 @@ function CutsceneCarriage.buildInterior(scene: any)
 				lc(wx, 45.3, z),
 				windowColor,
 				{ material = Enum.Material.SmoothPlastic, transparency = 0.86, reflectance = 0.08, parent = model }
+			)
+		end
+	end
+
+	-- Window frames and mullions on the city side (the HarbourDark and Tunnel view).
+	-- Part fallback for the WindowFrame mesh in CutsceneData.AssetIds.
+	for _, wx in windowX do
+		newPart("WindowSillTop", Vector3.new(8.6, 0.22, 0.4), lc(wx, 45.3 + 2.22, -5.42), trimColor, { parent = model })
+		newPart(
+			"WindowSillBottom",
+			Vector3.new(8.6, 0.22, 0.4),
+			lc(wx, 45.3 - 2.22, -5.42),
+			trimColor,
+			{ parent = model }
+		)
+		newPart(
+			"WindowMullion",
+			Vector3.new(0.16, 4.2, 0.32),
+			lc(wx, 45.3, -5.44),
+			Color3.fromRGB(40, 38, 44),
+			{ parent = model }
+		)
+	end
+
+	-- Two overhead hand rails and hanging straps. Part fallback for the HandRail
+	-- and HangingStrap meshes. These are the most "train" details in the car.
+	local railColor = Color3.fromRGB(64, 70, 84)
+	local strapColor = Color3.fromRGB(86, 92, 108)
+	for _, side in { -1, 1 } do
+		newPart(
+			"HandRail",
+			Vector3.new(52, 0.1, 0.1),
+			lc(13, 50.55, side * 1.7),
+			railColor,
+			{ material = Enum.Material.Metal, parent = model }
+		)
+		for _, sx in { 30, 20, 10, 0, -10 } do
+			newPart(
+				"HangingStrap",
+				Vector3.new(0.1, 0.95, 0.26),
+				lc(sx, 50.05, side * 1.7),
+				strapColor,
+				{ parent = model }
+			)
+			newPart(
+				"StrapHandle",
+				Vector3.new(0.5, 0.1, 0.46),
+				lc(sx, 49.55, side * 1.7),
+				Color3.fromRGB(196, 200, 212),
+				{ shape = Enum.PartType.Cylinder, material = Enum.Material.SmoothPlastic, parent = model }
 			)
 		end
 	end
@@ -178,7 +228,9 @@ function CutsceneCarriage.buildInterior(scene: any)
 			"LightRow" .. index,
 			Vector3.new(7, 0.18, 7.5),
 			lc(rx, 50.94, 0),
-			Color3.fromRGB(255, 226, 188),
+			-- Cool white, below clip: full white neon panels blew out to a white
+			-- blob under the new Realistic grade.
+			Color3.fromRGB(204, 214, 230),
 			{ material = Enum.Material.Neon, parent = model }
 		)
 		table.insert(scene.lightRows, { part = row, on = true })
@@ -275,7 +327,8 @@ function CutsceneCarriage.buildWatchers(scene: any)
 		)
 		local blinkAt: number? = nil
 		if index % blinkEvery == 0 then
-			blinkAt = 0.9 + CutsceneSet.rand() * 5.2
+			-- Blink a second or two after its wave has risen, not during the rise.
+			blinkAt = 1.8 + CutsceneSet.rand() * 4.0
 		end
 		table.insert(scene.watchers, {
 			part = part,

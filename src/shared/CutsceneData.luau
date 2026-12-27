@@ -278,9 +278,11 @@ local shots: { Shot } = {
 		length = 7.5,
 		start = 0,
 		ease = "InOutCubic",
-		pos = { { 10.4, 44.9, 1.7 }, { 9.8, 45.5, 0.9 }, { 6.6, 47.0, 0.8 }, { 7.2, 46.3, 1.15 } },
-		look = { { 6.3, 44.55, 3.5 }, { 6.95, 44.45, 3.45 } },
-		fov = { 36, 33 },
+		-- Ends wide enough to hold the phone (lower left) and the face (upper right)
+		-- with the normalised seated head at 45.22. The phone screen faces this end.
+		pos = { { 10.4, 44.9, 1.7 }, { 9.8, 45.5, 0.9 }, { 8.3, 46.7, 0.75 }, { 8.5, 45.85, 0.45 } },
+		look = { { 6.3, 44.55, 3.5 }, { 6.2, 44.9, 3.55 } },
+		fov = { 36, 43 },
 		shake = 0.008,
 		cues = {
 			{ offset = 0.2, id = "PhoneFocus" },
@@ -451,6 +453,56 @@ CutsceneData.Tuning = {
 	DoFFocusDistance = 5.2,
 	DoFInFocusRadius = 1.6,
 	SeatProbeWait = 0.25,
+	-- Every avatar is lifted or lowered to this seated head height, so the hero
+	-- and phone framing is identical for tall, short and R6 bodies.
+	SeatHeadY = 45.22,
+}
+
+-- Colour and lighting grade for the whole opening. Values from
+-- docs/design/visual-upgrade-plan.md section 2. Set once in CutsceneScene, and the
+-- Atmosphere values tween per shot.
+CutsceneData.Grade = {
+	-- Global lighting
+	-- Tuned in Studio: the first pass (plan values 8,12,22 / -0.2 exposure / dark
+	-- atmosphere Decay) crushed the city to black. These keep shapes readable.
+	Ambient = { 18, 26, 44 },
+	OutdoorAmbient = { 30, 46, 76 },
+	Brightness = 2.2,
+	ClockTime = 21.1,
+	EnvironmentDiffuseScale = 0.6,
+	EnvironmentSpecularScale = 0.9,
+	ExposureCompensation = 0.0,
+	LightingStyle = "Realistic",
+	-- ClockTime 0 with the Sky's sun and moon hidden: the Atmosphere and the Sky
+	-- glow set the mood, and the Clouds render blue grey. At 21.1 the cloud layer
+	-- caught a red dusk glow behind the train in the Dive and WindowIn views.
+	CloudClockTime = 0,
+	-- Atmosphere (one object, two moods). The Sky has no faces, so the sky colour
+	-- comes from the Atmosphere glow here.
+	Atmosphere = {
+		Density = 0.36,
+		Color = { 30, 46, 78 },
+		Decay = { 26, 42, 74 },
+		Haze = 2.15,
+		Glare = 0.09,
+	},
+	AtmosphereOffset = {
+		City = 0.22,
+		Interior = 0.3,
+		Harbour = 0.4,
+	},
+	StartDistance = {
+		City = 80,
+		Interior = 100,
+		Harbour = 120,
+	},
+	-- Post effects
+	Saturation = -0.1,
+	Contrast = 0.1,
+	Tint = { 214, 228, 255 },
+	Bloom = { Intensity = 0.35, Size = 16, Threshold = 0.86 },
+	-- Dynamic cloud layer over the harbour (Terrain.Clouds)
+	Clouds = { Cover = 0.3, Density = 0.18, Color = { 52, 64, 92 } },
 }
 
 -- Asset slots. Leave empty to use the built-in part geometry. To use the
@@ -459,6 +511,13 @@ CutsceneData.Tuning = {
 CutsceneData.AssetIds = {
 	TollMesh = "",
 	TollTexture = "",
+	-- Detail meshes (blender/cutscene_assets.py, one shared atlas)
+	SeatBench = "",
+	HangingStrap = "",
+	WindowFrame = "",
+	HandRail = "",
+	-- One shared texture for all cutscene meshes (blender/make_cutscene_atlas.py)
+	CutsceneAtlas = "",
 	RainTexture = "",
 	GlassOverlay = "",
 }

@@ -41,6 +41,11 @@ local lerp = CutsceneSet.lerp
 
 local PLACE = CutsceneData.Place
 local TUNING = CutsceneData.Tuning
+local GRADE = CutsceneData.Grade
+
+local function rgb(c: { number }): Color3
+	return Color3.fromRGB(c[1], c[2], c[3])
+end
 
 -- ---------------------------------------------------------------- helpers
 
@@ -126,24 +131,49 @@ function Scene:_saveLighting()
 		"GlobalShadows",
 		"EnvironmentDiffuseScale",
 		"EnvironmentSpecularScale",
+		"ExposureCompensation",
 	}
 	for _, key in keys do
-		self.restore[key] = (Lighting :: any)[key]
+		local ok, value = pcall(function()
+			return (Lighting :: any)[key]
+		end)
+		if ok then
+			self.restore[key] = value
+		end
 	end
+end
+
+-- Cold, wet, deep blue grade. Gold is the only warm light. See
+-- docs/design/visual-upgrade-plan.md section 2.
+function Scene:_applyGlobals()
+	Lighting.Ambient = rgb(GRADE.Ambient)
+	Lighting.OutdoorAmbient = rgb(GRADE.OutdoorAmbient)
+	Lighting.Brightness = GRADE.Brightness
+	Lighting.ClockTime = GRADE.CloudClockTime
+	Lighting.GlobalShadows = false
+	Lighting.FogEnd = 520
+	Lighting.FogStart = GRADE.StartDistance.City
+	Lighting.FogColor = Color3.fromRGB(10, 18, 32)
+	Lighting.EnvironmentDiffuseScale = GRADE.EnvironmentDiffuseScale
+	Lighting.EnvironmentSpecularScale = GRADE.EnvironmentSpecularScale
+	pcall(function()
+		Lighting.ExposureCompensation = GRADE.ExposureCompensation
+	end)
+	-- Style and quality priority are place properties (default.project.json):
+	-- a LocalScript write to LightingStyle is dropped in Play. Set them here too
+	-- for servers and tools that do allow it. Roblox falls back to Soft on weak
+	-- phones by itself.
+	pcall(function()
+		(Lighting :: any).PrioritizeLightingQuality = true
+		if GRADE.LightingStyle == "Realistic" then
+			(Lighting :: any).LightingStyle = Enum.LightingStyle.Realistic
+		end
+	end)
 end
 
 function Scene:_applyLighting()
 	self:_saveLighting()
-	Lighting.Ambient = Color3.fromRGB(34, 42, 62)
-	Lighting.OutdoorAmbient = Color3.fromRGB(20, 27, 44)
-	Lighting.Brightness = 1.5
-	Lighting.ClockTime = 0
-	Lighting.GlobalShadows = false
-	Lighting.FogEnd = 520
-	Lighting.FogStart = 80
-	Lighting.FogColor = Color3.fromRGB(10, 16, 30)
-	Lighting.EnvironmentDiffuseScale = 0.4
-	Lighting.EnvironmentSpecularScale = 0.4
+	self:_applyGlobals()
 
 	local sky = Instance.new("Sky")
 	sky.Name = "CutsceneSky"
@@ -154,29 +184,50 @@ function Scene:_applyLighting()
 
 	local atmosphere = Instance.new("Atmosphere")
 	atmosphere.Name = "CutsceneAtmosphere"
-	atmosphere.Density = 0.42
-	atmosphere.Offset = 0.12
-	atmosphere.Color = Color3.fromRGB(18, 26, 44)
-	atmosphere.Decay = Color3.fromRGB(30, 44, 72)
-	atmosphere.Glare = 0.2
-	atmosphere.Haze = 3.2
+	atmosphere.Density = GRADE.Atmosphere.Density
+	atmosphere.Offset = GRADE.AtmosphereOffset.City
+	atmosphere.Color = rgb(GRADE.Atmosphere.Color)
+	atmosphere.Decay = rgb(GRADE.Atmosphere.Decay)
+	atmosphere.Glare = GRADE.Atmosphere.Glare
+	atmosphere.Haze = GRADE.Atmosphere.Haze
+	pcall(function()
+		atmosphere.StartDistance = GRADE.StartDistance.City
+	end)
 	atmosphere.Parent = Lighting
 	self.atmosphere = atmosphere
+
+	-- Moving cloud layer over the harbour. Needs the Atmosphere to show.
+	local terrain = workspace:FindFirstChildOfClass("Terrain")
+	if terrain then
+		local clouds = terrain:FindFirstChildOfClass("Clouds")
+		if not clouds then
+			clouds = Instance.new("Clouds")
+			clouds.Parent = terrain
+			self.cloudsCreated = true
+		end
+		self.clouds = clouds
+		self.cloudsRestore =
+			{ Cover = clouds.Cover, Density = clouds.Density, Color = clouds.Color, Enabled = clouds.Enabled }
+		clouds.Cover = GRADE.Clouds.Cover
+		clouds.Density = GRADE.Clouds.Density
+		clouds.Color = rgb(GRADE.Clouds.Color)
+		clouds.Enabled = true
+	end
 
 	local correction = Instance.new("ColorCorrectionEffect")
 	correction.Name = "CutsceneGrade"
 	correction.Brightness = 0
-	correction.Contrast = 0.14
-	correction.Saturation = -0.06
-	correction.TintColor = Color3.fromRGB(205, 220, 255)
+	correction.Contrast = GRADE.Contrast
+	correction.Saturation = GRADE.Saturation
+	correction.TintColor = rgb(GRADE.Tint)
 	correction.Parent = Lighting
 	self.colorCorrection = correction
 
 	local bloom = Instance.new("BloomEffect")
 	bloom.Name = "CutsceneBloom"
-	bloom.Intensity = 1.0
-	bloom.Size = 26
-	bloom.Threshold = 0.9
+	bloom.Intensity = GRADE.Bloom.Intensity
+	bloom.Size = GRADE.Bloom.Size
+	bloom.Threshold = GRADE.Bloom.Threshold
 	bloom.Parent = Lighting
 	self.bloom = bloom
 
@@ -201,6 +252,31 @@ function Scene:_clearLighting()
 		if effect and effect.Parent then
 			effect:Destroy()
 		end
+	end
+	local clouds = self.clouds
+	if clouds then
+		if self.cloudsCreated then
+			clouds:Destroy()
+		elseif self.cloudsRestore then
+			local restore = self.cloudsRestore
+			pcall(function()
+				clouds.Cover = restore.Cover
+				clouds.Density = restore.Density
+				clouds.Color = restore.Color
+				clouds.Enabled = restore.Enabled
+			end)
+		end
+		self.clouds = nil
+	end
+end
+
+-- One Atmosphere object, two moods, set per shot.
+function Scene:_setAir(offset: number, startDistance: number)
+	if self.atmosphere then
+		self.atmosphere.Offset = offset
+		pcall(function()
+			self.atmosphere.StartDistance = startDistance
+		end)
 	end
 end
 
@@ -368,6 +444,22 @@ function Scene:seatAvatar()
 		end
 	end
 
+	-- Any body sits at the same head height, so the hero shot and the phone in
+	-- front of the chest frame the same way for R15, scaled and R6 avatars.
+	local headPart = clone:FindFirstChild("Head", true)
+	if headPart and headPart:IsA("BasePart") then
+		local lift = TUNING.SeatHeadY - headPart.Position.Y
+		if math.abs(lift) > 0.02 then
+			clone:PivotTo(clone:GetPivot() + Vector3.new(0, lift, 0))
+		end
+	end
+	if humanoid then
+		-- No name tag floating over the cinematic avatar.
+		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		humanoid.NameDisplayDistance = 0
+		humanoid.HealthDisplayDistance = 0
+	end
+
 	-- Freeze the pose so the body cannot drift during the cameras.
 	for _, item in clone:GetDescendants() do
 		if item:IsA("BasePart") then
@@ -416,10 +508,21 @@ function Scene:_buildPhone()
 	self.phoneModel = model
 
 	local phonePos = self.phonePos
+	-- Screen toward the end of the Hero shot, so the phone reads square on.
+	local phoneFace = Vector3.new(-0.57, 0.69, -0.41)
+	for _, shot in CutsceneData.Shots do
+		if shot.id == "Hero" then
+			local endPos = CutsceneData.bezier(shot.pos, 1)
+			local endCam = world(endPos[1], endPos[2], endPos[3])
+			if (endCam - phonePos).Magnitude > 0.5 then
+				phoneFace = endCam - phonePos
+			end
+		end
+	end
 	local phone = newPart(
 		"PhoneBody",
 		Vector3.new(1.25, 0.78, 0.09),
-		CFrame.lookAt(phonePos, phonePos + Vector3.new(-0.57, 0.69, -0.41)),
+		CFrame.lookAt(phonePos, phonePos + phoneFace),
 		Color3.fromRGB(14, 16, 22),
 		{ material = Enum.Material.SmoothPlastic, parent = model, reflectance = 0.12 }
 	)
@@ -635,6 +738,21 @@ function Scene:_tollHide()
 end
 
 function Scene:onShot(id: string)
+	if id == "Title" or id == "City" or id == "Arrival" or id == "Dive" then
+		self:_setAir(GRADE.AtmosphereOffset.City, GRADE.StartDistance.City)
+	elseif
+		id == "WindowIn"
+		or id == "Hero"
+		or id == "Tunnel"
+		or id == "StopPA"
+		or id == "WindowOpens"
+		or id == "Toll"
+		or id == "Release"
+	then
+		self:_setAir(GRADE.AtmosphereOffset.Interior, GRADE.StartDistance.Interior)
+	elseif id == "HarbourDark" then
+		self:_setAir(GRADE.AtmosphereOffset.Harbour, GRADE.StartDistance.Harbour)
+	end
 	if id == "Dive" then
 		-- The camera is about to come through the window: show the interior.
 		if self.stage and self.root then
@@ -794,7 +912,9 @@ function Scene:onCue(id: string)
 			self.goldSeam.Transparency = 0.3
 		end
 		if self.bloom then
-			self.bloom.Intensity = 1.15
+			-- Softer than the old 1.15: the new grade sits lower, a full bloom
+			-- blows out the gold seam and Toll's eyes.
+			self.bloom.Intensity = 0.7
 		end
 	elseif id == "WindowSettle" then
 		if self.goldHalo then
@@ -824,7 +944,7 @@ function Scene:onCue(id: string)
 			self.goldSeam.Transparency = 1
 		end
 		if self.bloom then
-			self.bloom.Intensity = 1.0
+			self.bloom.Intensity = GRADE.Bloom.Intensity
 		end
 	end
 end
@@ -880,20 +1000,19 @@ function Scene:update(dt: number, time: number, cameraPosition: Vector3?, camera
 				local age = self.time - watcher.bornAt
 				local growth = math.clamp(age / 0.45, 0, 1)
 				local scale = 0.2 + 0.8 * CutsceneData.ease("OutCubic", growth)
-				local blinkScale = 1
+				local s = watcher.base * scale
+				watcher.part.Size = Vector3.new(s, s, s)
+				local hidden = false
 				local blinkAt = watcher.blinkAt
-				if blinkAt and not watcher.blinked and age >= blinkAt then
+				if blinkAt and age >= blinkAt then
 					watcher.blinked = true
-				end
-				if blinkAt and watcher.blinked then
 					local since = age - blinkAt
-					if since < 0.22 then
-						blinkScale = 0.12 + math.abs(math.sin(since / 0.22 * math.pi)) * 0.88
+					-- Two short blackouts, like an eye closing and opening.
+					if since < 0.14 or (since >= 0.32 and since < 0.44) then
+						hidden = true
 					end
 				end
-				local s = watcher.base * scale
-				watcher.part.Size = Vector3.new(s, s * blinkScale, s)
-				watcher.part.Transparency = lerp(0.08, 0.0, growth)
+				watcher.part.Transparency = if hidden then 1 else lerp(0.08, 0.0, growth)
 			end
 		end
 	end
