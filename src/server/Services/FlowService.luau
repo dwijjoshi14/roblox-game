@@ -206,12 +206,7 @@ local function onCutsceneCompleted(player: Player)
 	DataService.touch(player)
 	local saved = saveRecord(player)
 	setState(player, "Playing")
-	local start = payload(
-		player,
-		"Continue",
-		saved,
-		if saved then MenuData.Quiet.TrialStart else MenuData.Quiet.TrialStartUnsaved
-	)
+	local start = payload(player, "Continue", saved, if saved then MenuData.Quiet.TrialStart else MenuData.Quiet.TrialStartUnsaved)
 	if start then
 		Net.TrialStart:FireClient(player, start)
 	end
@@ -256,7 +251,7 @@ function FlowService.start()
 		state[player] = nil
 	end)
 
-	-- Hub heartbeat: refresh the save timestamp every 60 seconds while in the hub.
+	-- Hub heartbeat: refresh the save timestamp every 60 seconds in the hub.
 	task.spawn(function()
 		while true do
 			task.wait(Config.Save.HubAutosaveSeconds)
