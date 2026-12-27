@@ -28,6 +28,7 @@ type NearPage = { part: Part, baseY: number, baseZ: number, speed: number, offse
 export type BackdropHandles = {
 	fogSheets: { FogSheet },
 	rainRig: Part,
+	skySpin: Model,
 	ghost: Model,
 	ghostBody: Part,
 	ghostLight: PointLight,
@@ -142,13 +143,37 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 	dressing.Name = "SkyDressing"
 	dressing.Parent = folder
 
+	-- The whole painted sky sits in one model so MenuScene can turn it slowly.
+	local skySpin = Instance.new("Model")
+	skySpin.Name = "SkySpin"
+	skySpin.Parent = dressing
+	skySpin.WorldPivot = at(200, 120, -300)
+
+	-- Bright nebula core and horizon glow: lifts the sky off pure black.
+	local skyGlowSpecs = {
+		{ pos = Vector3.new(230, 158, -400), size = 440, color = Color3.fromHex("#2E2A72"), alpha = 0.7 },
+		{ pos = Vector3.new(-40, 58, -350), size = 280, color = Color3.fromHex("#243A78"), alpha = 0.76 },
+	}
+	for _, spec in skyGlowSpecs do
+		local glowBall = part(
+			dressing,
+			"SkyGlow",
+			Vector3.new(spec.size, spec.size, spec.size),
+			at(spec.pos.X, spec.pos.Y, spec.pos.Z),
+			spec.color,
+			Enum.Material.Neon
+		)
+		glowBall.Shape = Enum.PartType.Ball
+		glowBall.Transparency = spec.alpha
+	end
+
 	local nebulaSpecs = {
 		{ pos = Vector3.new(160, 132, -330), size = 340, color = Color3.fromHex("#3A2A6E") },
 		{ pos = Vector3.new(300, 92, -260), size = 260, color = Color3.fromHex("#1F3A8A") },
 	}
 	for _, spec in nebulaSpecs do
 		local ball = part(
-			dressing,
+			skySpin,
 			"NebulaGlow",
 			Vector3.new(spec.size, spec.size, spec.size),
 			at(spec.pos.X, spec.pos.Y, spec.pos.Z),
@@ -161,8 +186,7 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 
 	local starColor = Color3.fromHex("#BFD8FF")
 	local function addSkyStar(x: number, y: number, z: number, size: number): Attachment
-		local star =
-			part(dressing, "SkyStar", Vector3.new(size, size, size), at(x, y, z), starColor, Enum.Material.Neon)
+		local star = part(skySpin, "SkyStar", Vector3.new(size, size, size), at(x, y, z), starColor, Enum.Material.Neon)
 		star.Shape = Enum.PartType.Ball
 		return attachment(star, Vector3.new(0, 0, 0))
 	end
@@ -178,7 +202,7 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 		beam.FaceCamera = true
 		beam.Color = ColorSequence.new(GOLD)
 		beam.Transparency = NumberSequence.new(0.25)
-		beam.Parent = dressing
+		beam.Parent = skySpin
 	end
 	local groupA: { Attachment } = {}
 	for index = 0, 6 do
@@ -426,6 +450,7 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 	return {
 		fogSheets = fogSheets,
 		rainRig = rainRig,
+		skySpin = skySpin,
 		ghost = ghost,
 		ghostBody = ghostBody,
 		ghostLight = ghostLight,
