@@ -647,7 +647,13 @@ CutsceneData.AssetIds = {
 	WindowFrame = "",
 	HandRail = "",
 	-- v3 slots (blender/cutscene_assets.py). Empty = part fallback in code.
+	-- v8 baked PBR meshes (blender/v8_assets.py, imported through Studio).
 	GiantMesh = "rbxassetid://134212674564585",
+	GiantBody = "rbxassetid://125533329340175",
+	MonsterFin = "rbxassetid://107414874721058",
+	PlatformLamp = "rbxassetid://113499153036743",
+	TrainCarriage = "rbxassetid://126449474445251",
+	ClockTowerTop = "rbxassetid://106354581514571",
 	CrackSeam = "",
 	PagePanel = "",
 	-- One shared texture for all cutscene meshes (blender/make_cutscene_atlas.py)

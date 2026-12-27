@@ -1,0 +1,39 @@
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
+	<Item class="Model" referent="RBX0">
+		<Properties>
+			<string name="Name">MonsterFin</string>
+		</Properties>
+		<Item class="MeshPart" referent="RBX1">
+			<Properties>
+				<string name="Name">Mrd_MonsterFin</string>
+				<Content name="MeshId">
+					<url>rbxassetid://107414874721058</url>
+				</Content>
+				<Vector3 name="size">
+					<X>3.6</X>
+					<Y>17.4</Y>
+					<Z>19.7</Z>
+				</Vector3>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<bool name="CastShadow">false</bool>
+				<token name="Material">256</token>
+				<CoordinateFrame name="CFrame">
+					<X>0</X><Y>0</Y><Z>0</Z>
+					<R00>1</R00><R01>0</R01><R02>0</R02>
+					<R10>0</R10><R11>1</R11><R12>0</R12>
+					<R20>0</R20><R21>0</R21><R22>1</R22>
+				</CoordinateFrame>
+			</Properties>
+			<Item class="SurfaceAppearance" referent="RBX2">
+				<Properties>
+					<string name="Name">SurfaceAppearance</string>
+					<Content name="ColorMap"><url>rbxassetid://129956492566942</url></Content>
+					<Content name="NormalMap"><url>rbxassetid://100656759292535</url></Content>
+					<Content name="RoughnessMap"><url>rbxassetid://122541523123463</url></Content>
+					<Content name="MetalnessMap"><url>rbxassetid://90906064540388</url></Content>
+				</Properties>
+			</Item>
+		</Item>
+	</Item>
+</roblox>

@@ -33,6 +33,7 @@ local Theme = require(Shared:WaitForChild("Theme"))
 
 local CutsceneSet = require(script.Parent:WaitForChild("CutsceneSet"))
 local CutsceneCarriage = require(script.Parent:WaitForChild("CutsceneCarriage"))
+local CutsceneRig = require(script.Parent:WaitForChild("CutsceneRig"))
 
 local newPart = CutsceneSet.newPart
 local lc = CutsceneSet.lc
@@ -678,6 +679,7 @@ function Scene:build()
 	CutsceneCarriage.buildTunnel(self)
 	CutsceneCarriage.buildRain(self)
 	CutsceneCarriage.buildToll(self)
+	CutsceneRig.build(self)
 end
 
 -- ---------------------------------------------------------------- cues
@@ -803,6 +805,17 @@ function Scene:_lampOut(index: number)
 end
 
 function Scene:onShot(id: string)
+	CutsceneRig.apply(self, id)
+	-- Tunnel dressing only exists inside the Tunnel shot (its own cue turns it
+	-- on at 0 s). Reset it here so a pose or a skipped cue can never leave dark
+	-- walls across the harbour view.
+	for _, wall in self.tunnelWalls do
+		wall.Transparency = 1
+	end
+	for _, streak in self.tunnelStreaks do
+		streak.part.Transparency = 1
+	end
+	self.tunnelOn = false
 	if
 		id == "Title"
 		or id == "City"
@@ -827,10 +840,23 @@ function Scene:onShot(id: string)
 	elseif id == "HarbourDark" or id == "StillWater" then
 		self:_setAir(GRADE.AtmosphereOffset.Harbour, GRADE.StartDistance.Harbour)
 	end
+	self.giantShown = id == "Giant" or id == "WatcherRows" or id == "StillWater"
+	-- Sky band behind the far skyline belongs to the wide harbour shots only.
+	if self.citySky then
+		local skyOn = id == "City"
+		for _, part in self.citySky do
+			part.Transparency = if skyOn then part:GetAttribute("BaseAlpha") :: number else 1
+		end
+	end
 	-- Exterior train windows glow amber only while the train is seen arriving or
 	-- dived over. Inside the carriage and from the harbour they fade out so the
 	-- panes never wash the lens.
 	local panesLit = id == "Arrival" or id == "Title"
+	-- The baked carriage shell lives on the same spot as the interior set, so
+	-- it only shows from outside the train.
+	if self.trainCarriageMesh then
+		self.trainCarriageMesh.Transparency = if id == "Arrival" or id == "Dive" or id == "City" then 0 else 1
+	end
 	for _, entry in self.trainParts do
 		if entry.part.Name == "CarWindow" then
 			if id == "Title" then
@@ -1210,6 +1236,7 @@ end
 
 function Scene:update(dt: number, time: number, cameraPosition: Vector3?, cameraLook: Vector3?)
 	self.time = time
+	CutsceneRig.update(self)
 
 	-- Rain follows the camera, a little ahead and above.
 	local rig = self.weatherRig
@@ -1275,12 +1302,17 @@ function Scene:update(dt: number, time: number, cameraPosition: Vector3?, camera
 	end
 
 	-- Giant: slides up out of the water, then one slow head turn. Eyes ignite first.
+	-- It only exists on screen for its own three shots: parked far below the
+	-- water otherwise so its wide arms never cross the harbour or city lens.
 	local giant = self.giant
 	if giant then
 		local drop = self.giantDrop
 		if self.giantRiseAt >= 0 then
 			local k = CutsceneData.ease("InOutSine", math.clamp((self.time - self.giantRiseAt) / 2.4, 0, 1))
 			drop = self.giantDrop * (1 - k)
+		end
+		if self.giantShown == false then
+			drop -= 600
 		end
 		local yaw = 0
 		if self.giantTurnAt >= 0 then

@@ -7,6 +7,7 @@ build/
 *.rbxlx.lock
 *.rbxm
 *.rbxmx
+!assets/models/*.rbxmx
 
 # Toolchain output
 sourcemap.json

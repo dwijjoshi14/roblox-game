@@ -36,6 +36,40 @@ local FOCUS_SHOTS: { [string]: boolean } = {
 	Release = true,
 }
 
+-- Street and harbour shots get a slow handheld float on top of the shot shake:
+-- a low breathing lift plus a tiny roll, so the frame never sits dead still.
+local HANDHELD: { [string]: boolean } = {
+	City = true,
+	Arrival = true,
+	HarbourDark = true,
+	StreetsOut = true,
+	Giant = true,
+	StillWater = true,
+	WatcherRows = true,
+}
+
+-- Lens table: one focal length (mm, 35 mm full frame) per shot. Small numbers
+-- are wide and show space, large numbers isolate the subject.
+local LENS: { [string]: number } = {
+	Title = 55,
+	City = 26,
+	Arrival = 35,
+	Dive = 24,
+	WindowIn = 22,
+	Hero = 50,
+	Tunnel = 30,
+	HarbourDark = 35,
+	StreetsOut = 32,
+	Giant = 40,
+	StillWater = 50,
+	WatcherRows = 28,
+	StopPA = 38,
+	Panel = 45,
+	WindowOpens = 35,
+	Toll = 40,
+	Release = 40,
+}
+
 local Rig = {}
 Rig.__index = Rig
 
@@ -109,6 +143,14 @@ function Rig:apply(shot: CutsceneData.Shot, t: number, clock: number): (Vector3,
 		pos += Vector3.new(sx, sy, sz) * amp
 		look += Vector3.new(sy, sx, sy) * amp * 0.4
 	end
+	local roll = 0
+	if HANDHELD[shot.id] then
+		local breathe = math.sin(clock * 0.85) * 0.6 + math.sin(clock * 1.9 + 0.7) * 0.4
+		local sway = math.sin(clock * 0.62 + 1.1) * 0.6 + math.sin(clock * 1.45) * 0.4
+		pos += Vector3.new(sway * 0.06, breathe * 0.07, 0)
+		look += Vector3.new(breathe * 0.05, sway * 0.05, 0)
+		roll = math.rad(math.sin(clock * 0.55 + 0.4) * 0.22)
+	end
 
 	local fov = CutsceneData.sampleFov(shot.fov, eased)
 	-- Snap zoom on the gold window: a fast 6 degree push as it opens, then a
@@ -124,7 +166,7 @@ function Rig:apply(shot: CutsceneData.Shot, t: number, clock: number): (Vector3,
 	if camera then
 		camera.CameraType = Enum.CameraType.Scriptable
 		camera.FieldOfView = fov
-		camera.CFrame = CFrame.lookAt(pos, look)
+		camera.CFrame = CFrame.lookAt(pos, look) * CFrame.Angles(0, 0, roll)
 	end
 	self.lastPosition = pos
 	self.lastLook = look
@@ -141,5 +183,6 @@ end
 
 return {
 	new = Rig.new,
+	Lens = LENS,
 	Tuning = TUNING,
 }

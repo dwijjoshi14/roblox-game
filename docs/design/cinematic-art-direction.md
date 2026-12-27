@@ -173,3 +173,48 @@ Rules we take:
   SurfaceAppearance import) are specified above but not shipped this pass.
 - Deadline and Neon District have no official art direction source. Any rule
   claimed from them would be invented, so none is used.
+
+## 7. v8 pass: baked meshes, light rigs and set dressing
+
+### Blender assets (blender/v8_assets.py, Blender 4.2.9, headless, no paid assets)
+
+Each mesh is built from bevelled parts, smooth shaded with an angle split, UV
+unwrapped, then Cycles bakes base colour, normal, roughness and AO at 256 or
+512 px. The GLB carries albedo (base colour times AO), normal and roughness.
+Studio's Import dialog uploaded the maps and created a SurfaceAppearance, so
+every mesh below already has PBR maps applied. The .rbxmx files in
+assets/models hold the MeshPart and its SurfaceAppearance ids.
+
+| Mesh | Asset id | Colour / Normal / Roughness map ids | Used in |
+| --- | --- | --- | --- |
+| Mrd_GiantBody | 125533329340175 | 71340127491141 / 77177867899279 / 122757821331145 | Giant body, Giant and WatcherRows shots (CutsceneSet.buildGiant) |
+| Mrd_MonsterFin | 107414874721058 | 129956492566942 / 100656759292535 / 122541523123463 | StillWater fin (CutsceneSet.buildNightSea) |
+| Mrd_PlatformLamp | 113499153036743 | 77469139792679 / 99980647051539 / 119532104051539 | Marlow Street platform lamps, Arrival and Dive |
+| Mrd_TrainCarriage | 126449474445251 | 111767292908306 / 132025592004003 / 137559191508588 | Hero car shell with cut windows and door frame, Arrival, Dive, City |
+| Mrd_ClockTowerTop | 106354581514571 | 74531380316666 / 112769122056222 / 90111348599848 | Clock tower on the harbour front, City and Giant shots |
+| GiantHeadMesh (v7) | 134212674564585 | none (flat colour) | Giant head |
+
+### Light and air (CutsceneRig.luau)
+
+- One named rig per shot: key, rim and soft fill, three SpotLights re-aimed
+  from the shot table, so the phone pays for three extra lights in total.
+- Dust motes in the carriage on the ten interior shots (one emitter).
+- Platform steam at Marlow Street, Arrival and Dive (two emitters).
+- Light shafts on Hero, WindowOpens, Toll and Tunnel (up to four thin beams).
+- One small lens flare that only shows when its shot's light source is in frame.
+- Rack focus on Hero, WindowIn, Toll, StillWater and Giant.
+- Handheld float on City, Arrival, HarbourDark, StreetsOut, Giant, StillWater
+  and WatcherRows; lens table of 17 focal lengths in CutsceneCamera.
+
+### Set dressing (CutsceneSet.buildCity)
+
+Warm and cool window grids on every tower, rooftop clutter, antenna masts with
+red beacons, a tower crane with jib, tie rods and hook, a clock tower, a muted
+nebula band and a linked constellation behind the far skyline (City shot only).
+
+### Material library (Part 3)
+
+assets/textures and docs/design/material-library.md from the cloud chat were not
+on main when this pass ran, so the shared material upload step is left for the
+next turn. The PBR maps that did ship are the baked maps on the five v8 meshes
+above.

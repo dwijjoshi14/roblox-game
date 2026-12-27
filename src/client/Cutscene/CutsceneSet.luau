@@ -27,6 +27,28 @@ function CutsceneSet.lc(x: number, y: number, z: number): CFrame
 	return CFrame.new(CutsceneSet.world(x, y, z))
 end
 
+-- Clone a baked Blender mesh (MeshPart + SurfaceAppearance) from
+-- ReplicatedStorage.Assets when its MeshId matches CutsceneData.AssetIds.
+-- Scripts cannot write MeshId at run time, so the mesh comes from the committed
+-- rbxmx template. Returns nil when the slot is empty, and the caller keeps its
+-- part fallback.
+function CutsceneSet.assetMesh(folderName: string, meshId: string): MeshPart?
+	if meshId == "" then
+		return nil
+	end
+	local assets = game:GetService("ReplicatedStorage"):FindFirstChild("Assets")
+	local folder = if assets then assets:FindFirstChild(folderName) else nil
+	local template = if folder then folder:FindFirstChildWhichIsA("MeshPart", true) else nil
+	if template == nil or template.MeshId ~= meshId then
+		return nil
+	end
+	local placed = template:Clone()
+	placed.Anchored = true
+	placed.CanCollide = false
+	placed.CastShadow = false
+	return placed
+end
+
 export type PartOptions = {
 	material: any,
 	transparency: number?,
@@ -138,6 +160,7 @@ end
 function CutsceneSet.buildCity(scene: any)
 	-- 4 districts from the far west to the station. They go dark far to near.
 	local bandEdges = { -520, -310, -140, 20, 200 }
+	local towers: { { x: number, z: number, w: number, d: number, h: number, district: number } } = {}
 	for district = 1, 4 do
 		local fromX = bandEdges[district]
 		local toX = bandEdges[district + 1]
@@ -156,6 +179,7 @@ function CutsceneSet.buildCity(scene: any)
 				Color3.fromRGB(shade, shade + 3, shade + 11),
 				{ material = Enum.Material.SmoothPlastic, parent = scene.root }
 			)
+			table.insert(towers, { x = x, z = z, w = width, d = depth, h = height, district = district })
 			-- Lit window bands on the face toward the harbour.
 			local bands = 2 + math.floor(CutsceneSet.rand() * 3)
 			local warm = CutsceneSet.rand() > 0.35
@@ -180,6 +204,191 @@ function CutsceneSet.buildCity(scene: any)
 				{ material = Enum.Material.Neon, transparency = 0.78, parent = scene.root }
 			)
 			scene:_addDistrictPart(district, streak)
+		end
+	end
+
+	-- v8 dressing: window grids with warm lit rooms, rooftop clutter, antenna
+	-- masts with red beacons, and a clock tower with the baked Blender top.
+	local warmLit = Color3.fromRGB(255, 198, 112)
+	local coolLit = Color3.fromRGB(170, 214, 255)
+	for index, t in towers do
+		local faceZ = t.z + t.d / 2 + 0.2
+		local rows = 2 + (index % 2)
+		for c = 1, 2 do
+			local wx = t.x + (c - 1.5) * (t.w * 0.4)
+			for r = 1, rows do
+				if CutsceneSet.rand() > 0.4 then
+					local wy = 6 + (t.h - 12) * (r / (rows + 0.6))
+					local lit = if CutsceneSet.rand() > 0.3 then warmLit else coolLit
+					local pane = CutsceneSet.newPart(
+						"WindowGrid",
+						Vector3.new(t.w * 0.22, 1.6, 0.25),
+						CutsceneSet.lc(wx, wy, faceZ),
+						lit,
+						{ material = Enum.Material.Neon, transparency = 0.22, parent = scene.root }
+					)
+					scene:_addDistrictPart(t.district, pane)
+				end
+			end
+		end
+		local clutter = CutsceneSet.newPart(
+			"RoofClutter",
+			Vector3.new(4 + CutsceneSet.rand() * 5, 3 + CutsceneSet.rand() * 3, 4 + CutsceneSet.rand() * 4),
+			CutsceneSet.lc(t.x + (CutsceneSet.rand() - 0.5) * t.w * 0.5, t.h + 1.5, t.z),
+			Color3.fromRGB(16, 18, 24),
+			{ parent = scene.root }
+		)
+		scene:_addDistrictPart(t.district, clutter)
+		if index % 2 == 0 then
+			local mastH = 10 + CutsceneSet.rand() * 12
+			CutsceneSet.newPart(
+				"AntennaMast",
+				Vector3.new(0.5, mastH, 0.5),
+				CutsceneSet.lc(t.x, t.h + mastH / 2, t.z + 2),
+				Color3.fromRGB(18, 20, 28),
+				{ parent = scene.root }
+			)
+			local beacon = CutsceneSet.newPart(
+				"AntennaBeacon",
+				Vector3.new(0.9, 0.9, 0.9),
+				CutsceneSet.lc(t.x, t.h + mastH, t.z + 2),
+				Color3.fromRGB(255, 74, 74),
+				{ material = Enum.Material.Neon, parent = scene.root }
+			)
+			scene:_addDistrictPart(t.district, beacon)
+		end
+	end
+
+	-- Clock tower: part shaft on the harbour front, baked Blender top on it.
+	local towerX, towerZ, towerH = -36, -54, 52
+	CutsceneSet.newPart(
+		"ClockTowerShaft",
+		Vector3.new(14, towerH, 14),
+		CutsceneSet.lc(towerX, towerH / 2, towerZ),
+		Color3.fromRGB(26, 28, 38),
+		{ material = Enum.Material.SmoothPlastic, parent = scene.root }
+	)
+	local towerTop = CutsceneSet.assetMesh("ClockTowerTop", CutsceneData.AssetIds.ClockTowerTop)
+	if towerTop then
+		towerTop.Name = "ClockTowerTopMesh"
+		towerTop.Parent = scene.root
+		towerTop.CFrame = CutsceneSet.lc(towerX, towerH, towerZ)
+	end
+
+	-- Tower crane near the waterfront: mast, jib, counter jib, tie rods and hook.
+	local craneX, craneZ, craneH = 22, -34, 46
+	local craneDark = Color3.fromRGB(20, 23, 31)
+	CutsceneSet.newPart(
+		"TowerCraneMast",
+		Vector3.new(2.2, craneH, 2.2),
+		CutsceneSet.lc(craneX, craneH / 2, craneZ),
+		craneDark,
+		{ parent = scene.root }
+	)
+	CutsceneSet.newPart(
+		"TowerCraneJib",
+		Vector3.new(52, 1.4, 1.4),
+		CutsceneSet.lc(craneX - 18, craneH, craneZ),
+		craneDark,
+		{ parent = scene.root }
+	)
+	CutsceneSet.newPart(
+		"TowerCraneCounter",
+		Vector3.new(14, 1.6, 1.8),
+		CutsceneSet.lc(craneX + 8, craneH, craneZ),
+		craneDark,
+		{ parent = scene.root }
+	)
+	CutsceneSet.newPart(
+		"TowerCraneCab",
+		Vector3.new(4, 3.4, 4),
+		CutsceneSet.lc(craneX, craneH - 2.4, craneZ),
+		Color3.fromRGB(30, 32, 42),
+		{ parent = scene.root }
+	)
+	local craneTip = CutsceneSet.lc(craneX - 41, craneH, craneZ).Position
+	local craneApex = CutsceneSet.lc(craneX, craneH + 9, craneZ).Position
+	local function craneRod(name: string, a: Vector3, b: Vector3, thick: number)
+		local mid = (a + b) * 0.5
+		CutsceneSet.newPart(
+			name,
+			Vector3.new(thick, thick, (b - a).Magnitude),
+			CFrame.lookAt(mid, b),
+			craneDark,
+			{ parent = scene.root }
+		)
+	end
+	craneRod("TowerCraneTieA", craneApex, craneTip, 0.5)
+	craneRod("TowerCraneTieB", craneApex, CutsceneSet.lc(craneX + 14, craneH, craneZ).Position, 0.5)
+	craneRod(
+		"TowerCraneCable",
+		CutsceneSet.lc(craneX - 30, craneH, craneZ).Position,
+		CutsceneSet.lc(craneX - 30, craneH - 26, craneZ).Position,
+		0.3
+	)
+	CutsceneSet.newPart(
+		"TowerCraneHook",
+		Vector3.new(1.6, 1.6, 1.6),
+		CutsceneSet.lc(craneX - 30, craneH - 27, craneZ),
+		Color3.fromRGB(34, 38, 48),
+		{ parent = scene.root }
+	)
+	local craneBeacon = CutsceneSet.newPart(
+		"TowerCraneBeacon",
+		Vector3.new(1.1, 1.1, 1.1),
+		CutsceneSet.lc(craneX, craneH + 9.6, craneZ),
+		Color3.fromRGB(255, 82, 70),
+		{ material = Enum.Material.Neon, parent = scene.root }
+	)
+	scene:_addDistrictPart(3, craneBeacon)
+
+	-- Nebula band and a constellation line behind the far skyline. The night
+	-- dome in buildNightSea belongs to the giant shots; this one backs the city.
+	for band = 1, 3 do
+		local neb = CutsceneSet.newPart(
+			"SkyNebula",
+			Vector3.new(520, 9 + band * 4, 0.4),
+			CutsceneSet.lc(-160 + band * 30, 150 + band * 32, -430 - band * 8)
+				* CFrame.Angles(0, 0, math.rad(-9 + band * 5)),
+			Color3.fromRGB(54 + band * 10, 66 + band * 6, 128 + band * 12),
+			{ material = Enum.Material.Neon, transparency = 0.88, parent = scene.root }
+		)
+		scene:_addDistrictPart(2, neb)
+		if band == 1 then
+			neb:SetAttribute("Nebula", true)
+		end
+	end
+	local starPts = { { -300, 168 }, { -250, 190 }, { -196, 176 }, { -150, 210 }, { -96, 190 }, { -40, 214 } }
+	for i, p in starPts do
+		local star = CutsceneSet.newPart(
+			"SkyStar",
+			Vector3.new(2.4, 2.4, 2.4),
+			CutsceneSet.lc(p[1], p[2], -412),
+			Color3.fromRGB(214, 226, 255),
+			{ material = Enum.Material.Neon, parent = scene.root }
+		)
+		scene:_addDistrictPart(2, star)
+		if i > 1 then
+			local prev = starPts[i - 1]
+			local a = CutsceneSet.lc(prev[1], prev[2], -412).Position
+			local b = CutsceneSet.lc(p[1], p[2], -412).Position
+			local line = CutsceneSet.newPart(
+				"SkyConstellation",
+				Vector3.new(0.35, 0.35, (b - a).Magnitude),
+				CFrame.lookAt((a + b) * 0.5, b),
+				Color3.fromRGB(150, 176, 232),
+				{ material = Enum.Material.Neon, transparency = 0.25, parent = scene.root }
+			)
+			scene:_addDistrictPart(2, line)
+		end
+	end
+
+	-- Kept in a list so the scene can show the city sky band in the City shot only.
+	scene.citySky = {}
+	for _, d in scene.root:GetChildren() do
+		if d.Name == "SkyNebula" or d.Name == "SkyStar" or d.Name == "SkyConstellation" then
+			d:SetAttribute("BaseAlpha", d.Transparency)
+			table.insert(scene.citySky, d)
 		end
 	end
 
@@ -338,19 +547,30 @@ function CutsceneSet.buildStation(scene: any)
 	clock.TextXAlignment = Enum.TextXAlignment.Right
 	clock.Parent = gui
 
-	-- Two platform lamps with a warm pool of light.
+	-- Two platform lamps with a warm pool of light. The baked Blender lamp
+	-- (Mrd_PlatformLamp) replaces the post when its id is set; its lantern
+	-- hangs 4.1 studs out from the post along +Z.
 	for _, x in { 70, 104 } do
-		CutsceneSet.newPart(
-			"LampPost",
-			Vector3.new(0.35, 8, 0.35),
-			CutsceneSet.lc(x, 44, -13.6),
-			Color3.fromRGB(30, 32, 40),
-			{ material = Enum.Material.Metal, parent = scene.root }
-		)
+		local lampMesh = CutsceneSet.assetMesh("PlatformLamp", CutsceneData.AssetIds.PlatformLamp)
+		local bulbY, bulbZ = 48.0, -12.6
+		if lampMesh then
+			lampMesh.Name = "LampMesh"
+			lampMesh.Parent = scene.root
+			lampMesh.CFrame = CutsceneSet.lc(x, 40, -13.6)
+			bulbY, bulbZ = 47.6, -9.5
+		else
+			CutsceneSet.newPart(
+				"LampPost",
+				Vector3.new(0.35, 8, 0.35),
+				CutsceneSet.lc(x, 44, -13.6),
+				Color3.fromRGB(30, 32, 40),
+				{ material = Enum.Material.Metal, parent = scene.root }
+			)
+		end
 		local bulb = CutsceneSet.newPart(
 			"LampBulb",
 			Vector3.new(1.6, 0.35, 0.8),
-			CutsceneSet.lc(x, 48.0, -12.6),
+			CutsceneSet.lc(x, bulbY, bulbZ),
 			Color3.fromRGB(255, 214, 160),
 			{ material = Enum.Material.Neon, parent = scene.root }
 		)
@@ -469,6 +689,18 @@ function CutsceneSet.buildTrainExterior(scene: any)
 	local tail =
 		add("TailLight", Vector3.new(0.4, 1.2, 2.6), -122.2, 43.2, 0, Color3.fromRGB(255, 70, 80), Enum.Material.Neon)
 	tail.Transparency = 0.2
+
+	-- v8 baked hero car (Mrd_TrainCarriage): cut-out windows, raised frames,
+	-- roof vents and the door frame in one mesh with normal and roughness maps.
+	-- The parts above stay as the fallback and the amber panes show through.
+	local carMesh = CutsceneSet.assetMesh("TrainCarriage", CutsceneData.AssetIds.TrainCarriage)
+	if carMesh then
+		carMesh.Name = "TrainCarriageMesh"
+		carMesh.Parent = model
+		carMesh.CFrame = CutsceneSet.lc(13, 40.9, 0)
+		table.insert(scene.trainParts, { part = carMesh, origin = carMesh.CFrame })
+		scene.trainCarriageMesh = carMesh
+	end
 end
 
 -- ---------------------------------------------------------------- v3 outside world
@@ -1099,6 +1331,20 @@ function CutsceneSet.buildGiant(scene: any)
 		g(-9, 84, 22) * CFrame.Angles(math.rad(-10), 0, math.rad(-16)),
 		bodyColor
 	)
+	-- v8 baked body (Mrd_GiantBody): hunched shoulders, long arms with claws,
+	-- ribs, hanging cables and a spike crown in one MeshPart with normal,
+	-- roughness and AO maps. The parts above stay as the fallback.
+	local bodyMesh = CutsceneSet.assetMesh("GiantBody", CutsceneData.AssetIds.GiantBody)
+	if bodyMesh then
+		bodyMesh.Name = "GiantBodyMesh"
+		bodyMesh.Parent = model
+		bodyMesh.CFrame = g(0, 0, 0) * CFrame.Angles(0, math.pi, 0)
+		for _, child in model:GetChildren() do
+			if child:IsA("BasePart") and child ~= root and child.Name ~= "GiantBodyMesh" then
+				child.Transparency = 1
+			end
+		end
+	end
 
 	-- Head in its own model so it can turn about the neck. Flat face plate so
 	-- the eyes sit on the surface and stick out toward the camera.
@@ -1319,6 +1565,18 @@ function CutsceneSet.buildNightSea(scene: any)
 		finColor,
 		{ parent = finModel }
 	)
+	-- v8 baked fin (Mrd_MonsterFin) with normal, roughness and AO maps.
+	local finMesh = CutsceneSet.assetMesh("MonsterFin", CutsceneData.AssetIds.MonsterFin)
+	if finMesh then
+		finMesh.Name = "FinMesh"
+		finMesh.Parent = finModel
+		finMesh.CFrame = CutsceneSet.lc(FX, 0, FZ) * CFrame.Angles(0, math.pi, 0)
+		for _, child in finModel:GetChildren() do
+			if child.Name == "FinBlade" or child.Name == "FinTip" then
+				(child :: any).Transparency = 1
+			end
+		end
+	end
 	local wake = CutsceneSet.newPart(
 		"FinWake",
 		Vector3.new(0.12, 26, 26),
