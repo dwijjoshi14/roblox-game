@@ -26,6 +26,8 @@ Kit.TOWER = Color3.fromHex("#111A2E")
 Kit.TOWER_DARK = Color3.fromHex("#0A1120")
 Kit.WINDOW_WARM = Color3.fromHex("#FFD58A")
 Kit.BULB_WARM = Color3.fromHex("#FFE2B0")
+-- Warmer amber for the platform lamps, so the light reads warmer than the neon signs.
+Kit.LAMP_WARM = Color3.fromHex("#FFC286")
 Kit.COLD_LAMP = Color3.fromHex("#BFD8FF")
 Kit.FOG_COLOR = Color3.fromHex("#2A3858")
 Kit.SEAL = Color3.fromHex("#1C5F82")
