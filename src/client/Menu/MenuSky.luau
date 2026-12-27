@@ -1,0 +1,481 @@
+--!strict
+--[[
+	MenuSky.luau
+	The parts of the main menu that make it a poster: the dark scrim, the faint
+	constellation motif with one gold accent star and link, the drifting motes, the
+	Watcher eye far off, and the centred MERIDIAN wordmark with wide letter
+	tracking, thin gold rule with a passing glint, serial and tagline.
+
+	Pure 2D frames built in code. MenuUI owns the layout budget and calls apply()
+	on every screen size change and update() from its one render loop.
+--]]
+
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local MenuData = require(Shared:WaitForChild("MenuData"))
+local Palette = require(Shared:WaitForChild("Palette"))
+local Theme = require(Shared:WaitForChild("Theme"))
+local UIKit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("UIKit"))
+
+local GOLD = Palette.StarGold
+local CYAN = Palette.CyanHolo
+local PAPER = Palette.Paper
+local STAR_CYAN = Color3.fromHex("#BFD8FF")
+local DEEP_SPACE = Color3.fromHex("#03060F")
+
+export type SkyLine = { frame: Frame, a: number, b: number, gold: boolean }
+export type SkyNode = { frame: Frame, halo: Frame?, nx: number, ny: number }
+export type Mote = { frame: Frame, nx: number, ny: number, speed: number, phase: number, amp: number }
+
+export type Handles = {
+	constellation: Frame,
+	skyLines: { SkyLine },
+	skyNodes: { SkyNode },
+	motes: { Mote },
+	ruleGlint: Frame,
+	eye: Frame,
+	pupil: Frame,
+	header: Frame,
+	serial: TextLabel,
+	wordmark: Frame,
+	wordmarkLayout: UIListLayout,
+	letters: { TextLabel },
+	rule: Frame,
+	tagline: TextLabel,
+	eyeBaseW: number,
+	eyeBaseH: number,
+}
+
+-- The faint constellation behind the wordmark: seven stars in one rising chain.
+-- The last star and the last link are the one gold accent.
+local SKY_NODES = {
+	{ 0.1, 0.64 },
+	{ 0.21, 0.4 },
+	{ 0.34, 0.54 },
+	{ 0.45, 0.24 },
+	{ 0.58, 0.46 },
+	{ 0.72, 0.32 },
+	{ 0.89, 0.58 },
+}
+local SKY_LINKS: { { a: number, b: number, gold: boolean? } } = {
+	{ a = 1, b = 2 },
+	{ a = 2, b = 3 },
+	{ a = 3, b = 4 },
+	{ a = 4, b = 5 },
+	{ a = 5, b = 6 },
+	{ a = 6, b = 7, gold = true },
+}
+
+local MenuSky = {}
+
+function MenuSky.build(stage: Instance, lowTier: boolean): Handles
+	-- Vertical scrim: the sky stays visible behind the wordmark, while the lower
+	-- half darkens so the buttons and save data never sit on busy art.
+	local scrim = Instance.new("Frame")
+	scrim.Name = "Scrim"
+	scrim.Size = UDim2.fromScale(1, 1)
+	scrim.BorderSizePixel = 0
+	scrim.BackgroundColor3 = DEEP_SPACE
+	scrim.ZIndex = 1
+	scrim.Parent = stage
+	local scrimGradient = Instance.new("UIGradient")
+	scrimGradient.Rotation = 90
+	scrimGradient.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.78),
+		NumberSequenceKeypoint.new(0.4, 0.58),
+		NumberSequenceKeypoint.new(0.7, 0.34),
+		NumberSequenceKeypoint.new(1, 0.08),
+	})
+	scrimGradient.Parent = scrim
+
+	-- ------------------------------------------------------------ constellation motif
+
+	local constellation = Instance.new("Frame")
+	constellation.Name = "Constellation"
+	constellation.Size = UDim2.new(1, 0, 0.42, 0)
+	constellation.Position = UDim2.fromOffset(0, 0)
+	constellation.BackgroundTransparency = 1
+	constellation.BorderSizePixel = 0
+	constellation.ZIndex = 2
+	constellation.Parent = stage
+
+	local skyLines: { SkyLine } = {}
+	for index, link in SKY_LINKS do
+		local gold = link.gold == true
+		local line = Instance.new("Frame")
+		line.Name = if gold then "GoldLine" else "SkyLine" .. index
+		line.AnchorPoint = Vector2.new(0, 0.5)
+		line.BackgroundColor3 = if gold then GOLD else STAR_CYAN
+		line.BackgroundTransparency = if gold then 0.4 else 0.62
+		line.BorderSizePixel = 0
+		line.Size = UDim2.fromOffset(1, if gold then 2 else 1)
+		line.ZIndex = 2
+		line.Parent = constellation
+		table.insert(skyLines, { frame = line, a = link.a, b = link.b, gold = gold })
+	end
+
+	local skyNodes: { SkyNode } = {}
+	for index, node in SKY_NODES do
+		local isGold = index == #SKY_NODES
+		local halo: Frame? = nil
+		if isGold then
+			local haloFrame = Instance.new("Frame")
+			haloFrame.Name = "GoldHalo"
+			haloFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+			haloFrame.Size = UDim2.fromOffset(22, 22)
+			haloFrame.BackgroundColor3 = GOLD
+			haloFrame.BackgroundTransparency = 0.84
+			haloFrame.BorderSizePixel = 0
+			haloFrame.ZIndex = 2
+			haloFrame.Parent = constellation
+			local corner = Instance.new("UICorner")
+			corner.CornerRadius = UDim.new(1, 0)
+			corner.Parent = haloFrame
+			halo = haloFrame
+		end
+		local star = Instance.new("Frame")
+		star.Name = if isGold then "GoldStar" else "SkyStar" .. index
+		star.AnchorPoint = Vector2.new(0.5, 0.5)
+		local side = if isGold then 7 elseif index % 2 == 0 then 4 else 3
+		star.Size = UDim2.fromOffset(side, side)
+		star.BackgroundColor3 = if isGold then GOLD else STAR_CYAN
+		star.BackgroundTransparency = if isGold then 0.05 else 0.35
+		star.BorderSizePixel = 0
+		star.ZIndex = 3
+		star.Parent = constellation
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(1, 0)
+		corner.Parent = star
+		table.insert(skyNodes, { frame = star, halo = halo, nx = node[1], ny = node[2] })
+	end
+
+	-- ------------------------------------------------------------ drifting motes
+
+	local motesLayer = Instance.new("Frame")
+	motesLayer.Name = "Motes"
+	motesLayer.Size = UDim2.fromScale(1, 1)
+	motesLayer.BackgroundTransparency = 1
+	motesLayer.BorderSizePixel = 0
+	motesLayer.ZIndex = 2
+	motesLayer.Parent = stage
+
+	local motes: { Mote } = {}
+	local moteCount = if lowTier then 4 else 10
+	for index = 1, moteCount do
+		local mote = Instance.new("Frame")
+		mote.Name = "Mote" .. index
+		mote.AnchorPoint = Vector2.new(0.5, 0.5)
+		mote.Size = UDim2.fromOffset(3, 3)
+		mote.BackgroundColor3 = if index % 2 == 0 then PAPER else STAR_CYAN
+		mote.BackgroundTransparency = 0.55
+		mote.BorderSizePixel = 0
+		mote.ZIndex = 2
+		mote.Parent = motesLayer
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(1, 0)
+		corner.Parent = mote
+		table.insert(motes, {
+			frame = mote,
+			nx = 0.05 + ((index * 0.618) % 0.9),
+			ny = 0.08 + ((index * 0.37) % 0.8),
+			speed = 0.18 + (index % 5) * 0.05,
+			phase = index * 1.7,
+			amp = 0.012 + (index % 3) * 0.007,
+		})
+	end
+
+	-- ------------------------------------------------------------ the Watcher eye far off
+
+	local eye = Instance.new("Frame")
+	eye.Name = "WatcherEye"
+	eye.AnchorPoint = Vector2.new(0.5, 0.5)
+	eye.Size = UDim2.fromOffset(64, 36)
+	eye.BackgroundColor3 = Color3.fromHex("#07111F")
+	eye.BackgroundTransparency = 0.25
+	eye.BorderSizePixel = 0
+	eye.ZIndex = 4
+	eye.Parent = stage
+	local eyeCorner = Instance.new("UICorner")
+	eyeCorner.CornerRadius = UDim.new(1, 0)
+	eyeCorner.Parent = eye
+	local eyeStroke = Instance.new("UIStroke")
+	eyeStroke.Color = STAR_CYAN
+	eyeStroke.Thickness = 1
+	eyeStroke.Transparency = 0.4
+	eyeStroke.Parent = eye
+
+	local pupil = Instance.new("Frame")
+	pupil.Name = "Pupil"
+	pupil.AnchorPoint = Vector2.new(0.5, 0.5)
+	pupil.Position = UDim2.fromScale(0.5, 0.5)
+	pupil.Size = UDim2.fromOffset(11, 11)
+	pupil.BackgroundColor3 = DEEP_SPACE
+	pupil.BorderSizePixel = 0
+	pupil.ZIndex = 5
+	pupil.Parent = eye
+	local pupilCorner = Instance.new("UICorner")
+	pupilCorner.CornerRadius = UDim.new(1, 0)
+	pupilCorner.Parent = pupil
+
+	local glint = Instance.new("Frame")
+	glint.Name = "Glint"
+	glint.AnchorPoint = Vector2.new(0.5, 0.5)
+	glint.Position = UDim2.fromScale(0.64, 0.3)
+	glint.Size = UDim2.fromOffset(3, 3)
+	glint.BackgroundColor3 = GOLD
+	glint.BackgroundTransparency = 0.15
+	glint.BorderSizePixel = 0
+	glint.ZIndex = 6
+	glint.Parent = pupil
+	local glintCorner = Instance.new("UICorner")
+	glintCorner.CornerRadius = UDim.new(1, 0)
+	glintCorner.Parent = glint
+
+	-- ------------------------------------------------------------ header: serial, wordmark, rule, tagline
+
+	local header = Instance.new("Frame")
+	header.Name = "Header"
+	header.AnchorPoint = Vector2.new(0.5, 0)
+	header.BackgroundTransparency = 1
+	header.BorderSizePixel = 0
+	header.ZIndex = 5
+	header.Parent = stage
+
+	local serial = Instance.new("TextLabel")
+	serial.Name = "Serial"
+	serial.AnchorPoint = Vector2.new(0.5, 0)
+	serial.BackgroundTransparency = 1
+	serial.Text = MenuData.Serial
+	serial.FontFace = Theme.Font.Holo
+	serial.TextColor3 = CYAN
+	serial.TextTransparency = 0.15
+	serial.TextXAlignment = Enum.TextXAlignment.Center
+	serial.ZIndex = 6
+	serial.Parent = header
+
+	local wordmark = Instance.new("Frame")
+	wordmark.Name = "Wordmark"
+	wordmark.AnchorPoint = Vector2.new(0.5, 0)
+	wordmark.BackgroundTransparency = 1
+	wordmark.BorderSizePixel = 0
+	wordmark.ZIndex = 6
+	wordmark.Parent = header
+	local wordmarkLayout = Instance.new("UIListLayout")
+	wordmarkLayout.FillDirection = Enum.FillDirection.Horizontal
+	wordmarkLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	wordmarkLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	wordmarkLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	wordmarkLayout.Padding = UDim.new(0, 8)
+	wordmarkLayout.Parent = wordmark
+
+	local letters: { TextLabel } = {}
+	for index = 1, #MenuData.Title do
+		local letter = Instance.new("TextLabel")
+		letter.Name = "Letter" .. index
+		letter.LayoutOrder = index
+		letter.BackgroundTransparency = 1
+		letter.Text = string.sub(MenuData.Title, index, index)
+		letter.FontFace = Theme.Font.Holo
+		letter.TextColor3 = GOLD
+		letter.TextXAlignment = Enum.TextXAlignment.Center
+		letter.TextYAlignment = Enum.TextYAlignment.Center
+		letter.Size = UDim2.new(0, 0, 1, 0)
+		letter.AutomaticSize = Enum.AutomaticSize.X
+		letter.ZIndex = 7
+		letter.Parent = wordmark
+		local letterGradient = Instance.new("UIGradient")
+		letterGradient.Rotation = 90
+		letterGradient.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromHex("#FFF0CC")),
+			ColorSequenceKeypoint.new(0.55, GOLD),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("#E0A040")),
+		})
+		letterGradient.Parent = letter
+		table.insert(letters, letter)
+	end
+
+	local rule = Instance.new("Frame")
+	rule.Name = "GoldRule"
+	rule.AnchorPoint = Vector2.new(0.5, 0)
+	rule.Size = UDim2.fromOffset(240, 2)
+	rule.BackgroundColor3 = GOLD
+	rule.BorderSizePixel = 0
+	rule.ZIndex = 6
+	rule.Parent = header
+	local ruleGradient = Instance.new("UIGradient")
+	ruleGradient.Rotation = 0
+	ruleGradient.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.22, 0.35),
+		NumberSequenceKeypoint.new(0.5, 0),
+		NumberSequenceKeypoint.new(0.78, 0.35),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	ruleGradient.Parent = rule
+
+	local ruleGlint = Instance.new("Frame")
+	ruleGlint.Name = "RuleGlint"
+	ruleGlint.AnchorPoint = Vector2.new(0.5, 0.5)
+	ruleGlint.Position = UDim2.fromScale(0.5, 0.5)
+	ruleGlint.Size = UDim2.fromOffset(26, 2)
+	ruleGlint.BackgroundColor3 = Color3.fromHex("#FFF6DC")
+	ruleGlint.BackgroundTransparency = 1
+	ruleGlint.BorderSizePixel = 0
+	ruleGlint.ZIndex = 7
+	ruleGlint.Parent = rule
+
+	local tagline = Instance.new("TextLabel")
+	tagline.Name = "Tagline"
+	tagline.AnchorPoint = Vector2.new(0.5, 0)
+	tagline.BackgroundTransparency = 1
+	tagline.Text = MenuData.Tagline
+	tagline.FontFace = Theme.Font.Mono
+	tagline.TextColor3 = CYAN
+	tagline.TextTransparency = 0.1
+	tagline.TextXAlignment = Enum.TextXAlignment.Center
+	tagline.ZIndex = 6
+	tagline.Parent = header
+
+	return {
+		constellation = constellation,
+		skyLines = skyLines,
+		skyNodes = skyNodes,
+		motes = motes,
+		ruleGlint = ruleGlint,
+		eye = eye,
+		pupil = pupil,
+		header = header,
+		serial = serial,
+		wordmark = wordmark,
+		wordmarkLayout = wordmarkLayout,
+		letters = letters,
+		rule = rule,
+		tagline = tagline,
+		eyeBaseW = 64,
+		eyeBaseH = 36,
+	}
+end
+
+-- Places the header, constellation, motes and Watcher eye for the current screen.
+function MenuSky.apply(sky: Handles, width: number, height: number): ()
+	local isCompact = height < 520 and width > height * 1.2
+	local portrait = height > width * 1.05
+
+	-- Header: wordmark size scales with the screen, with wide letter tracking.
+	local wordSize = math.clamp(math.floor(math.min(width * 0.088, height * 0.15)), 32, 132)
+	if isCompact then
+		wordSize = math.clamp(math.floor(math.min(width * 0.08, height * 0.135)), 28, 56)
+	end
+	local tracking = math.floor(wordSize * 0.18)
+	local wordHeight = math.ceil(wordSize * 1.18)
+	local serialSize = if isCompact then 10 else 12
+	local serialHeight = serialSize + 4
+	local taglineSize = if isCompact then 10 else 12
+	local taglineHeight = taglineSize + 5
+	local ruleWidth = if isCompact
+		then math.min(180, math.floor(width * 0.3))
+		else math.clamp(math.floor(width * 0.2), 180, 320)
+	local headerHeight = serialHeight + 4 + wordHeight + 8 + 2 + 8 + taglineHeight
+	local centerY = height * (if portrait then 0.22 elseif isCompact then 0.26 else 0.25)
+	local headerTop = math.max(8, math.floor(centerY - headerHeight / 2))
+	sky.header.Position = UDim2.fromOffset(width / 2, headerTop)
+	sky.header.Size = UDim2.fromOffset(width, headerHeight)
+
+	local serialY = 0
+	sky.serial.Size = UDim2.new(1, 0, 0, serialHeight)
+	sky.serial.Position = UDim2.new(0.5, 0, 0, serialY)
+	sky.serial.TextSize = serialSize
+
+	local wordY = serialY + serialHeight + 4
+	sky.wordmark.Size = UDim2.new(1, 0, 0, wordHeight)
+	sky.wordmark.Position = UDim2.new(0.5, 0, 0, wordY)
+	sky.wordmarkLayout.Padding = UDim.new(0, tracking)
+	for _, letter in sky.letters do
+		letter.TextSize = wordSize
+	end
+
+	local ruleY = wordY + wordHeight + 8
+	sky.rule.Size = UDim2.fromOffset(ruleWidth, 2)
+	sky.rule.Position = UDim2.new(0.5, 0, 0, ruleY)
+
+	local taglineY = ruleY + 2 + 8
+	sky.tagline.Size = UDim2.new(1, 0, 0, taglineHeight)
+	sky.tagline.Position = UDim2.new(0.5, 0, 0, taglineY)
+	sky.tagline.TextSize = taglineSize
+
+	-- Constellation motif spans the top sky band, behind the header.
+	local bandHeight = height * 0.42
+	sky.constellation.Size = UDim2.new(1, 0, 0, bandHeight)
+	local nodePts: { { x: number, y: number } } = {}
+	for index, node in SKY_NODES do
+		local px = node[1] * width
+		local py = node[2] * bandHeight
+		nodePts[index] = { x = px, y = py }
+		local star = sky.skyNodes[index]
+		star.frame.Position = UDim2.fromOffset(px, py)
+		if star.halo then
+			star.halo.Position = UDim2.fromOffset(px, py)
+		end
+	end
+	for _, link in sky.skyLines do
+		local a = nodePts[link.a]
+		local b = nodePts[link.b]
+		local dx = b.x - a.x
+		local dy = b.y - a.y
+		link.frame.Position = UDim2.fromOffset(a.x, a.y)
+		link.frame.Rotation = math.deg(math.atan2(dy, dx))
+		link.frame.Size = UDim2.fromOffset(math.max(1, math.sqrt(dx * dx + dy * dy)), if link.gold then 2 else 1)
+	end
+
+	-- Motes and the Watcher eye.
+	for _, mote in sky.motes do
+		mote.frame.Position = UDim2.fromOffset(mote.nx * width, mote.ny * height)
+	end
+	if isCompact then
+		sky.eyeBaseW, sky.eyeBaseH = 44, 24
+		sky.eye.Position = UDim2.fromOffset(width * 0.91, height * 0.3)
+	elseif portrait then
+		sky.eyeBaseW, sky.eyeBaseH = 52, 28
+		sky.eye.Position = UDim2.fromOffset(width * 0.78, height * 0.4)
+	else
+		sky.eyeBaseW, sky.eyeBaseH = 64, 36
+		sky.eye.Position = UDim2.fromOffset(width - 120, height * 0.3)
+	end
+	sky.eye.Size = UDim2.fromOffset(sky.eyeBaseW, sky.eyeBaseH)
+end
+
+-- The small live details: drifting motes, constellation drift, gold-rule glint,
+-- and the Watcher eye that looks around and blinks. It sits inside the menu's
+-- single render loop. Reduce Motion and touch-only devices keep it still.
+function MenuSky.update(sky: Handles, elapsed: number, width: number, height: number, lowTier: boolean): ()
+	if lowTier or not UIKit.motionEnabled() then
+		return
+	end
+	for _, mote in sky.motes do
+		local x = (mote.nx + math.sin(elapsed * mote.speed + mote.phase) * mote.amp) * width
+		local y = (mote.ny + math.cos(elapsed * mote.speed * 0.8 + mote.phase) * mote.amp * 0.8) * height
+		mote.frame.Position = UDim2.fromOffset(x, y)
+	end
+	sky.constellation.Position = UDim2.fromOffset(math.sin(elapsed * 0.06) * 8, math.cos(elapsed * 0.05) * 4)
+	local halo = sky.skyNodes[#sky.skyNodes].halo
+	if halo then
+		halo.BackgroundTransparency = 0.78 + 0.1 * (0.5 + 0.5 * math.sin(elapsed * 1.2))
+	end
+	local cycle = (elapsed % 5.2) / 5.2
+	local glide = math.clamp((cycle - 0.15) / 0.6, 0, 1)
+	local eased = 1 - (1 - glide) * (1 - glide)
+	sky.ruleGlint.Position = UDim2.new(0.12 + eased * 0.76, 0, 0.5, 0)
+	sky.ruleGlint.BackgroundTransparency = if cycle > 0.15 and cycle < 0.75 then 0.1 else 1
+	local blinkCycle = elapsed % 6.4
+	local open = 1
+	if blinkCycle >= 5.9 and blinkCycle < 5.95 then
+		open = 1 - 0.88 * ((blinkCycle - 5.9) / 0.05)
+	elseif blinkCycle >= 5.95 and blinkCycle < 6.08 then
+		open = 0.12
+	elseif blinkCycle >= 6.08 and blinkCycle < 6.2 then
+		open = 0.12 + 0.88 * ((blinkCycle - 6.08) / 0.12)
+	end
+	sky.eye.Size = UDim2.fromOffset(sky.eyeBaseW, math.max(3, math.floor(sky.eyeBaseH * open)))
+	sky.pupil.Position = UDim2.fromScale(0.5 + math.sin(elapsed * 0.23) * 0.16, 0.5 + math.sin(elapsed * 0.31) * 0.05)
+end
+
+return MenuSky

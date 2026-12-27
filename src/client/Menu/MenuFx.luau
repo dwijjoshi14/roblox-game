@@ -8,6 +8,7 @@
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Palette = require(Shared:WaitForChild("Palette"))
 local TweenService = game:GetService("TweenService")
+local UIKit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("UIKit"))
 
 local GOLD = Palette.StarGold
 local WARM_LIGHT = Color3.fromHex("#FFE2B0")
@@ -15,6 +16,10 @@ local WARM_LIGHT = Color3.fromHex("#FFE2B0")
 local MenuFx = {}
 
 function MenuFx.reveal(gui: ScreenGui, lowTier: boolean, isDestroyed: () -> boolean): ()
+	-- Reduce Motion keeps the reveal instant: no overlay, straight into the menu.
+	if not UIKit.motionEnabled() then
+		return
+	end
 	-- Reveal: push through the gold window into the platform. The overlay is a warm
 	-- glass pane with a gold frame; it scales up and fades as MenuScene dollies the
 	-- camera through the 3D gate, so the menu is revealed, not cut to.
@@ -78,17 +83,15 @@ function MenuFx.reveal(gui: ScreenGui, lowTier: boolean, isDestroyed: () -> bool
 		})
 		barGradient.Parent = bar
 	end
-	local revealSeconds = if lowTier then 1.2 else 1.7
-	TweenService
-		:Create(
-			revealScale,
-			TweenInfo.new(revealSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
-			{ Scale = 3.6 }
-		)
-		:Play()
+	local revealSeconds = if lowTier then 1.2 else 1.8
+	TweenService:Create(
+		revealScale,
+		TweenInfo.new(revealSeconds, Enum.EasingStyle.Quart, Enum.EasingDirection.InOut),
+		{ Scale = 3.6 }
+	):Play()
 	TweenService:Create(
 		revealRoot,
-		TweenInfo.new(revealSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+		TweenInfo.new(revealSeconds, Enum.EasingStyle.Quart, Enum.EasingDirection.InOut),
 		{ GroupTransparency = 1 }
 	):Play()
 	task.delay(revealSeconds + 0.15, function()

@@ -1,0 +1,349 @@
+--!strict
+--[[
+	MenuButtons.luau
+	The menu's designed buttons: one clear primary and quieter, smaller secondary
+	actions, with moving hover and press states and a gold focus ring for keyboard
+	and gamepad selection.
+
+	Every button is at least Theme.TouchTarget tall. Reduce Motion turns the tweens
+	into instant state changes. MenuUI owns the layout and input keys; this module
+	owns the records, their states and the click/tap wiring.
+--]]
+
+local TweenService = game:GetService("TweenService")
+
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Palette = require(Shared:WaitForChild("Palette"))
+local Theme = require(Shared:WaitForChild("Theme"))
+local UIKit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("UIKit"))
+local SoundHooks = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("SoundHooks"))
+
+local GOLD = Palette.StarGold
+local PAPER = Palette.Paper
+local DEEP_PANEL = Color3.fromHex("#061024")
+local DEEP_PANEL_HOT = Color3.fromHex("#102756")
+local BOARD_EDGE = Color3.fromHex("#2E5A9E")
+local WARM_LIGHT = Color3.fromHex("#FFE2B0")
+local WARM_BRIGHT = Color3.fromHex("#FFF3D6")
+
+export type ButtonRecord = {
+	button: TextButton,
+	stroke: UIStroke,
+	label: TextLabel,
+	accent: Frame?,
+	underline: Frame?,
+	focus: Frame,
+	scale: UIScale,
+	primary: boolean,
+	text: string,
+	hovered: boolean,
+	pressed: boolean,
+	activate: () -> (),
+}
+
+export type Group = {
+	records: { ButtonRecord },
+	selected: number,
+	focusMode: boolean,
+	add: (
+		text: string,
+		name: string,
+		order: number,
+		isPrimary: boolean,
+		handler: () -> (),
+		parent: Instance
+	) -> ButtonRecord,
+	refresh: () -> (),
+	setFocusMode: (on: boolean) -> (),
+	setModal: (open: boolean) -> (),
+	setBusy: (busy: boolean) -> (),
+	move: (step: number) -> (),
+	activate: (index: number) -> (),
+}
+
+local function new(): Group
+	local records: { ButtonRecord } = {}
+	local selected = 1
+	local focusMode = false
+	local modalOpen = false
+	local busy = false
+
+	local group: Group = {
+		records = records,
+		selected = selected,
+		focusMode = false,
+		add = nil :: any,
+		refresh = function() end,
+		setFocusMode = function(_on: boolean) end,
+		setModal = function(_open: boolean) end,
+		setBusy = function(_isBusy: boolean) end,
+		move = function(_step: number) end,
+		activate = function(_index: number) end,
+	}
+
+	local applyRecord: (number) -> () = function(_index: number) end
+	local setPressed: (number, boolean) -> () = function(_index: number, _down: boolean) end
+	local refresh: () -> () = function() end
+
+	local function add(
+		text: string,
+		name: string,
+		order: number,
+		isPrimary: boolean,
+		handler: () -> (),
+		parent: Instance
+	): ButtonRecord
+		local button = Instance.new("TextButton")
+		button.Name = name
+		button.Text = ""
+		button.AutoButtonColor = false
+		button.Size = UDim2.new(1, 0, 0, Theme.TouchTarget)
+		button.BackgroundColor3 = DEEP_PANEL
+		button.BackgroundTransparency = if isPrimary then 0.12 else 0.55
+		button.BorderSizePixel = 0
+		button.LayoutOrder = order
+		button.ZIndex = 12
+		button.Parent = parent
+
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, if isPrimary then 4 else 3)
+		corner.Parent = button
+
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness = if isPrimary then 1.5 else 1
+		stroke.Color = if isPrimary then GOLD else BOARD_EDGE
+		stroke.Transparency = if isPrimary then 0.12 else 0.5
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Parent = button
+
+		local scale = Instance.new("UIScale")
+		scale.Scale = 1
+		scale.Parent = button
+
+		local label = Instance.new("TextLabel")
+		label.Name = "Label"
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.fromScale(1, 1)
+		label.FontFace = if isPrimary then Theme.Font.Heading else Theme.Font.Label
+		label.TextColor3 = if isPrimary then WARM_LIGHT else PAPER
+		label.TextXAlignment = Enum.TextXAlignment.Center
+		label.TextYAlignment = Enum.TextYAlignment.Center
+		label.Text = text
+		label.ZIndex = 14
+		label.Parent = button
+
+		local accent: Frame? = nil
+		if isPrimary then
+			local bar = Instance.new("Frame")
+			bar.Name = "Accent"
+			bar.AnchorPoint = Vector2.new(0, 0.5)
+			bar.Position = UDim2.new(0, 0, 0.5, 0)
+			bar.Size = UDim2.new(0, 3, 0.5, 0)
+			bar.BackgroundColor3 = GOLD
+			bar.BackgroundTransparency = 0.1
+			bar.BorderSizePixel = 0
+			bar.ZIndex = 15
+			bar.Parent = button
+			accent = bar
+		end
+
+		local underline: Frame? = nil
+		if not isPrimary then
+			local bar = Instance.new("Frame")
+			bar.Name = "Underline"
+			bar.AnchorPoint = Vector2.new(0.5, 1)
+			bar.Position = UDim2.new(0.5, 0, 1, 0)
+			bar.Size = UDim2.fromScale(0.16, 1)
+			bar.BackgroundColor3 = GOLD
+			bar.BackgroundTransparency = 0.85
+			bar.BorderSizePixel = 0
+			bar.ZIndex = 15
+			bar.Parent = button
+			underline = bar
+		end
+
+		local focus = Instance.new("Frame")
+		focus.Name = "FocusRing"
+		focus.AnchorPoint = Vector2.new(0.5, 0.5)
+		focus.Position = UDim2.fromScale(0.5, 0.5)
+		focus.Size = UDim2.new(1, 8, 1, 8)
+		focus.BackgroundTransparency = 1
+		focus.BorderSizePixel = 0
+		focus.Visible = false
+		focus.ZIndex = 16
+		focus.Parent = button
+		local focusCorner = Instance.new("UICorner")
+		focusCorner.CornerRadius = UDim.new(0, 7)
+		focusCorner.Parent = focus
+		local focusStroke = Instance.new("UIStroke")
+		focusStroke.Color = GOLD
+		focusStroke.Thickness = 2
+		focusStroke.Transparency = 0
+		focusStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		focusStroke.Parent = focus
+
+		local record: ButtonRecord = {
+			button = button,
+			stroke = stroke,
+			label = label,
+			accent = accent,
+			underline = underline,
+			focus = focus,
+			scale = scale,
+			primary = isPrimary,
+			text = text,
+			hovered = false,
+			pressed = false,
+			activate = handler,
+		}
+		table.insert(records, record)
+		local index = #records
+		button.MouseEnter:Connect(function()
+			record.hovered = true
+			applyRecord(index)
+		end)
+		button.MouseLeave:Connect(function()
+			record.hovered = false
+			record.pressed = false
+			applyRecord(index)
+		end)
+		button.InputBegan:Connect(function(input: InputObject)
+			if
+				input.UserInputType == Enum.UserInputType.MouseButton1
+				or input.UserInputType == Enum.UserInputType.Touch
+			then
+				setPressed(index, true)
+			end
+		end)
+		button.InputEnded:Connect(function(input: InputObject)
+			if
+				input.UserInputType == Enum.UserInputType.MouseButton1
+				or input.UserInputType == Enum.UserInputType.Touch
+			then
+				setPressed(index, false)
+			end
+		end)
+		button.Activated:Connect(function()
+			group.activate(index)
+		end)
+		return record
+	end
+
+	applyRecord = function(index: number)
+		local record = records[index]
+		if record == nil then
+			return
+		end
+		local hot = record.hovered or (focusMode and selected == index)
+		local motion = UIKit.motionEnabled()
+		local primary = record.primary
+		if hot then
+			record.stroke.Color = GOLD
+			record.stroke.Transparency = if primary then 0 else 0.25
+			record.label.TextColor3 = if primary then WARM_BRIGHT else WARM_LIGHT
+			if record.accent then
+				record.accent.BackgroundTransparency = 0
+			end
+			record.button.BackgroundColor3 = DEEP_PANEL_HOT
+			record.button.BackgroundTransparency = 0.08
+		else
+			record.stroke.Color = if primary then GOLD else BOARD_EDGE
+			record.stroke.Transparency = if primary then 0.12 else 0.5
+			record.label.TextColor3 = if primary then WARM_LIGHT else PAPER
+			if record.accent then
+				record.accent.BackgroundTransparency = 0.12
+			end
+			record.button.BackgroundColor3 = DEEP_PANEL
+			record.button.BackgroundTransparency = if primary then 0.12 else 0.55
+		end
+		if record.underline then
+			local target = if hot then UDim2.fromScale(0.72, 1) else UDim2.fromScale(0.16, 1)
+			record.underline.BackgroundTransparency = if hot then 0.05 else 0.85
+			if motion then
+				TweenService:Create(
+					record.underline,
+					TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+					{ Size = target }
+				):Play()
+			else
+				record.underline.Size = target
+			end
+		end
+		record.focus.Visible = focusMode and selected == index and not modalOpen
+		record.label.Position = if primary and hot then UDim2.fromOffset(4, 0) else UDim2.fromOffset(0, 0)
+		local targetScale = if record.pressed then 0.96 elseif hot and primary then 1.02 else 1
+		if motion then
+			TweenService:Create(record.scale, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Scale = targetScale,
+			}):Play()
+		else
+			record.scale.Scale = targetScale
+		end
+	end
+
+	setPressed = function(index: number, down: boolean)
+		local record = records[index]
+		if record == nil then
+			return
+		end
+		record.pressed = down
+		local hot = record.hovered or (focusMode and selected == index)
+		local target = if down then 0.96 elseif hot and record.primary then 1.02 else 1
+		if UIKit.motionEnabled() then
+			TweenService:Create(record.scale, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Scale = target,
+			}):Play()
+		else
+			record.scale.Scale = target
+		end
+	end
+
+	refresh = function()
+		for index in records do
+			applyRecord(index)
+		end
+	end
+
+	group.add = add
+	group.refresh = refresh
+	group.setFocusMode = function(on: boolean)
+		focusMode = on
+		group.focusMode = on
+		refresh()
+	end
+	group.setModal = function(open: boolean)
+		modalOpen = open
+		refresh()
+	end
+	group.setBusy = function(isBusy: boolean)
+		busy = isBusy
+		for _, record in records do
+			record.button.Active = not isBusy
+		end
+	end
+	group.move = function(step: number)
+		if modalOpen or busy or #records == 0 then
+			return
+		end
+		selected = ((selected - 1 + step) % #records) + 1
+		group.selected = selected
+		refresh()
+	end
+	group.activate = function(index: number)
+		if modalOpen or busy then
+			return
+		end
+		local record = records[index]
+		if record == nil then
+			return
+		end
+		selected = index
+		group.selected = selected
+		refresh()
+		SoundHooks.play("UI_Click", 0.6)
+		record.activate()
+	end
+	return group
+end
+
+return { new = new }

@@ -5,11 +5,13 @@
 
 	open(snapshot, onResult) starts the scene and UI and hides the game HUD.
 	A menu choice asks the server through Net.Continue. The server decides CONTINUE
-	or ENTER and returns the checkpoint. On success the menu closes, the scene and
-	grade are given back, and onResult(message) shows the quiet line.
+	or ENTER and returns the checkpoint. On success a soft dark veil covers the
+	menu as it closes and lifts off the trial or cutscene, so the change of screen
+	is never a hard cut. On Reduce Motion the change is instant.
 --]]
 
 local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Net = require(Shared:WaitForChild("Net"))
@@ -18,6 +20,7 @@ local TextData = require(Shared:WaitForChild("TextData"))
 local MenuScene = require(script.Parent:WaitForChild("MenuScene"))
 local MenuUI = require(script.Parent:WaitForChild("MenuUI"))
 local AudioDirector = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("AudioDirector"))
+local UIKit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("UIKit"))
 
 local MenuController = {}
 
@@ -26,6 +29,7 @@ local ui: MenuUI.MenuUI? = nil
 local open = false
 local busy = false
 local onResult: ((string) -> ())? = nil
+local veil: ScreenGui? = nil
 
 local function setGameGui(visible: boolean)
 	local playerGui = Players.LocalPlayer:FindFirstChild("PlayerGui")
@@ -53,6 +57,60 @@ local function close()
 	setGameGui(true)
 end
 
+-- Exit transition: a soft dark veil eases over the menu, the menu closes and the
+-- next screen starts under it, then the veil lifts. Reduce Motion skips the veil.
+local function exitThroughVeil(message: string, handler: ((string) -> ())?)
+	if not UIKit.motionEnabled() then
+		close()
+		if handler then
+			handler(message)
+		end
+		return
+	end
+	if ui then
+		ui.setBusy(true)
+	end
+	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+	local layer = Instance.new("ScreenGui")
+	layer.Name = "MenuExitVeil"
+	layer.ResetOnSpawn = false
+	layer.DisplayOrder = 70
+	layer.IgnoreGuiInset = true
+	local shade = Instance.new("Frame")
+	shade.Name = "Shade"
+	shade.Size = UDim2.fromScale(1, 1)
+	shade.BackgroundColor3 = Color3.fromHex("#03060F")
+	shade.BackgroundTransparency = 1
+	shade.BorderSizePixel = 0
+	shade.Parent = layer
+	layer.Parent = playerGui
+	veil = layer
+	local closing = TweenService:Create(
+		shade,
+		TweenInfo.new(0.42, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+		{ BackgroundTransparency = 0 }
+	)
+	closing:Play()
+	closing.Completed:Wait()
+	close()
+	if handler then
+		handler(message)
+	end
+	-- Let the next screen take its first frame under the dark before it lifts.
+	task.wait(0.12)
+	local opening = TweenService:Create(
+		shade,
+		TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ BackgroundTransparency = 1 }
+	)
+	opening:Play()
+	opening.Completed:Wait()
+	if veil == layer then
+		veil = nil
+	end
+	layer:Destroy()
+end
+
 local function choose(mode: string)
 	if busy or not open then
 		return
@@ -77,10 +135,7 @@ local function choose(mode: string)
 				return
 			end
 			local handler = onResult
-			close()
-			if handler then
-				handler(message)
-			end
+			exitThroughVeil(message, handler)
 		else
 			if ui then
 				ui.setBusy(false)
