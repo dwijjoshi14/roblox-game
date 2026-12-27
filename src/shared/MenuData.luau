@@ -97,6 +97,34 @@ local MenuData = {
 			Ring = "",
 			RainStreak = "",
 		},
+		-- Texture library slots for the loading screen and the menu (files in
+		-- assets/textures/, see docs/design/material-library.md). Paste the numeric id
+		-- from the Creator Dashboard into Id. Empty Id means the screen keeps the flat
+		-- Color shown here, so the game runs before the upload and upgrades itself the
+		-- moment the ids are filled in.
+		Materials = {
+			-- Sky and paper (ImageLabel slots on the loading screen, skybox on the menu).
+			StarField = { Id = "", Color = "#0B1426" }, -- sky_star_field.png
+			Nebula = { Id = "", Color = "#3A2A6E" }, -- sky_nebula_gradient.png
+			Paper = { Id = "", Color = "#F5F1E8" }, -- paper_fibre.png
+			-- Loading dial (ImageLabel slots).
+			GoldLeaf = { Id = "", Color = "#E0B86A" }, -- gold_leaf_albedo.png
+			SootStone = { Id = "", Color = "#071023" }, -- soot_stone_albedo.png
+			BrassPatina = { Id = "", Color = "#9C7A45" }, -- brass_patina_albedo.png
+			-- Menu parts (SurfaceAppearance: albedo, normal, roughness).
+			ConcreteWetAlbedo = { Id = "", Color = "#0D1424" }, -- concrete_wet_albedo.png
+			ConcreteWetNormal = { Id = "", Color = "" }, -- concrete_wet_normal.png
+			ConcreteWetRoughness = { Id = "", Color = "" }, -- concrete_wet_roughness.png
+			StationTileAlbedo = { Id = "", Color = "#1A2030" }, -- station_tile_albedo.png
+			StationTileNormal = { Id = "", Color = "" }, -- station_tile_normal.png
+			StationTileRoughness = { Id = "", Color = "" }, -- station_tile_roughness.png
+			CarriageGlassAlbedo = { Id = "", Color = "#DCEBFF" }, -- carriage_glass_albedo.png
+			CarriageGlassNormal = { Id = "", Color = "" }, -- carriage_glass_normal.png
+			CarriageGlassRoughness = { Id = "", Color = "" }, -- carriage_glass_roughness.png
+			SteelPlateAlbedo = { Id = "", Color = "#2A3242" }, -- steel_plate_rust_albedo.png
+			SteelPlateNormal = { Id = "", Color = "" }, -- steel_plate_rust_normal.png
+			SteelPlateRoughness = { Id = "", Color = "" }, -- steel_plate_rust_roughness.png
+		},
 	},
 
 	Quiet = {
