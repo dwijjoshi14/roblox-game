@@ -12,6 +12,7 @@
 local fs = require("@lune/fs")
 
 local TrialData = require("../src/shared/TrialData")
+local AudioData = require("../src/shared/AudioData")
 local TrialLogic = require("../src/shared/TrialLogic")
 local TrialLayout = require("../src/shared/TrialLayout")
 local Progress = require("../src/shared/Progress")
@@ -270,18 +271,14 @@ check(
 
 -- ------------------------------------------------------------ sound cues: existing names only
 
-local soundHooksSource = fs.readFile("src/client/Audio/SoundHooks.luau")
+local audioDataSource = fs.readFile("src/shared/AudioData.luau")
 local soundList = fs.readFile("docs/sound-list.md")
 for cue, soundName in TrialData.Sounds do
-	local key = `{soundName} = ""`
-	check(`cue {cue} has an empty SoundHooks key`, string.find(soundHooksSource, key, 1, true) ~= nil)
+	local entry = AudioData.Cues[soundName]
+	check(`cue {cue} has an empty AudioData id`, entry ~= nil and entry.Id == "")
 	check(`cue {cue} name is in docs/sound-list.md`, string.find(soundList, soundName, 1, true) ~= nil)
 end
-check(
-	"no audio ids in SoundHooks",
-	string.find(soundHooksSource, '= "rbxassetid://', 1, true) == nil
-		and string.find(soundHooksSource, "= 'rbxassetid://", 1, true) == nil
-)
+check("no audio ids in AudioData", string.find(audioDataSource, "rbxassetid://", 1, true) == nil)
 
 -- ------------------------------------------------------------ source rules
 
@@ -317,8 +314,8 @@ check(
 		and string.find(clientHud, "MarketplaceService", 1, true) == nil
 )
 check(
-	"client uses SoundHooks only",
-	string.find(clientController, "SoundHooks.play", 1, true) ~= nil
+	"client uses AudioDirector only",
+	string.find(clientController, "AudioDirector.play", 1, true) ~= nil
 		and string.find(clientController, "rbxassetid://", 1, true) == nil
 )
 check(
