@@ -28,6 +28,7 @@ local MenuStation = require(script.Parent:WaitForChild("MenuStation"))
 local MenuBackdrop = require(script.Parent:WaitForChild("MenuBackdrop"))
 local Kit = require(script.Parent:WaitForChild("MenuKit"))
 local MenuTextures = require(script.Parent:WaitForChild("MenuTextures"))
+local AudioDirector = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("AudioDirector"))
 
 local SITE = Kit.SITE
 local FOG_COLOR = Kit.FOG_COLOR
@@ -404,6 +405,8 @@ local function new(): MenuScene
 				camera.FieldOfView = 42
 				camera.CFrame = CFrame.lookAt(Vector3.new(SITE.X - 62, 8.2, 9.5), Vector3.new(SITE.X - 42, 8.4, 8.5))
 				cameraCaptured = true
+				-- Push through the gold window gate: the same window hit the cutscene uses.
+				AudioDirector.play("CUT_SFX_Gold_Window_Open")
 			end
 			connection = RunService.RenderStepped:Connect(update)
 		end,
