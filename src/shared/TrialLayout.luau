@@ -99,9 +99,10 @@ local function topBar(bar: Rect): { timer: Rect, health: Rect, wave: Rect, marks
 end
 
 local function modalRect(width: number, height: number): Rect
-	-- Result / Patron window: centred modal card.
+	-- Result / Patron window: centred modal card. The card grows to 320 tall so
+	-- the Patron list shows full offers on a phone instead of a thin strip.
 	local winW = math.min(320, width - 24)
-	local winH = math.min(240, height - 16)
+	local winH = math.min(320, height - 16)
 	return rect(math.floor((width - winW) / 2), math.floor((height - winH) / 2), winW, winH)
 end
 

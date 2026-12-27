@@ -761,6 +761,15 @@ return function(check: (string, boolean) -> ())
 			and phone.window.y >= 0
 			and phone.window.y + phone.window.h <= 320
 	)
+	-- Clear card: the Patron list keeps room for at least one full 66 px offer
+	-- above the sealed line and buttons (list spans y 98 to h - 80 in the card).
+	local phoneListHeight = phone.window.h - 98 - 80
+	check(
+		"phone Patron list shows a full offer",
+		phone.window.h >= 280 and phoneListHeight >= 66 and phone.window.h <= 320
+	)
+	local nextSealedBottom = phone.window.y + phone.window.h - 58
+	check("phone sealed line clears the Patron list", nextSealedBottom - 14 >= phone.window.y + 98 + phoneListHeight)
 
 	-- ------------------------------------------------------------ sound cues: existing names only
 

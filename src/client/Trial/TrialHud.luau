@@ -868,7 +868,11 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			decline.ZIndex = 9
 		end
 
-		modalText(def.Clear.NextSealed, 166, 14, SOFT, 10)
+		-- Anchor the sealed line above the button row so a taller card gives the
+		-- Patron list every spare pixel.
+		local sealed = modalText(def.Clear.NextSealed, 0, 14, SOFT, 10)
+		sealed.AnchorPoint = Vector2.new(0, 1)
+		sealed.Position = UDim2.new(0, 12, 1, -58)
 		local back = makeButton(modalContent, "ReturnToPlatform", Hud.Return, CYAN, function()
 			onAction("ReturnToPlatform", nil)
 		end, 44)

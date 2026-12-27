@@ -12,7 +12,9 @@
 	Moth (5 parts, glowing eyes that turn gold on windup), from parts only.
 
 	Phone first: 41 static parts, 7 lights, 3 emitters. Full Trial Two wave:
-	117 parts, 7 lights, 3 emitters, inside the 120 part cap.
+	117 parts, 7 lights, 3 emitters, inside the 120 part cap. The kiosk sign
+	and the bay name board carry SurfaceGui lettering on parts that already
+	exist, so the finish costs no parts, lights, emitters or textures.
 
 	All positions are in studs at TrialData.Site (the origin).
 --]]
@@ -21,6 +23,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local MaterialLibrary = require(Shared:WaitForChild("MaterialLibrary"))
+local TextData = require(Shared:WaitForChild("TextData"))
 local TrialData = require(Shared:WaitForChild("TrialData"))
 
 local TrialSet = {}
@@ -95,6 +98,65 @@ local function addLight(part: BasePart, name: string, range: number, brightness:
 	light.Shadows = false
 	light.Parent = part
 	return light
+end
+
+local function addSurface(
+	part: BasePart,
+	name: string,
+	face: Enum.NormalId,
+	pixelsPerStud: number,
+	lightInfluence: number
+): SurfaceGui
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = name
+	gui.Face = face
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = pixelsPerStud
+	gui.LightInfluence = lightInfluence
+	gui.Parent = part
+	return gui
+end
+
+local function addFrame(
+	parent: Instance,
+	name: string,
+	position: UDim2,
+	size: UDim2,
+	bg: Color3,
+	transparency: number
+): Frame
+	local frame = Instance.new("Frame")
+	frame.Name = name
+	frame.Position = position
+	frame.Size = size
+	frame.BackgroundColor3 = bg
+	frame.BackgroundTransparency = transparency
+	frame.BorderSizePixel = 0
+	frame.Parent = parent
+	return frame
+end
+
+local function addLabel(
+	parent: Instance,
+	name: string,
+	text: string,
+	position: UDim2,
+	size: UDim2,
+	font: Enum.Font,
+	textColor: Color3
+): TextLabel
+	local label = Instance.new("TextLabel")
+	label.Name = name
+	label.BackgroundTransparency = 1
+	label.Position = position
+	label.Size = size
+	label.Text = text
+	label.Font = font
+	label.TextColor3 = textColor
+	label.TextScaled = true
+	label.TextStrokeTransparency = 1
+	label.Parent = parent
+	return label
 end
 
 -- Build (or find) the trial set. Safe to call more than once.
@@ -225,7 +287,8 @@ function TrialSet.build(): Handles
 	newPart(folder, "BayBack", Vector3.new(24, 6.2, 0.4), CFrame.new(0, 3.1, -13.5), color(38, 40, 46))
 	newPart(folder, "BaySideL", Vector3.new(0.4, 6.2, 5.6), CFrame.new(-11.8, 3.1, -10.7), color(32, 34, 40))
 	newPart(folder, "BaySideR", Vector3.new(0.4, 6.2, 5.6), CFrame.new(11.8, 3.1, -10.7), color(32, 34, 40))
-	newPart(folder, "BayNearL", Vector3.new(9.5, 6.2, 0.4), CFrame.new(-7.25, 3.1, -7.9), color(38, 40, 46))
+	local bayNearL =
+		newPart(folder, "BayNearL", Vector3.new(9.5, 6.2, 0.4), CFrame.new(-7.25, 3.1, -7.9), color(38, 40, 46))
 	newPart(folder, "BayNearR", Vector3.new(9.5, 6.2, 0.4), CFrame.new(7.25, 3.1, -7.9), color(38, 40, 46))
 	local bayWindow = newPart(
 		folder,
@@ -239,6 +302,38 @@ function TrialSet.build(): Handles
 	bayWindow.CanCollide = false
 	addLight(bayWindow, "BayLight", 22, 1.0, color(150, 200, 255))
 	newPart(folder, "Cupboard", Vector3.new(5, 2.4, 0.5), CFrame.new(8, 1.2, -13.1), steel)
+
+	-- Station name board on the bay wall beside the old doorway, facing the
+	-- platform: dark enamel field, gold rim, cyan line name and gold station
+	-- name. Drawn on the wall that already exists.
+	local signs = TextData.TrialTwo.Signs
+	local baySign = addSurface(bayNearL, "BayStationSign", Enum.NormalId.Back, 48, 0.25)
+	local board =
+		addFrame(baySign, "Board", UDim2.fromScale(0.14, 0.28), UDim2.fromScale(0.72, 0.36), color(7, 12, 20), 0.05)
+	local boardRim = Instance.new("UIStroke")
+	boardRim.Color = gold
+	boardRim.Transparency = 0.35
+	boardRim.Thickness = 2
+	boardRim.Parent = board
+	addFrame(board, "Rule", UDim2.fromScale(0.08, 0.33), UDim2.fromScale(0.84, 0.02), gold, 0.2)
+	addLabel(
+		board,
+		"Line",
+		signs.Line,
+		UDim2.fromScale(0.08, 0.08),
+		UDim2.fromScale(0.84, 0.2),
+		Enum.Font.Code,
+		color(150, 210, 240)
+	)
+	addLabel(
+		board,
+		"Station",
+		signs.Station,
+		UDim2.fromScale(0.06, 0.42),
+		UDim2.fromScale(0.88, 0.46),
+		Enum.Font.GothamBold,
+		gold
+	)
 
 	-- ------------------------------------------------------------ kiosk
 	-- Kiosk at the platform end (right): body, roof, gold rule and hatch, cyan
@@ -258,8 +353,40 @@ function TrialSet.build(): Handles
 		color(255, 196, 120),
 		Enum.Material.Neon
 	)
-	newPart(folder, "KioskSign", Vector3.new(3.6, 0.9, 0.14), CFrame.new(24, 4.0, 11), cyan, Enum.Material.Neon)
+	local kioskSign =
+		newPart(folder, "KioskSign", Vector3.new(3.6, 0.9, 0.14), CFrame.new(24, 4.0, 11), cyan, Enum.Material.Neon)
 	newPart(folder, "KioskShelf", Vector3.new(4.8, 0.15, 0.8), CFrame.new(24, 1.4, 10.2), steel)
+	-- Kiosk sign lettering on both faces of the neon board: dark glass field,
+	-- cyan line name and gold KIOSK, drawn on the sign part that already exists.
+	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+		local tag = if face == Enum.NormalId.Front then "Front" else "Back"
+		local signGui = addSurface(kioskSign, `KioskSign{tag}`, face, 96, 0.2)
+		local field =
+			addFrame(signGui, "Field", UDim2.fromScale(0.05, 0.1), UDim2.fromScale(0.9, 0.8), color(7, 14, 24), 0.04)
+		local fieldStroke = Instance.new("UIStroke")
+		fieldStroke.Color = cyan
+		fieldStroke.Transparency = 0.25
+		fieldStroke.Thickness = 2
+		fieldStroke.Parent = field
+		addLabel(
+			field,
+			"Line",
+			signs.Line,
+			UDim2.fromScale(0.06, 0.08),
+			UDim2.fromScale(0.88, 0.3),
+			Enum.Font.Code,
+			color(150, 210, 240)
+		)
+		addLabel(
+			field,
+			"Kiosk",
+			signs.Kiosk,
+			UDim2.fromScale(0.06, 0.36),
+			UDim2.fromScale(0.88, 0.58),
+			Enum.Font.GothamBold,
+			gold
+		)
+	end
 
 	-- One bench on the left and one wet puddle that catches the neon.
 	newPart(folder, "Bench", Vector3.new(6, 0.7, 1.4), CFrame.new(-15, 0.35, 16), steel)

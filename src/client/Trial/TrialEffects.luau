@@ -3,16 +3,17 @@
 	TrialEffects.luau (client)
 	Local feel for the trials: camera kick, one-frame hit freeze, Silt flash,
 	red hurt edges, brief desaturation, flare burst and safety circle, plus the
-	Trial Two danger cues:
+	trial danger cues:
 
+	* a gold wave banner under the top bar on Wave, CloseCall and FinalWarning
+	  in both trials, shown for 3.5 seconds with the server line,
+	* warm carriage lamps that gutter and climb back at the Trial One close call,
 	* shed lamps that flicker and die one at a time as each wave lands,
 	* Loam footfalls that puff dust at the feet (six pooled parts, no emitters),
 	* gold stun rings on enemies caught by a flare,
 	* rising damage numbers at the hit point, gold on a kill (read from the
 	  snapshot baton state and the same TrialLogic.weaponDamage rule),
-	* a pulsing red low health vignette under 30 percent,
-	* a gold wave banner under the top bar on Wave, CloseCall and FinalWarning
-	  in Trial Two, shown for 3.5 seconds with the server line.
+	* a pulsing red low health vignette under 30 percent.
 
 	Numbers and curves live in shared/TrialFeedback.luau and shared/TrialData.luau.
 	This module only turns a Feedback sample and the snapshot clock into camera
@@ -40,6 +41,7 @@ local DAMAGE_POOL_SIZE = 8
 local DAMAGE_LIFE = 0.8
 local BANNER_SECONDS = 3.5
 local LAMP_FLICKER_SECONDS = 1.2
+local GUTTER_SECONDS = 1.4
 
 export type Effects = {
 	show: (self: Effects) -> (),
@@ -136,6 +138,7 @@ local function makeEdge(parent: ScreenGui, name: string, position: UDim2, size: 
 end
 
 type LampState = { part: BasePart, light: PointLight, baseBrightness: number, baseTransparency: number }
+type WarmLamp = { part: BasePart, light: PointLight, baseBrightness: number, baseTransparency: number }
 type StunRing = { model: Model, highlight: Highlight, remaining: number }
 type DustPuff = { part: Part, pos: Vector3, age: number, active: boolean }
 type DamageNumber = { label: TextLabel, world: Vector3, age: number, active: boolean }
@@ -304,6 +307,9 @@ function TrialEffects.new(): Effects
 	local flareZone: BasePart? = nil
 	local flareLight: PointLight? = nil
 	local lampStates: { LampState } = {}
+	local warmLamps: { WarmLamp } = {}
+	local gutterStart = 0
+	local gutterActive = false
 	local stunRings: { StunRing } = {}
 	local loamSteps: { [Model]: LoamStep } = {}
 	local dustIndex = 0
@@ -350,6 +356,44 @@ function TrialEffects.new(): Effects
 		end
 	end
 
+	-- Trial One's own lamps: two warm carriage lamps at the ceiling. They gutter
+	-- at the close call so the wave line and the light agree.
+	local function restoreWarmLamps()
+		for _, lamp in warmLamps do
+			if lamp.light.Parent ~= nil then
+				lamp.light.Brightness = lamp.baseBrightness
+			end
+			if lamp.part.Parent ~= nil then
+				lamp.part.Transparency = lamp.baseTransparency
+			end
+		end
+	end
+
+	local function refreshWarmLamps()
+		warmLamps = {}
+		if activeTrialId ~= "trial-one" then
+			return
+		end
+		local set = setFolder(activeTrialId)
+		if set == nil then
+			return
+		end
+		for _, name in { "LampWarmL", "LampWarmR" } do
+			local lampPart = set:FindFirstChild(name)
+			if lampPart and lampPart:IsA("BasePart") then
+				local light = lampPart:FindFirstChildWhichIsA("PointLight")
+				if light and light:IsA("PointLight") then
+					table.insert(warmLamps, {
+						part = lampPart,
+						light = light,
+						baseBrightness = light.Brightness,
+						baseTransparency = lampPart.Transparency,
+					})
+				end
+			end
+		end
+	end
+
 	local function clearStunRings()
 		for _, ring in stunRings do
 			if ring.highlight.Parent ~= nil then
@@ -365,6 +409,9 @@ function TrialEffects.new(): Effects
 		if id ~= activeTrialId then
 			restoreLamps()
 			lampStates = {}
+			restoreWarmLamps()
+			warmLamps = {}
+			gutterActive = false
 			clearStunRings()
 			loamSteps = {}
 			activeTrialId = id
@@ -488,6 +535,34 @@ function TrialEffects.new(): Effects
 				local ripple = 0.93 + 0.07 * math.sin(elapsedFx * 19 + index * 2.2)
 				lamp.light.Brightness = lamp.baseBrightness * ripple
 				lamp.part.Transparency = lamp.baseTransparency
+			end
+		end
+	end
+
+	-- Close call: the warm lamps dip and stutter, then climb back to full over
+	-- GUTTER_SECONDS. Base values are put back exactly when the beat ends.
+	local function updateWarmLamps()
+		if not gutterActive then
+			return
+		end
+		local since = elapsedFx - gutterStart
+		if activeTrialId ~= "trial-one" or clockPhase ~= "Active" or since >= GUTTER_SECONDS then
+			gutterActive = false
+			restoreWarmLamps()
+			return
+		end
+		if #warmLamps == 0 then
+			refreshWarmLamps()
+		end
+		for index, lamp in warmLamps do
+			local recovery = math.clamp(since / GUTTER_SECONDS, 0, 1)
+			local stutter = 0.5 + 0.5 * math.abs(math.sin(elapsedFx * 18 + index * 2.1))
+			local level = (0.18 + 0.82 * recovery) * (0.35 + 0.65 * stutter)
+			if lamp.light.Parent ~= nil then
+				lamp.light.Brightness = lamp.baseBrightness * level
+			end
+			if lamp.part.Parent ~= nil then
+				lamp.part.Transparency = math.clamp(lamp.baseTransparency + (1 - level) * 0.35, 0, 1)
 			end
 		end
 	end
@@ -653,7 +728,7 @@ function TrialEffects.new(): Effects
 	end
 
 	local function showBanner(eventName: string, data: Net.TrialSnapshot)
-		if data.trialId ~= "trial-two" or data.phase ~= "Active" then
+		if data.phase ~= "Active" then
 			return
 		end
 		local def: any = TrialData.getTrial(data.trialId)
@@ -693,6 +768,7 @@ function TrialEffects.new(): Effects
 		end
 		updateOverlay(sample)
 		updateLamps()
+		updateWarmLamps()
 		updateDust(dt, activeTrialId == "trial-two" and clockPhase == "Active")
 		updateDamage(dt)
 		updateStunRings(dt)
@@ -731,6 +807,15 @@ function TrialEffects.new(): Effects
 			or eventName == TrialData.Events.FinalWarning
 		then
 			showBanner(eventName, data)
+		end
+		if eventName == TrialData.Events.CloseCall and data.phase == "Active" and activeTrialId == "trial-one" then
+			if #warmLamps == 0 then
+				refreshWarmLamps()
+			end
+			if #warmLamps > 0 then
+				gutterStart = elapsedFx
+				gutterActive = true
+			end
 		end
 	end
 
@@ -772,6 +857,7 @@ function TrialEffects.new(): Effects
 			damageGui.Enabled = true
 			refreshFlareParts()
 			refreshLampStates()
+			refreshWarmLamps()
 			RunService:BindToRenderStep(RENDER_NAME, Enum.RenderPriority.Camera.Value + 1, onRender)
 		end,
 		stop = function(_self: Effects)
@@ -809,6 +895,9 @@ function TrialEffects.new(): Effects
 			end
 			restoreLamps()
 			lampStates = {}
+			restoreWarmLamps()
+			warmLamps = {}
+			gutterActive = false
 			clearStunRings()
 			loamSteps = {}
 			lowHealth = false

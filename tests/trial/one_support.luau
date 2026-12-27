@@ -369,6 +369,36 @@ return function(check: (string, boolean) -> ())
 		loamWorstParts == T2.Budget.FullWaveParts and loamWorstParts == 117 and loamWorstParts <= 120
 	)
 
+	-- Trial Two finish: kiosk sign and bay name board lettering drawn on existing parts.
+	local SharedText = Mock.loadModule("src/shared/TextData.luau")
+	local signCopy = SharedText.TrialTwo.Signs
+	local signSurfaces = 0
+	local signTexts = {}
+	for _, child in handles.folder:GetDescendants() do
+		if child:IsA("SurfaceGui") then
+			signSurfaces += 1
+		elseif child:IsA("TextLabel") then
+			signTexts[child.Text] = true
+		end
+	end
+	check(
+		"Trial Two adds lettering on existing parts only",
+		signSurfaces == 3
+			and signCopy ~= nil
+			and signTexts[signCopy.Line] == true
+			and signTexts[signCopy.Station] == true
+			and signTexts[signCopy.Kiosk] == true
+	)
+	check(
+		"Trial Two sign lettering stays short and in caps",
+		#signCopy.Line <= 24
+			and #signCopy.Station <= 24
+			and #signCopy.Kiosk <= 12
+			and string.upper(signCopy.Line) == signCopy.Line
+			and string.upper(signCopy.Station) == signCopy.Station
+			and string.upper(signCopy.Kiosk) == signCopy.Kiosk
+	)
+
 	check("arena has two air emitters", handles.ashEmitter.Name == "Ash" and handles.mistEmitter.Name == "Mist")
 	check(
 		"ambient ash drifts at a steady rate",
@@ -951,6 +981,21 @@ return function(check: (string, boolean) -> ())
 	check(
 		"TrialEffects gives the close call a small kick",
 		string.find(trialEffectsSource, "TrialData.Events.CloseCall", 1, true) ~= nil
+	)
+	check(
+		"TrialEffects shows the wave banner in both trials",
+		string.find(trialEffectsSource, 'data.trialId ~= "trial-two" or data.phase ~= "Active"', 1, true) == nil
+			and string.find(trialEffectsSource, "local function showBanner", 1, true) ~= nil
+	)
+	check(
+		"TrialEffects gutters the warm carriage lamps at the close call",
+		string.find(trialEffectsSource, '"LampWarmL", "LampWarmR"', 1, true) ~= nil
+			and string.find(trialEffectsSource, "local function updateWarmLamps", 1, true) ~= nil
+			and string.find(trialEffectsSource, "GUTTER_SECONDS", 1, true) ~= nil
+	)
+	check(
+		"close call gutter restores lamps on stop and trial change",
+		select(2, string.gsub(trialEffectsSource, "restoreWarmLamps%(%)", "")) >= 4
 	)
 	check(
 		"HUD has a Search button wired to the server",

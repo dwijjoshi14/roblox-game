@@ -327,6 +327,12 @@ TextData.Trial = {
 TextData.TrialTwo = {
 	Title = "TRIAL TWO: THE LONG PLATFORM",
 	Station = "The Long Platform",
+	-- Lettering for the platform's own kiosk sign and bay name board.
+	Signs = {
+		Line = "HARBOR LINE",
+		Station = "THE LONG PLATFORM",
+		Kiosk = "KIOSK",
+	},
 	Kiosk = {
 		Bandage = {
 			name = "Tin Bandage",
