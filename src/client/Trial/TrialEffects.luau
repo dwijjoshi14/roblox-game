@@ -1,11 +1,22 @@
 --!strict
 --[[
 	TrialEffects.luau (client)
-	Local feel for Trial One: camera kick, one-frame hit freeze, Silt flash,
-	red hurt edges, brief desaturation, flare burst and safety circle.
+	Local feel for the trials: camera kick, one-frame hit freeze, Silt flash,
+	red hurt edges, brief desaturation, flare burst and safety circle, plus the
+	Trial Two danger cues:
+
+	* shed lamps that flicker and die one at a time as each wave lands,
+	* Loam footfalls that puff dust at the feet (six pooled parts, no emitters),
+	* gold stun rings on enemies caught by a flare,
+	* rising damage numbers at the hit point, gold on a kill (read from the
+	  snapshot baton state and the same TrialLogic.weaponDamage rule),
+	* a pulsing red low health vignette under 30 percent,
+	* a gold wave banner under the top bar on Wave, CloseCall and FinalWarning
+	  in Trial Two, shown for 3.5 seconds with the server line.
 
 	Numbers and curves live in shared/TrialFeedback.luau and shared/TrialData.luau.
-	This module only turns a Feedback sample into camera and UI properties.
+	This module only turns a Feedback sample and the snapshot clock into camera
+	and UI properties.
 --]]
 
 local Lighting = game:GetService("Lighting")
@@ -16,10 +27,19 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Net = require(Shared:WaitForChild("Net"))
 local TrialData = require(Shared:WaitForChild("TrialData"))
 local TrialFeedback = require(Shared:WaitForChild("TrialFeedback"))
+local TrialLogic = require(Shared:WaitForChild("TrialLogic"))
 
 local FB = TrialData.Feedback
 
 local RENDER_NAME = "TrialFeedbackCamera"
+local LOW_HEALTH_RATIO = 0.3
+local DUST_POOL_SIZE = 6
+local DUST_STEP_STUDS = 2.2
+local DUST_LIFE = 0.6
+local DAMAGE_POOL_SIZE = 8
+local DAMAGE_LIFE = 0.8
+local BANNER_SECONDS = 3.5
+local LAMP_FLICKER_SECONDS = 1.2
 
 export type Effects = {
 	show: (self: Effects) -> (),
@@ -27,6 +47,8 @@ export type Effects = {
 	onEvent: (self: Effects, eventName: string, data: Net.TrialSnapshot) -> (),
 	onFlare: (self: Effects, data: Net.TrialSnapshot) -> (),
 	setCameraKick: (self: Effects, enabled: boolean) -> (),
+	setHealth: (self: Effects, health: number, maxHealth: number) -> (),
+	setClock: (self: Effects, secondsLeft: number, phase: string, trialId: string?) -> (),
 	destroy: (self: Effects) -> (),
 }
 
@@ -85,6 +107,12 @@ local function findSiltModel(hitId: number, trialId: string?): Model?
 	return nil
 end
 
+local function isEnemyName(name: string): boolean
+	return string.match(name, "^Silt%d+$") ~= nil
+		or string.match(name, "^Loam%d+$") ~= nil
+		or string.match(name, "^Moth%d+$") ~= nil
+end
+
 local function makeEdge(parent: ScreenGui, name: string, position: UDim2, size: UDim2, rotation: number): Frame
 	local frame = Instance.new("Frame")
 	frame.Name = name
@@ -107,6 +135,12 @@ local function makeEdge(parent: ScreenGui, name: string, position: UDim2, size: 
 	return frame
 end
 
+type LampState = { part: BasePart, light: PointLight, baseBrightness: number, baseTransparency: number }
+type StunRing = { model: Model, highlight: Highlight, remaining: number }
+type DustPuff = { part: Part, pos: Vector3, age: number, active: boolean }
+type DamageNumber = { label: TextLabel, world: Vector3, age: number, active: boolean }
+type LoamStep = { anchor: Vector3, side: number }
+
 function TrialEffects.new(): Effects
 	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
 
@@ -117,12 +151,121 @@ function TrialEffects.new(): Effects
 	gui.Enabled = false
 	gui.Parent = playerGui
 
+	-- Damage numbers live in their own layer so they stay crisp over the HUD.
+	local damageGui = Instance.new("ScreenGui")
+	damageGui.Name = "TrialDamageNumbers"
+	damageGui.ResetOnSpawn = false
+	damageGui.DisplayOrder = 26
+	damageGui.IgnoreGuiInset = true
+	damageGui.Enabled = false
+	damageGui.Parent = playerGui
+
+	local damagePool: { DamageNumber } = {}
+	for index = 1, DAMAGE_POOL_SIZE do
+		local label = Instance.new("TextLabel")
+		label.Name = `DamageNumber{index}`
+		label.BackgroundTransparency = 1
+		label.AnchorPoint = Vector2.new(0.5, 0.5)
+		label.Size = UDim2.fromOffset(120, 34)
+		label.Font = Enum.Font.GothamBold
+		label.TextSize = 24
+		label.TextColor3 = Color3.fromRGB(244, 246, 250)
+		label.TextStrokeTransparency = 0.35
+		label.TextStrokeColor3 = Color3.fromRGB(5, 9, 16)
+		label.TextTransparency = 1
+		label.Visible = false
+		label.ZIndex = 3
+		label.Parent = damageGui
+		table.insert(damagePool, { label = label, world = Vector3.new(0, 0, 0), age = 0, active = false })
+	end
+
+	-- Footfall dust pool: six plain translucent parts, reused in a ring.
+	local dustFolder = Instance.new("Folder")
+	dustFolder.Name = "TrialDustPool"
+	dustFolder.Parent = workspace
+	local dustPool: { DustPuff } = {}
+	for index = 1, DUST_POOL_SIZE do
+		local puff = Instance.new("Part")
+		puff.Name = `DustStep{index}`
+		puff.Anchored = true
+		puff.CanCollide = false
+		puff.CanQuery = false
+		puff.CanTouch = false
+		puff.CastShadow = false
+		puff.Shape = Enum.PartType.Ball
+		puff.Material = Enum.Material.SmoothPlastic
+		puff.Color = Color3.fromRGB(150, 156, 168)
+		puff.Size = Vector3.new(0.2, 0.2, 0.2)
+		puff.Transparency = 1
+		puff.CFrame = CFrame.new(0, -20, 0)
+		puff.Parent = dustFolder
+		table.insert(dustPool, { part = puff, pos = Vector3.new(0, 0, 0), age = 0, active = false })
+	end
+
 	local edges: { Frame } = {
 		makeEdge(gui, "VignetteTop", UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.14), 90),
 		makeEdge(gui, "VignetteBottom", UDim2.fromScale(0, 0.86), UDim2.fromScale(1, 0.14), 270),
 		makeEdge(gui, "VignetteLeft", UDim2.fromScale(0, 0), UDim2.fromScale(0.1, 1), 0),
 		makeEdge(gui, "VignetteRight", UDim2.fromScale(0.9, 0), UDim2.fromScale(0.1, 1), 180),
 	}
+	-- Low health vignette: its own four edges so the hurt flash stays separate.
+	local lowEdges: { Frame } = {
+		makeEdge(gui, "LowHealthTop", UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.16), 90),
+		makeEdge(gui, "LowHealthBottom", UDim2.fromScale(0, 0.84), UDim2.fromScale(1, 0.16), 270),
+		makeEdge(gui, "LowHealthLeft", UDim2.fromScale(0, 0), UDim2.fromScale(0.12, 1), 0),
+		makeEdge(gui, "LowHealthRight", UDim2.fromScale(0.88, 0), UDim2.fromScale(0.12, 1), 180),
+	}
+
+	-- Wave banner: one glance read under the top bar, gold title and server line.
+	local waveBanner = Instance.new("Frame")
+	waveBanner.Name = "WaveBanner"
+	waveBanner.AnchorPoint = Vector2.new(0.5, 0)
+	waveBanner.Position = UDim2.fromScale(0.5, 0.09)
+	waveBanner.Size = UDim2.new(0.44, 0, 0, 54)
+	waveBanner.BackgroundColor3 = Color3.fromRGB(7, 14, 24)
+	waveBanner.BackgroundTransparency = 0.16
+	waveBanner.BorderSizePixel = 0
+	waveBanner.Visible = false
+	waveBanner.ZIndex = 4
+	waveBanner.Parent = gui
+	local bannerCorner = Instance.new("UICorner")
+	bannerCorner.CornerRadius = UDim.new(0, 4)
+	bannerCorner.Parent = waveBanner
+	local bannerStroke = Instance.new("UIStroke")
+	bannerStroke.Color = Color3.fromRGB(255, 200, 87)
+	bannerStroke.Transparency = 0.25
+	bannerStroke.Thickness = 1.5
+	bannerStroke.Parent = waveBanner
+	local bannerLimit = Instance.new("UISizeConstraint")
+	bannerLimit.MinSize = Vector2.new(240, 48)
+	bannerLimit.MaxSize = Vector2.new(460, 60)
+	bannerLimit.Parent = waveBanner
+	local bannerTitle = Instance.new("TextLabel")
+	bannerTitle.Name = "Title"
+	bannerTitle.BackgroundTransparency = 1
+	bannerTitle.Position = UDim2.fromOffset(10, 4)
+	bannerTitle.Size = UDim2.new(1, -20, 0, 20)
+	bannerTitle.Font = Enum.Font.GothamBold
+	bannerTitle.TextSize = 15
+	bannerTitle.TextColor3 = Color3.fromRGB(255, 200, 87)
+	bannerTitle.TextXAlignment = Enum.TextXAlignment.Center
+	bannerTitle.TextYAlignment = Enum.TextYAlignment.Center
+	bannerTitle.ZIndex = 5
+	bannerTitle.Parent = waveBanner
+	local bannerLine = Instance.new("TextLabel")
+	bannerLine.Name = "Line"
+	bannerLine.BackgroundTransparency = 1
+	bannerLine.Position = UDim2.fromOffset(10, 24)
+	bannerLine.Size = UDim2.new(1, -20, 1, -28)
+	bannerLine.Font = Enum.Font.Code
+	bannerLine.TextSize = 10
+	bannerLine.TextColor3 = Color3.fromRGB(220, 230, 240)
+	bannerLine.TextWrapped = true
+	bannerLine.TextXAlignment = Enum.TextXAlignment.Center
+	bannerLine.TextYAlignment = Enum.TextYAlignment.Center
+	bannerLine.ZIndex = 5
+	bannerLine.Parent = waveBanner
+	local waveBannerUntil = 0
 
 	local goldFlash = Instance.new("Frame")
 	goldFlash.Name = "FlareFlash"
@@ -160,15 +303,77 @@ function TrialEffects.new(): Effects
 	local flareCore: BasePart? = nil
 	local flareZone: BasePart? = nil
 	local flareLight: PointLight? = nil
+	local lampStates: { LampState } = {}
+	local stunRings: { StunRing } = {}
+	local loamSteps: { [Model]: LoamStep } = {}
+	local dustIndex = 0
+	local damageIndex = 0
+	local elapsedFx = 0
+	local clockSeconds = TrialData.TrialTwo.Clock.Seconds
+	local clockPhase = "Idle"
+	local healthRatio = 1
+	local lowHealth = false
+
+	local function restoreLamps()
+		for _, lamp in lampStates do
+			if lamp.light.Parent ~= nil then
+				lamp.light.Brightness = lamp.baseBrightness
+			end
+			if lamp.part.Parent ~= nil then
+				lamp.part.Transparency = lamp.baseTransparency
+			end
+		end
+	end
+
+	local function refreshLampStates()
+		lampStates = {}
+		if activeTrialId ~= "trial-two" then
+			return
+		end
+		local set = setFolder(activeTrialId)
+		if set == nil then
+			return
+		end
+		for index = 1, 4 do
+			local lampPart = set:FindFirstChild(`ShedLamp{index}`)
+			if lampPart and lampPart:IsA("BasePart") then
+				local light = lampPart:FindFirstChildWhichIsA("PointLight")
+				if light and light:IsA("PointLight") then
+					table.insert(lampStates, {
+						part = lampPart,
+						light = light,
+						baseBrightness = light.Brightness,
+						baseTransparency = lampPart.Transparency,
+					})
+				end
+			end
+		end
+	end
+
+	local function clearStunRings()
+		for _, ring in stunRings do
+			if ring.highlight.Parent ~= nil then
+				ring.highlight:Destroy()
+			end
+		end
+		stunRings = {}
+	end
 
 	-- Switching trial swaps the set folder; drop any cached parts from the other set.
 	local function setActiveTrial(trialId: string?)
 		local id = trialId or "trial-one"
 		if id ~= activeTrialId then
+			restoreLamps()
+			lampStates = {}
+			clearStunRings()
+			loamSteps = {}
 			activeTrialId = id
 			flareCore = nil
 			flareZone = nil
 			flareLight = nil
+			if id == "trial-two" then
+				refreshLampStates()
+			end
 		end
 	end
 
@@ -236,9 +441,243 @@ function TrialEffects.new(): Effects
 		end
 	end
 
+	local function updateLowHealth()
+		local low = 0
+		if lowHealth and clockPhase == "Active" then
+			local depth = math.clamp((LOW_HEALTH_RATIO - healthRatio) / LOW_HEALTH_RATIO, 0, 1)
+			low = 0.3 + 0.35 * depth + 0.09 * math.sin(elapsedFx * 5.2)
+		end
+		local showLow = low > 0.01
+		for _, edge in lowEdges do
+			if showLow then
+				edge.Visible = true
+				edge.BackgroundTransparency = 1 - math.clamp(low, 0, 0.85)
+			else
+				edge.Visible = false
+				edge.BackgroundTransparency = 1
+			end
+		end
+	end
+
+	-- The shed lamps flicker before their wave lands, then go dark in order.
+	local function updateLamps()
+		if activeTrialId ~= "trial-two" or clockPhase ~= "Active" then
+			return
+		end
+		if #lampStates == 0 then
+			refreshLampStates()
+		end
+		local waves = TrialData.TrialTwo.Waves
+		local total = TrialData.TrialTwo.Clock.Seconds
+		local elapsedTrial = total - clockSeconds
+		for index, lamp in lampStates do
+			local deathAt = math.huge
+			local wave = waves[index]
+			if wave ~= nil then
+				deathAt = wave.at
+			end
+			local toDeath = deathAt - elapsedTrial
+			if toDeath <= 0 then
+				lamp.light.Brightness = 0
+				lamp.part.Transparency = 0.86
+			elseif toDeath <= LAMP_FLICKER_SECONDS then
+				local flick = 0.35 + 0.65 * math.abs(math.sin(elapsedFx * 41 + index * 1.9))
+				lamp.light.Brightness = lamp.baseBrightness * flick * 0.7
+				lamp.part.Transparency = math.min(0.85, lamp.baseTransparency + 0.45 * (1 - flick))
+			else
+				local ripple = 0.93 + 0.07 * math.sin(elapsedFx * 19 + index * 2.2)
+				lamp.light.Brightness = lamp.baseBrightness * ripple
+				lamp.part.Transparency = lamp.baseTransparency
+			end
+		end
+	end
+
+	local function spawnDust(pos: Vector3)
+		if #dustPool == 0 then
+			return
+		end
+		dustIndex = dustIndex % #dustPool + 1
+		local puff = dustPool[dustIndex]
+		puff.pos = pos
+		puff.age = 0
+		puff.active = true
+		puff.part.Size = Vector3.new(0.9, 0.14, 0.9)
+		puff.part.CFrame = CFrame.new(pos)
+		puff.part.Transparency = 0.42
+	end
+
+	local function updateDust(dt: number, allowSpawn: boolean)
+		if allowSpawn then
+			local set = setFolder(activeTrialId)
+			if set == nil then
+				loamSteps = {}
+			else
+				local alive: { [Model]: boolean } = {}
+				for _, child in set:GetChildren() do
+					if child:IsA("Model") and string.match(child.Name, "^Loam%d+$") ~= nil then
+						local model = child :: Model
+						alive[model] = true
+						local pos = model:GetPivot().Position
+						local step = loamSteps[model]
+						if step == nil then
+							step = { anchor = pos, side = 1 }
+							loamSteps[model] = step
+						else
+							local dx = pos.X - step.anchor.X
+							local dz = pos.Z - step.anchor.Z
+							local dist = math.sqrt(dx * dx + dz * dz)
+							if dist >= DUST_STEP_STUDS then
+								local dirX = dx / dist
+								local dirZ = dz / dist
+								local side = step.side * 0.45
+								spawnDust(
+									Vector3.new(
+										pos.X - dirX * 0.2 - dirZ * side,
+										0.09,
+										pos.Z - dirZ * 0.2 + dirX * side
+									)
+								)
+								step.anchor = pos
+								step.side = -step.side
+							end
+						end
+					end
+				end
+				for model in loamSteps do
+					if not alive[model] then
+						loamSteps[model] = nil
+					end
+				end
+			end
+		end
+		for _, puff in dustPool do
+			if puff.active then
+				puff.age += dt
+				local t = puff.age / DUST_LIFE
+				if t >= 1 then
+					puff.active = false
+					puff.part.Transparency = 1
+					puff.part.Size = Vector3.new(0.2, 0.2, 0.2)
+				else
+					local grow = 0.9 + t * 1.9
+					puff.part.Size = Vector3.new(grow, 0.14 + t * 0.2, grow)
+					puff.part.CFrame = CFrame.new(puff.pos + Vector3.new(0, t * 0.25, 0))
+					puff.part.Transparency = 0.34 + t * 0.66
+				end
+			end
+		end
+	end
+
+	local function spawnDamage(data: Net.TrialSnapshot, kill: boolean)
+		-- Same server rule: Iron Baton 15, Coupling Hook 13, plain baton 10.
+		local amount = TrialLogic.weaponDamage(data.ironBaton == true, data.hasHook == true)
+		local wx = if typeof(data.hitX) == "number" then data.hitX else 0
+		local wy = if typeof(data.hitY) == "number" then data.hitY else 1
+		local wz = if typeof(data.hitZ) == "number" then data.hitZ else 0
+		damageIndex = damageIndex % #damagePool + 1
+		local entry = damagePool[damageIndex]
+		entry.world = Vector3.new(wx, wy + 1.3, wz)
+		entry.age = 0
+		entry.active = true
+		entry.label.Text = tostring(amount)
+		entry.label.TextColor3 = if kill then Color3.fromRGB(255, 200, 87) else Color3.fromRGB(244, 246, 250)
+		entry.label.TextTransparency = 0
+		entry.label.Position = UDim2.fromOffset(-200, -200)
+		entry.label.Visible = false
+	end
+
+	local function updateDamage(dt: number)
+		local camera = workspace.CurrentCamera
+		for _, entry in damagePool do
+			if entry.active then
+				entry.age += dt
+				local t = entry.age / DAMAGE_LIFE
+				if t >= 1 then
+					entry.active = false
+					entry.label.Visible = false
+					entry.label.TextTransparency = 1
+				else
+					local shown = false
+					if camera ~= nil then
+						local worldPoint = entry.world + Vector3.new(0, t * 2.0, 0)
+						local ok, screenPos = pcall(function()
+							return camera:WorldToViewportPoint(worldPoint)
+						end)
+						if ok and typeof(screenPos) == "Vector3" and screenPos.Z > 0 then
+							entry.label.Position = UDim2.fromOffset(screenPos.X, screenPos.Y)
+							shown = true
+						end
+					end
+					entry.label.Visible = shown
+					entry.label.TextTransparency = math.clamp(t * t, 0, 1)
+					entry.label.TextSize = 24 + (1 - math.clamp(t / 0.18, 0, 1)) * 6
+				end
+			end
+		end
+	end
+
+	local function updateStunRings(dt: number)
+		for index = #stunRings, 1, -1 do
+			local ring = stunRings[index]
+			ring.remaining -= dt
+			if ring.remaining <= 0 or ring.highlight.Parent == nil then
+				if ring.highlight.Parent ~= nil then
+					ring.highlight:Destroy()
+				end
+				table.remove(stunRings, index)
+			elseif ring.remaining < 0.6 then
+				local fade = ring.remaining / 0.6
+				ring.highlight.FillTransparency = 1 - 0.28 * fade
+				ring.highlight.OutlineTransparency = 1 - 0.75 * fade
+			end
+		end
+	end
+
+	local function addStunRing(model: Model)
+		for _, ring in stunRings do
+			if ring.model == model and ring.highlight.Parent ~= nil then
+				ring.remaining = TrialData.Flare.StunSeconds
+				return
+			end
+		end
+		local highlight = Instance.new("Highlight")
+		highlight.Name = "FlareStun"
+		highlight.FillColor = Color3.fromRGB(255, 214, 130)
+		highlight.OutlineColor = Color3.fromRGB(255, 200, 87)
+		highlight.FillTransparency = 0.72
+		highlight.OutlineTransparency = 0.25
+		highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		highlight.Adornee = model
+		highlight.Parent = model
+		table.insert(stunRings, { model = model, highlight = highlight, remaining = TrialData.Flare.StunSeconds })
+	end
+
+	local function showBanner(eventName: string, data: Net.TrialSnapshot)
+		if data.trialId ~= "trial-two" or data.phase ~= "Active" then
+			return
+		end
+		local def: any = TrialData.getTrial(data.trialId)
+		local title = string.gsub(def.Hud.Wave, "{wave}", tostring(data.wave))
+		title = string.gsub(title, "{total}", tostring(data.waveCount))
+		if eventName == TrialData.Events.CloseCall then
+			title = "CLOSE CALL"
+		elseif eventName == TrialData.Events.FinalWarning then
+			title = "FINAL WARNING"
+		end
+		bannerTitle.Text = title
+		bannerLine.Text = data.line
+		bannerLine.Visible = data.line ~= ""
+		waveBannerUntil = os.clock() + BANNER_SECONDS
+		waveBanner.Visible = true
+	end
+
 	local function onRender(dt: number)
 		if not active then
 			return
+		end
+		elapsedFx += dt
+		if waveBanner.Visible and (clockPhase ~= "Active" or os.clock() >= waveBannerUntil) then
+			waveBanner.Visible = false
 		end
 		local sample = TrialFeedback.step(state, dt, cameraKickEnabled)
 		local camera = workspace.CurrentCamera
@@ -253,12 +692,20 @@ function TrialEffects.new(): Effects
 			camera.CFrame = camera.CFrame * offset
 		end
 		updateOverlay(sample)
+		updateLamps()
+		updateDust(dt, activeTrialId == "trial-two" and clockPhase == "Active")
+		updateDamage(dt)
+		updateStunRings(dt)
+		updateLowHealth()
 	end
 
 	local effects: Effects
 
 	local function onEvent(eventName: string, data: Net.TrialSnapshot)
 		setActiveTrial(data.trialId)
+		if #lampStates == 0 and activeTrialId == "trial-two" then
+			refreshLampStates()
+		end
 		if eventName == TrialData.Events.Hit or eventName == TrialData.Events.Kill then
 			local kill = eventName == TrialData.Events.Kill
 			TrialFeedback.onHit(state, kill)
@@ -271,11 +718,19 @@ function TrialEffects.new(): Effects
 					flash.FillTransparency = 0
 				end
 			end
+			spawnDamage(data, kill)
 		elseif eventName == TrialData.Events.Swing or eventName == TrialData.Events.CloseCall then
 			-- A close call gives a small kick and no flash, like a near miss.
 			TrialFeedback.onMiss(state)
 		elseif eventName == TrialData.Events.Hurt or eventName == TrialData.Events.Fail then
 			TrialFeedback.onHurt(state)
+		end
+		if
+			eventName == TrialData.Events.Wave
+			or eventName == TrialData.Events.CloseCall
+			or eventName == TrialData.Events.FinalWarning
+		then
+			showBanner(eventName, data)
 		end
 	end
 
@@ -284,6 +739,27 @@ function TrialEffects.new(): Effects
 		TrialFeedback.onFlare(state)
 		refreshFlareParts()
 		flash.Adornee = nil
+		-- Gold stun rings on every enemy inside the flare radius.
+		local fxX = data.fxX
+		local fxZ = data.fxZ
+		if typeof(fxX) == "number" and typeof(fxZ) == "number" then
+			local set = setFolder(activeTrialId)
+			if set ~= nil then
+				local radius = if activeTrialId == "trial-two"
+					then TrialData.TrialTwo.Flare.Radius
+					else TrialData.Flare.Radius
+				for _, child in set:GetChildren() do
+					if child:IsA("Model") and isEnemyName(child.Name) then
+						local pos = (child :: Model):GetPivot().Position
+						local dx = pos.X - fxX
+						local dz = pos.Z - fxZ
+						if math.sqrt(dx * dx + dz * dz) <= radius then
+							addStunRing(child :: Model)
+						end
+					end
+				end
+			end
+		end
 	end
 
 	effects = {
@@ -293,7 +769,9 @@ function TrialEffects.new(): Effects
 			end
 			active = true
 			gui.Enabled = true
+			damageGui.Enabled = true
 			refreshFlareParts()
+			refreshLampStates()
 			RunService:BindToRenderStep(RENDER_NAME, Enum.RenderPriority.Camera.Value + 1, onRender)
 		end,
 		stop = function(_self: Effects)
@@ -303,15 +781,39 @@ function TrialEffects.new(): Effects
 			active = false
 			RunService:UnbindFromRenderStep(RENDER_NAME)
 			gui.Enabled = false
+			damageGui.Enabled = false
 			flash.Enabled = false
 			flash.Adornee = nil
 			desat.Enabled = false
 			goldFlash.Visible = false
 			goldFlash.BackgroundTransparency = 1
+			waveBanner.Visible = false
+			waveBannerUntil = 0
 			for _, edge in edges do
 				edge.Visible = false
 				edge.BackgroundTransparency = 1
 			end
+			for _, edge in lowEdges do
+				edge.Visible = false
+				edge.BackgroundTransparency = 1
+			end
+			for _, entry in damagePool do
+				entry.active = false
+				entry.label.Visible = false
+				entry.label.TextTransparency = 1
+			end
+			for _, puff in dustPool do
+				puff.active = false
+				puff.part.Transparency = 1
+				puff.part.Size = Vector3.new(0.2, 0.2, 0.2)
+			end
+			restoreLamps()
+			lampStates = {}
+			clearStunRings()
+			loamSteps = {}
+			lowHealth = false
+			healthRatio = 1
+			clockPhase = "Idle"
 			if flareCore then
 				flareCore.Transparency = 1
 			end
@@ -338,9 +840,24 @@ function TrialEffects.new(): Effects
 		setCameraKick = function(_self: Effects, enabled: boolean)
 			cameraKickEnabled = enabled
 		end,
+		setHealth = function(_self: Effects, health: number, maxHealth: number)
+			local maxValue = math.max(1, maxHealth)
+			healthRatio = math.clamp(health / maxValue, 0, 1)
+			lowHealth = healthRatio > 0 and healthRatio < LOW_HEALTH_RATIO
+		end,
+		setClock = function(_self: Effects, secondsLeft: number, phase: string, trialId: string?)
+			if trialId ~= nil then
+				setActiveTrial(trialId)
+			end
+			clockSeconds = secondsLeft
+			clockPhase = phase
+		end,
 		destroy = function(_self: Effects)
 			_self:stop()
+			clearStunRings()
 			gui:Destroy()
+			damageGui:Destroy()
+			dustFolder:Destroy()
 			flash:Destroy()
 			desat:Destroy()
 		end,

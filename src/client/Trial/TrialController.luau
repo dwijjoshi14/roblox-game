@@ -332,6 +332,8 @@ function TrialController.start()
 		local hud = view :: TrialHud.View
 		local effects = fx :: TrialEffects.Effects
 		hud:apply(data)
+		effects:setHealth(data.health, data.maxHealth)
+		effects:setClock(data.secondsLeft, data.phase, data.trialId)
 
 		-- Beds: the clock runs while the trial is active; low health fades in under 30
 		-- and out again on heal, clear or fail.

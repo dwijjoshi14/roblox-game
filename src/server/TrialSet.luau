@@ -1,11 +1,12 @@
 --!strict
 --[[
 	TrialSet.luau (server)
-	Builds the Trial Two set once, from parts: the Marlow Street platform, one
-	open carriage beside it, the kiosk at the platform end, two platform lamps,
-	one carriage light, one kiosk light, the flare zone and burst, plus two
-	shared air emitters (drifting ash and low ground mist). Trial One's set lives
-	in TrialTrain.luau; this platform set keeps the folder name TrialTwoSet.
+	Builds the Trial Two set once, from parts: the long platform with its drop
+	to the track trench, the far tunnel mouth, a train shed roof on beams and
+	four pillars, the bay where the carriage stood, the kiosk at the platform
+	end, four shed lamps that die one at a time, the flare zone and burst, plus
+	two shared air emitters (drifting ash and low ground mist). Trial One's set
+	lives in TrialTrain.luau; this platform set keeps the folder name TrialTwoSet.
 
 	Also builds every enemy rig: Silt (7 parts), Loam (8 parts, brow tell) and
 	Moth (5 parts, glowing eyes that turn gold on windup), from parts only.
@@ -19,6 +20,7 @@
 local Workspace = game:GetService("Workspace")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local MaterialLibrary = require(Shared:WaitForChild("MaterialLibrary"))
 local TrialData = require(Shared:WaitForChild("TrialData"))
 
 local TrialSet = {}
@@ -84,8 +86,9 @@ local function newPart(
 	return p
 end
 
-local function addLight(part: BasePart, range: number, brightness: number, lightColor: Color3): PointLight
+local function addLight(part: BasePart, name: string, range: number, brightness: number, lightColor: Color3): PointLight
 	local light = Instance.new("PointLight")
+	light.Name = name
 	light.Range = range
 	light.Brightness = brightness
 	light.Color = lightColor
@@ -106,130 +109,147 @@ function TrialSet.build(): Handles
 
 	local coldWhite = color(214, 228, 236)
 	local charcoal = color(30, 33, 38)
-	local dark = color(15, 17, 21)
 	local rust = color(181, 96, 42)
 	local steel = color(64, 70, 78)
-	local glassCold = color(42, 74, 104)
 	local cyan = color(79, 195, 247)
 	local gold = color(255, 200, 87)
 
-	-- Platform: top surface at y = 0, 56 wide (x) by 26 deep (z from -7 to 19).
-	-- Wet platform: low reflectance plastic so the sky, lamps and kiosk sign smear across it.
-	local floor = newPart(folder, "PlatformFloor", Vector3.new(56, 2, 26), CFrame.new(0, -1, 6), color(20, 23, 29))
-	floor.Reflectance = 0.42
-	newPart(folder, "PlatformStripe", Vector3.new(56, 0.08, 1.0), CFrame.new(0, 0.04, -6.2), rust)
-	-- Two shallow puddles catch the neon and the lamp cones.
-	for i, spot in { { -9, 2.2, 6.2, 4.4 }, { 7, 9.5, 5.2, 3.6 } } do
-		local puddle = newPart(
-			folder,
-			`PlatformPuddle{i}`,
-			Vector3.new(spot[3], 0.04, spot[4]),
-			CFrame.new(spot[1], 0.03, spot[2]),
-			color(34, 50, 76)
-		)
-		puddle.Reflectance = 0.9
-		puddle.Transparency = 0.28
-	end
-	-- Cold window light from the carriage smeared across the wet floor.
-	for i, x in { -8, 0, 8 } do
-		local smear = newPart(
-			folder,
-			`WindowReflection{i}`,
-			Vector3.new(4.2, 0.03, 1.5),
-			CFrame.new(x, 0.045, -4.6),
-			color(120, 168, 214),
-			Enum.Material.Neon
-		)
-		smear.Transparency = 0.74
-	end
+	-- ------------------------------------------------------------ platform and drop
+	-- Platform: top surface at y = 0, 64 long (x) by 26 deep (z from -7 to 19).
+	-- Wet concrete deck with the library texture; it catches the lamp cones and
+	-- the kiosk gold as the lamps die.
+	local floor = newPart(folder, "PlatformFloor", Vector3.new(64, 2, 26), CFrame.new(0, -1, 6), color(20, 23, 29))
+	floor.Reflectance = 0.38
+	MaterialLibrary.applyMaterial(floor, "concrete_wet", color(118, 132, 152))
+	newPart(folder, "PlatformStripe", Vector3.new(64, 0.08, 0.9), CFrame.new(0, 0.04, -6.3), rust)
 
-	-- Backdrop behind the train: closes the tunnel side, keeps the sky off the carriage.
-	newPart(folder, "TunnelWall", Vector3.new(60, 16, 1), CFrame.new(0, 8, -16.5), dark)
-
-	-- One carriage alongside the platform. Interior z from -13.5 to -7.9, floor at y = 0.
-	newPart(folder, "CarriageFloor", Vector3.new(24, 0.4, 5.6), CFrame.new(0, -0.2, -10.7), color(40, 42, 48))
-	newPart(folder, "CarriageRoof", Vector3.new(24, 0.4, 5.6), CFrame.new(0, 6.2, -10.7), color(24, 26, 31))
-	newPart(folder, "CarriageWallFar", Vector3.new(24, 6.2, 0.4), CFrame.new(0, 3.1, -13.5), color(38, 40, 46))
-	-- Near wall has an open doorway at x = -2.5 to 2.5 so players and Silt can pass.
-	newPart(folder, "CarriageWallNearL", Vector3.new(9.5, 6.2, 0.4), CFrame.new(-7.25, 3.1, -7.9), color(38, 40, 46))
-	newPart(folder, "CarriageWallNearR", Vector3.new(9.5, 6.2, 0.4), CFrame.new(7.25, 3.1, -7.9), color(38, 40, 46))
-	newPart(folder, "CarriageEndL", Vector3.new(0.4, 6.2, 5.6), CFrame.new(-11.8, 3.1, -10.7), color(32, 34, 40))
-	newPart(folder, "CarriageEndR", Vector3.new(0.4, 6.2, 5.6), CFrame.new(11.8, 3.1, -10.7), color(32, 34, 40))
-	newPart(folder, "CarriageCupboard", Vector3.new(5, 2.4, 0.5), CFrame.new(8, 1.2, -13.1), steel)
-
-	-- Cold window glass on the far wall and the one interior light.
-	for i, x in { -8, 0, 8 } do
-		newPart(
-			folder,
-			`CarriageWindow{i}`,
-			Vector3.new(6, 2.2, 0.1),
-			CFrame.new(x, 4, -13.24),
-			glassCold,
-			Enum.Material.Neon
-		)
-	end
-	local ceilingLight = newPart(
+	-- Platform edge: the drop face down to the track trench, top at y = 0.
+	newPart(
 		folder,
-		"CarriageLight",
-		Vector3.new(9, 0.12, 0.5),
-		CFrame.new(0, 5.9, -10.7),
-		coldWhite,
+		"PlatformEdge",
+		Vector3.new(64, 2.6, 0.6),
+		CFrame.new(0, -1.3, -7.28),
+		color(36, 42, 52),
+		Enum.Material.Concrete
+	)
+
+	-- Track trench below the edge: ballast, two rails, the far retaining wall and
+	-- the tunnel mouth at the left end. The tunnel glow is visible from the
+	-- platform but the drop keeps it out of reach.
+	local trackBed =
+		newPart(folder, "TrackBed", Vector3.new(80, 0.3, 10.4), CFrame.new(0, -2.45, -12.2), color(18, 20, 25))
+	trackBed.CanCollide = false
+	local railA =
+		newPart(folder, "RailsA", Vector3.new(80, 0.18, 0.18), CFrame.new(0, -2.2, -9.6), steel, Enum.Material.Metal)
+	railA.CanCollide = false
+	local railB =
+		newPart(folder, "RailsB", Vector3.new(80, 0.18, 0.18), CFrame.new(0, -2.2, -13.2), steel, Enum.Material.Metal)
+	railB.CanCollide = false
+	local trenchWall =
+		newPart(folder, "TrenchWall", Vector3.new(80, 7, 0.8), CFrame.new(0, -0.6, -18.0), color(24, 28, 36))
+	trenchWall.CanCollide = false
+	MaterialLibrary.applyMaterial(trenchWall, "soot_stone", color(92, 108, 132))
+	local tunnelMouth =
+		newPart(folder, "TunnelMouth", Vector3.new(0.5, 7.4, 10), CFrame.new(-36.4, -0.5, -11.4), color(3, 6, 12))
+	tunnelMouth.CanCollide = false
+	local tunnelArch = newPart(
+		folder,
+		"TunnelArch",
+		Vector3.new(1.2, 0.9, 11),
+		CFrame.new(-36.2, 3.65, -11.4),
+		color(30, 34, 44),
+		Enum.Material.Concrete
+	)
+	tunnelArch.CanCollide = false
+	local tunnelGlow = newPart(
+		folder,
+		"TunnelGlow",
+		Vector3.new(0.16, 1.6, 5.6),
+		CFrame.new(-36.1, 0.2, -11.4),
+		cyan,
 		Enum.Material.Neon
 	)
-	addLight(ceilingLight, 18, 1.1, coldWhite)
+	tunnelGlow.Transparency = 0.55
+	tunnelGlow.CanCollide = false
 
-	-- Two platform lamp posts at the back edge, each with a glow halo, a downward
-	-- light cone (SpotLight) and a reflection streak on the wet floor.
-	for i, x in { -20, 20 } do
-		newPart(folder, `LampPost{i}`, Vector3.new(0.3, 8, 0.3), CFrame.new(x, 4, 17), steel)
-		local head = newPart(
+	-- ------------------------------------------------------------ train shed
+	-- Long shed roof over the platform and bay, two cross beams and four pillars
+	-- that break sight lines across the deck. Pillars never block movement: the
+	-- server clamp still owns the arena bounds.
+	local roof = newPart(
+		folder,
+		"ShedRoof",
+		Vector3.new(58, 0.6, 32.8),
+		CFrame.new(0, 12.5, 2.6),
+		color(26, 30, 38),
+		Enum.Material.Concrete
+	)
+	MaterialLibrary.applyMaterial(roof, "soot_stone", color(78, 92, 114))
+	newPart(folder, "ShedBeamA", Vector3.new(58, 0.6, 0.7), CFrame.new(0, 11.85, -4.0), charcoal, Enum.Material.Metal)
+	newPart(folder, "ShedBeamB", Vector3.new(58, 0.6, 0.7), CFrame.new(0, 11.85, 8.0), charcoal, Enum.Material.Metal)
+	for i, x in { -22, -7.5, 7.5, 22 } do
+		local pillar = newPart(
 			folder,
-			`LampHead{i}`,
-			Vector3.new(0.9, 0.35, 0.9),
-			CFrame.new(x, 8.1, 17),
-			coldWhite,
-			Enum.Material.Neon
+			`Pillar{i}`,
+			Vector3.new(1.0, 11.8, 1.0),
+			CFrame.new(x, 5.9, -4.4),
+			color(32, 40, 54),
+			Enum.Material.Concrete
 		)
-		addLight(head, 26, 0.8, coldWhite)
-		local halo = newPart(
-			folder,
-			`LampHalo{i}`,
-			Vector3.new(1.8, 1.8, 1.8),
-			CFrame.new(x, 8.1, 17),
-			coldWhite,
-			Enum.Material.Neon
-		)
-		halo.Shape = Enum.PartType.Ball
-		halo.Transparency = 0.8
-		local cone = Instance.new("SpotLight")
-		cone.Name = "LampCone"
-		cone.Face = Enum.NormalId.Bottom
-		cone.Angle = 84
-		cone.Range = 30
-		cone.Brightness = 2.4
-		cone.Color = color(196, 220, 255)
-		cone.Shadows = false
-		cone.Parent = head
-		local streak = newPart(
-			folder,
-			`LampReflection{i}`,
-			Vector3.new(0.7, 0.03, 5.2),
-			CFrame.new(x, 0.05, 13.4),
-			color(170, 200, 240),
-			Enum.Material.Neon
-		)
-		streak.Transparency = 0.62
+		pillar.CanCollide = false
 	end
 
-	-- Kiosk at the platform end (right): body, roof, gold rule, cyan sign.
+	-- Four cold shed lamps. The client kills them one at a time as the waves land
+	-- (20, 85, 150, 215), so the platform darkens while the kiosk stays gold.
+	local lampXs = { -21, -7, 7, 21 }
+	for i, x in lampXs do
+		local lamp = newPart(
+			folder,
+			`ShedLamp{i}`,
+			Vector3.new(4.2, 0.24, 0.8),
+			CFrame.new(x, 11.2, 2.2),
+			coldWhite,
+			Enum.Material.Neon
+		)
+		lamp.Transparency = 0.05
+		lamp.CanCollide = false
+		lamp.CastShadow = false
+		addLight(lamp, "LampLight", 32, 1.45, color(190, 216, 255))
+	end
+
+	-- ------------------------------------------------------------ the bay
+	-- Carriage shell behind the old doorway line: interior z -13.5..-7.9, floor
+	-- top y = 0, open doorway at x -2.5..2.5. Keeps the server clamps and wave
+	-- points (CarriageFront, CarriageRear, doorInside, doorOutside) unchanged.
+	newPart(folder, "BayFloor", Vector3.new(24, 0.4, 5.6), CFrame.new(0, -0.2, -10.7), color(40, 42, 48))
+	newPart(folder, "BayBack", Vector3.new(24, 6.2, 0.4), CFrame.new(0, 3.1, -13.5), color(38, 40, 46))
+	newPart(folder, "BaySideL", Vector3.new(0.4, 6.2, 5.6), CFrame.new(-11.8, 3.1, -10.7), color(32, 34, 40))
+	newPart(folder, "BaySideR", Vector3.new(0.4, 6.2, 5.6), CFrame.new(11.8, 3.1, -10.7), color(32, 34, 40))
+	newPart(folder, "BayNearL", Vector3.new(9.5, 6.2, 0.4), CFrame.new(-7.25, 3.1, -7.9), color(38, 40, 46))
+	newPart(folder, "BayNearR", Vector3.new(9.5, 6.2, 0.4), CFrame.new(7.25, 3.1, -7.9), color(38, 40, 46))
+	local bayWindow = newPart(
+		folder,
+		"BayWindow",
+		Vector3.new(7, 2.4, 0.12),
+		CFrame.new(0, 4.2, -13.27),
+		color(96, 152, 200),
+		Enum.Material.Neon
+	)
+	bayWindow.Transparency = 0.15
+	bayWindow.CanCollide = false
+	addLight(bayWindow, "BayLight", 22, 1.0, color(150, 200, 255))
+	newPart(folder, "Cupboard", Vector3.new(5, 2.4, 0.5), CFrame.new(8, 1.2, -13.1), steel)
+
+	-- ------------------------------------------------------------ kiosk
+	-- Kiosk at the platform end (right): body, roof, gold rule and hatch, cyan
+	-- sign and low shelf. The gold rule carries the one gold light of the space.
 	local kioskPos = Vector3.new(24, 0, 12)
-	newPart(folder, "KioskBody", Vector3.new(4.4, 3, 3), CFrame.new(24, 1.5, 12), charcoal)
+	local kioskBody = newPart(folder, "KioskBody", Vector3.new(4.4, 3, 3), CFrame.new(24, 1.5, 12), charcoal)
+	MaterialLibrary.applyMaterial(kioskBody, "steel_plate_rust", color(120, 132, 148))
 	newPart(folder, "KioskRoof", Vector3.new(5, 0.3, 3.6), CFrame.new(24, 3.15, 12), color(22, 24, 29))
-	-- Roof lip and a gold rule running the full front, with a thinner gold line above it.
-	newPart(folder, "KioskAwning", Vector3.new(5.2, 0.16, 0.9), CFrame.new(24, 3.02, 10.08), color(28, 31, 38))
-	newPart(folder, "KioskRule", Vector3.new(4.6, 0.16, 0.18), CFrame.new(24, 2.8, 10.42), gold, Enum.Material.Neon)
-	newPart(folder, "KioskRuleThin", Vector3.new(4.6, 0.05, 0.14), CFrame.new(24, 2.6, 10.44), gold, Enum.Material.Neon)
-	-- Warm serving hatch behind the counter so the kiosk reads as a lit shop at night.
+	local kioskRule =
+		newPart(folder, "KioskRule", Vector3.new(4.6, 0.16, 0.18), CFrame.new(24, 2.8, 10.42), gold, Enum.Material.Neon)
+	addLight(kioskRule, "KioskLight", 16, 1.5, gold)
 	newPart(
 		folder,
 		"KioskHatch",
@@ -238,15 +258,17 @@ function TrialSet.build(): Handles
 		color(255, 196, 120),
 		Enum.Material.Neon
 	)
-	local sign =
-		newPart(folder, "KioskSign", Vector3.new(3.6, 0.9, 0.14), CFrame.new(24, 4.0, 11), cyan, Enum.Material.Neon)
-	addLight(sign, 12, 0.8, cyan)
-	-- Low counter shelf so the kiosk reads as a shop from the platform.
+	newPart(folder, "KioskSign", Vector3.new(3.6, 0.9, 0.14), CFrame.new(24, 4.0, 11), cyan, Enum.Material.Neon)
 	newPart(folder, "KioskShelf", Vector3.new(4.8, 0.15, 0.8), CFrame.new(24, 1.4, 10.2), steel)
 
-	-- One bench on the left.
+	-- One bench on the left and one wet puddle that catches the neon.
 	newPart(folder, "Bench", Vector3.new(6, 0.7, 1.4), CFrame.new(-15, 0.35, 16), steel)
+	local puddle = newPart(folder, "Puddle", Vector3.new(5.2, 0.04, 3.6), CFrame.new(7, 0.03, 9.5), color(34, 50, 76))
+	puddle.Reflectance = 0.85
+	puddle.Transparency = 0.28
+	puddle.CanCollide = false
 
+	-- ------------------------------------------------------------ ash, mist, flare
 	-- Ambient fine ash, and the shared dark-mote burst for hits and deaths.
 	-- One emitter for both jobs: it drifts at the arena centre and Emit() uses
 	-- the part's pose at the moment of the call. LightInfluence 1 means the
@@ -327,8 +349,7 @@ function TrialSet.build(): Handles
 	flareCore.Shape = Enum.PartType.Ball
 	flareCore.Transparency = 1
 	flareCore.CanCollide = false
-	local flareLight = addLight(flareCore, 34, 0, color(255, 214, 130))
-	flareLight.Name = "FlareLight"
+	local flareLight = addLight(flareCore, "FlareLight", 34, 0, color(255, 214, 130))
 	local flareSmoke = Instance.new("ParticleEmitter")
 	flareSmoke.Name = "FlareSmoke"
 	flareSmoke.Rate = 0
