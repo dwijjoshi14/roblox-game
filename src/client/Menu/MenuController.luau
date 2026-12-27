@@ -68,6 +68,14 @@ local function choose(mode: string)
 		busy = false
 		if ok and typeof(result) == "table" and result.ok == true then
 			local message = if typeof(result.message) == "string" then result.message else ""
+			if result.target == "platform" then
+				-- The trial is still locked, or there is no save. Stay on the platform.
+				if ui then
+					ui.setBusy(false)
+					ui.showQuiet(message)
+				end
+				return
+			end
 			local handler = onResult
 			close()
 			if handler then
@@ -91,7 +99,10 @@ function MenuController.open(snapshot: Net.FlowSnapshot, resultHandler: ((string
 	onResult = resultHandler
 	setGameGui(false)
 
-	local newScene = MenuScene.new()
+	local newScene = MenuScene.new({
+		hasSave = snapshot.hasSave == true,
+		progress = snapshot.progress,
+	})
 	newScene.start()
 	scene = newScene
 	AudioDirector.fadeIn("MUS_Menu_Theme_01", 1.2)
