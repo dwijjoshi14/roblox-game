@@ -24,6 +24,7 @@ local CutsceneCamera = require(script.Parent:WaitForChild("CutsceneCamera"))
 local CutsceneScene = require(script.Parent:WaitForChild("CutsceneScene"))
 local CutsceneUI = require(script.Parent:WaitForChild("CutsceneUI"))
 local CutsceneAudio = require(script.Parent:WaitForChild("CutsceneAudio"))
+local UIKit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("UIKit"))
 
 local CutsceneService = {}
 
@@ -121,6 +122,8 @@ function CutsceneService.play(): boolean
 
 		rig:capture()
 		captured = true
+		-- Reduce Motion: no shake, no handheld float, no snap push. Story timing stays.
+		rig.reduceMotion = not UIKit.motionEnabled()
 
 		-- Dev photo pose (shot audits and proof frames). Off unless the attribute is set.
 		local photoMode = ReplicatedStorage:GetAttribute("CutscenePhoto") ~= nil
@@ -179,7 +182,9 @@ function CutsceneService.play(): boolean
 					if forward.Magnitude > 0.001 then
 						forward = forward.Unit
 					end
-					scene:update(math.min(0.1, now - last), elapsed, pos, forward)
+					local dt = math.min(0.1, now - last)
+					scene:update(dt, elapsed, pos, forward)
+					ui:update(dt, elapsed, shot.id, shotT)
 					last = now
 
 					if finished then
