@@ -426,6 +426,7 @@ do
 	)
 	local record = h.dataService.get(player)
 	check("stored in memory", record ~= nil and record.data.settings.ReduceMotion == true)
+	check("new profile has not seen the cutscene", record ~= nil and record.data.cutsceneSeen == false)
 
 	-- Bad values are refused and do not notify the client.
 	local refusedType = h.net.SetSetting.OnServerInvoke(player, "ReduceMotion", "yes")
@@ -446,6 +447,7 @@ do
 	check("one write on leave", h.writeCount() == 1)
 	local stored = h.saved["User_101"]
 	check("saved data has setting", stored ~= nil and stored.settings.ReduceMotion == true)
+	check("saved data has cutscene flag", stored ~= nil and stored.cutsceneSeen == false)
 	check("store name", h.storeNames[1] == h.config.DataStoreName)
 
 	-- Rejoining reads the saved setting back.
@@ -457,6 +459,12 @@ do
 		check("setting persisted", profile2.settings.ReduceMotion == true)
 		check("join count grows", profile2.joinCount == 2)
 	end
+
+	-- A profile saved with cutsceneSeen = true stays true after reload.
+	h.saved["User_101"].cutsceneSeen = true
+	local third = h.addPlayer(101, "Dwij")
+	local record3 = h.dataService.get(third)
+	check("cutscene flag loaded", record3 ~= nil and record3.data.cutsceneSeen == true)
 end
 
 -- 2. Players already in the game when start runs, plus a later join.

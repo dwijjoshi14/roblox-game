@@ -114,9 +114,35 @@ Voice is optional. Keep lines short. English only unless the game adds localisat
 | VO_Guide_TutorialInteract_01 | "Press the button to interact." | Tutorial step | 2-3 s | Cheerful, short | No | | Template |
 | VO_Guide_Encourage_01 | "You can do it. I am watching." | Mid-run encouragement | 1.5-2.5 s | Warm, quick | No | | Template |
 | VO_Guide_Nice_01 | "Nice work." | Praise after success | 1-1.5 s | Happy chirpy | No | | Template |
-| VO_Guide_Oops_01 | "That is okay. Try again." | After a failure | 1.5-2.5 s | Kind, not sad | No | | Template |
+| VO_Guide_Oops_01 | "That is okay. Try again." | After a failure | 1.5-2.5 s | Sorry, not sad | No | | Template |
 
 ---
+
+## Cutscene opening (Meridian)
+
+All rows are placeholders. The code reads these IDs from `src/client/Audio/SoundHooks.luau`; an empty ID means silence, never an error. See [design/cutscene-opening.md](design/cutscene-opening.md).
+
+| ID | Sound | Purpose | Length | Mood/style | Loop? | Roblox asset ID (to fill) | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| CUT_Music_Open | Opening theme | Title and harbour flyover | 60-80 s | Dark, rain, low strings | Yes | | |
+| CUT_Amb_Rain_Loop | Harbour rain | Rain over Brinewick | 20-40 s | Heavy night rain | Yes | | Clean seam |
+| CUT_Amb_Train_Loop | Train interior | Carriage hum | 15-30 s | Low electric hum and rail | Yes | | |
+| CUT_SFX_Tunnel_Rush | Tunnel rush | Passing tunnel lights | 8-12 s | Wind and rail | Yes | | |
+| CUT_SFX_Train_Arrive | Train arrives | 21:07 pulls in | 6-8 s | Distant horn, approach | No | | |
+| CUT_SFX_Brake_Hiss | Brake hiss | Air brakes | 1-2 s | Sharp air release | No | | |
+| CUT_SFX_Dive | Camera dive | Whoosh into the carriage | 1-2 s | Soft air whoosh | No | | |
+| CUT_SFX_Glass_Slide | Through glass | Pass through the window | 0.5-1 s | Glass shimmer | No | | |
+| CUT_SFX_Lights_Out | Lights die | End of the tunnel beat | 1-2 s | Electrical fall | No | | |
+| CUT_SFX_PA_Chime | PA chime | Announcer chime | 0.8-1.5 s | Two tone station chime | No | | |
+| CUT_VO_PA_Line | PA line | "This Line is now closed." | 2-3 s | Calm synthetic announcer | No | | |
+| CUT_SFX_Gold_Window_Open | Gold window opens | Unfold of the window | 1.5-2.5 s | Warm glass swell | No | | Signature sound |
+| CUT_SFX_Gold_Window_Close | Gold window folds | Window closes | 0.6-1 s | Short falling glass | No | | |
+| CUT_SFX_Gold_Window_Hum | Window hum | Window stays open | 5-15 s | Soft glass hum | Yes | | |
+| CUT_SFX_Toll_Appear | Toll appears | Conductor pops in | 0.5-1 s | Gold sparkle pop | No | | |
+| CUT_VO_Toll_Line1 | Toll line 1 | "Trial One. Four minutes. Frequency 9 is listening." | 3-4 s | Small, sharp, playful | No | | |
+| CUT_VO_Toll_Line2 | Toll line 2 | "Read it all." | 1-1.5 s | Same voice, lower | No | | |
+| CUT_SFX_Window_Type | Window type tick | Typewriter into the gold window | 20-40 ms | Dry terminal tick | No | | Every 3 characters |
+| CUT_SFX_Gold_Wink | Gold wink | Toll vanishes | 0.4-0.8 s | Soft gold sparkle | No | | |
 
 ## How to add a sound in Roblox
 
