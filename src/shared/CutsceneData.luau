@@ -143,44 +143,10 @@ end
 
 -- ---------------------------------------------------------------- on-screen copy
 
-CutsceneData.Texts = {
-	Title = "MERIDIAN",
-	Tagline = "HARBOR LINE  ·  21:07",
-	Station = "MARLOW STREET",
-	Clock = "21:07",
-	PA = "This Line is now closed.",
-	Phone = {
-		Header = "NOCTURNE",
-		Chapter = "Chapter 1,173",
-		Lines = {
-			"She counted the windows.",
-			"Three stayed lit.",
-			"The train went into the tunnel at 9:07,",
-			"and it did not come out.",
-		},
-		Byline = "chapter ends",
-	},
-	Window = {
-		Title = "TRIAL ONE",
-		Subtitle = "NEXT STOP",
-		Footer = "FREQUENCY 9",
-		Line1 = "Trial One. Four minutes. Frequency 9 is listening.",
-		Line2 = "Read it all.",
-	},
-	-- Golden bracketed lines that fade in over the sky in WatcherRows.
-	Sky = {
-		"[The Constellations are watching]",
-		"[Row upon row, they take their seats]",
-		"[The harbour holds its breath]",
-		"[The page turns]",
-	},
-	-- Paper panel beat (2D page turn before the gold window opens).
-	Panel = {
-		Stamp = "NOCTURNE",
-		Caption = "CHAPTER 1,173 // THE NEXT STOP",
-		Vote = "[ ] TRIAL ONE",
-	},
-}
+local TextData = if script ~= nil then require(script.Parent:WaitForChild("TextData")) else require("./TextData")
+
+-- Every line lives in TextData.Cutscene. This keeps the existing Texts shape.
+CutsceneData.Texts = TextData.Cutscene
 
 -- Sound cue names. All of them are empty placeholders in SoundHooks.Ids until a
 -- real audio upload is pasted there. No real asset IDs are invented anywhere.
