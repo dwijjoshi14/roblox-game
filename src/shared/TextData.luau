@@ -75,6 +75,7 @@ TextData.Menu = {
 		Music = "Music volume",
 		Effects = "Effects volume",
 		ReduceMotion = "Reduce motion",
+		CameraKick = "Camera kick",
 		ShowHud = "Show HUD",
 		Done = "DONE",
 	},

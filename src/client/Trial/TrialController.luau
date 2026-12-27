@@ -15,6 +15,7 @@ local Net = require(Shared:WaitForChild("Net"))
 local TrialData = require(Shared:WaitForChild("TrialData"))
 
 local AudioDirector = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("AudioDirector"))
+local TrialEffects = require(script.Parent:WaitForChild("TrialEffects"))
 local TrialGrade = require(script.Parent:WaitForChild("TrialGrade"))
 local TrialHud = require(script.Parent:WaitForChild("TrialHud"))
 
@@ -23,8 +24,11 @@ local TrialController = {}
 local view: TrialHud.View? = nil
 local gameGuiHidden = false
 local lastEventId = 0
+local lastFlareId = 0
 local lowHealthOn = false
 local clockOn = false
+local cameraKickOn = true
+local reduceMotionOn = false
 
 local LOW_HEALTH = 30
 local FLARE_BLAST_DELAY = 0.4
@@ -58,6 +62,18 @@ local function localPart(): BasePart?
 	return character:FindFirstChild("HumanoidRootPart") :: BasePart?
 end
 
+local function setPart(name: string): BasePart?
+	local set = workspace:FindFirstChild("TrialOneSet")
+	if set == nil then
+		return nil
+	end
+	local found = set:FindFirstChild(name, true)
+	if found and found:IsA("BasePart") then
+		return found
+	end
+	return nil
+end
+
 local function hideGameGui()
 	if gameGuiHidden then
 		return
@@ -89,7 +105,40 @@ function TrialController.start()
 	end
 	local hud = TrialHud.new(sendAction)
 	view = hud
+	local fx = TrialEffects.new()
 	local shown = false
+
+	local function applyTrialSettings(settings: any)
+		if typeof(settings) ~= "table" then
+			return
+		end
+		if typeof(settings.CameraKick) == "boolean" then
+			cameraKickOn = settings.CameraKick
+		end
+		if typeof(settings.ReduceMotion) == "boolean" then
+			reduceMotionOn = settings.ReduceMotion
+		end
+		fx:setCameraKick(cameraKickOn and not reduceMotionOn)
+	end
+
+	task.spawn(function()
+		local ok, profile = pcall(function()
+			return Net.RequestProfile:InvokeServer()
+		end)
+		if ok and typeof(profile) == "table" and profile.settings then
+			applyTrialSettings(profile.settings)
+		end
+	end)
+
+	Net.SettingChanged.OnClientEvent:Connect(function(key: unknown, value: unknown)
+		if key == "CameraKick" and typeof(value) == "boolean" then
+			cameraKickOn = value
+			fx:setCameraKick(cameraKickOn and not reduceMotionOn)
+		elseif key == "ReduceMotion" and typeof(value) == "boolean" then
+			reduceMotionOn = value
+			fx:setCameraKick(cameraKickOn and not reduceMotionOn)
+		end
+	end)
 
 	-- The quiet HUD line from the flow layer (after the gold window) shows in the trial toast.
 	Net.TrialStart.OnClientEvent:Connect(function(payload: unknown)
@@ -110,6 +159,7 @@ function TrialController.start()
 			shown = true
 			TrialGrade.apply()
 			hud:show()
+			fx:show()
 			hideGameGui()
 		end
 		hud:apply(data)
@@ -139,12 +189,21 @@ function TrialController.start()
 			if soundName then
 				AudioDirector.play(soundName)
 			end
-			if data.event == TrialData.Events.Flare then
-				-- Warning first, flare blast 0.4 s later, in 3D where the player stands.
+			fx:onEvent(data.event, data)
+			if data.event == TrialData.Events.Kill then
+				AudioDirector.play3D(TrialData.Sounds.SiltAsh, setPart("AshPuff"))
+			elseif data.event == TrialData.Events.Flare or data.event == TrialData.Events.Stun then
+				-- Warning first, flare blast 0.4 s later, in 3D at the flare burst.
 				task.delay(FLARE_BLAST_DELAY, function()
-					AudioDirector.play3D("SFX_Trial_Flare_Blast", localPart())
+					AudioDirector.play3D(TrialData.Sounds.FlareBlast, setPart("FlareCore") or localPart())
 				end)
 			end
+		end
+
+		local flareId = data.flareId
+		if typeof(flareId) == "number" and flareId ~= lastFlareId then
+			lastFlareId = flareId
+			fx:onFlare(data)
 		end
 	end)
 
