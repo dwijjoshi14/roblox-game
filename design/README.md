@@ -10,7 +10,9 @@ These files are clean vector mockups for a reusable Roblox UI kit. They are game
 | `screen-hud-wireframe.svg` | 1600 x 900 | Generic in-game HUD layout over a placeholder scene: status area top-left, phase and timer strip top-centre, action bar bottom-centre, robot guide with hologram speech box bottom-right. The dashed line marks the safe area (`CoreUISafeInsets`). |
 | `panel-settings.svg` | 1280 x 720 | Modal settings window: header, tabs, sliders, toggles, comic caption box, guide robot and footer buttons, over a dimmed scene. |
 | `robot-guide.svg` | 512 x 512 | The small floating robot guide mascot. Original vector art, transparent background. Use it as a guide avatar, loading mascot or settings helper. |
-| `preview/*.png` | same sizes | Rendered previews of each SVG. Use these for quick review. They are git-ignored and stay local; re-render them with the command below. Do not import the PNGs into Figma if you want editable vectors. |
+| `title/loading-clock.svg` | 1600 x 900 | Title sequence mockup: the loading screen as a clock face you fall into, with parallax sky, Roman numeral ring, progress second hand, hub percent and the tilted glass fourth wall panel. |
+| `title/menu-board.svg` | 1600 x 900 | Title sequence mockup: the departure board menu over the wet platform, gold title sign, clock tower, warm train windows and reflections. |
+| `preview/*.png` | same sizes | Rendered previews of each SVG. Use these for quick review and as references. Do not import the PNGs into Figma if you want editable vectors. |
 
 ## Palette tokens
 
@@ -38,7 +40,7 @@ Rules of thumb: ink outline on every component (3 to 6 px), offset hard shadow i
 | System voice | Space Mono | bold 13 to 17 px, regular 10 to 12 px labels | The system's voice, timers, counters, captions. |
 | Tech / holo tag | Michroma | 11 to 18 px, letter spacing 2 to 3 | Small hologram labels only (SYSTEM, HOLO, GUIDE UNIT). |
 
-Roblox side: Bangers, Oswald, Space Mono and Michroma are not all built-in Roblox fonts. In Luau use the closest built-in fonts (Builder Sans / Builder Extended, or upload the OFL fonts from `assets/fonts` as Creator Store fonts) and keep the same sizes, weights and letter spacing. The font files are fetched with `./scripts/fetch-fonts.sh` (all SIL Open Font License, free for commercial use) and are git-ignored.
+Roblox side: Bangers, Oswald, Space Mono and Michroma are not all built-in Roblox fonts. In Luau use the closest built-in fonts (Builder Sans / Builder Extended, or upload the OFL fonts from `assets/fonts` as Creator Store fonts) and keep the same sizes, weights and letter spacing. The font files are in `assets/fonts` (all SIL Open Font License, free for commercial use).
 
 ## Import into Figma
 
@@ -47,14 +49,14 @@ One click per file:
 1. In Figma, open the file browser (Home).
 2. Click **Import file**, pick the `.svg`, then wait for the import to finish. It opens as a new design file.
 3. Alternative: open any design file and drag the `.svg` from your file manager onto the canvas, or use **Main menu (top-left) > File > Place image**.
-4. SVG imports as editable vectors and text layers. Check fonts: Figma will substitute any missing font. Install Bangers, Oswald, Space Mono and Michroma first (or pick them from Figma's Google Fonts list) so the text stays exact.
+4. SVG imports as editable vectors and text layers. Check fonts: Figma will substitute any missing font. Install Bangers, Oswald, Space Mono and Michroma from `assets/fonts` first (or pick them from Figma's Google Fonts list) so the text stays exact.
 5. Group and rename layers as you like. Copy any component group into a new Figma component set (right-click > **Create component**).
 
 The previews in `preview/` are not needed for Figma. Import the `.svg` files.
 
 ## Re-render the PNG previews
 
-The toolchain has a small free SVG renderer at `tools/bin/resvg` (not tracked in git; see `docs/toolchain.md` for the download). Fonts need ASCII file names to load on some systems, so copy them to a temp folder first:
+The repo has a small free SVG renderer at `tools/bin/resvg` (not tracked in git; see `docs/toolchain.md` for the download). Fonts need ASCII file names to load on some systems, so copy them to a temp folder first:
 
 ```bash
 mkdir -p /tmp/designfonts
