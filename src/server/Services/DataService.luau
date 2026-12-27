@@ -30,6 +30,8 @@ export type ProfileData = {
 	joinCount: number,
 	firstJoined: number,
 	lastJoined: number,
+	-- Opening cutscene flag. False until the cutscene plays to the end once.
+	cutsceneSeen: boolean,
 }
 
 export type Record = {
@@ -59,6 +61,7 @@ local function defaultData(): ProfileData
 		joinCount = 0,
 		firstJoined = now,
 		lastJoined = now,
+		cutsceneSeen = false,
 	}
 end
 
@@ -74,6 +77,8 @@ local function reconcile(raw: unknown): ProfileData
 	data.joinCount = if typeof(source.joinCount) == "number" then math.max(0, source.joinCount) else 0
 	data.firstJoined = if typeof(source.firstJoined) == "number" then source.firstJoined else data.firstJoined
 	data.lastJoined = if typeof(source.lastJoined) == "number" then source.lastJoined else data.lastJoined
+	-- Version 1 profiles have no cutsceneSeen field, so they start as false.
+	data.cutsceneSeen = source.cutsceneSeen == true
 	-- Migrations: bump CURRENT_VERSION and convert old fields here.
 	data.version = CURRENT_VERSION
 	return data
