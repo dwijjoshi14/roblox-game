@@ -1,0 +1,99 @@
+--!strict
+--[[
+	LoadingPlace.luau
+	Applies the LoadingLayout result to the handles from LoadingBuild and LoadingTitle.
+	Kept separate from LoadingScreen so the animation module stays small.
+--]]
+
+local LoadingLayout = require(script.Parent:WaitForChild("LoadingLayout"))
+
+local LoadingPlace = {}
+
+export type Handles = { [string]: any }
+
+function LoadingPlace.apply(
+	built: Handles,
+	titled: Handles,
+	layout: LoadingLayout.Layout,
+	width: number,
+	height: number,
+	FOURTH_WALL: { string }
+): ()
+	-- Stars, constellation nodes and built.gears.
+	for _, star in built.stars do
+		star.frame.Position = UDim2.fromOffset(star.nx * width, star.ny * height)
+	end
+	for _, gear in built.gears do
+		gear.frame.Position = UDim2.fromOffset(
+			(gear.frame:GetAttribute("NX") :: number) * width,
+			(gear.frame:GetAttribute("NY") :: number) * height
+		)
+	end
+
+	-- Title block: titled.title, ghost copy, rule, titled.serial, titled.tagline.
+	titled.title.Position = UDim2.fromOffset(width / 2, layout.title.y + layout.title.h / 2)
+	titled.title.Size = UDim2.fromOffset(layout.title.w, layout.title.h)
+	titled.titleLimit.MaxTextSize = layout.title.size
+	titled.titleGhost.Position = titled.title.Position
+	titled.titleGhost.Size = titled.title.Size
+	titled.titleGhostLimit.MaxTextSize = layout.title.size
+	titled.titleRule.Position = UDim2.fromOffset(layout.rule.x + layout.rule.w / 2, layout.rule.y + layout.rule.h / 2)
+	titled.titleRule.Size = UDim2.fromOffset(0, layout.rule.h)
+	titled.serial.Position = UDim2.fromOffset(width / 2, layout.serial.y + layout.serial.h / 2)
+	titled.serial.Size = UDim2.fromOffset(layout.serial.w, layout.serial.h)
+	titled.serialLimit.MaxTextSize = layout.serial.size
+	titled.tagline.Position = UDim2.fromOffset(width / 2, layout.tagline.y + layout.tagline.h / 2)
+	titled.tagline.Size = UDim2.fromOffset(layout.tagline.w, layout.tagline.h)
+	titled.taglineLimit.MaxTextSize = layout.tagline.size
+
+	-- Dial turns around its own centre.
+	built.dial.Position = UDim2.fromOffset(layout.dial.cx, layout.dial.cy)
+	built.dial.Size = UDim2.fromOffset(layout.dial.size, layout.dial.size)
+
+	-- Tilted glass bracket panel; children are placed from the panel top left.
+	local panel = layout.bracket
+	titled.bracketRig.Position = UDim2.fromOffset(panel.x + panel.w / 2, panel.y + panel.h / 2)
+	titled.bracketRig.Size = UDim2.fromOffset(panel.w, panel.h)
+	titled.bracketRig.Rotation = layout.bracketTilt
+	titled.bracketPanel.Position = UDim2.fromOffset(0, 0)
+	titled.bracketPanel.Size = UDim2.fromOffset(panel.w, panel.h)
+	titled.bracketSheen.Position = UDim2.fromOffset(0, 0)
+	titled.bracketSheen.Size = UDim2.fromOffset(panel.w, panel.h)
+	titled.bracketCorners[1].Position = UDim2.fromOffset(4, 4)
+	titled.bracketCorners[2].Position = UDim2.fromOffset(panel.w - 15, panel.h - 15)
+	titled.bracketGlyph.Position = UDim2.fromOffset(9, 9)
+	local innerW = panel.w - 16
+	local lineY = 20
+	for index, label in titled.bracketLines do
+		local full = "[ " .. FOURTH_WALL[index] .. " ]"
+		local rows = LoadingLayout.wrappedRows(full, innerW, layout.bracketSize)
+		local lineH = rows * (layout.bracketSize + 2)
+		label.Position = UDim2.fromOffset(8, lineY)
+		label.Size = UDim2.fromOffset(innerW, lineH)
+		label.TextSize = layout.bracketSize
+		lineY += lineH + 2
+	end
+
+	-- Story line.
+	titled.story.Position = UDim2.fromOffset(layout.story.x + layout.story.w / 2, layout.story.y + layout.story.h / 2)
+	titled.story.Size = UDim2.fromOffset(layout.story.w, layout.story.h)
+	titled.storyLimit.MaxTextSize = layout.story.size
+
+	-- Percent inside the hub.
+	titled.percentLabel.Position =
+		UDim2.fromOffset(layout.percent.x + layout.percent.w / 2, layout.percent.y + layout.percent.h / 2)
+	titled.percentLabel.Size = UDim2.fromOffset(layout.percent.w, layout.percent.h)
+	titled.percentLimit.MaxTextSize = layout.percent.size
+
+	-- Phase line low on screen.
+	local prog = layout.progress
+	titled.progressLabel.Position = UDim2.fromOffset(prog.labelX + prog.labelW / 2, prog.labelY + prog.labelH / 2)
+	titled.progressLabel.Size = UDim2.fromOffset(prog.labelW, prog.labelH)
+	titled.progressLimit.MaxTextSize = prog.labelSize
+
+	-- Shutter bars pivot on the built.dial centre.
+	titled.shutterTop.Position = UDim2.fromOffset(width / 2, layout.dial.cy)
+	titled.shutterBottom.Position = UDim2.fromOffset(width / 2, layout.dial.cy)
+end
+
+return LoadingPlace
