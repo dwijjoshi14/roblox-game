@@ -20,12 +20,14 @@ local CutsceneController = {}
 
 function CutsceneController.start()
 	Net.CutsceneStart.OnClientEvent:Connect(function()
-		print("[Open] client cutscene start received")
+		warn("[Open] client cutscene start received")
 		if CutsceneService.isPlaying() then
 			return
 		end
 		task.spawn(function()
+			warn("[Open] client cutscene play begin")
 			local ok = CutsceneService.play()
+			warn(`[Open] client cutscene play returned: {tostring(ok)}`)
 			if ok then
 				Net.CutsceneDone:FireServer()
 			end

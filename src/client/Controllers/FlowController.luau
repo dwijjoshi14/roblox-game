@@ -157,7 +157,7 @@ local function runBoot(loading: LoadingScreen.LoadingScreen): string?
 	end
 
 	Net.BootDone:FireServer()
-	print("[Open] client boot done")
+	warn("[Open] client boot done")
 	task.wait(0.12)
 	-- fadeOut yields until the screen is gone, so nothing starts under it.
 	loading.fadeOut(0.45)
@@ -175,6 +175,7 @@ function FlowController.start()
 			return
 		end
 		snapshot = state
+		warn(`[Open] client flow state route: {tostring(state.route)}`)
 		if state.route == "Menu" then
 			-- The menu never opens under the loading screen: wait for the boot gate.
 			FlowController.waitForBoot()

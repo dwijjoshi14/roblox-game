@@ -84,7 +84,7 @@ function CutsceneService.request(player: Player): boolean
 	setState(player, "Playing")
 	freezeCharacter(player, true)
 	Net.CutsceneStart:FireClient(player)
-	print(`[Open] 5 cutscene start sent: {player.Name}`)
+	warn(`[Open] 5 cutscene start sent: {player.Name}`)
 	return true
 end
 
@@ -93,7 +93,7 @@ local function onDone(player: Player)
 	if state[player] ~= "Playing" then
 		return
 	end
-	print(`[Open] 6 cutscene done: {player.Name}`)
+	warn(`[Open] 6 cutscene done: {player.Name}`)
 	local record = DataService.get(player)
 	if not record then
 		return
@@ -114,7 +114,7 @@ local function onReady(player: Player)
 		return
 	end
 	ready[player] = true
-	print(`[Open] 3 cutscene ready: {player.Name}, profile loaded: {DataService.get(player) ~= nil}`)
+	warn(`[Open] 3 cutscene ready: {player.Name}, profile loaded: {DataService.get(player) ~= nil}`)
 	-- If the profile is still loading, request() returns false here and prepare()
 	-- calls it again as soon as the profile arrives.
 	CutsceneService.request(player)
@@ -142,7 +142,7 @@ function CutsceneService.start()
 		else
 			setState(player, "Pending")
 		end
-		print(`[Open] 4 profile ready: {player.Name}, cutscene seen: {record.data.cutsceneSeen}`)
+		warn(`[Open] 4 profile ready: {player.Name}, cutscene seen: {record.data.cutsceneSeen}`)
 		-- The client may have said CutsceneReady before the profile loaded.
 		if ready[player] then
 			CutsceneService.request(player)

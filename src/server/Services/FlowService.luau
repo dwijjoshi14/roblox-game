@@ -152,7 +152,7 @@ end
 -- A live DataStore load can take longer than the client boot. Keep waiting
 -- while the player is here, so the route is always sent once the profile lands.
 local function onBootDone(player: Player)
-	print(`[Open] 1 boot done: {player.Name}`)
+	warn(`[Open] 1 boot done: {player.Name}`)
 	local record = DataService.waitFor(player)
 	while not record and player.Parent == Players do
 		record = DataService.waitFor(player)
@@ -169,7 +169,7 @@ local function onBootDone(player: Player)
 	local snapshot = flowSnapshot(player)
 	if snapshot then
 		Net.FlowState:FireClient(player, snapshot)
-		print(`[Open] 2 route sent: {player.Name} -> {route}`)
+		warn(`[Open] 2 route sent: {player.Name} -> {route}`)
 	end
 end
 
