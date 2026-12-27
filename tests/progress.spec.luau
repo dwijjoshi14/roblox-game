@@ -236,6 +236,10 @@ check(
 )
 
 local menuSceneSource = fs.readFile("src/client/Menu/MenuScene.luau")
+	.. fs.readFile("src/client/Menu/MenuKit.luau")
+	.. fs.readFile("src/client/Menu/MenuTrain.luau")
+	.. fs.readFile("src/client/Menu/MenuStation.luau")
+	.. fs.readFile("src/client/Menu/MenuBackdrop.luau")
 check("menu scene has the nebula", string.find(menuSceneSource, "NebulaGlow", 1, true) ~= nil)
 check("menu scene has constellation links", string.find(menuSceneSource, "ConstellationLink", 1, true) ~= nil)
 check("menu scene has gold system lines", string.find(menuSceneSource, "SystemLine", 1, true) ~= nil)
@@ -245,11 +249,83 @@ local flowCheckSource = fs.readFile("src/client/Controllers/FlowController.luau"
 check("flow waits for the fourth wall intro", string.find(flowCheckSource, "loading.readyToFade()", 1, true) ~= nil)
 check("menu waits for the boot gate", string.find(flowCheckSource, "FlowController.waitForBoot()", 1, true) ~= nil)
 
-local sceneSource = fs.readFile("src/client/Menu/MenuScene.luau")
-check("menu scene has the clock hands", string.find(sceneSource, "ClockFace", 1, true) ~= nil)
-check("menu scene has the ghost train", string.find(sceneSource, "GhostTrain", 1, true) ~= nil)
-check("menu scene has rain", string.find(sceneSource, "ParticleEmitter", 1, true) ~= nil)
-check("menu scene uses the cold grade", string.find(sceneSource, "EnvironmentSpecularScale", 1, true) ~= nil)
+-- 11. Menu scene rebuild: HD train, platform, tower, three skyline layers, weather.
+local sceneHdSource = fs.readFile("src/client/Menu/MenuScene.luau")
+	.. fs.readFile("src/client/Menu/MenuKit.luau")
+	.. fs.readFile("src/client/Menu/MenuTrain.luau")
+	.. fs.readFile("src/client/Menu/MenuStation.luau")
+	.. fs.readFile("src/client/Menu/MenuBackdrop.luau")
+check("menu scene has one update loop", select(2, string.gsub(sceneHdSource, "RenderStepped:Connect", "")) == 1)
+for _, needle in
+	{
+		"CarRoof",
+		"WindowGlow",
+		"DoorSeal",
+		"Rivet",
+		"PanelLine",
+		"HeadlightCone",
+		"HeadlightLens",
+		"TileGrout",
+		"WetSheen",
+		"Puddle",
+		"LampReflection",
+		"TrussBrace",
+		"LampHalo",
+		"BenchBack",
+		"SignBracket",
+		"RouteBoard",
+		"BinBody",
+		"DialGlass",
+		"DialGlow",
+		"DialRim",
+		"TowerSilhouette",
+		"NearBuilding",
+		"WindowGrid",
+		"MidTower",
+		"FarRing",
+		"FogBand",
+		"SplashRings",
+		"CanopyDrip",
+		"DustMotes",
+		"GhostHighlight",
+		"GhostGlow",
+		"DepthOfFieldEffect",
+		"GlobalWind",
+		"MenuScene.Budget",
+	}
+do
+	check(`menu scene has {needle}`, string.find(sceneHdSource, needle, 1, true) ~= nil)
+end
+check("menu scene exposes new", string.find(sceneHdSource, "MenuScene.new = new", 1, true) ~= nil)
+check("menu scene keeps shadows off", string.find(sceneHdSource, "Shadows = true", 1, true) == nil)
+check("menu scene has no invented asset ids", string.find(sceneHdSource, "rbxassetid://", 1, true) == nil)
+check("menu scene fallback when textures are empty", string.find(sceneHdSource, 'windowGridId ~= ""', 1, true) ~= nil)
+
+local menuTextures = MenuData.Menu.Textures
+local textureNames = { "WindowGrid", "Glow", "Ring", "RainStreak" }
+local textureFiles = { "window_grid.png", "glow.png", "ring.png", "rain_streak.png" }
+for index, slot in textureNames do
+	check(`texture slot {slot} is empty`, menuTextures[slot] == "")
+	local bytes = fs.readFile("assets/menu/" .. textureFiles[index])
+	check(`texture file {textureFiles[index]} exists`, bytes ~= nil and #bytes > 800)
+	check(`texture file {textureFiles[index]} is a png`, string.sub(bytes, 2, 4) == "PNG")
+end
+check("texture generator is committed", fs.readFile("design/menu/make_textures.py") ~= nil)
+check("menu tower has twelve roman numerals", #MenuData.Menu.Numerals == 12 and MenuData.Menu.Numerals[1] == "XII")
+check(
+	"menu sign keeps Marlow Street",
+	MenuData.Menu.Sign.Name == "MARLOW STREET" and MenuData.Menu.Sign.Time == "21:07"
+)
+check("menu route board has three rows", #MenuData.Menu.RouteBoard.Rows == 3)
+check(
+	"menu route board names the harbour line",
+	string.find(MenuData.Menu.RouteBoard.Rows[1], "HARBOR LINE", 1, true) ~= nil
+)
+
+check("menu scene has the clock hands", string.find(sceneHdSource, "ClockFace", 1, true) ~= nil)
+check("menu scene has the ghost train", string.find(sceneHdSource, "GhostTrain", 1, true) ~= nil)
+check("menu scene has rain", string.find(sceneHdSource, "ParticleEmitter", 1, true) ~= nil)
+check("menu scene uses the cold grade", string.find(sceneHdSource, "EnvironmentSpecularScale", 1, true) ~= nil)
 
 local flowSource = fs.readFile("src/client/Controllers/FlowController.luau")
 check("loading progress is tied to PreloadAsync", string.find(flowSource, "PreloadAsync", 1, true) ~= nil)
