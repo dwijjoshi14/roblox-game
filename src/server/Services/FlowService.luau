@@ -28,8 +28,10 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Flow = require(Shared:WaitForChild("Flow"))
 local MenuData = require(Shared:WaitForChild("MenuData"))
+local HubLogic = require(Shared:WaitForChild("HubLogic"))
 local Net = require(Shared:WaitForChild("Net"))
 local Progress = require(Shared:WaitForChild("Progress"))
+local TextData = require(Shared:WaitForChild("TextData"))
 
 local RateLimiter = require(script.Parent.Parent:WaitForChild("RateLimiter"))
 local FlowSignals = require(script.Parent.Parent:WaitForChild("FlowSignals"))
@@ -67,18 +69,27 @@ local function flowSnapshot(player: Player): Net.FlowSnapshot?
 	}
 end
 
-local function payload(player: Player, mode: string, saved: boolean, message: string): Net.ContinuePayload?
+local function payload(
+	player: Player,
+	mode: string,
+	saved: boolean,
+	message: string,
+	target: "trial" | "platform"?,
+	trialId: string?
+): Net.ContinuePayload?
 	local record = DataService.get(player)
 	if not record then
 		return nil
 	end
-	local target: ContinueMode = "Enter"
+	local targetMode: ContinueMode = "Enter"
 	if mode == "Continue" then
-		target = "Continue"
+		targetMode = "Continue"
 	end
 	return {
 		ok = true,
-		mode = target,
+		mode = targetMode,
+		target = target or "trial",
+		trialId = trialId,
 		saved = saved,
 		message = message,
 		progress = progressCopy(record),
@@ -156,7 +167,7 @@ local function onBootDone(player: Player)
 end
 
 -- The menu asked to enter the line. Server decides the mode from the save.
-local function onContinue(player: Player): Net.ContinuePayload?
+local function onContinue(player: Player, requestedMode: unknown): Net.ContinuePayload?
 	local record = DataService.get(player)
 	if not record then
 		return nil
@@ -168,18 +179,34 @@ local function onContinue(player: Player): Net.ContinuePayload?
 		-- The cutscene always plays first and is never started from the menu.
 		return nil
 	end
-	local mode = Flow.continueMode(record.data) :: ContinueMode
+	local requested = if typeof(requestedMode) == "string" then requestedMode else ""
+	local continuing = requested == "Continue"
+		or (requested ~= "Enter" and Flow.continueMode(record.data) == "Continue")
 	local message: string = MenuData.Quiet.Fresh
 	local now = os.time()
-	if mode == "Enter" then
+	local trialId = "platform"
+	if continuing then
+		local progress = Progress.sanitize(record.data.progress)
+		local hasSaved = record.data.hasSave == true and Progress.isMeaningful(progress)
+		trialId = HubLogic.continueTarget(if hasSaved then progress else nil)
+		if trialId == "platform" then
+			-- No save, or the next trial is still locked: stay on the platform.
+			setState(player, "Menu")
+			return payload(player, "Continue", true, TextData.Hub.PlatformLine, "platform", nil)
+		end
+		record.data.progress = Progress.touchSavedAt(progress, now)
+		message = MenuData.Quiet.Resumed
+	else
 		local fresh = Progress.applyBeat(record.data.progress, "AfterCutscene", now)
 		if fresh then
 			record.data.progress = fresh
 			record.data.hasSave = true
 		end
-	else
-		record.data.progress = Progress.touchSavedAt(record.data.progress, now)
-		message = MenuData.Quiet.Resumed
+		trialId = HubLogic.continueTarget(record.data.progress)
+	end
+	if trialId == "platform" then
+		setState(player, "Menu")
+		return payload(player, "Continue", true, TextData.Hub.PlatformLine, "platform", nil)
 	end
 	DataService.touch(player)
 	local saved = saveRecord(player)
@@ -188,7 +215,7 @@ local function onContinue(player: Player): Net.ContinuePayload?
 	end
 	setState(player, "Playing")
 	FlowSignals.TrialRequested:Fire(player)
-	return payload(player, mode, saved, message)
+	return payload(player, if continuing then "Continue" else "Enter", saved, message, "trial", trialId)
 end
 
 -- The cutscene reached its end on the client. CutsceneService already saved
@@ -210,7 +237,9 @@ local function onCutsceneCompleted(player: Player)
 		player,
 		"Continue",
 		saved,
-		if saved then MenuData.Quiet.TrialStart else MenuData.Quiet.TrialStartUnsaved
+		if saved then MenuData.Quiet.TrialStart else MenuData.Quiet.TrialStartUnsaved,
+		"trial",
+		"trial-one"
 	)
 	if start then
 		Net.TrialStart:FireClient(player, start)
@@ -226,11 +255,11 @@ function FlowService.init()
 		task.spawn(onBootDone, player)
 	end)
 
-	Net.Continue.OnServerInvoke = function(player: Player): Net.ContinuePayload?
+	Net.Continue.OnServerInvoke = function(player: Player, requestedMode: unknown): Net.ContinuePayload?
 		if not limitContinue.allow(player) then
 			return nil
 		end
-		local ok, result = pcall(onContinue, player)
+		local ok, result = pcall(onContinue, player, requestedMode)
 		if not ok then
 			warn(`[FlowService] continue failed: {result}`)
 			return nil
