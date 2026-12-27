@@ -2,8 +2,8 @@
 --[[
 	MenuTrain.luau
 	Builds the stopped train at Marlow Street: rounded roof, recessed window bands
-	with brass frames and gradient glow, carriage glass, door seals, rivets, trims,
-	end cap, headlight SpotLight, light cone and warm motes.
+	with brass frames and gradient glow, door seals, rivets, trims, end cap, headlight
+	SpotLight, light cone and warm motes.
 --]]
 
 local Kit = require(script.Parent:WaitForChild("MenuKit"))
@@ -304,13 +304,13 @@ function MenuTrain.build(folder: Instance, lowTier: boolean, textures: any): Tra
 	headlightMotes.SpreadAngle = Vector2.new(22, 22)
 	headlightMotes.Acceleration = Vector3.new(0, -1.5, 0)
 	headlightMotes.Size = NumberSequence.new({
-	NumberSequenceKeypoint.new(0, 0.1),
-	NumberSequenceKeypoint.new(1, 0.36),
-})
+		NumberSequenceKeypoint.new(0, 0.1),
+		NumberSequenceKeypoint.new(1, 0.36),
+	})
 	headlightMotes.Transparency = NumberSequence.new({
-	NumberSequenceKeypoint.new(0, 0.35),
-	NumberSequenceKeypoint.new(1, 1),
-})
+		NumberSequenceKeypoint.new(0, 0.35),
+		NumberSequenceKeypoint.new(1, 1),
+	})
 	headlightMotes.Color = ColorSequence.new(BULB_WARM)
 	headlightMotes.LightEmission = 1
 	headlightMotes.LightInfluence = 0
