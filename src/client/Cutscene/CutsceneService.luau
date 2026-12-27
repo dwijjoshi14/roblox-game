@@ -1,0 +1,191 @@
+--!strict
+--[[
+	CutsceneService.luau (client)
+	Single entry point for the opening cutscene:
+
+		local ok = CutsceneService.play()
+
+	It builds the scene, seats the player's own avatar, runs every shot from
+	CutsceneData, plays the UI and sound cues, then releases control:
+	controls enabled, default camera back, HUD back, character visible again.
+	Returns true when the cutscene played to the end.
+
+	There is no early exit button or key. The only way out early is the player leaving.
+--]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local CutsceneData = require(Shared:WaitForChild("CutsceneData"))
+
+local CutsceneCamera = require(script.Parent:WaitForChild("CutsceneCamera"))
+local CutsceneScene = require(script.Parent:WaitForChild("CutsceneScene"))
+local CutsceneUI = require(script.Parent:WaitForChild("CutsceneUI"))
+local CutsceneAudio = require(script.Parent:WaitForChild("CutsceneAudio"))
+
+local CutsceneService = {}
+
+local playing = false
+
+function CutsceneService.isPlaying(): boolean
+	return playing
+end
+
+local function lockControls(player: Player): () -> ()
+	local controls: any = nil
+	pcall(function()
+		local playerScripts = player:WaitForChild("PlayerScripts", 10)
+		local playerModule = (playerScripts :: any):WaitForChild("PlayerModule", 10)
+		local loader: any = require
+		local module = loader(playerModule)
+		controls = module:GetControls()
+		controls:Disable()
+	end)
+	return function()
+		if controls then
+			pcall(function()
+				controls:Enable()
+			end)
+		end
+	end
+end
+
+local function hideHud(player: Player): () -> ()
+	local playerGui = player:WaitForChild("PlayerGui")
+	local gameGui = playerGui:WaitForChild("GameUI", 4)
+	local wasEnabled: boolean? = nil
+	if gameGui and gameGui:IsA("ScreenGui") then
+		wasEnabled = gameGui.Enabled
+		gameGui.Enabled = false
+	end
+	return function()
+		if gameGui and gameGui.Parent and gameGui:IsA("ScreenGui") then
+			gameGui.Enabled = if wasEnabled ~= nil then wasEnabled else true
+		end
+	end
+end
+
+-- Play the opening cutscene from start to end. Yields. Returns true on success.
+function CutsceneService.play(): boolean
+	if playing then
+		return false
+	end
+	playing = true
+
+	local player = Players.LocalPlayer
+	local camera = workspace.CurrentCamera
+	local rig = CutsceneCamera.new()
+	local scene = CutsceneScene.new(player)
+	local ui: any = nil
+	local audio: any = nil
+	local unlockControls: (() -> ())? = nil
+	local showHud: (() -> ())? = nil
+	local captured = false
+
+	local function cleanup()
+		if ui then
+			pcall(function()
+				ui:destroy()
+			end)
+		end
+		if audio then
+			pcall(function()
+				audio:stopAll()
+			end)
+		end
+		pcall(function()
+			scene:destroy()
+		end)
+		if captured then
+			pcall(function()
+				rig:restore()
+			end)
+		end
+		if unlockControls then
+			pcall(unlockControls)
+		end
+		if showHud then
+			pcall(showHud)
+		end
+	end
+
+	local ok, err = pcall(function()
+		if not camera then
+			camera = workspace:WaitForChild("Camera", 10) :: Camera
+		end
+
+		unlockControls = lockControls(player)
+		showHud = hideHud(player)
+
+		rig:capture()
+		captured = true
+
+		scene:build()
+		ui = CutsceneUI.new()
+		audio = CutsceneAudio.new()
+		audio:start()
+
+		-- Seat the player's own avatar while the title card is on screen.
+		scene:seatAvatar()
+		scene:closeStage()
+		rig.focusOffset = scene:focusOffset()
+
+		local startClock = os.clock()
+		for _, shot in CutsceneData.Shots do
+			scene:onShot(shot.id)
+			ui:onShot(shot.id)
+			audio:onShot(shot.id)
+
+			local cues = table.clone(shot.cues)
+			table.sort(cues, function(a, b)
+				return a.offset < b.offset
+			end)
+			local cueIndex = 1
+			local shotStart = os.clock()
+			local last = shotStart
+
+			while true do
+				local now = os.clock()
+				local shotT = now - shotStart
+				local elapsed = now - startClock
+
+				while cueIndex <= #cues and shotT >= cues[cueIndex].offset do
+					local cue = cues[cueIndex]
+					cueIndex += 1
+					scene:onCue(cue.id)
+					ui:onCue(cue.id, audio)
+					audio:onCue(cue.id)
+				end
+
+				local finished = shotT >= shot.length
+				if finished then
+					shotT = shot.length
+				end
+
+				local pos, look = rig:apply(shot, shotT, elapsed)
+				local forward = (look - pos)
+				if forward.Magnitude > 0.001 then
+					forward = forward.Unit
+				end
+				scene:update(math.min(0.1, now - last), elapsed, pos, forward)
+				last = now
+
+				if finished then
+					break
+				end
+				RunService.RenderStepped:Wait()
+			end
+		end
+	end)
+
+	if not ok then
+		warn(`[CutsceneService] cutscene stopped early: {err}`)
+	end
+	cleanup()
+	playing = false
+	return ok
+end
+
+return CutsceneService
