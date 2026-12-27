@@ -23,6 +23,8 @@ local Net = require(Shared:WaitForChild("Net"))
 local Progress = require(Shared:WaitForChild("Progress"))
 local TrialData = require(Shared:WaitForChild("TrialData"))
 local TrialLogic = require(Shared:WaitForChild("TrialLogic"))
+local TextData = require(Shared:WaitForChild("TextData"))
+local ServiceText = TextData.Trial.Service
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local FlowService = require(script.Parent:WaitForChild("FlowService"))
@@ -159,6 +161,15 @@ local function setEvent(trial: Trial, eventName: string)
 	trial.eventId += 1
 	trial.event = eventName
 	trial.dirty = true
+end
+
+local function fill(template: string, values: { [string]: string | number }): string
+	return (
+		string.gsub(template, "{(%w+)}", function(key: string): string
+			local value = values[key]
+			return if value ~= nil then tostring(value) else "{" .. key .. "}"
+		end)
+	)
 end
 
 local function say(trial: Trial, line: string)
@@ -338,7 +349,7 @@ local function clearTrial(player: Player, trial: Trial)
 		trial.patronChosen = progress.patron
 		trial.patronDone = progress.patron ~= ""
 	end
-	trial.line = `Trial cleared. +{reward} Marks.`
+	trial.line = fill(ServiceText.ClearToast, { reward = reward })
 	setEvent(trial, TrialData.Events.Clear)
 	send(player, trial, true)
 end
@@ -734,7 +745,7 @@ local function handleBandage(player: Player, trial: Trial)
 	trial.health = nextHealth
 	mirrorHealth(player, trial.health)
 	setEvent(trial, TrialData.Events.Bandage)
-	say(trial, `Tin Bandage used. +{healed} health.`)
+	say(trial, fill(ServiceText.BandageUsed, { healed = healed }))
 end
 
 local function handleBuy(player: Player, itemId: string)
@@ -767,7 +778,7 @@ local function handleBuy(player: Player, itemId: string)
 		local line = if itemId == TrialData.Kiosk.Bandage.id
 			then TrialData.Lines.BuyBandage
 			else TrialData.Lines.BuyBaton
-		say(trial, if saved then line else `{line} (Save failed this session.)`)
+		say(trial, if saved then line else line .. ServiceText.BuySaveSuffix)
 	end
 end
 
