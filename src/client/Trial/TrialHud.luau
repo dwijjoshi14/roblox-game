@@ -12,6 +12,7 @@
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Net = require(Shared:WaitForChild("Net"))
@@ -371,7 +372,18 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 	bandageBtn.TextSize = 10
 	kioskBtn.TextSize = 12
 
-	-- ------------------------------------------------------------ modal card (result, Patron Call, kiosk)
+	-- ------------------------------------------------------------ scene dim + modal card (result, Patron Call, kiosk)
+	-- Scene dim: comes up behind the gold window when the Patron is declined.
+	local dim = Instance.new("Frame")
+	dim.Name = "SceneDim"
+	dim.BackgroundColor3 = Color3.fromRGB(4, 8, 14)
+	dim.BackgroundTransparency = 1
+	dim.BorderSizePixel = 0
+	dim.Size = UDim2.fromScale(1, 1)
+	dim.Visible = false
+	dim.ZIndex = 5
+	dim.Parent = root
+
 	local modal = glassFrame(root, "Modal", GOLD)
 	modal.ZIndex = 6
 	modal.Visible = false
@@ -386,6 +398,38 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 	local function clearModal()
 		for _, child in modalContent:GetChildren() do
 			child:Destroy()
+		end
+	end
+
+	local modalRect: Rect? = nil
+	local declinePlayed = false
+
+	local function resetDeclineVisuals()
+		dim.Visible = false
+		dim.BackgroundTransparency = 1
+		if modalRect then
+			setRect(modal, modalRect)
+		end
+	end
+
+	-- The gold window shrinks toward its centre during the decline beat.
+	local function shrinkWindow(instant: boolean)
+		local base = modalRect
+		if base == nil then
+			return
+		end
+		local w = math.floor(base.w * 0.88)
+		local h = math.floor(base.h * 0.88)
+		local targetPos = UDim2.fromOffset(base.x + math.floor((base.w - w) / 2), base.y + math.floor((base.h - h) / 2))
+		local targetSize = UDim2.fromOffset(w, h)
+		if instant then
+			modal.Position = targetPos
+			modal.Size = targetSize
+		else
+			TweenService:Create(modal, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Position = targetPos,
+				Size = targetSize,
+			}):Play()
 		end
 	end
 
@@ -494,16 +538,80 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 		return TrialData.PatronCall.DeclineName
 	end
 
+	-- Decline beat: three short exchange lines, scene dim and window shrink,
+	-- then the 30 Marks reward line drops in.
+	local function declineView()
+		local exchange = TrialData.PatronCall.Exchange
+		local rows = {
+			{ text = exchange.Offer, color = GOLD },
+			{ text = exchange.Refuse, color = Palette.Paper },
+			{ text = exchange.Withdraw, color = SOFT },
+		}
+		local y = 66
+		local labels: { TextLabel } = {}
+		for _, row in rows do
+			local label = modalText(row.text, y, 16, row.color, 10)
+			table.insert(labels, label)
+			y += 16
+		end
+		local rewardY = y + 6
+		local reward = makeLabel(modalContent, "RewardLine", TrialData.PatronCall.RewardLine, Theme.Font.Holo, 12, GOLD)
+		reward.Position = UDim2.fromOffset(12, rewardY)
+		reward.Size = UDim2.new(1, -24, 0, 20)
+		reward.ZIndex = 8
+		if declinePlayed then
+			dim.Visible = true
+			dim.BackgroundTransparency = 0.45
+			shrinkWindow(true)
+			return
+		end
+		declinePlayed = true
+		for _, label in labels do
+			label.Visible = false
+		end
+		reward.Visible = false
+		dim.Visible = true
+		dim.BackgroundTransparency = 1
+		TweenService:Create(dim, TweenInfo.new(0.8), { BackgroundTransparency = 0.45 }):Play()
+		for index, label in labels do
+			task.delay((index - 1) * 0.9, function()
+				if label.Parent ~= nil then
+					label.Visible = true
+				end
+			end)
+		end
+		task.delay(1.8, function()
+			if modal.Parent ~= nil then
+				shrinkWindow(false)
+			end
+		end)
+		task.delay(2.6, function()
+			if reward.Parent == nil then
+				return
+			end
+			reward.Visible = true
+			reward.Position = UDim2.fromOffset(12, rewardY + 10)
+			reward.TextTransparency = 1
+			TweenService:Create(reward, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+				Position = UDim2.fromOffset(12, rewardY),
+				TextTransparency = 0,
+			}):Play()
+		end)
+	end
+
 	local function clearView()
 		modalTitle(TrialData.Clear.Title, GOLD)
 		modalText(TrialData.Clear.Line, 34, 14, Palette.Paper)
 		local gain = TrialLogic.clearMarks(true)
 		modalText(`+{gain} MARKS  (150 purse + 25 team bonus)`, 50, 14, GOLD)
 		if snapshot.patronDone then
-			local chosen = if snapshot.patronChosen == "none"
-				then TrialData.PatronCall.DeclineLine
-				else `PATRON: {patronName(snapshot.patronChosen)}. The Debt stays hidden until your next trial.`
-			modalText(chosen, 68, 30, SOFT)
+			if snapshot.patronChosen == "none" then
+				declineView()
+			else
+				local name = patronName(snapshot.patronChosen)
+				modalText(`PATRON: {name}. The Debt stays hidden until your next trial.`, 68, 28, SOFT)
+				modalText(TrialLogic.patronWatchLine(name), 100, 28, GOLD, 12)
+			end
 		else
 			local heading = makeLabel(
 				modalContent,
@@ -671,6 +779,7 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 		local showModal = kioskOpen or snapshot.phase == "Clear" or snapshot.phase == "Fail"
 		modal.Visible = showModal
 		modal.Active = showModal
+		resetDeclineVisuals()
 		if not showModal then
 			return
 		end
@@ -703,6 +812,7 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 		setRect(strikeBtn, layout.strikeBtn)
 		setRect(flareBtn, layout.flareBtn)
 		setRect(bandageBtn, layout.bandageBtn)
+		modalRect = layout.window
 		setRect(modal, layout.window)
 		-- Toast sits right of the scenario column under the top bar.
 		local toastRect = TrialLayout.toastRect(W, H, panelOpen)
