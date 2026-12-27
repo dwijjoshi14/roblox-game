@@ -81,6 +81,8 @@ type Trial = {
 	line: string,
 	eventId: number,
 	event: string,
+	paused: boolean,
+	pausedAt: number,
 	dirty: boolean,
 	sentAt: number,
 	finalWarned: boolean,
@@ -223,6 +225,40 @@ local function say(trial: Trial, line: string)
 	trial.dirty = true
 end
 
+local function activeTrialCount(): number
+	local count = 0
+	for _, other in trials do
+		if other.phase == "Active" then
+			count += 1
+		end
+	end
+	return count
+end
+
+local function pauseTrial(trial: Trial)
+	if trial.paused then
+		return
+	end
+	trial.paused = true
+	trial.pausedAt = os.clock()
+	trial.dirty = true
+end
+
+-- Resume the held clock and shift the swing cooldown past the held time so pause
+-- cannot be used to skip a swing timer.
+local function resumeTrial(trial: Trial)
+	if not trial.paused then
+		return
+	end
+	local now = os.clock()
+	if trial.pausedAt > 0 then
+		trial.lastSwing += now - trial.pausedAt
+	end
+	trial.paused = false
+	trial.pausedAt = 0
+	trial.dirty = true
+end
+
 local function send(player: Player, trial: Trial, force: boolean)
 	local now = os.clock()
 	if not force and not trial.dirty and now - trial.sentAt < 0.2 then
@@ -235,14 +271,17 @@ local function send(player: Player, trial: Trial, force: boolean)
 	local progress = if record then Progress.sanitize(record.data.progress) else Progress.empty()
 	local bag = progress.kiosk
 	local endsAt = 0
-	if trial.phase == "Active" then
-		endsAt = workspace:GetServerTimeNow() + TrialLogic.secondsLeftFor(trial.def, trial.elapsed)
+	if trial.phase == "Active" and not trial.paused then
+		endsAt =
+			TrialLogic.resumeEndsAt(workspace:GetServerTimeNow(), TrialLogic.secondsLeftFor(trial.def, trial.elapsed))
 	end
 	local isTwo = trial.trialId == "trial-two"
 	local snapshot: Net.TrialSnapshot = {
 		active = trial.phase == "Active",
 		trialId = trial.trialId,
 		phase = trial.phase,
+		paused = trial.paused,
+		canPause = TrialLogic.pauseAvailable(trial.phase, activeTrialCount()),
 		secondsLeft = TrialLogic.secondsLeftFor(trial.def, trial.elapsed),
 		endsAt = endsAt,
 		health = trial.health,
@@ -580,6 +619,8 @@ local function startTrial(player: Player, trialId: string, retry: boolean)
 		line = if retry then def.Lines.Retry else def.Lines.Arrived,
 		eventId = 0,
 		event = TrialData.Events.Start,
+		paused = false,
+		pausedAt = 0,
 		dirty = true,
 		sentAt = 0,
 		finalWarned = false,
@@ -814,7 +855,7 @@ end
 -- ------------------------------------------------------------------ clock tick
 
 local function activeTick(player: Player, trial: Trial, dt: number)
-	trial.elapsed += dt
+	trial.elapsed = TrialLogic.heldElapsed(trial.elapsed, dt, trial.paused)
 	local def = trial.def
 
 	-- Fell off the platform: same as falling in the trial.
@@ -897,6 +938,7 @@ local function activeTick(player: Player, trial: Trial, dt: number)
 end
 
 local function runTick(dt: number)
+	local activePlayers = activeTrialCount()
 	for player, trial in trials do
 		if player.Parent ~= Players then
 			clearSilt(trial)
@@ -904,9 +946,15 @@ local function runTick(dt: number)
 			continue
 		end
 		if trial.phase == "Active" then
-			activeTick(player, trial, dt)
+			-- A shared run is never held: if a second player enters, resume at once.
+			if trial.paused and activePlayers > 1 then
+				resumeTrial(trial)
+			end
+			if not trial.paused then
+				activeTick(player, trial, dt)
+			end
 		end
-		if trials[player] == trial then
+		if trials[player] == trial and not trial.paused then
 			updateDying(trial, dt)
 		end
 		if trials[player] == trial and (trial.phase ~= "Active" or trial.dirty) then
@@ -1168,6 +1216,22 @@ local function handlePatron(player: Player, trial: Trial, action: string, value:
 	say(trial, `{patronCall.AcceptLine} {TrialLogic.patronWatchLine(patronName, patronCall.WatchLine)}`)
 end
 
+local function togglePause(player: Player, trial: Trial)
+	if trial.phase ~= "Active" or trial.closed then
+		return
+	end
+	if trial.paused then
+		resumeTrial(trial)
+	else
+		if not TrialLogic.pauseAvailable(trial.phase, activeTrialCount()) then
+			send(player, trial, true)
+			return
+		end
+		pauseTrial(trial)
+	end
+	send(player, trial, true)
+end
+
 local function onAction(player: Player, action: unknown, value: unknown)
 	if typeof(action) ~= "string" then
 		return
@@ -1176,6 +1240,17 @@ local function onAction(player: Player, action: unknown, value: unknown)
 		return
 	end
 	local trial = trials[player]
+	if action == "Pause" then
+		if trial ~= nil then
+			togglePause(player, trial)
+		end
+		return
+	end
+	-- No swing, flare, bandage, purchase or other action lands while the line is held.
+	if trial ~= nil and trial.paused then
+		send(player, trial, true)
+		return
+	end
 	if action == "Retry" then
 		if trial ~= nil and trial.phase == "Fail" then
 			startTrial(player, trial.trialId, true)
@@ -1272,6 +1347,9 @@ function TrialService.start()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		local trial = trials[player]
 		if trial then
+			-- Leaving or dropping out ends the trial by the normal remove rule, paused or not.
+			trial.paused = false
+			trial.pausedAt = 0
 			clearSilt(trial)
 			trials[player] = nil
 		end
