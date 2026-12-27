@@ -212,7 +212,11 @@ local function statsFor(root)
 			end
 			local textured = false
 			for _, child in d:GetChildren() do
-				if child.ClassName == "SurfaceAppearance" or child.ClassName == "Texture" or child.ClassName == "Decal" then
+				if
+					child.ClassName == "SurfaceAppearance"
+					or child.ClassName == "Texture"
+					or child.ClassName == "Decal"
+				then
 					textured = true
 				end
 			end
@@ -290,6 +294,21 @@ function Audit.run(givenPlace)
 	arena.partsWithSilt = arena.parts + silt.parts
 	arena.top = topLevel(arenaRoot)
 
+	-- Trial One train (TrialTrain + worst case 8 Loam).
+	local TrialTrain = M.loadModule("src/server/TrialTrain.luau")
+	local trainHandles = TrialTrain.build()
+	local trainRoot = trainHandles.folder
+	local trainLoamRoot = Instance.new("Folder")
+	trainLoamRoot.Name = "TrainLoamMax"
+	trainLoamRoot.Parent = M.workspace
+	for i = 0, 7 do
+		TrialSet.makeLoam(trainLoamRoot, i)
+	end
+	local trialTrain = statsFor(trainRoot)
+	trialTrain.loamMax = statsFor(trainLoamRoot)
+	trialTrain.partsWithLoam = trialTrain.parts + trialTrain.loamMax.parts
+	trialTrain.top = topLevel(trainRoot)
+
 	-- Menu scene (MenuStation + MenuBackdrop). Default and touch low-tier path.
 	local MenuData = M.loadModule("src/shared/MenuData.luau")
 	local MenuStation = M.loadModule("src/client/Menu/MenuStation.luau")
@@ -332,51 +351,96 @@ function Audit.run(givenPlace)
 		return d
 	end
 	local steps = {
-		{ "Water", function()
-			CutsceneSet.buildWater(scene)
-		end },
-		{ "Viaduct", function()
-			CutsceneSet.buildViaduct(scene)
-		end },
-		{ "City", function()
-			CutsceneSet.buildCity(scene)
-		end },
-		{ "Station", function()
-			CutsceneSet.buildStation(scene)
-		end },
-		{ "Street", function()
-			CutsceneSet.buildStreet(scene)
-		end },
-		{ "HarbourBridge", function()
-			CutsceneSet.buildHarbourBridge(scene)
-		end },
-		{ "Giant", function()
-			CutsceneSet.buildGiant(scene)
-		end },
-		{ "NightSea", function()
-			CutsceneSet.buildNightSea(scene)
-		end },
-		{ "TrainExterior", function()
-			CutsceneSet.buildTrainExterior(scene)
-		end },
-		{ "CarriageInterior", function()
-			CutsceneCarriage.buildInterior(scene)
-		end },
-		{ "Watchers", function()
-			CutsceneCarriage.buildWatchers(scene)
-		end },
-		{ "Tunnel", function()
-			CutsceneCarriage.buildTunnel(scene)
-		end },
-		{ "Rain", function()
-			CutsceneCarriage.buildRain(scene)
-		end },
-		{ "Toll", function()
-			CutsceneCarriage.buildToll(scene)
-		end },
-		{ "Rig", function()
-			CutsceneRig.build(scene)
-		end },
+		{
+			"Water",
+			function()
+				CutsceneSet.buildWater(scene)
+			end,
+		},
+		{
+			"Viaduct",
+			function()
+				CutsceneSet.buildViaduct(scene)
+			end,
+		},
+		{
+			"City",
+			function()
+				CutsceneSet.buildCity(scene)
+			end,
+		},
+		{
+			"Station",
+			function()
+				CutsceneSet.buildStation(scene)
+			end,
+		},
+		{
+			"Street",
+			function()
+				CutsceneSet.buildStreet(scene)
+			end,
+		},
+		{
+			"HarbourBridge",
+			function()
+				CutsceneSet.buildHarbourBridge(scene)
+			end,
+		},
+		{
+			"Giant",
+			function()
+				CutsceneSet.buildGiant(scene)
+			end,
+		},
+		{
+			"NightSea",
+			function()
+				CutsceneSet.buildNightSea(scene)
+			end,
+		},
+		{
+			"TrainExterior",
+			function()
+				CutsceneSet.buildTrainExterior(scene)
+			end,
+		},
+		{
+			"CarriageInterior",
+			function()
+				CutsceneCarriage.buildInterior(scene)
+			end,
+		},
+		{
+			"Watchers",
+			function()
+				CutsceneCarriage.buildWatchers(scene)
+			end,
+		},
+		{
+			"Tunnel",
+			function()
+				CutsceneCarriage.buildTunnel(scene)
+			end,
+		},
+		{
+			"Rain",
+			function()
+				CutsceneCarriage.buildRain(scene)
+			end,
+		},
+		{
+			"Toll",
+			function()
+				CutsceneCarriage.buildToll(scene)
+			end,
+		},
+		{
+			"Rig",
+			function()
+				CutsceneRig.build(scene)
+			end,
+		},
 	}
 	for _, step in steps do
 		local before = snapshot()
@@ -415,6 +479,7 @@ function Audit.run(givenPlace)
 	return {
 		place = place,
 		trialArena = arena,
+		trialTrain = trialTrain,
 		menu = menu,
 		menuLowTier = menuLowTier,
 		cutscene = cutscene,
