@@ -23,6 +23,7 @@
 --]]
 
 local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -135,7 +136,7 @@ function Scene:_applyLighting()
 	self:_saveLighting()
 	Lighting.Ambient = Color3.fromRGB(34, 42, 62)
 	Lighting.OutdoorAmbient = Color3.fromRGB(20, 27, 44)
-	Lighting.Brightness = 2
+	Lighting.Brightness = 1.5
 	Lighting.ClockTime = 0
 	Lighting.GlobalShadows = false
 	Lighting.FogEnd = 520
@@ -175,7 +176,7 @@ function Scene:_applyLighting()
 	bloom.Name = "CutsceneBloom"
 	bloom.Intensity = 1.0
 	bloom.Size = 26
-	bloom.Threshold = 0.82
+	bloom.Threshold = 0.9
 	bloom.Parent = Lighting
 	self.bloom = bloom
 
@@ -298,15 +299,34 @@ function Scene:seatAvatar()
 		task.wait(0.2)
 		character = player.Character
 	end
-	if not character then
+	if character then
+		self:_hideRealCharacter(character)
+	end
+
+	-- Build a clean copy of the player's avatar. Character:Clone() skips body parts on
+	-- current Roblox builds, so use the avatar model built from the player's own avatar.
+	local clone: Model? = nil
+	local madeOk, made = pcall(function()
+		return Players:CreateHumanoidModelFromUserIdAsync(player.UserId)
+	end)
+	if madeOk and made then
+		clone = made :: Model
+	elseif character then
+		local wasArchivable = character.Archivable
+		character.Archivable = true
+		clone = character:Clone()
+		character.Archivable = wasArchivable
+	end
+	if not clone or not clone:FindFirstChildOfClass("Humanoid") or not clone:FindFirstChild("HumanoidRootPart") then
+		if clone then
+			clone:Destroy()
+		end
 		self.avatar = self:_makeFallbackAvatar()
+		self.avatar.Parent = self.root
 		self.phonePos = world(PLACE.Phone.x, PLACE.Phone.y, PLACE.Phone.z)
 		self:_buildPhone()
 		return
 	end
-
-	self:_hideRealCharacter(character)
-	local clone = character:Clone()
 	clone.Name = "CutsceneAvatar"
 	clone.Archivable = false
 	-- Remove scripts so the clone cannot animate or react on its own.
@@ -395,12 +415,11 @@ function Scene:_buildPhone()
 	model.Parent = self.root
 	self.phoneModel = model
 
-	local headPos = self.headPos
 	local phonePos = self.phonePos
 	local phone = newPart(
 		"PhoneBody",
-		Vector3.new(1.55, 0.95, 0.1),
-		CFrame.lookAt(phonePos, headPos),
+		Vector3.new(1.25, 0.78, 0.09),
+		CFrame.lookAt(phonePos, phonePos + Vector3.new(-0.57, 0.69, -0.41)),
 		Color3.fromRGB(14, 16, 22),
 		{ material = Enum.Material.SmoothPlastic, parent = model, reflectance = 0.12 }
 	)
@@ -495,8 +514,8 @@ function Scene:_buildPhone()
 
 	local glow = Instance.new("PointLight")
 	glow.Color = Color3.fromRGB(190, 215, 255)
-	glow.Brightness = 0.9
-	glow.Range = 7
+	glow.Brightness = 0.2
+	glow.Range = 4
 	glow.Shadows = false
 	glow.Parent = phone
 	self.phoneLight = glow
@@ -595,7 +614,7 @@ function Scene:_tollShow()
 		part.Transparency = 0
 	end
 	if self.tollLight then
-		self.tollLight.Brightness = 2.6
+		self.tollLight.Brightness = 0.25
 	end
 	if self.tollSpark then
 		self.tollSpark:Emit(18)
@@ -668,6 +687,11 @@ function Scene:onCue(id: string)
 		if self.dof then
 			self.dof.Enabled = true
 		end
+		-- The camera is inside now: drop the exterior shell so the carriage windows
+		-- show the real city, the tunnel walls and the watcher sky without its glow.
+		if self.trainModel then
+			self.trainModel.Parent = nil
+		end
 	elseif id == "PhoneFocus" then
 		if self.dof then
 			self.dof.Enabled = true
@@ -677,7 +701,7 @@ function Scene:onCue(id: string)
 		end
 	elseif id == "PhoneGlow" then
 		if self.phoneLight then
-			self.phoneLight.Brightness = 1.4
+			self.phoneLight.Brightness = 0.35
 		end
 	elseif id == "TunnelStart" then
 		if self.dof then
@@ -751,26 +775,26 @@ function Scene:onCue(id: string)
 		end
 	elseif id == "SeamGlow" then
 		if self.goldLight then
-			self.goldLight.Brightness = 2.2
+			self.goldLight.Brightness = 0.8
 		end
 		if self.goldHalo then
-			self.goldHalo.Transparency = 0.45
+			self.goldHalo.Transparency = 0.6
 		end
 		if self.goldSeam then
 			self.goldSeam.Transparency = 0.55
 		end
 	elseif id == "WindowOpen" then
 		if self.goldLight then
-			self.goldLight.Brightness = 4.2
+			self.goldLight.Brightness = 1.2
 		end
 		if self.goldHalo then
-			self.goldHalo.Transparency = 0.2
+			self.goldHalo.Transparency = 0.35
 		end
 		if self.goldSeam then
 			self.goldSeam.Transparency = 0.3
 		end
 		if self.bloom then
-			self.bloom.Intensity = 1.35
+			self.bloom.Intensity = 1.15
 		end
 	elseif id == "WindowSettle" then
 		if self.goldHalo then
@@ -780,7 +804,7 @@ function Scene:onCue(id: string)
 			self.goldSeam.Transparency = 0.75
 		end
 		if self.goldLight then
-			self.goldLight.Brightness = 2.6
+			self.goldLight.Brightness = 0.8
 		end
 	elseif id == "TollAppear" then
 		self:_tollShow()
@@ -898,7 +922,7 @@ function Scene:update(dt: number, time: number, cameraPosition: Vector3?, camera
 		end
 		toll:PivotTo(target)
 		if self.tollGlowPart then
-			self.tollGlowPart.CFrame = target * CFrame.new(0, 2.4, 0.4)
+			self.tollGlowPart.CFrame = target * CFrame.new(0, 1.0, 1.3)
 		end
 	end
 
@@ -917,6 +941,16 @@ function Scene:focusOffset(): Vector3
 	-- Only the height and side offset matter; keep the correction small.
 	local delta = self.phonePos - spec
 	return Vector3.new(0, math.clamp(delta.Y * 0.6, -0.8, 0.8), math.clamp(delta.Z * 0.6, -0.8, 0.8))
+end
+
+-- Height difference between this avatar's seated head and the default R15 head.
+-- Cameras that frame the avatar add this so any body keeps the same framing.
+function Scene:avatarOffset(): number
+	local defaultHeadY = 45.2
+	if not self.headPos then
+		return 0
+	end
+	return math.clamp(self.headPos.Y - defaultHeadY, -0.6, 0.8)
 end
 
 function Scene:destroy()

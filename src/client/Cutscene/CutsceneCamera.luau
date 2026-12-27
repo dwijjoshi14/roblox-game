@@ -19,6 +19,14 @@ local TUNING = CutsceneData.Tuning
 local SITE = Vector3.new(CutsceneData.Site.x, CutsceneData.Site.y, CutsceneData.Site.z)
 
 -- Shots whose look target follows the real phone or avatar position.
+-- Shots that frame the seated avatar: they follow its head height so tall and short
+-- bodies keep the same framing.
+local AVATAR_SHOTS: { [string]: boolean } = {
+	WindowIn = true,
+	Hero = true,
+	StopPA = true,
+}
+
 local FOCUS_SHOTS: { [string]: boolean } = {
 	WindowIn = true,
 	Hero = true,
@@ -38,6 +46,7 @@ function Rig.new()
 		savedFov = 70,
 		savedCframe = CFrame.new(),
 		focusOffset = Vector3.new(0, 0, 0),
+		avatarOffsetY = 0,
 		active = false,
 		lastPosition = Vector3.new(),
 		lastLook = Vector3.new(),
@@ -84,6 +93,11 @@ function Rig:apply(shot: CutsceneData.Shot, t: number, clock: number): (Vector3,
 	local look = toVector(CutsceneData.bezier(shot.look, eased)) + SITE
 	if FOCUS_SHOTS[shot.id] then
 		look += self.focusOffset
+	end
+	if AVATAR_SHOTS[shot.id] and self.avatarOffsetY ~= 0 then
+		local lift = Vector3.new(0, self.avatarOffsetY, 0)
+		pos += lift
+		look += lift
 	end
 
 	-- Deterministic handheld drift, scaled per shot. Zero on static shots.

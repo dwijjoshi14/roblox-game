@@ -43,8 +43,10 @@ function CutsceneCarriage.buildInterior(scene: any)
 		{ parent = model, reflectance = 0.16, canCollide = true }
 	)
 	floor.CanCollide = false
-	newPart("Ceiling", Vector3.new(55, 0.4, 11.2), lc(13, 51.2, 0), Color3.fromRGB(28, 28, 33), { parent = model })
-	newPart("Roof", Vector3.new(55, 0.8, 12), lc(13, 52, 0), Color3.fromRGB(22, 23, 28), { parent = model })
+	-- The ceiling stops at z = 2.2 so Toll (2.6 studs tall) has headroom on the rack.
+	newPart("Ceiling", Vector3.new(55, 0.4, 8.0), lc(13, 51.2, -1.8), Color3.fromRGB(28, 28, 33), { parent = model })
+	newPart("Roof", Vector3.new(55, 0.8, 12), lc(13, 53.4, 0), Color3.fromRGB(22, 23, 28), { parent = model })
+	newPart("WallTopHarbour", Vector3.new(55, 2.2, 0.4), lc(13, 52.2, 5.6), wallColor, { parent = model })
 
 	-- Side walls with 4 window openings each.
 	local windowX = PLACE.Carriage.windowX
@@ -72,7 +74,7 @@ function CutsceneCarriage.buildInterior(scene: any)
 				Vector3.new(8, 4.2, 0.12),
 				lc(wx, 45.3, z),
 				windowColor,
-				{ material = Enum.Material.Glass, transparency = 0.62, reflectance = 0.25, parent = model }
+				{ material = Enum.Material.SmoothPlastic, transparency = 0.86, reflectance = 0.08, parent = model }
 			)
 		end
 	end
@@ -190,7 +192,7 @@ function CutsceneCarriage.buildInterior(scene: any)
 	)
 	local warmLight = Instance.new("PointLight")
 	warmLight.Color = Color3.fromRGB(255, 214, 172)
-	warmLight.Brightness = 2.4
+	warmLight.Brightness = 0.7
 	warmLight.Range = 34
 	warmLight.Shadows = false
 	warmLight.Parent = warm
@@ -205,7 +207,7 @@ function CutsceneCarriage.buildInterior(scene: any)
 	)
 	local coldLight = Instance.new("PointLight")
 	coldLight.Color = Color3.fromRGB(178, 214, 255)
-	coldLight.Brightness = 1.4
+	coldLight.Brightness = 0.45
 	coldLight.Range = 34
 	coldLight.Shadows = false
 	coldLight.Parent = cold
@@ -225,7 +227,7 @@ function CutsceneCarriage.buildInterior(scene: any)
 	-- 3D light for the gold window seam in the middle of the car.
 	local halo = newPart(
 		"GoldHalo",
-		Vector3.new(0.5, 0.5, 0.5),
+		Vector3.new(0.28, 0.28, 0.28),
 		lc(PLACE.GoldSeam.x, PLACE.GoldSeam.y, PLACE.GoldSeam.z),
 		GOLD,
 		{ material = Enum.Material.Neon, shape = Enum.PartType.Ball, transparency = 1, parent = model }
@@ -233,7 +235,9 @@ function CutsceneCarriage.buildInterior(scene: any)
 	local goldLight = Instance.new("PointLight")
 	goldLight.Color = GOLD
 	goldLight.Brightness = 0
-	goldLight.Range = 34
+	-- Short range: the halo sits between the window and Toll, so a wide light
+	-- would overexpose his face during the Toll shot.
+	goldLight.Range = 10
 	goldLight.Shadows = false
 	goldLight.Parent = halo
 	scene.goldHalo = halo
@@ -241,7 +245,7 @@ function CutsceneCarriage.buildInterior(scene: any)
 
 	local seam = newPart(
 		"GoldSeam",
-		Vector3.new(0.1, 3.4, 3.4),
+		Vector3.new(0.08, 3.0, 0.12),
 		lc(PLACE.GoldSeam.x, PLACE.GoldSeam.y, PLACE.GoldSeam.z),
 		GOLD,
 		{ material = Enum.Material.Neon, transparency = 1, parent = model }
@@ -258,7 +262,7 @@ function CutsceneCarriage.buildWatchers(scene: any)
 	for index = 1, count do
 		local x = -88 + CutsceneSet.rand() * 232
 		local y = 58 + CutsceneSet.rand() * 104
-		local z = 120 + CutsceneSet.rand() * 110
+		local z = -(120 + CutsceneSet.rand() * 110)
 		local size = 1.3 + CutsceneSet.rand() * 1.9
 		local wave = 1 + math.floor(((y - 58) / 104) * 2.999)
 		local color = if CutsceneSet.rand() > 0.3 then Color3.fromRGB(255, 216, 150) else Color3.fromRGB(190, 226, 255)
@@ -449,7 +453,7 @@ function CutsceneCarriage.buildToll(scene: any)
 			"TollCapCrown",
 			Enum.PartType.Cylinder,
 			Vector3.new(0.46, 0.84, 0.84),
-			CFrame.new(0, 2.18, 0),
+			CFrame.new(0, 2.18, 0) * CFrame.Angles(0, 0, math.rad(90)),
 			GOLD,
 			Enum.Material.SmoothPlastic
 		)
@@ -483,6 +487,10 @@ function CutsceneCarriage.buildToll(scene: any)
 
 		model.PrimaryPart = rootPart
 		scene.tollLocal = partsLocal
+		-- The part figure is hidden until TollAppear, so list its parts for show/hide.
+		for _, entry in partsLocal do
+			table.insert(parts, entry.p)
+		end
 	end
 
 	local glow = newPart(

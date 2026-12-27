@@ -131,6 +131,7 @@ function CutsceneService.play(): boolean
 		scene:seatAvatar()
 		scene:closeStage()
 		rig.focusOffset = scene:focusOffset()
+		rig.avatarOffsetY = scene:avatarOffset()
 
 		local startClock = os.clock()
 		for _, shot in CutsceneData.Shots do
