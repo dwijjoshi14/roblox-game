@@ -34,6 +34,11 @@ local ok5 = Settings.sanitizeOne("UnknownKey", 1)
 check("rejects unknown key", not ok5)
 local ok6, kept = Settings.sanitizeOne("ShowHud", false)
 check("keeps boolean", ok6 and kept == false)
+check("camera kick defaults on", Settings.Defaults.CameraKick == true)
+local ok7, kickOff = Settings.sanitizeOne("CameraKick", false)
+check("camera kick can be turned off", ok7 and kickOff == false)
+local ok8 = Settings.sanitizeOne("CameraKick", "no")
+check("camera kick rejects wrong type", not ok8)
 
 -- Sanitising a partial, broken table fills gaps with defaults.
 local fixed = Settings.sanitize({ SfxVolume = 9, ReduceMotion = true, Bogus = "x" })

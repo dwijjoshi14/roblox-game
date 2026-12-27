@@ -13,6 +13,7 @@ local defaults: { [string]: SettingValue } = {
 	MusicVolume = 0.6,
 	SfxVolume = 0.8,
 	ReduceMotion = false,
+	CameraKick = true,
 	ShowHud = true,
 }
 Settings.Defaults = table.freeze(defaults)

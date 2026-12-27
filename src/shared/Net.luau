@@ -117,6 +117,15 @@ export type TrialSnapshot = {
 	eventId: number,
 	event: string,
 	line: string,
+	-- Optional feedback payload: hit target and world point, flare world point.
+	hitId: number?,
+	hitX: number?,
+	hitY: number?,
+	hitZ: number?,
+	flareId: number?,
+	fxX: number?,
+	fxY: number?,
+	fxZ: number?,
 }
 
 local Net = {

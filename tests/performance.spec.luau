@@ -135,6 +135,9 @@ check("Place.rbxlx assets", "streamed texture bytes (MiB at 512)", placeTextureM
 -- asset counts are covered by the cutscene set row and the place row.
 local trialArena = combineStats({ report.trialArena, report.trialArena.siltMax })
 trialArena.uniqueTextureCount = 0
+check("trial arena", "parts", trialArena.parts, 120)
+check("trial arena", "lights", trialArena.lights, 12)
+check("trial arena", "particle emitters", trialArena.emitters, 8)
 local cityNames = { "Water", "Viaduct", "City", "Street", "HarbourBridge", "Giant", "NightSea" }
 local trainNames = {
 	"TrainExterior",
