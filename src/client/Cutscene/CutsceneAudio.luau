@@ -43,7 +43,7 @@ function Audio:onShot(id: string)
 		AudioDirector.fadeIn(SOUNDS.TrainLoop, 0.8)
 	elseif id == "HarbourDark" then
 		AudioDirector.fadeIn(SOUNDS.RainLoop, 0.5, { Volume = 0.8 })
-	elseif id == "StillWater" or id == "StopPA" then
+	elseif id == "StopPA" then
 		AudioDirector.fadeOut(SOUNDS.RainLoop, 0.6)
 	end
 end
@@ -102,13 +102,10 @@ function Audio:onCue(id: string)
 		AudioDirector.play("CUT_SFX_Giant_Wake")
 	elseif id == "GiantRise" or id == "GiantTurn" then
 		AudioDirector.play("CUT_SFX_Giant_Rise")
-	elseif id == "FinRise" then
-		AudioDirector.play("CUT_SFX_Fin_Rise")
 	elseif
 		id == "WatchersRise1"
 		or id == "WatchersRise2"
 		or id == "WatchersRise3"
-		or id == "GlintsOn"
 		or id == "RowWave1"
 		or id == "RowWave2"
 		or id == "RowWave3"

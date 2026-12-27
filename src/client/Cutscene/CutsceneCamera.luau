@@ -6,8 +6,12 @@
 	No default Roblox camera feel: while the rig is active the camera is
 	Scriptable and set every frame from the shot data.
 
-	Tiny procedural shake is deterministic (sum of sines), so it never pops
-	and never needs random numbers.
+	Every shot holds still for its last `hold` seconds before the cut, so each
+	cut lands on a settled frame. Tiny procedural shake is deterministic (sum
+	of sines), so it never pops and never needs random numbers.
+
+	Reduce Motion: zero shake, zero handheld float and no snap zoom push. The
+	paths and timings stay the same, so the story reads the same.
 --]]
 
 local Workspace = game:GetService("Workspace")
@@ -18,13 +22,13 @@ local TUNING = CutsceneData.Tuning
 
 local SITE = Vector3.new(CutsceneData.Site.x, CutsceneData.Site.y, CutsceneData.Site.z)
 
--- Shots whose look target follows the real phone or avatar position.
--- Shots that frame the seated avatar: they follow its head height so tall and short
--- bodies keep the same framing.
+-- Shots that frame the seated avatar (shoulder or silhouette): they follow its
+-- head height so tall and short bodies keep the same framing.
 local AVATAR_SHOTS: { [string]: boolean } = {
 	WindowIn = true,
 	Hero = true,
 	StopPA = true,
+	Release = true,
 }
 
 local FOCUS_SHOTS: { [string]: boolean } = {
@@ -38,13 +42,13 @@ local FOCUS_SHOTS: { [string]: boolean } = {
 
 -- Street and harbour shots get a slow handheld float on top of the shot shake:
 -- a low breathing lift plus a tiny roll, so the frame never sits dead still.
+-- Reduce Motion turns this off.
 local HANDHELD: { [string]: boolean } = {
 	City = true,
 	Arrival = true,
 	HarbourDark = true,
 	StreetsOut = true,
 	Giant = true,
-	StillWater = true,
 	WatcherRows = true,
 }
 
@@ -61,14 +65,16 @@ local LENS: { [string]: number } = {
 	HarbourDark = 35,
 	StreetsOut = 32,
 	Giant = 40,
-	StillWater = 50,
 	WatcherRows = 28,
 	StopPA = 38,
-	Panel = 45,
-	WindowOpens = 35,
+	WindowOpens = 40,
 	Toll = 40,
 	Release = 40,
 }
+
+-- Cue offset of the gold window opening in WindowOpens: the one snap push.
+local WINDOW_OPEN_AT = 1.3
+local SNAP_DEGREES = 7
 
 local Rig = {}
 Rig.__index = Rig
@@ -82,6 +88,7 @@ function Rig.new()
 		focusOffset = Vector3.new(0, 0, 0),
 		avatarOffsetY = 0,
 		active = false,
+		reduceMotion = false,
 		lastPosition = Vector3.new(),
 		lastLook = Vector3.new(),
 	}, Rig)
@@ -119,9 +126,9 @@ end
 -- Set the camera for one shot at local time t. Returns the world position and look.
 function Rig:apply(shot: CutsceneData.Shot, t: number, clock: number): (Vector3, Vector3)
 	local camera = self.camera
-	local length = shot.length
-	local progress = math.clamp(t / length, 0, 1)
-	local eased = CutsceneData.ease(shot.ease, progress)
+	-- The move fills the shot up to the held beat, then pins at 1.
+	local eased = CutsceneData.moveProgress(shot, t)
+	local still = self.reduceMotion == true
 
 	local pos = toVector(CutsceneData.bezier(shot.pos, eased)) + SITE
 	local look = toVector(CutsceneData.bezier(shot.look, eased)) + SITE
@@ -134,8 +141,9 @@ function Rig:apply(shot: CutsceneData.Shot, t: number, clock: number): (Vector3,
 		look += lift
 	end
 
-	-- Deterministic handheld drift, scaled per shot. Zero on static shots.
-	local amp = shot.shake
+	-- Deterministic handheld drift, scaled per shot. Zero on static shots and
+	-- zero under Reduce Motion.
+	local amp = if still then 0 else shot.shake
 	if amp > 0 then
 		local sx = math.sin(clock * 31.0) * 0.55 + math.sin(clock * 17.3) * 0.45
 		local sy = math.sin(clock * 27.7 + 1.3) * 0.55 + math.sin(clock * 13.1) * 0.45
@@ -144,7 +152,7 @@ function Rig:apply(shot: CutsceneData.Shot, t: number, clock: number): (Vector3,
 		look += Vector3.new(sy, sx, sy) * amp * 0.4
 	end
 	local roll = 0
-	if HANDHELD[shot.id] then
+	if HANDHELD[shot.id] and not still then
 		local breathe = math.sin(clock * 0.85) * 0.6 + math.sin(clock * 1.9 + 0.7) * 0.4
 		local sway = math.sin(clock * 0.62 + 1.1) * 0.6 + math.sin(clock * 1.45) * 0.4
 		pos += Vector3.new(sway * 0.06, breathe * 0.07, 0)
@@ -153,14 +161,14 @@ function Rig:apply(shot: CutsceneData.Shot, t: number, clock: number): (Vector3,
 	end
 
 	local fov = CutsceneData.sampleFov(shot.fov, eased)
-	-- Snap zoom on the gold window: a fast 6 degree push as it opens, then a
-	-- slow settle back. Only this shot has it.
-	if shot.id == "WindowOpens" then
-		local since = t - 0.55
+	-- Snap push on the gold window as it opens, then a slow settle back. Only
+	-- this shot has it, and Reduce Motion turns it off (the push is rapid).
+	if shot.id == "WindowOpens" and not still then
+		local since = t - WINDOW_OPEN_AT
 		if since > 0 then
 			local push = math.clamp(since / 0.12, 0, 1)
 			local settle = math.exp(-math.max(0, since - 0.12) * 2.6)
-			fov -= 6 * push * settle
+			fov -= SNAP_DEGREES * push * settle
 		end
 	end
 	if camera then
@@ -168,6 +176,7 @@ function Rig:apply(shot: CutsceneData.Shot, t: number, clock: number): (Vector3,
 		camera.FieldOfView = fov
 		camera.CFrame = CFrame.lookAt(pos, look) * CFrame.Angles(0, 0, roll)
 	end
+
 	self.lastPosition = pos
 	self.lastLook = look
 	return pos, look

@@ -17,11 +17,14 @@
 
 export type Vec = { number }
 export type Cue = { offset: number, id: string }
+export type Layers = { fg: string, mg: string, bg: string }
 export type Shot = {
 	id: string,
 	length: number,
 	start: number,
 	ease: string,
+	-- Held beat before the cut: seconds at the end when the camera is still.
+	hold: number,
 	-- 2 to 4 bezier control points: {x, y, z}
 	pos: { Vec },
 	-- 2 to 4 bezier control points: {x, y, z}
@@ -30,6 +33,14 @@ export type Shot = {
 	fov: { number },
 	-- camera shake amplitude in studs, first pass
 	shake: number,
+	-- Depth layers: foreground, middle, background.
+	layers: Layers,
+	-- Manhwa panel framing: "slide" | "inset" | "strip" | "page".
+	panel: string?,
+	-- Camera framed on the player's own avatar (shoulder or silhouette).
+	avatar: boolean?,
+	-- The hard gold tonal beat starts in this shot.
+	gold: boolean?,
 	cues: { Cue },
 }
 
@@ -41,6 +52,8 @@ local function airRGB(c: { number }): { number }
 end
 
 local CutsceneData = {}
+
+local PANEL_KINDS: { [string]: boolean } = { slide = true, inset = true, strip = true, page = true }
 
 -- The set is built far from the origin so it never touches game space.
 CutsceneData.Site = { x = 2000, y = 0, z = 0 }
@@ -93,6 +106,15 @@ local EASES: { [string]: (number) -> number } = {
 	end,
 	InCubic = function(t: number): number
 		return t * t * t
+	end,
+	InOutQuart = function(t: number): number
+		if t < 0.5 then
+			return 8 * t * t * t * t
+		end
+		return 1 - math.pow(-2 * t + 2, 4) / 2
+	end,
+	OutQuart = function(t: number): number
+		return 1 - math.pow(1 - t, 4)
 	end,
 }
 
@@ -148,6 +170,19 @@ function CutsceneData.sampleFov(fov: { number }, t: number): number
 	return fov[1]
 end
 
+-- Camera move progress at local time t. The move fills the shot up to the held
+-- beat, then pins at 1 for the last `hold` seconds so every cut lands on a
+-- settled frame.
+function CutsceneData.moveProgress(shot: Shot, t: number): number
+	local move = math.max(0.001, shot.length - shot.hold)
+	local p = math.clamp(t / move, 0, 1)
+	return CutsceneData.ease(shot.ease, p)
+end
+
+function CutsceneData.moveSeconds(shot: Shot): number
+	return math.max(0.001, shot.length - shot.hold)
+end
+
 -- ---------------------------------------------------------------- on-screen copy
 
 local TextData = if script ~= nil then require(script.Parent:WaitForChild("TextData")) else require("./TextData")
@@ -182,16 +217,27 @@ CutsceneData.Sounds = {
 -- ---------------------------------------------------------------- the shot list
 
 -- Every shot has one idea. start is filled in by finalize().
+-- 15 shots, 93.4 seconds. Panel field = manhwa framing, avatar = player avatar
+-- shot, gold = the hard gold beat, hold = settled beat before the cut.
 local shots: { Shot } = {
 	{
+		-- Black, letterbox bars, and the wordmark sets in the menu's type: one gold
+		-- letter per label, wide tracking, a thin gold rule with a passing glint,
+		-- the tagline under it. A faint constellation sits behind the wordmark.
 		id = "Title",
 		length = 4.2,
 		start = 0,
-		ease = "Linear",
+		ease = "InOutSine",
+		hold = 0.8,
 		pos = { { 13.4, 46.25, -1.9 }, { 12.8, 46.15, -1.2 } },
 		look = { { 3.2, 45.5, 3.6 }, { 2.6, 45.6, 3.8 } },
 		fov = { 34, 36 },
 		shake = 0,
+		layers = {
+			fg = "letterbox bars and the passing rule glint",
+			mg = "MERIDIAN wordmark, gold rule and tagline",
+			bg = "faint constellation behind the wordmark",
+		},
 		cues = {
 			{ offset = 0.25, id = "LetterboxIn" },
 			{ offset = 0.45, id = "TitleShow" },
@@ -200,34 +246,50 @@ local shots: { Shot } = {
 	},
 	{
 		-- High over Brinewick harbour, rain on the lens, drifting west along the
-		-- water toward the west city. The frame holds the train on the viaduct, the
-		-- lit towers behind it and the nebula band and constellation above them.
+		-- water toward the west city. A bordered chapter panel slides in from the
+		-- left with the series stamp and the chapter caption, holds, then leaves.
 		id = "City",
-		length = 8.0,
+		length = 7.6,
 		start = 0,
-		ease = "InOutSine",
+		ease = "InOutQuart",
+		hold = 1.3,
 		pos = { { -92, 61, 72 }, { -97, 61, 68 }, { -103, 61, 64 }, { -110, 60, 60 } },
 		look = { { -118, 60, -95 }, { -124, 59, -95 }, { -130, 58, -95 }, { -135, 58, -95 } },
 		fov = { 52, 50 },
 		shake = 0.014,
+		layers = {
+			fg = "rain streaks and drifting pages",
+			mg = "harbour viaduct and the 21:07 train",
+			bg = "nebula band, constellation and far skyline",
+		},
+		panel = "slide",
 		cues = {
 			{ offset = 0.0, id = "RainStart" },
 			{ offset = 0.1, id = "CityDrift" },
+			{ offset = 0.9, id = "ChapterIn" },
+			{ offset = 5.2, id = "ChapterOut" },
 		},
 	},
 	{
-		-- Platform level. The 21:07 train pulls in with its headlight through the rain.
+		-- Platform level. The 21:07 train pulls in with its headlight through the
+		-- rain, slows, and settles. Steam and rain cross the near foreground.
 		id = "Arrival",
-		length = 8.0,
+		length = 7.4,
 		start = 0,
-		ease = "OutCubic",
+		ease = "InOutCubic",
+		hold = 0.9,
 		pos = { { 98, 45.0, -11.8 }, { 96.5, 44.9, -11.5 }, { 95, 44.8, -11.4 } },
 		look = { { -240, 44.6, -1 }, { -140, 44.7, -1 }, { 40, 45.0, -1 } },
 		fov = { 44, 40 },
 		shake = 0.01,
+		layers = {
+			fg = "platform steam and rain",
+			mg = "the 21:07 train pulling in",
+			bg = "canopy, station sign and tunnel mouth",
+		},
 		cues = {
 			{ offset = 0.0, id = "TrainArrive" },
-			{ offset = 6.6, id = "BrakeHiss" },
+			{ offset = 6.4, id = "BrakeHiss" },
 		},
 	},
 	{
@@ -236,10 +298,16 @@ local shots: { Shot } = {
 		length = 3.2,
 		start = 0,
 		ease = "InOutCubic",
+		hold = 0.45,
 		pos = { { 76, 44.6, -8.6 }, { 50, 63, -9.5 }, { 18, 60, 6 }, { 7.2, 45.55, 9.2 } },
 		look = { { 40, 45, -1 }, { 10, 52, 8 }, { 10, 45.2, 4 } },
 		fov = { 50, 64 },
 		shake = 0.045,
+		layers = {
+			fg = "roof edge and rain streaks",
+			mg = "the lit carriage window",
+			bg = "station lights and night sky",
+		},
 		cues = {
 			{ offset = 0.0, id = "DiveStart" },
 			{ offset = 2.4, id = "DiveGlassNear" },
@@ -251,92 +319,124 @@ local shots: { Shot } = {
 		length = 3.6,
 		start = 0,
 		ease = "OutCubic",
+		hold = 0.55,
 		pos = { { 7.2, 45.55, 9.2 }, { 7.05, 45.5, 6.6 }, { 8.1, 45.42, 3.9 }, { 10.4, 44.9, 1.7 } },
 		look = { { 5.5, 45.0, 3.6 }, { 6.3, 44.55, 3.5 } },
 		fov = { 62, 36 },
 		shake = 0.015,
+		layers = {
+			fg = "window frame and glass sheen",
+			mg = "the player's own avatar in the seat",
+			bg = "carriage interior, luggage racks and light rows",
+		},
+		avatar = true,
 		cues = {
 			{ offset = 1.0, id = "GlassCross" },
-			{ offset = 3.3, id = "InteriorArrive" },
+			{ offset = 3.0, id = "InteriorArrive" },
 		},
 	},
 	{
-		-- Hero shot: slow arc to over the player's shoulder. The phone screen is readable.
+		-- Avatar shot: the camera arcs from the front of the avatar around to over
+		-- the shoulder. The shoulder and head sit in the near foreground and the
+		-- phone screen (NOCTURNE, Chapter 1,173) is readable beyond. An inset
+		-- manhwa panel overlaps the main frame with the chapter card.
 		id = "Hero",
-		length = 7.5,
-		start = 0,
-		ease = "InOutCubic",
-		-- Ends wide enough to hold the phone (lower left) and the face (upper right)
-		-- with the normalised seated head at 45.22. The phone screen faces this end.
-		pos = { { 10.4, 44.9, 1.7 }, { 9.8, 45.5, 0.9 }, { 8.3, 46.7, 0.75 }, { 8.5, 45.85, 0.45 } },
-		look = { { 6.3, 44.55, 3.5 }, { 6.2, 44.9, 3.55 } },
-		fov = { 36, 43 },
-		shake = 0.004,
-		cues = {
-			{ offset = 0.2, id = "PhoneFocus" },
-			{ offset = 4.6, id = "PhoneGlow" },
-		},
-	},
-	{
-		-- The tunnel. Interior wide. Lights die row by row, warm to cold, then a beat of black.
-		id = "Tunnel",
 		length = 8.0,
 		start = 0,
+		ease = "InOutCubic",
+		hold = 1.3,
+		pos = { { 10.4, 44.9, 1.7 }, { 10.2, 45.4, 1.0 }, { 4.8, 46.9, -0.7 }, { 2.2, 46.2, -0.8 } },
+		look = { { 6.3, 44.55, 3.5 }, { 6.6, 44.5, 3.8 } },
+		fov = { 36, 42 },
+		shake = 0.004,
+		layers = {
+			fg = "the avatar's shoulder and head silhouette",
+			mg = "the phone and its chapter screen",
+			bg = "carriage window and the passing night",
+		},
+		panel = "inset",
+		avatar = true,
+		cues = {
+			{ offset = 0.3, id = "PhoneFocus" },
+			{ offset = 2.4, id = "InsetIn" },
+			{ offset = 4.4, id = "PhoneGlow" },
+			{ offset = 6.4, id = "InsetOut" },
+		},
+	},
+	{
+		-- The tunnel. Interior wide. Lights die row by row, warm to cold, then a
+		-- beat of black held before the cut.
+		id = "Tunnel",
+		length = 7.6,
+		start = 0,
 		ease = "InOutSine",
+		hold = 1.5,
 		pos = { { 17.5, 46.6, 0.2 }, { 14.5, 46.2, 0.8 }, { 8.4, 46.0, 2.2 } },
 		look = { { 3.5, 45.4, 3.9 }, { 4.6, 45.2, 3.6 }, { 5.0, 45.0, 3.6 } },
 		fov = { 56, 50 },
 		shake = 0.022,
+		layers = {
+			fg = "hanging straps and grab rail",
+			mg = "the darkening carriage and the seated avatar",
+			bg = "tunnel walls and rushing light streaks",
+		},
 		cues = {
 			{ offset = 0.0, id = "TunnelStart" },
-			{ offset = 1.2, id = "LightRowOut1" },
-			{ offset = 1.9, id = "LightRowOut2" },
-			{ offset = 2.6, id = "LightRowOut3" },
-			{ offset = 3.3, id = "LightRowOut4" },
-			{ offset = 4.0, id = "LightRowOut5" },
-			{ offset = 6.8, id = "Blackout" },
+			{ offset = 1.1, id = "LightRowOut1" },
+			{ offset = 1.8, id = "LightRowOut2" },
+			{ offset = 2.5, id = "LightRowOut3" },
+			{ offset = 3.2, id = "LightRowOut4" },
+			{ offset = 3.9, id = "LightRowOut5" },
+			{ offset = 6.0, id = "Blackout" },
 		},
 	},
 	{
-		-- At the window. The harbour goes dark district by district.
-		-- The black sky fills with small watching lights that do not move like stars.
+		-- At the window. The harbour goes dark district by district, then the black
+		-- sky fills with small watching lights that do not move like stars.
 		id = "HarbourDark",
-		length = 8.5,
+		length = 8.0,
 		start = 0,
 		ease = "InOutSine",
-		-- v10: at the harbour-side window (x = 19 opening, bay 16). The city-side
-		-- glass looked at a tower face 21 studs away, so the shot now looks out
-		-- over the dark water: bridge pylon tower right of centre, the giant
-		-- silhouette at centre, night sky behind. Slow push toward the glass.
+		hold = 1.2,
 		pos = { { 21.4, 45.85, 4.1 }, { 21.4, 45.8, 4.4 }, { 21.4, 45.75, 4.7 } },
 		look = { { 66, 58, 130 }, { 68, 60, 130 } },
 		fov = { 60, 56 },
 		shake = 0.008,
+		layers = {
+			fg = "window glass sheen and carriage frame",
+			mg = "harbour water, bridge and the standing giant silhouette",
+			bg = "nebula sky and rising watcher lights",
+		},
 		cues = {
 			{ offset = 0.0, id = "BlackoutLift" },
-			{ offset = 1.3, id = "DistrictOff1" },
-			{ offset = 2.2, id = "WatchersRise1" },
-			{ offset = 2.4, id = "DistrictOff2" },
-			{ offset = 3.5, id = "DistrictOff3" },
-			{ offset = 3.7, id = "WatchersRise2" },
-			{ offset = 4.6, id = "DistrictOff4" },
-			{ offset = 5.2, id = "WatchersRise3" },
-			{ offset = 6.4, id = "TrainSlow" },
-			{ offset = 7.2, id = "TrainStop" },
+			{ offset = 1.2, id = "DistrictOff1" },
+			{ offset = 2.0, id = "WatchersRise1" },
+			{ offset = 2.3, id = "DistrictOff2" },
+			{ offset = 3.3, id = "DistrictOff3" },
+			{ offset = 3.5, id = "WatchersRise2" },
+			{ offset = 4.4, id = "DistrictOff4" },
+			{ offset = 5.0, id = "WatchersRise3" },
+			{ offset = 5.8, id = "TrainSlow" },
+			{ offset = 6.6, id = "TrainStop" },
 		},
 	},
 	{
-		-- 7a. The city does not just switch off. It breaks. Low on the wet quay
-		-- under the viaduct, 1.3 studs up so the wet road fills the lower third.
-		-- Lens: 24 mm wide, slow dolly (1.4 studs per second).
+		-- Low on the wet quay under the viaduct. The city does not switch off, it
+		-- breaks: lamps die, crack seams flash, then the street fires catch.
 		id = "StreetsOut",
-		length = 4.5,
+		length = 4.4,
 		start = 0,
-		ease = "InOutSine",
+		ease = "InOutQuart",
+		hold = 0.85,
 		pos = { { 46, 1.0, -14.5 }, { 52.3, 1.0, -14.5 } },
 		look = { { 110, 2.8, -17.5 }, { 122, 3.2, -18.0 } },
 		fov = { 50, 44 },
 		shake = 0.012,
+		layers = {
+			fg = "rain, embers and drifting pages",
+			mg = "wet quay street and dying lamps",
+			bg = "viaduct, skyline and cloud bars",
+		},
 		cues = {
 			{ offset = 0.0, id = "StreetIn" },
 			{ offset = 0.45, id = "LampOut1" },
@@ -352,56 +452,51 @@ local shots: { Shot } = {
 		},
 	},
 	{
-		-- 7b. Something enormous stands up behind the harbour bridge. Eyes first.
-		-- Low angle on the quay, tilt up 9 to 21 degrees, bridge deck in the lower
-		-- third, the giant behind it in rain haze. Lens: 40 mm.
+		-- The reveal. Something enormous stands up behind the harbour bridge, eyes
+		-- first. A tall vertical manhwa strip opens over the live frame and frames
+		-- the giant inside it, with the caption at the foot of the strip.
 		id = "Giant",
 		length = 6.0,
 		start = 0,
-		ease = "InOutSine",
+		ease = "InOutCubic",
+		hold = 1.2,
 		pos = { { 92, 4.5, -18 }, { 93, 5.4, -17 } },
 		look = { { 60, 26, 120 }, { 58, 62, 130 } },
 		fov = { 46, 38 },
 		shake = 0.02,
+		layers = {
+			fg = "rain haze and bridge deck",
+			mg = "the giant rising behind the harbour bridge",
+			bg = "nebula sky and far harbour glow",
+		},
+		panel = "strip",
 		cues = {
 			{ offset = 0.0, id = "GiantWake" },
 			{ offset = 0.15, id = "GiantEyes" },
+			{ offset = 0.25, id = "StripIn" },
 			{ offset = 1.0, id = "GiantFin" },
 			{ offset = 1.4, id = "GiantRise" },
-			{ offset = 4.2, id = "GiantTurn" },
+			{ offset = 4.0, id = "GiantTurn" },
+			{ offset = 5.2, id = "StripOut" },
 		},
 	},
 	{
-		-- 7c. Back inside, at the harbour side window. The water stops moving and
-		-- the watcher lights drop a second row into it. Lens: 50 mm.
-		id = "StillWater",
-		length = 3.5,
-		start = 0,
-		ease = "InOutSine",
-		-- Low over the harbour surface, rain gone. Mirror still water, the fin and
-		-- its wake, glint rows, the bridge across the frame and the giant behind it.
-		pos = { { 34, 3.0, 14 }, { 31, 2.8, 17 } },
-		look = { { 21.5, 3.4, 50 }, { 21, 3.8, 50 } },
-		fov = { 42, 38 },
-		shake = 0.006,
-		cues = {
-			{ offset = 0.1, id = "StillWater" },
-			{ offset = 0.6, id = "FinRise" },
-			{ offset = 0.9, id = "ShardsDrift" },
-			{ offset = 1.5, id = "GlintsOn" },
-		},
-	},
-	{
-		-- 7d. Outside, low over the water. The watchers sit in rows; the giant's
-		-- eyes sit above all of them. Tilt up 12 to 25 degrees. Lens: 28 mm.
+		-- Outside, low over the water. The watchers sit in rows; the giant's eyes
+		-- sit above all of them. The sky lines answer one by one.
 		id = "WatcherRows",
 		length = 5.0,
 		start = 0,
 		ease = "InOutSine",
+		hold = 1.0,
 		pos = { { 104, 5.5, -4 }, { 100, 6.5, -2 } },
 		look = { { 60, 44, 175 }, { 58, 88, 175 } },
 		fov = { 56, 48 },
 		shake = 0.01,
+		layers = {
+			fg = "rain haze over the water",
+			mg = "rows of watcher lights taking their seats",
+			bg = "the giant's eyes and the nebula sky",
+		},
 		cues = {
 			{ offset = 0.15, id = "RowWave1" },
 			{ offset = 0.35, id = "SkyLine1" },
@@ -416,88 +511,102 @@ local shots: { Shot } = {
 		},
 	},
 	{
-		-- Inside again. The doors seal. The PA speaks.
+		-- Inside again. The doors seal. The PA speaks. Cold, quiet, pressure held.
 		id = "StopPA",
-		length = 6.5,
+		length = 6.2,
 		start = 0,
 		ease = "InOutSine",
+		hold = 1.0,
 		pos = { { 12.6, 45.9, -0.4 }, { 11.0, 45.6, 0.0 } },
 		look = { { 1.0, 45.0, 2.6 }, { -3.0, 44.8, 2.2 } },
 		fov = { 46, 42 },
 		shake = 0.006,
+		layers = {
+			fg = "hanging straps and the carriage doorway",
+			mg = "the sealed rear doors and cyan seal",
+			bg = "dark carriage interior",
+		},
 		cues = {
-			{ offset = 0.9, id = "DoorSeal" },
-			{ offset = 1.3, id = "PAChime" },
-			{ offset = 1.8, id = "PALine" },
-			{ offset = 4.9, id = "PAGone" },
+			{ offset = 0.8, id = "DoorSeal" },
+			{ offset = 1.2, id = "PAChime" },
+			{ offset = 1.7, id = "PALine" },
+			{ offset = 4.6, id = "PAGone" },
 		},
 	},
 	{
-		-- 7e. One manhwa page slides in across the dimmed car, the gold seam
-		-- lights at its centre, then the paper tears and the gold window is behind
-		-- it. Camera is locked off in the aisle. Lens: 40 mm.
-		id = "Panel",
-		length = 2.5,
+		-- The gold beat, one shot: a manhwa page slides in across the dimmed car,
+		-- holds, then the frame snaps to black and the gold seam lights at its
+		-- centre. The gold window opens behind the page and the page tears away.
+		-- Header, then glow settles. Every earlier frame stays cold blue.
+		id = "WindowOpens",
+		length = 9.6,
 		start = 0,
-		ease = "Linear",
-		pos = { { 14.8, 45.75, 1.2 }, { 14.6, 45.75, 1.2 } },
-		look = { { 5.6, 45.4, 2.6 }, { 5.6, 45.4, 2.6 } },
-		fov = { 40, 39 },
-		shake = 0.0,
+		ease = "InOutQuart",
+		hold = 1.2,
+		pos = { { 14.8, 45.75, 1.2 }, { 13.8, 45.7, 1.1 }, { 11.6, 45.55, 1.0 }, { 10.6, 45.5, 0.9 } },
+		look = { { 5.6, 45.4, 2.6 }, { 5.0, 45.5, 2.5 }, { 4.6, 45.9, 2.7 } },
+		fov = { 41, 38 },
+		shake = 0.004,
+		layers = {
+			fg = "manhwa page panel and foreground pages",
+			mg = "the gold window folding open",
+			bg = "dimmed carriage and gold seam light",
+		},
+		panel = "page",
+		gold = true,
 		cues = {
 			{ offset = 0.05, id = "PanelIn" },
-			{ offset = 0.55, id = "PanelHold" },
-			{ offset = 1.55, id = "PanelSeam" },
-			{ offset = 2.05, id = "PanelTear" },
+			{ offset = 0.4, id = "PanelHold" },
+			{ offset = 1.0, id = "PanelSeam" },
+			{ offset = 1.3, id = "WindowOpen" },
+			{ offset = 1.75, id = "PanelTear" },
+			{ offset = 3.9, id = "WindowHeader" },
+			{ offset = 6.6, id = "WindowSettle" },
 		},
 	},
 	{
-		-- The gold window folds open in the middle of the car, with one snap zoom
-		-- as it opens. Lens: 45 mm, push in.
-		id = "WindowOpens",
-		length = 9.0,
+		-- Toll on the luggage rack in his gold cap. Two lines type into the docked
+		-- gold window, then he bows and is gone.
+		id = "Toll",
+		length = 8.4,
 		start = 0,
 		ease = "InOutSine",
-		pos = { { 12.8, 45.5, 0.5 }, { 10.6, 45.5, 0.9 } },
-		look = { { 4.0, 45.5, 2.4 }, { 4.6, 45.9, 2.7 } },
-		fov = { 44, 40 },
-		shake = 0.006,
-		cues = {
-			{ offset = 0.55, id = "WindowOpen" },
-			{ offset = 3.8, id = "WindowHeader" },
-			{ offset = 6.4, id = "WindowSettle" },
-		},
-	},
-	{
-		-- Toll on the luggage rack in his gold cap. Two lines, then he is gone.
-		id = "Toll",
-		length = 9.0,
-		start = 0,
-		ease = "OutCubic",
-		-- v9: framed on the whole Toll figure (feet on the rack at y 50.2, cap
-		-- lamp at y 52.7) with the rack edge under it and air above the cap.
+		hold = 1.0,
 		pos = { { 10.8, 47.8, 0.2 }, { 9.6, 48.9, 0.3 }, { 9.4, 49.2, 0.3 } },
 		look = { { 4.7, 50.4, 3.4 }, { 4.5, 50.8, 4.2 }, { 4.4, 50.9, 4.5 } },
 		fov = { 46, 44 },
 		shake = 0.005,
+		layers = {
+			fg = "rail edge and floating gold motes",
+			mg = "Conductor Toll in the gold cap",
+			bg = "docked gold window and carriage ceiling",
+		},
 		cues = {
-			{ offset = 0.5, id = "TollAppear" },
-			{ offset = 1.6, id = "TollLine1" },
-			{ offset = 4.6, id = "TollLine2" },
-			{ offset = 7.0, id = "TollTip" },
-			{ offset = 7.7, id = "TollGone" },
+			{ offset = 0.4, id = "TollAppear" },
+			{ offset = 1.4, id = "TollLine1" },
+			{ offset = 4.2, id = "TollLine2" },
+			{ offset = 6.4, id = "TollTip" },
+			{ offset = 7.2, id = "TollGone" },
 		},
 	},
 	{
-		-- Ease back to the player. The window folds shut. Fade to black and release control.
+		-- Release. The camera eases back over the avatar's shoulder, the gold window
+		-- folds shut, the frame fades to black and the menu takes over.
 		id = "Release",
-		length = 4.0,
+		length = 4.2,
 		start = 0,
 		ease = "InOutSine",
-		pos = { { 9.4, 49.2, 0.3 }, { 8.4, 46.6, 1.1 }, { 9.6, 45.9, 1.0 } },
-		look = { { 4.4, 50.9, 4.5 }, { 5.5, 45.3, 3.6 } },
-		fov = { 42, 52 },
+		hold = 0.6,
+		pos = { { 9.4, 49.2, 0.3 }, { 8.4, 46.5, 1.0 }, { 4.6, 46.4, -0.5 }, { 2.6, 46.15, -0.7 } },
+		look = { { 4.4, 50.9, 4.5 }, { 5.5, 45.3, 3.6 }, { 6.6, 44.6, 3.75 } },
+		fov = { 42, 50 },
 		shake = 0.003,
+		layers = {
+			fg = "the avatar's shoulder silhouette",
+			mg = "the closing gold window and the seated avatar",
+			bg = "carriage interior fading to black",
+		},
+		avatar = true,
 		cues = {
 			{ offset = 0.3, id = "WindowClose" },
 			{ offset = 2.8, id = "FadeOut" },
@@ -542,7 +651,7 @@ end
 CutsceneData.Tuning = {
 	FadeSeconds = 1.2,
 	LetterboxFraction = 0.11,
-	TrainArriveSeconds = 6.6,
+	TrainArriveSeconds = 6.4,
 	TrainTravelStuds = 265,
 	TrainStopEase = "OutCubic",
 	TunnelStreakCount = 12,
@@ -675,6 +784,15 @@ function CutsceneData.validate(): { string }
 	for _, shot in shots do
 		if shot.length <= 0 then
 			table.insert(errors, `shot {shot.id} has no length`)
+		end
+		if shot.hold == nil or shot.hold <= 0 or shot.hold >= shot.length * 0.4 then
+			table.insert(errors, `shot {shot.id} needs a held beat before the cut`)
+		end
+		if shot.layers == nil or shot.layers.fg == "" or shot.layers.mg == "" or shot.layers.bg == "" then
+			table.insert(errors, `shot {shot.id} needs foreground, middle and background layers`)
+		end
+		if shot.panel ~= nil and PANEL_KINDS[shot.panel] ~= true then
+			table.insert(errors, `shot {shot.id} has an unknown panel kind {shot.panel}`)
 		end
 		if shotIds[shot.id] then
 			table.insert(errors, `duplicate shot id {shot.id}`)

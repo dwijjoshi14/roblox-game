@@ -112,6 +112,8 @@ end
 local menuScene = read("src/client/Menu/MenuScene.luau")
 local menuBackdrop = read("src/client/Menu/MenuBackdrop.luau")
 local cutsceneScene = read("src/client/Cutscene/CutsceneScene.luau")
+	.. read("src/client/Cutscene/CutsceneSceneBase.luau")
+	.. read("src/client/Cutscene/CutsceneSceneCues.luau")
 local trialGrade = read("src/client/Trial/TrialGrade.luau")
 local trialRide = read("src/client/Trial/TrialRide.luau")
 local loadingBuild = read("src/client/Menu/LoadingBuild.luau")

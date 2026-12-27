@@ -80,7 +80,7 @@ function CutsceneCarriage.buildInterior(scene: any)
 	end
 
 	-- Window frames and mullions on both sides: the city side for HarbourDark and
-	-- Tunnel, the harbour side for StillWater and the hero shots.
+	-- Tunnel, the harbour side for the hero shots.
 	-- Part fallback for the WindowFrame mesh in CutsceneData.AssetIds.
 	for _, side in { -1, 1 } do
 		for _, wx in windowX do
@@ -386,20 +386,6 @@ function CutsceneCarriage.buildInterior(scene: any)
 	)
 	scene.goldSeam = seam
 
-	-- Three paper page shards that drift past the harbour window in StillWater.
-	scene.pageShards = {}
-	for index = 1, 3 do
-		-- Left of the fin, never across the lens: foreground paper, not a block.
-		local base = lc(15.5 - index * 1.7, 2.7 + index * 0.45, 18 + index * 3.6)
-		local shard = newPart(
-			"PageShard" .. index,
-			Vector3.new(1.0, 1.35, 0.04),
-			base * CFrame.Angles(math.rad(18 * index), math.rad(24 * index), math.rad(-16 * index)),
-			Palette.Paper,
-			{ parent = model, transparency = 1 }
-		)
-		table.insert(scene.pageShards, { part = shard, base = base, index = index })
-	end
 	CutsceneSet.bake(scene, model)
 end
 
