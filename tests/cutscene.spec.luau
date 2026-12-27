@@ -41,6 +41,7 @@ local expectedOrder = {
 	"Dive",
 	"WindowIn",
 	"Hero",
+	"Tunnel",
 	"HarbourDark",
 	"StreetsOut",
 	"Giant",

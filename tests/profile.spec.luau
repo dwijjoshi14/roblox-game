@@ -164,11 +164,14 @@ local function newHarness(options: HarnessOptions): any
 	rawset(settingsModule, "Name", "Settings")
 	local progressModule = newInstance("ModuleScript")
 	rawset(progressModule, "Name", "Progress")
+	local textDataModule = newInstance("ModuleScript")
+	rawset(textDataModule, "Name", "TextData")
 	local netModuleInstance = newInstance("ModuleScript")
 	rawset(netModuleInstance, "Name", "Net")
 	shared:AddChild(configModule)
 	shared:AddChild(settingsModule)
 	shared:AddChild(progressModule)
+	shared:AddChild(textDataModule)
 	shared:AddChild(netModuleInstance)
 
 	local modules: { [any]: any } = {}
@@ -278,7 +281,11 @@ local function newHarness(options: HarnessOptions): any
 	})
 	modules[configModule] = config
 	modules[settingsModule] = realSettings
-	modules[progressModule] = loadModule("src/shared/Progress.luau", "Progress", {})
+	modules[textDataModule] = loadModule("src/shared/TextData.luau", "TextData", {})
+	modules[progressModule] = loadModule("src/shared/Progress.luau", "Progress", {
+		script = { Parent = shared },
+		require = requireFake,
+	})
 
 	local net = loadModule("src/shared/Net.luau", "Net", {
 		script = { Parent = shared },
@@ -495,7 +502,7 @@ do
 	local late = h.addPlayer(304)
 	check("late join gets own hello", #h.hellos == 2 and h.hellos[2].player == late)
 	local lateProfile = h.net.RequestProfile.OnServerInvoke(late)
-	check("late join has profile", lateProfile ~= nil and lateProfile.joinCount == 1)
+	check("late join has profile", lateProfile ~= nil and lateProfile.fallback == false)
 
 	h.removePlayer(early)
 	check("leaving player cleared", h.dataService.get(early) == nil)
