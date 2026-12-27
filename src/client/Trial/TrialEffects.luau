@@ -23,6 +23,7 @@ local RENDER_NAME = "TrialFeedbackCamera"
 
 export type Effects = {
 	show: (self: Effects) -> (),
+	stop: (self: Effects) -> (),
 	onEvent: (self: Effects, eventName: string, data: Net.TrialSnapshot) -> (),
 	onFlare: (self: Effects, data: Net.TrialSnapshot) -> (),
 	setCameraKick: (self: Effects, enabled: boolean) -> (),
@@ -267,6 +268,33 @@ function TrialEffects.new(): Effects
 			refreshFlareParts()
 			RunService:BindToRenderStep(RENDER_NAME, Enum.RenderPriority.Camera.Value + 1, onRender)
 		end,
+		stop = function(_self: Effects)
+			if not active then
+				return
+			end
+			active = false
+			RunService:UnbindFromRenderStep(RENDER_NAME)
+			gui.Enabled = false
+			flash.Enabled = false
+			flash.Adornee = nil
+			desat.Enabled = false
+			goldFlash.Visible = false
+			goldFlash.BackgroundTransparency = 1
+			for _, edge in edges do
+				edge.Visible = false
+				edge.BackgroundTransparency = 1
+			end
+			if flareCore then
+				flareCore.Transparency = 1
+			end
+			if flareLight then
+				flareLight.Brightness = 0
+			end
+			if flareZone then
+				flareZone.Transparency = 1
+			end
+			state = TrialFeedback.new()
+		end,
 		onEvent = function(_self: Effects, eventName: string, data: Net.TrialSnapshot)
 			if not active then
 				_self:show()
@@ -283,15 +311,7 @@ function TrialEffects.new(): Effects
 			cameraKickEnabled = enabled
 		end,
 		destroy = function(_self: Effects)
-			if not active then
-				return
-			end
-			active = false
-			RunService:UnbindFromRenderStep(RENDER_NAME)
-			gui.Enabled = false
-			flash.Enabled = false
-			flash.Adornee = nil
-			desat.Enabled = false
+			_self:stop()
 			gui:Destroy()
 			flash:Destroy()
 			desat:Destroy()
