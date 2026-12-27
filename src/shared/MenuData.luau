@@ -44,7 +44,22 @@ local MenuData = {
 
 	Loading = {
 		Title = "MERIDIAN",
+		Serial = "NOCTURNE",
 		Tagline = "HARBOR LINE  ·  21:07",
+		-- Roman numerals on the brass dial, clockwise from the top.
+		Numerals = { "XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI" },
+		-- The fourth wall panel. Two lines type in, then the reader line once only.
+		FourthWall = {
+			"The Fourth Wall is activating.",
+			"The Fourth Wall says: She counted the windows.",
+			"The Fourth Wall says: The reader is watching from outside the page.",
+		},
+		-- Phase words for the bracket label: "[ LOADING THE WORLD LINE 87% ]".
+		Phase = {
+			Loading = "LOADING THE WORLD LINE",
+			Opening = "OPENING THE LINE",
+			Ready = "READY",
+		},
 		Lines = {
 			"She counted the windows.",
 			"The harbour keeps its lights until it does not.",
@@ -52,6 +67,15 @@ local MenuData = {
 			"Three stayed lit.",
 			"The last train is always 21:07.",
 			"It did not come out.",
+		},
+	},
+
+	-- Gold bracketed system lines in the menu sky.
+	Menu = {
+		SystemLines = {
+			"The Constellations are watching.",
+			"The Star Stream is above the line.",
+			"The Fourth Wall is still reading.",
 		},
 	},
 

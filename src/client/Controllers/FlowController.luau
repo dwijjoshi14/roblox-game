@@ -23,6 +23,7 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local MenuData = require(Shared:WaitForChild("MenuData"))
 local Net = require(Shared:WaitForChild("Net"))
 local Palette = require(Shared:WaitForChild("Palette"))
 local Theme = require(Shared:WaitForChild("Theme"))
@@ -31,6 +32,8 @@ local LoadingScreen = require(script.Parent.Parent:WaitForChild("Menu"):WaitForC
 local MenuController = require(script.Parent.Parent:WaitForChild("Menu"):WaitForChild("MenuController"))
 
 local FlowController = {}
+
+local PHASE = MenuData.Loading.Phase
 
 local booted = false
 local bootEvent = Instance.new("BindableEvent")
@@ -110,7 +113,7 @@ local function setGameGuiVisible(visible: boolean)
 end
 
 local function runBoot(loading: LoadingScreen.LoadingScreen): string?
-	loading.setProgress(0.06, "LOADING THE LINE")
+	loading.setProgress(0.06, PHASE.Loading)
 
 	-- Real work 1: preload the loading screen's own instances and built-in fonts.
 	local assets: { Instance } = {}
@@ -124,10 +127,10 @@ local function runBoot(loading: LoadingScreen.LoadingScreen): string?
 		ContentProvider:PreloadAsync(assets, function(_contentId: string, _status: Enum.AssetFetchStatus)
 			preloaded += 1
 			local alpha = 0.06 + 0.62 * math.clamp(preloaded / math.max(1, #assets), 0, 1)
-			loading.setProgress(alpha, "LOADING THE LINE")
+			loading.setProgress(alpha, PHASE.Loading)
 		end)
 	end)
-	loading.setProgress(0.72, "LOADING THE LINE")
+	loading.setProgress(0.72, PHASE.Loading)
 
 	-- Real work 2: wait for the server profile (ServerHello) or a timeout.
 	local profileReady = false
@@ -139,17 +142,23 @@ local function runBoot(loading: LoadingScreen.LoadingScreen): string?
 		task.wait(0.05)
 	end
 	helloConnection:Disconnect()
-	loading.setProgress(0.9, "OPENING THE LINE")
+	loading.setProgress(0.9, PHASE.Opening)
 
 	-- Short settle so the screen never blinks.
 	local settleStart = os.clock()
 	while os.clock() - settleStart < Config.Save.MinLoadingSeconds do
 		task.wait(0.05)
 	end
-	loading.setProgress(1, "READY")
+	loading.setProgress(1, PHASE.Ready)
+
+	-- Wait for the fourth wall intro (or its limit) before the fade starts.
+	while not loading.readyToFade() do
+		task.wait(0.05)
+	end
 
 	Net.BootDone:FireServer()
 	task.wait(0.12)
+	-- fadeOut yields until the screen is gone, so nothing starts under it.
 	loading.fadeOut(0.45)
 	booted = true
 	bootEvent:Fire()
@@ -166,6 +175,8 @@ function FlowController.start()
 		end
 		snapshot = state
 		if state.route == "Menu" then
+			-- The menu never opens under the loading screen: wait for the boot gate.
+			FlowController.waitForBoot()
 			MenuController.open(state, function(message: string)
 				FlowController.showQuiet(message)
 			end)
