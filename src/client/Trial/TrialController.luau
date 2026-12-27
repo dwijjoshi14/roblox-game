@@ -22,7 +22,12 @@ local TrialHud = require(script.Parent:WaitForChild("TrialHud"))
 local TrialController = {}
 
 local view: TrialHud.View? = nil
+local fx: TrialEffects.Effects? = nil
+local started = false
+local sessionActive = false
+local sessionToken = 0
 local gameGuiHidden = false
+local lastPhase = ""
 local lastEventId = 0
 local lastFlareId = 0
 local lowHealthOn = false
@@ -99,14 +104,67 @@ local function sendAction(action: string, value: string?)
 	Net.TrialAction:FireServer(action, value)
 end
 
-function TrialController.start()
-	if view ~= nil then
+local function ensureView(): TrialHud.View
+	if view == nil then
+		view = TrialHud.new(sendAction)
+	end
+	return view :: TrialHud.View
+end
+
+-- Tear the trial session down: hide the HUD, stop effects, restore the grade and
+-- stop every trial sound. A later trial can start again on the same objects.
+local function stopSession()
+	if not sessionActive then
 		return
 	end
-	local hud = TrialHud.new(sendAction)
-	view = hud
-	local fx = TrialEffects.new()
-	local shown = false
+	sessionActive = false
+	sessionToken += 1
+	if view then
+		view:hide()
+	end
+	if fx then
+		fx:stop()
+	end
+	TrialGrade.restore()
+	if clockOn then
+		clockOn = false
+		AudioDirector.fadeOut("AMB_Trial_Clock_Loop", 0.2)
+	end
+	if lowHealthOn then
+		lowHealthOn = false
+		AudioDirector.fadeOut("AMB_Trial_LowHealth_Loop", 0.2)
+	end
+	AudioDirector.stopAll()
+	lastEventId = 0
+	lastFlareId = 0
+	lastPhase = ""
+end
+
+function TrialController.start()
+	if started then
+		return
+	end
+	started = true
+
+	local function ensureSession()
+		if sessionActive then
+			return
+		end
+		sessionActive = true
+		sessionToken += 1
+		local hud = ensureView()
+		if fx == nil then
+			fx = TrialEffects.new()
+		end
+		local effects = fx :: TrialEffects.Effects
+		effects:setCameraKick(cameraKickOn and not reduceMotionOn)
+		TrialGrade.apply()
+		hud:show()
+		effects:show()
+		hideGameGui()
+		lastEventId = 0
+		lastFlareId = 0
+	end
 
 	local function applyTrialSettings(settings: any)
 		if typeof(settings) ~= "table" then
@@ -118,7 +176,9 @@ function TrialController.start()
 		if typeof(settings.ReduceMotion) == "boolean" then
 			reduceMotionOn = settings.ReduceMotion
 		end
-		fx:setCameraKick(cameraKickOn and not reduceMotionOn)
+		if fx then
+			fx:setCameraKick(cameraKickOn and not reduceMotionOn)
+		end
 	end
 
 	task.spawn(function()
@@ -133,10 +193,14 @@ function TrialController.start()
 	Net.SettingChanged.OnClientEvent:Connect(function(key: unknown, value: unknown)
 		if key == "CameraKick" and typeof(value) == "boolean" then
 			cameraKickOn = value
-			fx:setCameraKick(cameraKickOn and not reduceMotionOn)
+			if fx then
+				fx:setCameraKick(cameraKickOn and not reduceMotionOn)
+			end
 		elseif key == "ReduceMotion" and typeof(value) == "boolean" then
 			reduceMotionOn = value
-			fx:setCameraKick(cameraKickOn and not reduceMotionOn)
+			if fx then
+				fx:setCameraKick(cameraKickOn and not reduceMotionOn)
+			end
 		end
 	end)
 
@@ -145,7 +209,7 @@ function TrialController.start()
 		if typeof(payload) == "table" then
 			local message = (payload :: any).message
 			if typeof(message) == "string" then
-				hud:say(message)
+				ensureView():say(message)
 			end
 		end
 	end)
@@ -155,13 +219,20 @@ function TrialController.start()
 			return
 		end
 		local data = snapshot :: Net.TrialSnapshot
-		if not shown then
-			shown = true
-			TrialGrade.apply()
-			hud:show()
-			fx:show()
-			hideGameGui()
+		if data.closed == true or data.phase == "Idle" then
+			stopSession()
+			return
 		end
+		if data.phase ~= lastPhase then
+			if data.phase == "Active" then
+				lastEventId = 0
+				lastFlareId = 0
+			end
+			lastPhase = data.phase
+		end
+		ensureSession()
+		local hud = view :: TrialHud.View
+		local effects = fx :: TrialEffects.Effects
 		hud:apply(data)
 
 		-- Beds: the clock runs while the trial is active; low health fades in under 30
@@ -189,13 +260,16 @@ function TrialController.start()
 			if soundName then
 				AudioDirector.play(soundName)
 			end
-			fx:onEvent(data.event, data)
+			effects:onEvent(data.event, data)
 			if data.event == TrialData.Events.Kill then
 				AudioDirector.play3D(TrialData.Sounds.SiltAsh, setPart("AshPuff"))
 			elseif data.event == TrialData.Events.Flare or data.event == TrialData.Events.Stun then
 				-- Warning first, flare blast 0.4 s later, in 3D at the flare burst.
+				local token = sessionToken
 				task.delay(FLARE_BLAST_DELAY, function()
-					AudioDirector.play3D(TrialData.Sounds.FlareBlast, setPart("FlareCore") or localPart())
+					if sessionActive and sessionToken == token then
+						AudioDirector.play3D(TrialData.Sounds.FlareBlast, setPart("FlareCore") or localPart())
+					end
 				end)
 			end
 		end
@@ -203,12 +277,12 @@ function TrialController.start()
 		local flareId = data.flareId
 		if typeof(flareId) == "number" and flareId ~= lastFlareId then
 			lastFlareId = flareId
-			fx:onFlare(data)
+			effects:onFlare(data)
 		end
 	end)
 
 	UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
-		if gameProcessed then
+		if gameProcessed or not sessionActive then
 			return
 		end
 		local key = input.KeyCode

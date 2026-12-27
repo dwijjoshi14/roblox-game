@@ -190,6 +190,7 @@ TextData.Trial = {
 		FailTitle = "TRIAL FAILED",
 		FailLine = "The dark keeps your seat.",
 		FailSub = "Walk back to Marlow Street. The train will wait.",
+		NextSealed = "The next trial is sealed.",
 	},
 	PatronCall = {
 		Title = "PATRON CALL",
@@ -275,6 +276,9 @@ TextData.Trial = {
 		Accept = "ACCEPT",
 		Decline = "DECLINE",
 		RideAgain = "RIDE AGAIN",
+		Retry = "RETRY",
+		Return = "RETURN TO THE PLATFORM",
+		BestTime = "BEST TIME  {time}",
 		ReadWindow = "READ WINDOW",
 		FoldWindow = "FOLD WINDOW",
 		PatronHeading = "PATRON CALL  //  {sub}",
