@@ -58,9 +58,9 @@ TrialData.Baton = {
 
 TrialData.Silt = {
 	Health = 30,
-	Damage = 12,
+	Damage = 9, -- wave 2 no longer kills a standing Bearer who brought one bandage
 	Windup = 0.6,
-	Cooldown = 1.6,
+	Cooldown = 2.0, -- longer recovery between hits; the kite route stays open (Speed 8 vs 16)
 	Speed = 8, -- slow: a walking Bearer (16) can back away
 	AttackRange = 3.2,
 	Cap = 10,
@@ -80,8 +80,11 @@ TrialData.Waves = {
 	{ at = 160, count = 3, name = "WAVE 3" },
 } :: { WaveDef }
 
+-- Clear reward stays 150 plus 25 team bonus. First run also gets a starting purse once,
+-- so a Tin Bandage (20 Marks) is buyable before wave 1.
 TrialData.Purse = 150
 TrialData.TeamBonus = 25
+TrialData.StartingPurse = 40
 TrialData.DeclineMarks = 30
 
 TrialData.Kiosk = {
@@ -154,6 +157,17 @@ TrialData.PatronCall = {
 	DeclineShort = "A free seat. 30 Marks, and no debt at your back.",
 	DeclineLine = "DECLINED. The window folds. 30 Marks are yours, and no Patron holds your seat.",
 	AcceptLine = "PATRON ACCEPTED. The Debt stays hidden until your next trial.",
+	-- The decline exchange: three short lines shown one at a time while the
+	-- scene dims and the gold window shrinks, then the 30 Marks reward line.
+	Exchange = {
+		Offer = "PATRON: Take my seat. I keep you standing.",
+		Refuse = "YOU: No. I stand on my own fare.",
+		Withdraw = "PATRON: Then I withdraw. Carry the light.",
+	},
+	RewardLine = "+30 MARKS  //  No Patron holds your seat.",
+	-- Accept hook: a Mark on the player and a line that the Patron now watches.
+	WatchLine = "A Mark on your collar. {name} now watches.",
+	MarkAttribute = "PatronMark",
 }
 
 TrialData.Patrons = {
@@ -245,7 +259,7 @@ TrialData.Events = {
 
 -- Short lines for the tactical toast strip under the HUD.
 TrialData.Lines = {
-	Arrived = "Marlow Street. The doors seal behind you.",
+	Arrived = "Marlow Street. 40 Marks in your purse. The doors seal behind you.",
 	Wave1 = "Wave 1. Silt at the carriage door.",
 	Wave2 = "Wave 2. More Silt, both ends.",
 	Wave3 = "Wave 3. Last of them.",
