@@ -138,6 +138,12 @@ export type TrialSnapshot = {
 	bandage: number,
 	ironBaton: boolean,
 	signalFlare: boolean?,
+	-- Trial One run extras: bandage found under the seats, Coupling Hook,
+	-- searched spots (true = already empty) and the clear reward the server paid.
+	foundBandages: number?,
+	hasHook: boolean?,
+	spots: { [string]: boolean }?,
+	reward: number?,
 	canBuyBandage: boolean,
 	canBuyBaton: boolean,
 	canBuySignalFlare: boolean?,
