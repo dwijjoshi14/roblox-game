@@ -11,6 +11,7 @@
 local fs = require("@lune/fs")
 
 local CutsceneData = require("../src/shared/CutsceneData")
+local AudioData = require("../src/shared/AudioData")
 
 local failures = 0
 
@@ -149,12 +150,12 @@ check("Toll line 1", T.Window.Line1 == "Trial One. Four minutes. Frequency 9 is 
 check("Toll line 2", T.Window.Line2 == "Read it all.")
 check("window title", T.Window.Title == "TRIAL ONE")
 
--- 9. Every sound cue has a placeholder slot in SoundHooks (empty string).
-local hooksSource = fs.readFile("src/client/Audio/SoundHooks.luau")
+-- 9. Every sound cue has an empty-Id entry in the one audio table, AudioData.
 local cueCount = 0
 for key, cueName in CutsceneData.Sounds do
 	cueCount += 1
-	check(`sound cue {key} exists in SoundHooks`, string.find(hooksSource, `{cueName} = ""`, 1, true) ~= nil)
+	local cue = AudioData.Cues[cueName]
+	check(`sound cue {key} exists in AudioData with an empty id`, cue ~= nil and cue.Id == "")
 end
 check("sound cue count", cueCount >= 15)
 
