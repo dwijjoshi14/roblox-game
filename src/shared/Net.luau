@@ -71,6 +71,9 @@ export type ContinuePayload = {
 		patron: string,
 		kiosk: { bandage: number, ironBaton: boolean },
 		purseGranted: boolean,
+		bestClearSeconds: number,
+		clearCount: number,
+		patronMarkHeld: boolean,
 	},
 }
 
@@ -90,6 +93,9 @@ export type FlowSnapshot = {
 		patron: string,
 		kiosk: { bandage: number, ironBaton: boolean },
 		purseGranted: boolean,
+		bestClearSeconds: number,
+		clearCount: number,
+		patronMarkHeld: boolean,
 	},
 }
 
@@ -114,6 +120,11 @@ export type TrialSnapshot = {
 	canBuyBaton: boolean,
 	patronChosen: string,
 	patronDone: boolean,
+	-- Persisted trial record, loaded at join and shown on the result card.
+	bestTime: number?,
+	clearCount: number?,
+	patronMarkHeld: boolean?,
+	closed: boolean?,
 	eventId: number,
 	event: string,
 	line: string,

@@ -121,6 +121,22 @@ function FlowService.autosave(player: Player, beat: string): (boolean, boolean)
 	return true, saved
 end
 
+-- Put a player back on the menu scene, for example after a trial ends.
+-- Updates the flow state and sends the current save snapshot so the menu opens.
+function FlowService.openMenu(player: Player): boolean
+	local record = DataService.get(player)
+	if not record then
+		return false
+	end
+	setState(player, "Menu")
+	local snapshot = flowSnapshot(player)
+	if snapshot == nil then
+		return false
+	end
+	Net.FlowState:FireClient(player, snapshot)
+	return true
+end
+
 -- The loading screen is done. Decide the route and tell the client.
 local function onBootDone(player: Player)
 	local record = DataService.waitFor(player)
@@ -240,7 +256,7 @@ function FlowService.start()
 		state[player] = nil
 	end)
 
-	-- Hub heartbeat: refresh the save timestamp every 60 seconds in the hub.
+	-- Hub heartbeat: refresh the save timestamp every 60 seconds while in the hub.
 	task.spawn(function()
 		while true do
 			task.wait(Config.Save.HubAutosaveSeconds)
