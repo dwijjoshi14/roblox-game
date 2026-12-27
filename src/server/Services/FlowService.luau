@@ -206,7 +206,12 @@ local function onCutsceneCompleted(player: Player)
 	DataService.touch(player)
 	local saved = saveRecord(player)
 	setState(player, "Playing")
-	local start = payload(player, "Continue", saved, if saved then MenuData.Quiet.TrialStart else MenuData.Quiet.TrialStartUnsaved)
+	local start = payload(
+		player,
+		"Continue",
+		saved,
+		if saved then MenuData.Quiet.TrialStart else MenuData.Quiet.TrialStartUnsaved
+	)
 	if start then
 		Net.TrialStart:FireClient(player, start)
 	end
