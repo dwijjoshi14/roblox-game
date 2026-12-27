@@ -12,7 +12,7 @@
 	    4:00 clock, autosave TrialClear and pay 175 Marks (150 + 25 team bonus).
 
 	Client actions arrive on Net.TrialAction: Swing, Flare, Bandage,
-	BuyBandage, BuyBaton, Decline, AcceptPatron, Retry. State goes back on
+	BuyBandage, BuyBaton, Decline, AcceptPatron, Retry, ReturnToPlatform. State goes back on
 	Net.TrialState as a snapshot. The client never decides a number.
 --]]
 
@@ -89,6 +89,7 @@ type Trial = {
 	fxX: number,
 	fxY: number,
 	fxZ: number,
+	closed: boolean,
 }
 
 local TrialService = {}
@@ -234,6 +235,10 @@ local function send(player: Player, trial: Trial, force: boolean)
 		canBuyBaton = TrialLogic.canBuy(progress.marks, TrialData.Kiosk.IronBaton.id, bag),
 		patronChosen = trial.patronChosen,
 		patronDone = trial.patronDone,
+		bestTime = progress.bestClearSeconds,
+		clearCount = progress.clearCount,
+		patronMarkHeld = progress.patronMarkHeld,
+		closed = trial.closed,
 		eventId = trial.eventId,
 		event = trial.event,
 		line = trial.line,
@@ -372,10 +377,18 @@ local function damageBearer(player: Player, trial: Trial, amount: number)
 	end
 end
 
+local function resetFlareSet()
+	local set = setHandle()
+	set.flareZone.Transparency = 1
+	set.flareCore.Transparency = 1
+	set.flareLight.Brightness = 0
+end
+
 local function clearTrial(player: Player, trial: Trial)
 	if trial.phase ~= "Active" then
 		return
 	end
+	local clearSeconds = math.min(TrialData.Clock.Seconds, math.max(0.1, trial.elapsed))
 	trial.phase = "Clear"
 	trial.elapsed = TrialData.Clock.Seconds
 	clearSilt(trial)
@@ -383,19 +396,37 @@ local function clearTrial(player: Player, trial: Trial)
 	local reward = TrialLogic.clearMarks(true)
 	local record = DataService.get(player)
 	if record then
-		local progress = Progress.sanitize(record.data.progress)
-		progress.marks = TrialLogic.addMarks(progress.marks, reward)
+		local progress = Progress.recordClear(record.data.progress, clearSeconds, reward, os.time())
 		record.data.progress = progress
 		record.data.hasSave = true
 		DataService.touch(player)
-		-- One fixed beat: checkpoint chapter1.clear, unlocks chapter 2, saves the Marks.
-		FlowService.autosave(player, "TrialClear")
 		trial.patronChosen = progress.patron
 		trial.patronDone = progress.patron ~= ""
+		-- Write the TrialClear beat in the background. The card goes out at once even
+		-- when DataStores fail, so a bad save can never stall the result screen.
+		task.spawn(function()
+			FlowService.autosave(player, "TrialClear")
+		end)
 	end
 	trial.line = fill(ServiceText.ClearToast, { reward = reward })
 	setEvent(trial, TrialData.Events.Clear)
 	send(player, trial, true)
+end
+
+-- Leave the trial and return to the menu scene. Stops the run and its audio on the client.
+local function returnToPlatform(player: Player, trial: Trial)
+	if trial.phase == "Active" then
+		return
+	end
+	clearSilt(trial)
+	resetFlareSet()
+	trial.phase = "Idle"
+	trial.closed = true
+	trial.line = ""
+	trial.dirty = true
+	send(player, trial, true)
+	trials[player] = nil
+	FlowService.openMenu(player)
 end
 
 local function startTrial(player: Player, retry: boolean)
@@ -413,7 +444,9 @@ local function startTrial(player: Player, retry: boolean)
 		progress.marks, progress.purseGranted = TrialLogic.claimStartingPurse(progress.marks, progress.purseGranted)
 		record.data.progress = progress
 		DataService.touch(player)
-		saveRecord(player)
+		task.spawn(function()
+			saveRecord(player)
+		end)
 	end
 	-- The accepted Patron's Mark travels with the saved run.
 	if TrialLogic.hasPatronMark(progress.patron) then
@@ -452,6 +485,7 @@ local function startTrial(player: Player, retry: boolean)
 		fxX = 0,
 		fxY = 0,
 		fxZ = 0,
+		closed = false,
 	}
 	trials[player] = trial
 	teleportToSpawn(player, set.spawn)
@@ -708,7 +742,9 @@ local function activeTick(player: Player, trial: Trial, dt: number)
 			trial.waveCleared[wave] = true
 			local beat = TrialLogic.waveBeat(wave)
 			if beat then
-				FlowService.autosave(player, beat)
+				task.spawn(function()
+					FlowService.autosave(player, beat)
+				end)
 			end
 			setEvent(trial, TrialData.Events.WaveClear)
 			say(trial, TrialData.Lines.WaveClear)
@@ -869,7 +905,9 @@ local function handleBandage(player: Player, trial: Trial)
 	progress.kiosk.bandage = bag.bandage - 1
 	record.data.progress = progress
 	DataService.touch(player)
-	saveRecord(player)
+	task.spawn(function()
+		saveRecord(player)
+	end)
 	trial.health = nextHealth
 	mirrorHealth(player, trial.health)
 	setEvent(trial, TrialData.Events.Bandage)
@@ -900,13 +938,15 @@ local function handleBuy(player: Player, itemId: string)
 	progress.kiosk.ironBaton = result.bag.ironBaton
 	record.data.progress = progress
 	DataService.touch(player)
-	local saved = saveRecord(player)
+	task.spawn(function()
+		saveRecord(player)
+	end)
 	if trial then
 		setEvent(trial, TrialData.Events.Buy)
 		local line = if itemId == TrialData.Kiosk.Bandage.id
 			then TrialData.Lines.BuyBandage
 			else TrialData.Lines.BuyBaton
-		say(trial, if saved then line else line .. ServiceText.BuySaveSuffix)
+		say(trial, line)
 	end
 end
 
@@ -922,9 +962,12 @@ local function handlePatron(player: Player, trial: Trial, action: string, value:
 	if action == "Decline" then
 		progress.marks = TrialLogic.declineMarks(progress.marks)
 		progress.patron = "none"
+		progress.patronMarkHeld = false
 		record.data.progress = progress
 		DataService.touch(player)
-		saveRecord(player)
+		task.spawn(function()
+			saveRecord(player)
+		end)
 		trial.patronChosen = "none"
 		trial.patronDone = true
 		setEvent(trial, TrialData.Events.Decline)
@@ -945,9 +988,12 @@ local function handlePatron(player: Player, trial: Trial, action: string, value:
 		end
 	end
 	progress.patron = patronId
+	progress.patronMarkHeld = true
 	record.data.progress = progress
 	DataService.touch(player)
-	saveRecord(player)
+	task.spawn(function()
+		saveRecord(player)
+	end)
 	applyPatronMark(player, patronId)
 	trial.patronChosen = patronId
 	trial.patronDone = true
@@ -964,8 +1010,14 @@ local function onAction(player: Player, action: unknown, value: unknown)
 	end
 	local trial = trials[player]
 	if action == "Retry" then
-		if trial == nil or trial.phase == "Clear" or trial.phase == "Fail" then
+		if trial ~= nil and trial.phase == "Fail" then
 			startTrial(player, true)
+		end
+		return
+	end
+	if action == "ReturnToPlatform" then
+		if trial ~= nil then
+			returnToPlatform(player, trial)
 		end
 		return
 	end
