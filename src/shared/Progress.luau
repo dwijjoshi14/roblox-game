@@ -16,6 +16,9 @@
 	  HubTick        every 60 seconds while in the hub (refreshes savedAt only)
 --]]
 
+local TextData = if script ~= nil then require(script.Parent:WaitForChild("TextData")) else require("./TextData")
+local P = TextData.Progress
+
 export type KioskData = {
 	bandage: number,
 	ironBaton: boolean,
@@ -55,8 +58,8 @@ Progress.MaxBandages = 1
 Progress.PatronIds = { "none", "lamplighter", "tallyman", "moth" }
 
 Progress.Chapters = {
-	{ id = 1, name = "Trial One: Next Stop", station = "Marlow Street" },
-	{ id = 2, name = "Pier Nine", station = "Pier Nine" },
+	{ id = 1, name = P.Chapter1, station = P.Station1 },
+	{ id = 2, name = P.Chapter2, station = P.Station2 },
 }
 
 local chapterNames: { [number]: string } = {}
@@ -66,12 +69,12 @@ end
 
 -- Every fixed autosave beat. `HubTick` is handled by touchSavedAt, not here.
 Progress.Beats = {
-	AfterCutscene = { checkpoint = "chapter1.start", chapter = 1, label = "Trial One: Next Stop" },
-	Wave1 = { checkpoint = "chapter1.wave1", chapter = 1, label = "Trial One: Wave 1" },
-	Wave2 = { checkpoint = "chapter1.wave2", chapter = 1, label = "Trial One: Wave 2" },
-	Wave3 = { checkpoint = "chapter1.wave3", chapter = 1, label = "Trial One: Wave 3" },
-	TrialClear = { checkpoint = "chapter1.clear", chapter = 1, label = "Trial One cleared", unlock = 2 },
-	HubEnter = { checkpoint = "chapter2.hub", chapter = 2, label = "Pier Nine hub", unlock = 2 },
+	AfterCutscene = { checkpoint = "chapter1.start", chapter = 1, label = P.BeatAfterCutscene },
+	Wave1 = { checkpoint = "chapter1.wave1", chapter = 1, label = P.BeatWave1 },
+	Wave2 = { checkpoint = "chapter1.wave2", chapter = 1, label = P.BeatWave2 },
+	Wave3 = { checkpoint = "chapter1.wave3", chapter = 1, label = P.BeatWave3 },
+	TrialClear = { checkpoint = "chapter1.clear", chapter = 1, label = P.BeatTrialClear, unlock = 2 },
+	HubEnter = { checkpoint = "chapter2.hub", chapter = 2, label = P.BeatHubEnter, unlock = 2 },
 } :: { [string]: BeatDef }
 
 local beatOrder: { string } = { "AfterCutscene", "Wave1", "Wave2", "Wave3", "TrialClear", "HubEnter" }
@@ -104,14 +107,14 @@ function Progress.isMeaningful(save: SaveData?): boolean
 end
 
 function Progress.chapterName(id: number): string
-	return chapterNames[id] or "Unknown chapter"
+	return chapterNames[id] or P.UnknownChapter
 end
 
 function Progress.checkpointLabel(id: string): string
 	if id == "" then
-		return "Not started"
+		return P.NotStarted
 	end
-	return checkpointLabels[id] or "Saved stop"
+	return checkpointLabels[id] or P.SavedStop
 end
 
 function Progress.isBeat(name: string): boolean

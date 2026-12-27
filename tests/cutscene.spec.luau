@@ -41,7 +41,6 @@ local expectedOrder = {
 	"Dive",
 	"WindowIn",
 	"Hero",
-	"Tunnel",
 	"HarbourDark",
 	"StreetsOut",
 	"Giant",
@@ -145,9 +144,9 @@ check("chapter number", T.Phone.Chapter == "Chapter 1,173")
 local phoneText = table.concat(T.Phone.Lines, " ")
 check("phone ends on 9:07 tunnel", string.find(phoneText, "9:07", 1, true) ~= nil)
 check("phone ends on did not come out", string.find(phoneText, "did not come out", 1, true) ~= nil)
-check("PA line", T.PA == "This Line is now closed.")
-check("Toll line 1", T.Window.Line1 == "Trial One. Four minutes. Frequency 9 is listening.")
-check("Toll line 2", T.Window.Line2 == "Read it all.")
+check("PA line", T.PA == "This Line is closed. Your name is on the list.")
+check("Toll line 1", T.Window.Line1 == "Four minutes. One car. Frequency 9 is listening.")
+check("Toll line 2", T.Window.Line2 == "Read it all. The gold is in the fine print.")
 check("window title", T.Window.Title == "TRIAL ONE")
 
 -- 9. Every sound cue has an empty-Id entry in the one audio table, AudioData.

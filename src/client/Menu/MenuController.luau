@@ -13,6 +13,7 @@ local Players = game:GetService("Players")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Net = require(Shared:WaitForChild("Net"))
+local TextData = require(Shared:WaitForChild("TextData"))
 
 local MenuScene = require(script.Parent:WaitForChild("MenuScene"))
 local MenuUI = require(script.Parent:WaitForChild("MenuUI"))
@@ -58,7 +59,7 @@ local function choose(mode: string)
 	end
 	busy = true
 	if ui then
-		ui.setBusy(true, "ENTERING THE LINE")
+		ui.setBusy(true, TextData.Menu.Busy)
 	end
 	task.spawn(function()
 		local ok, result = pcall(function()
@@ -75,7 +76,7 @@ local function choose(mode: string)
 		else
 			if ui then
 				ui.setBusy(false)
-				ui.showQuiet("The line did not answer. Try again.")
+				ui.showQuiet(TextData.Menu.LineError)
 			end
 		end
 	end)

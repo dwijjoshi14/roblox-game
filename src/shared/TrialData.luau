@@ -31,11 +31,14 @@ export type PatronDef = {
 	debt: string,
 }
 
+local TextData = if script ~= nil then require(script.Parent:WaitForChild("TextData")) else require("./TextData")
+local T = TextData.Trial
+
 local TrialData = {}
 
 TrialData.Id = "trial-one"
-TrialData.Title = "TRIAL ONE: NEXT STOP"
-TrialData.Station = "Marlow Street"
+TrialData.Title = T.Title
+TrialData.Station = T.Station
 
 -- The trial set is built at the origin so default character spawns land on the platform.
 TrialData.Site = { x = 0, y = 0, z = 0 }
@@ -90,15 +93,15 @@ TrialData.DeclineMarks = 30
 TrialData.Kiosk = {
 	Bandage = {
 		id = "bandage",
-		name = "Tin Bandage",
+		name = T.Kiosk.Bandage.name,
 		price = 20,
-		blurb = "Carried once per trial. Use to restore 30 health.",
+		blurb = T.Kiosk.Bandage.blurb,
 	} :: KioskItem,
 	IronBaton = {
 		id = "ironBaton",
-		name = "Iron Baton",
+		name = T.Kiosk.IronBaton.name,
 		price = 60,
-		blurb = "Permanent. +5 baton damage.",
+		blurb = T.Kiosk.IronBaton.blurb,
 	} :: KioskItem,
 }
 
@@ -108,91 +111,32 @@ TrialData.Bandage = {
 }
 
 -- The gold trial window. Page 1 is the terms, page 2 names the flares.
-TrialData.Window = {
-	Title = "TRIAL ONE: NEXT STOP",
-	Grade = "F",
-	Terms = "Stay on your feet until the train reaches Pier Nine.",
-	Clock = "4:00",
-	Purse = "150 Marks. +25 each if every Bearer in this car is still standing at the end.",
-	Forfeit = "The dark keeps your seat.",
-	Pages = {
-		{
-			label = "PAGE 1 OF 2",
-			rows = {
-				{ label = "GRADE", value = "F" },
-				{ label = "TERMS", value = "Stay on your feet until the train reaches Pier Nine." },
-				{ label = "CLOCK", value = "4:00" },
-				{ label = "PURSE", value = "150 Marks. +25 if every Bearer is still standing." },
-				{ label = "FORFEIT", value = "The dark keeps your seat." },
-			},
-		},
-		{
-			label = "PAGE 2 OF 2",
-			rows = {
-				{ label = "CLAUSE", value = "The dark thins where there is light." },
-				{ label = "FLARES", value = "Three flares are in the rear cupboard." },
-				{ label = "CLOCK", value = "The clock is already running." },
-			},
-		},
-	},
-}
+TrialData.Window = T.Window
 
-TrialData.Clear = {
-	Title = "TRIAL CLEARED",
-	Line = "Next stop: Pier Nine.",
-	PurseLine = "Purse paid: 150 Marks, plus 25 for every Bearer still standing.",
-	FailTitle = "TRIAL FAILED",
-	FailLine = "The dark keeps your seat.",
-	FailSub = "Retrace to Marlow Street. Ride again when ready.",
-}
+TrialData.Clear = T.Clear
 
 -- Patron Call after a clear. The player picks one or declines.
 TrialData.PatronCall = {
-	Title = "PATRON CALL",
-	Sub = "Yours alone. Others do not vote for you.",
-	DeclineName = "No Patron",
-	DeclineGift = "None.",
-	DeclineTerm = "A free seat.",
-	DeclineDebt = "None. You get 30 Marks now and keep full tips.",
-	DeclineShort = "A free seat. 30 Marks, and no debt at your back.",
-	DeclineLine = "DECLINED. The window folds. 30 Marks are yours, and no Patron holds your seat.",
-	AcceptLine = "PATRON ACCEPTED. The Debt stays hidden until your next trial.",
+	Title = T.PatronCall.Title,
+	Sub = T.PatronCall.Sub,
+	DeclineName = T.PatronCall.DeclineName,
+	DeclineGift = T.PatronCall.DeclineGift,
+	DeclineTerm = T.PatronCall.DeclineTerm,
+	DeclineDebt = T.PatronCall.DeclineDebt,
+	DeclineShort = T.PatronCall.DeclineShort,
+	DeclineLine = T.PatronCall.DeclineLine,
+	AcceptLine = T.PatronCall.AcceptLine,
+	AcceptCard = T.PatronCall.AcceptCard,
 	-- The decline exchange: three short lines shown one at a time while the
 	-- scene dims and the gold window shrinks, then the 30 Marks reward line.
-	Exchange = {
-		Offer = "PATRON: Take my seat. I keep you standing.",
-		Refuse = "YOU: No. I stand on my own fare.",
-		Withdraw = "PATRON: Then I withdraw. Carry the light.",
-	},
-	RewardLine = "+30 MARKS  //  No Patron holds your seat.",
+	Exchange = T.PatronCall.Exchange,
+	RewardLine = T.PatronCall.RewardLine,
 	-- Accept hook: a Mark on the player and a line that the Patron now watches.
-	WatchLine = "A Mark on your collar. {name} now watches.",
+	WatchLine = T.PatronCall.WatchLine,
 	MarkAttribute = "PatronMark",
 }
 
-TrialData.Patrons = {
-	{
-		id = "lamplighter",
-		name = "The Lamplighter of the Ninth Pier",
-		gift = "Lamp: a lamp for 20 seconds. Silt near it slow and take more damage.",
-		term = "Keep the others on their feet. A lamp needs a wick.",
-		debt = "???",
-	},
-	{
-		id = "tallyman",
-		name = "The Tallyman of the Lower Ledger",
-		gift = "Bottom Line: 15 seconds of 5 Marks per kill.",
-		term = "Count everything. Waste nothing. I always take my cut.",
-		debt = "???",
-	},
-	{
-		id = "moth",
-		name = "The Gilded Moth",
-		gift = "Encore: 10 seconds of faster swings and 5 Marks per kill.",
-		term = "Do it where everyone can see. I like a bright stage.",
-		debt = "???",
-	},
-} :: { PatronDef }
+TrialData.Patrons = T.Patrons :: { PatronDef }
 
 -- Silt: our own design. A low grey thing that moves like wet cloth,
 -- with two pale marks on its face. Cold grade, no gore, no ORV shapes.
@@ -258,27 +202,10 @@ TrialData.Events = {
 }
 
 -- Short lines for the tactical toast strip under the HUD.
-TrialData.Lines = {
-	Arrived = "Marlow Street. 40 Marks in your purse. The doors seal behind you.",
-	Wave1 = "Wave 1. Silt at the carriage door.",
-	Wave2 = "Wave 2. More Silt, both ends.",
-	Wave3 = "Wave 3. Last of them.",
-	FinalWarning = "Final 30 seconds. No new Silt. Stay standing.",
-	WaveClear = "Wave clear. Progress saved.",
-	Clear = "Trial cleared. 150 Marks, plus the team bonus.",
-	Fail = "You fell. The dark keeps your seat.",
-	Fall = "You fell off the platform.",
-	NoFlares = "No flares left.",
-	NoBandage = "No Tin Bandage carried.",
-	FullHealth = "Health is already full.",
-	Stun = "Flare! Silt stagger for 3 seconds.",
-	BuyBandage = "Tin Bandage bought. Use it once this trial to restore 30 health.",
-	BuyBaton = "Iron Baton bought. Baton damage is now 15.",
-	NotEnoughMarks = "Not enough Marks.",
-	AlreadyOwned = "Already carried.",
-	Decline = "Patron declined. 30 Marks are yours.",
-	Accept = "Patron accepted.",
-	Retry = "Back on the platform. Ride again.",
-}
+TrialData.Lines = T.Lines
+
+-- HUD labels and server toast templates.
+TrialData.Hud = T.Hud
+TrialData.Service = T.Service
 
 return TrialData
