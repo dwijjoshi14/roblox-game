@@ -20,6 +20,7 @@ local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local MenuData = require(Shared:WaitForChild("MenuData"))
 local Palette = require(Shared:WaitForChild("Palette"))
 local Theme = require(Shared:WaitForChild("Theme"))
 
@@ -299,37 +300,164 @@ local function new(): MenuScene
 	Lighting.Brightness = 2
 	Lighting.ClockTime = 21.1
 	Lighting.EnvironmentDiffuseScale = 0.6
-	Lighting.EnvironmentSpecularScale = 0.9
+	Lighting.EnvironmentSpecularScale = 1.0
 	Lighting.ExposureCompensation = -0.2
 
 	local sky = Instance.new("Sky")
 	sky.Name = "MenuSky"
-	sky.StarCount = 0
-	sky.CelestialBodiesShown = false
+	sky.StarCount = 3000
+	sky.CelestialBodiesShown = true
+	sky.SunAngularSize = 0
+	sky.MoonAngularSize = 0
 	sky.Parent = Lighting
 	local atmosphere = Instance.new("Atmosphere")
 	atmosphere.Name = "MenuAtmosphere"
-	atmosphere.Density = 0.34
-	atmosphere.Offset = 0.25
-	atmosphere.Color = Color3.fromHex("#1B2A44")
-	atmosphere.Decay = Color3.fromHex("#0A1220")
-	atmosphere.Haze = 1.6
-	atmosphere.Glare = 0.1
-	atmosphere.StartDistance = 60
+	atmosphere.Density = 0.36
+	atmosphere.Offset = 0.35
+	atmosphere.Color = Color3.fromHex("#16223C")
+	atmosphere.Decay = Color3.fromHex("#3A2E66")
+	atmosphere.Haze = 2.4
+	atmosphere.Glare = 0.15
+	atmosphere.StartDistance = 120
 	atmosphere.Parent = Lighting
 	local correction = Instance.new("ColorCorrectionEffect")
 	correction.Name = "MenuGrade"
-	correction.Saturation = -0.15
-	correction.Contrast = 0.12
-	correction.Brightness = 0
-	correction.TintColor = Color3.fromHex("#D6E4FF")
+	correction.Saturation = -0.08
+	correction.Contrast = 0.18
+	correction.Brightness = -0.02
+	correction.TintColor = Color3.fromHex("#D6E2FF")
 	correction.Parent = Lighting
 	local bloom = Instance.new("BloomEffect")
 	bloom.Name = "MenuBloom"
-	bloom.Intensity = 0.35
-	bloom.Size = 0.6
-	bloom.Threshold = 0.86
+	bloom.Intensity = 0.55
+	bloom.Size = 18
+	bloom.Threshold = 0.95
 	bloom.Parent = Lighting
+
+	-- Nebula, constellations, system lines and near pages, same motifs as the loading
+	-- screen and the cutscene art direction (docs/design/cinematic-art-direction.md).
+	local dressing = Instance.new("Model")
+	dressing.Name = "SkyDressing"
+	dressing.Parent = folder
+
+	local nebulaSpecs = {
+		{ pos = Vector3.new(160, 132, -330), size = 340, color = Color3.fromHex("#3A2A6E") },
+		{ pos = Vector3.new(300, 92, -260), size = 260, color = Color3.fromHex("#1F3A8A") },
+	}
+	for _, spec in nebulaSpecs do
+		local ball = makePart(
+			dressing,
+			"NebulaGlow",
+			Vector3.new(spec.size, spec.size, spec.size),
+			at(spec.pos.X, spec.pos.Y, spec.pos.Z),
+			spec.color,
+			Enum.Material.Neon
+		)
+		ball.Shape = Enum.PartType.Ball
+		ball.Transparency = 0.15
+	end
+
+	local starColor = Color3.fromHex("#BFD8FF")
+	local function addSkyStar(x: number, y: number, z: number, size: number): Attachment
+		local star =
+			makePart(dressing, "SkyStar", Vector3.new(size, size, size), at(x, y, z), starColor, Enum.Material.Neon)
+		star.Shape = Enum.PartType.Ball
+		local attachment = Instance.new("Attachment")
+		attachment.Parent = star
+		return attachment
+	end
+	local function addLink(a: Attachment, b: Attachment)
+		local beam = Instance.new("Beam")
+		beam.Name = "ConstellationLink"
+		beam.Attachment0 = a
+		beam.Attachment1 = b
+		beam.Width0 = 0.8
+		beam.Width1 = 0.8
+		beam.LightEmission = 1
+		beam.LightInfluence = 0
+		beam.FaceCamera = true
+		beam.Color = ColorSequence.new(GOLD)
+		beam.Transparency = NumberSequence.new(0.25)
+		beam.Parent = dressing
+	end
+
+	-- Two constellations: seven stars and five stars, eleven gold links, one drawing
+	-- inward link in the first group.
+	local groupA: { Attachment } = {}
+	for index = 0, 6 do
+		table.insert(groupA, addSkyStar(50 + index * 42, 118 + math.sin(index * 1.1) * 20, -300 - (index % 2) * 20, 5))
+	end
+	local groupB: { Attachment } = {}
+	for index = 0, 4 do
+		table.insert(groupB, addSkyStar(120 + index * 46, 66 + math.cos(index * 1.3) * 14, -280, 4.5))
+	end
+	for index = 1, #groupA - 1 do
+		addLink(groupA[index], groupA[index + 1])
+	end
+	addLink(groupA[4], groupA[7])
+	for index = 1, #groupB - 1 do
+		addLink(groupB[index], groupB[index + 1])
+	end
+
+	-- Gold bracketed system lines in world space.
+	local lineSpots = {
+		{ pos = Vector3.new(100, 168, -300), line = MenuData.Menu.SystemLines[1] },
+		{ pos = Vector3.new(258, 146, -300), line = MenuData.Menu.SystemLines[2] },
+		{ pos = Vector3.new(330, 78, -290), line = MenuData.Menu.SystemLines[3] },
+	}
+	for _, spot in lineSpots do
+		local anchor =
+			makePart(dressing, "SystemAnchor", Vector3.new(1, 1, 1), at(spot.pos.X, spot.pos.Y, spot.pos.Z), GOLD)
+		anchor.Transparency = 1
+		local billboard = Instance.new("BillboardGui")
+		billboard.Name = "SystemLine"
+		billboard.Size = UDim2.fromOffset(280, 26)
+		billboard.AlwaysOnTop = true
+		billboard.LightInfluence = 0
+		billboard.MaxDistance = 1400
+		billboard.Adornee = anchor
+		billboard.Parent = anchor
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.fromScale(1, 1)
+		label.Text = `[ {spot.line} ]`
+		label.FontFace = Theme.Font.Mono
+		label.TextColor3 = GOLD
+		label.TextTransparency = 0.08
+		label.TextScaled = true
+		label.Parent = billboard
+		local limit = Instance.new("UITextSizeConstraint")
+		limit.MaxTextSize = 18
+		limit.MinTextSize = 8
+		limit.Parent = label
+	end
+
+	-- Two big pages that drift past the camera, close to the lens.
+	type NearPage = { part: Part, baseY: number, baseZ: number, size: number, speed: number, offset: number }
+	local nearPages: { NearPage } = {}
+	local nearSpecs = {
+		{ baseY = 7.5, baseZ = 10.5, size = 3.4, speed = 0.85, offset = 0 },
+		{ baseY = 11.2, baseZ = 11.5, size = 2.5, speed = 0.6, offset = 11 },
+	}
+	for _, spec in nearSpecs do
+		local page = makePart(
+			dressing,
+			"NearPage",
+			Vector3.new(spec.size, 0.05, spec.size * 0.72),
+			at(-20, spec.baseY, spec.baseZ),
+			PAPER,
+			Enum.Material.SmoothPlastic
+		)
+		page.Transparency = 0.15
+		table.insert(nearPages, {
+			part = page,
+			baseY = spec.baseY,
+			baseZ = spec.baseZ,
+			size = spec.size,
+			speed = spec.speed,
+			offset = spec.offset,
+		})
+	end
 
 	local camera = workspace.CurrentCamera
 	local oldCameraType: any = nil
@@ -408,6 +536,21 @@ local function new(): MenuScene
 			local z = shard.base.Z + math.sin(elapsed * shard.speed * 0.5 + shard.phase) * 0.8
 			shard.part.CFrame = at(x, y, z)
 				* CFrame.Angles(elapsed * 0.4 + shard.phase, elapsed * 0.3 + shard.phase, elapsed * 0.2)
+		end
+
+		-- Big near pages drift past the camera.
+		for _, page in nearPages do
+			local span = 30
+			local travel = (elapsed * page.speed + page.offset) % span
+			local x = -8 - travel
+			local y = page.baseY + math.sin(elapsed * 0.5 + page.offset) * 0.5
+			local sway = (if page.offset == 0 then 1 else -1)
+			page.part.CFrame = at(x, y, page.baseZ)
+				* CFrame.Angles(
+					sway * (0.35 + math.sin(elapsed * 0.6 + page.offset) * 0.25),
+					sway * (0.25 + elapsed * 0.12),
+					sway * 0.2
+				)
 		end
 
 		-- Slow drift camera.
