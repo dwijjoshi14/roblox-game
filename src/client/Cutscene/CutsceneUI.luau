@@ -342,6 +342,167 @@ function UI.new()
 	paLimit.Parent = pa
 	self.paLine = pa
 
+	-- Golden bracketed sky lines: they fade in one by one over the night sky.
+	local skyRoot = Instance.new("CanvasGroup")
+	skyRoot.Name = "SkyLines"
+	skyRoot.Position = UDim2.fromScale(0.5, 0.15)
+	skyRoot.AnchorPoint = Vector2.new(0.5, 0)
+	skyRoot.Size = UDim2.fromScale(0.8, 0.3)
+	skyRoot.BackgroundTransparency = 1
+	skyRoot.ZIndex = 7
+	skyRoot.Parent = gui
+	self.skyRoot = skyRoot
+	self.skyLines = {}
+	for index, line in TEXT.Sky do
+		local item = label(skyRoot, line, Theme.Font.Mono, 20, GOLD)
+		item.Name = "SkyLine" .. index
+		item.Size = UDim2.fromScale(1, 0.22)
+		item.Position = UDim2.fromScale(0, 0.02 + (index - 1) * 0.24)
+		item.TextTransparency = 1
+		item.TextScaled = true
+		local limit = Instance.new("UITextSizeConstraint")
+		limit.MaxTextSize = 24
+		limit.MinTextSize = 11
+		limit.Parent = item
+		table.insert(self.skyLines, item)
+	end
+
+	-- Paper panel beat: a warm white manhwa page slides in from the right, holds,
+	-- the gold seam lights at its centre, then the page tears in two along the
+	-- seam and the gold window is behind it.
+	local paperRoot = Instance.new("CanvasGroup")
+	paperRoot.Name = "PaperPanel"
+	paperRoot.Size = UDim2.fromScale(1, 1)
+	paperRoot.Position = UDim2.fromScale(1.08, 0)
+	paperRoot.BackgroundTransparency = 1
+	paperRoot.Visible = false
+	paperRoot.ZIndex = 9
+	paperRoot.Parent = gui
+	self.paperRoot = paperRoot
+	local ink = Color3.fromRGB(20, 20, 26)
+	local tone = Color3.fromRGB(126, 144, 172)
+
+	local function decorate(face: Frame)
+		local border = Instance.new("Frame")
+		border.Name = "InkBorder"
+		border.Position = UDim2.fromScale(0.03, 0.05)
+		border.Size = UDim2.fromScale(0.94, 0.9)
+		border.BackgroundTransparency = 1
+		border.Parent = face
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = ink
+		stroke.Thickness = 5
+		stroke.Parent = border
+
+		-- Screentone block in the top corner, cool grey blue.
+		for i = 0, 3 do
+			local strip = Instance.new("Frame")
+			strip.Name = "Screentone"
+			strip.Position = UDim2.fromScale(0.66 + i * 0.045, 0.09)
+			strip.Size = UDim2.fromScale(0.055, 0.2)
+			strip.BackgroundColor3 = tone
+			strip.BackgroundTransparency = 0.68
+			strip.BorderSizePixel = 0
+			strip.Parent = face
+		end
+
+		-- Speed line fan on the left half of the page.
+		for i = 0, 3 do
+			local lineFrame = Instance.new("Frame")
+			lineFrame.Name = "SpeedLine"
+			lineFrame.Position = UDim2.fromScale(0.3 + i * 0.028, 0.2 + i * 0.05)
+			lineFrame.Size = UDim2.fromScale(0.14, 0.008)
+			lineFrame.Rotation = -18
+			lineFrame.BackgroundColor3 = ink
+			lineFrame.BackgroundTransparency = 0.55
+			lineFrame.BorderSizePixel = 0
+			lineFrame.Parent = face
+		end
+
+		-- Series stamp.
+		local stamp = label(face, TEXT.Panel.Stamp, Theme.Font.Mono, 18, ink)
+		stamp.Name = "Stamp"
+		stamp.Position = UDim2.fromScale(0.07, 0.09)
+		stamp.Size = UDim2.fromScale(0.3, 0.05)
+		stamp.TextXAlignment = Enum.TextXAlignment.Left
+
+		-- Caption box: ink block, paper caption, one gold rule and the vote box.
+		local box = Instance.new("Frame")
+		box.Name = "CaptionBox"
+		box.Position = UDim2.fromScale(0.58, 0.74)
+		box.Size = UDim2.fromScale(0.36, 0.1)
+		box.BackgroundColor3 = ink
+		box.BorderSizePixel = 0
+		box.Parent = face
+		local caption = label(box, TEXT.Panel.Caption, Theme.Font.Mono, 16, PAPER)
+		caption.Name = "Caption"
+		caption.Position = UDim2.fromScale(0.05, 0)
+		caption.Size = UDim2.fromScale(0.9, 1)
+		caption.TextXAlignment = Enum.TextXAlignment.Left
+		caption.TextScaled = true
+		local goldRule = Instance.new("Frame")
+		goldRule.Name = "GoldRule"
+		goldRule.Position = UDim2.fromScale(0.58, 0.852)
+		goldRule.Size = UDim2.fromScale(0.36, 0.005)
+		goldRule.BackgroundColor3 = GOLD
+		goldRule.BorderSizePixel = 0
+		goldRule.Parent = face
+		local vote = label(face, TEXT.Panel.Vote, Theme.Font.Mono, 14, ink)
+		vote.Name = "VoteBox"
+		vote.Position = UDim2.fromScale(0.58, 0.67)
+		vote.Size = UDim2.fromScale(0.3, 0.05)
+		vote.TextXAlignment = Enum.TextXAlignment.Left
+	end
+
+	local function makeHalf(name: string, isLeft: boolean): Frame
+		local half = Instance.new("Frame")
+		half.Name = name
+		half.AnchorPoint = Vector2.new(if isLeft then 1 else 0, 0.5)
+		half.Position = UDim2.fromScale(0.5, 0.5)
+		half.Size = UDim2.fromScale(0.5, 1)
+		half.BackgroundColor3 = PAPER
+		half.BorderSizePixel = 0
+		half.ClipsDescendants = true
+		half.ZIndex = 1
+		half.Parent = paperRoot
+		-- The face is twice the screen wide; each half shows its own side.
+		local face = Instance.new("Frame")
+		face.Name = "Face"
+		face.AnchorPoint = Vector2.new(if isLeft then 1 else 0, 0)
+		face.Position = if isLeft then UDim2.fromScale(1, 0) else UDim2.fromScale(0, 0)
+		face.Size = UDim2.fromScale(2, 1)
+		face.BackgroundTransparency = 1
+		face.Parent = half
+		decorate(face)
+		return half
+	end
+	self.paperLeft = makeHalf("PaperLeft", true)
+	self.paperRight = makeHalf("PaperRight", false)
+
+	local paperGlow = Instance.new("Frame")
+	paperGlow.Name = "PaperGlow"
+	paperGlow.AnchorPoint = Vector2.new(0.5, 0.5)
+	paperGlow.Position = UDim2.fromScale(0.5, 0.5)
+	paperGlow.Size = UDim2.fromScale(0.22, 0.03)
+	paperGlow.BackgroundColor3 = GOLD
+	paperGlow.BackgroundTransparency = 1
+	paperGlow.BorderSizePixel = 0
+	paperGlow.ZIndex = 2
+	paperGlow.Parent = paperRoot
+	self.paperGlow = paperGlow
+
+	local paperSeam = Instance.new("Frame")
+	paperSeam.Name = "PaperSeam"
+	paperSeam.AnchorPoint = Vector2.new(0.5, 0.5)
+	paperSeam.Position = UDim2.fromScale(0.5, 0.5)
+	paperSeam.Size = UDim2.fromScale(0.008, 0)
+	paperSeam.BackgroundColor3 = Color3.fromRGB(255, 230, 170)
+	paperSeam.BackgroundTransparency = 1
+	paperSeam.BorderSizePixel = 0
+	paperSeam.ZIndex = 3
+	paperSeam.Parent = paperRoot
+	self.paperSeam = paperSeam
+
 	return self
 end
 
@@ -357,15 +518,45 @@ function UI:_titleHide()
 	tween(self.title, 0.8, { GroupTransparency = 1 }, Enum.EasingStyle.Sine)
 end
 
+function UI:_skyLine(index: number)
+	local item = self.skyLines[index]
+	if not item then
+		return
+	end
+	local rest = UDim2.fromScale(0, 0.02 + (index - 1) * 0.24)
+	item.Position = rest + UDim2.fromScale(0, 0.025)
+	tween(item, 0.9, { TextTransparency = 0, Position = rest }, Enum.EasingStyle.Sine)
+end
+
+-- Open the gold panes from the centre seam. Used by WindowOpen and PanelTear.
+function UI:_openWindow()
+	self.windowRoot.Visible = true
+	self.windowRoot.GroupTransparency = 0
+	tween(self.leftPane, 0.95, { Size = UDim2.fromScale(0.5, 1) }, Enum.EasingStyle.Back)
+	tween(self.rightPane, 0.95, { Size = UDim2.fromScale(0.5, 1) }, Enum.EasingStyle.Back)
+	tween(self.glow, 0.8, { BackgroundTransparency = 0.72 }, Enum.EasingStyle.Sine)
+	tween(self.glow, 1.6, { Size = UDim2.fromScale(1.02, 1.06) }, Enum.EasingStyle.Sine)
+end
+
 function UI:onShot(id: string)
 	if id == "City" then
 		-- Fade up from black onto the harbour.
 		tween(self.backdrop, 1.4, { BackgroundTransparency = 1 }, Enum.EasingStyle.Sine)
+	elseif id == "WatcherRows" then
+		-- Fresh sky: every gold line waits for its cue.
+		for index, item in self.skyLines do
+			item.TextTransparency = 1
+			item.Position = UDim2.fromScale(0, 0.02 + (index - 1) * 0.24)
+		end
 	elseif id == "Toll" then
 		-- Dock the gold window to the lower third so Toll stays in the upper half.
 		tween(self.windowRoot, 0.7, { Position = UDim2.fromScale(0.5, 0.775) }, Enum.EasingStyle.Sine)
 		tween(self.windowScale, 0.7, { Scale = 0.82 }, Enum.EasingStyle.Sine)
 	elseif id == "StopPA" then
+		-- The sky lines leave with the exterior.
+		for _, item in self.skyLines do
+			tween(item, 0.6, { TextTransparency = 1 }, Enum.EasingStyle.Sine)
+		end
 		tween(self.windowRoot, 0.5, { Position = UDim2.fromScale(0.5, 0.46) }, Enum.EasingStyle.Sine)
 		tween(self.windowScale, 0.5, { Scale = 1 }, Enum.EasingStyle.Sine)
 	end
@@ -392,10 +583,60 @@ function UI:onCue(id: string, audio: any?)
 		tween(self.glow, 0.55, { BackgroundTransparency = 0.8 }, Enum.EasingStyle.Sine)
 	elseif id == "WindowOpen" then
 		tween(self.seam, 0.35, { Size = UDim2.fromScale(0.006, 0), BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
-		tween(self.leftPane, 0.95, { Size = UDim2.fromScale(0.5, 1) }, Enum.EasingStyle.Back)
-		tween(self.rightPane, 0.95, { Size = UDim2.fromScale(0.5, 1) }, Enum.EasingStyle.Back)
-		tween(self.glow, 0.8, { BackgroundTransparency = 0.72 }, Enum.EasingStyle.Sine)
-		tween(self.glow, 1.6, { Size = UDim2.fromScale(1.02, 1.06) }, Enum.EasingStyle.Sine)
+		self:_openWindow()
+	elseif id == "SkyLine1" then
+		self:_skyLine(1)
+	elseif id == "SkyLine2" then
+		self:_skyLine(2)
+	elseif id == "SkyLine3" then
+		self:_skyLine(3)
+	elseif id == "SkyLine4" then
+		self:_skyLine(4)
+	elseif id == "PanelIn" then
+		local root = self.paperRoot
+		root.Visible = true
+		root.GroupTransparency = 0
+		root.Position = UDim2.fromScale(1.08, 0)
+		self.paperLeft.Position = UDim2.fromScale(0.5, 0.5)
+		self.paperRight.Position = UDim2.fromScale(0.5, 0.5)
+		self.paperLeft.Rotation = 0
+		self.paperRight.Rotation = 0
+		self.paperSeam.Size = UDim2.fromScale(0.008, 0)
+		self.paperSeam.BackgroundTransparency = 1
+		self.paperGlow.BackgroundTransparency = 1
+		tween(root, 0.5, { Position = UDim2.fromScale(0, 0) }, Enum.EasingStyle.Cubic)
+	elseif id == "PanelHold" then
+		self.holdAt = os.clock()
+	elseif id == "PanelSeam" then
+		-- The gold seam lights at the centre of the page and grows.
+		self.windowRoot.Visible = true
+		self.windowRoot.GroupTransparency = 0
+		self.leftPane.Size = UDim2.fromScale(0.005, 1)
+		self.rightPane.Size = UDim2.fromScale(0.005, 1)
+		self.glow.Size = UDim2.fromScale(1.06, 1.12)
+		self.glow.BackgroundTransparency = 0.9
+		tween(self.glow, 0.5, { BackgroundTransparency = 0.78 }, Enum.EasingStyle.Sine)
+		self.paperSeam.BackgroundTransparency = 0
+		tween(self.paperSeam, 0.5, { Size = UDim2.fromScale(0.008, 1) }, Enum.EasingStyle.Cubic)
+		self.paperGlow.BackgroundTransparency = 0.92
+		tween(self.paperGlow, 0.5, { BackgroundTransparency = 0.7 }, Enum.EasingStyle.Sine)
+	elseif id == "PanelTear" then
+		-- The page tears along the seam; the gold window opens behind it.
+		tween(self.paperLeft, 0.5, { Position = UDim2.fromScale(-0.02, 0.5), Rotation = -7 }, Enum.EasingStyle.Cubic)
+		tween(self.paperRight, 0.5, { Position = UDim2.fromScale(1.02, 0.5), Rotation = 7 }, Enum.EasingStyle.Cubic)
+		tween(self.paperGlow, 0.4, { BackgroundTransparency = 1 }, Enum.EasingStyle.Sine)
+		tween(
+			self.paperSeam,
+			0.5,
+			{ Size = UDim2.fromScale(0.008, 0), BackgroundTransparency = 1 },
+			Enum.EasingStyle.Quad
+		)
+		self:_openWindow()
+		task.delay(0.55, function()
+			if self.paperRoot then
+				self.paperRoot.Visible = false
+			end
+		end)
 	elseif id == "WindowHeader" then
 		self.content.GroupTransparency = 0
 		self.content.Position = UDim2.fromOffset(0, 8)

@@ -39,6 +39,8 @@ REGIONS = {
     "Page": (0, 512, 128, 128),
     "Gold": (128, 512, 64, 64),
     "Skyline": (0, 640, 256, 256),
+    "CrackGlow": (192, 576, 64, 64),
+    "GiantHide": (192, 640, 64, 128),
 }
 
 px = [[(6, 8, 14) for _ in range(SIZE)] for _ in range(SIZE)]
@@ -140,6 +142,16 @@ def draw_skyline(u, v, i, j):
     return mix((20, 28, 48), (11, 14, 24), v)
 
 
+def draw_crack_glow(u, v, i, j):
+    band = 1 - abs(u - 0.5) * 2
+    return mix((54, 70, 96), (196, 242, 255), band ** 2)
+
+
+def draw_giant_hide(u, v, i, j):
+    grain = ((i * 5 + j * 11) % 7) / 14.0
+    return mix((4, 6, 12), (14, 20, 34), 0.3 + 0.5 * v + grain)
+
+
 def write_png(path, width, height, rows):
     raw = bytearray()
     for row in rows:
@@ -171,6 +183,8 @@ def main():
     fill("Page", draw_page)
     fill("Gold", draw_gold)
     fill("Skyline", draw_skyline)
+    fill("CrackGlow", draw_crack_glow)
+    fill("GiantHide", draw_giant_hide)
     write_png(OUT_PNG, SIZE, SIZE, px)
     layout = {
         "image": "meridian_cutscene_atlas.png",

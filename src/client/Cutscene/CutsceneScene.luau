@@ -113,6 +113,37 @@ function Scene.new(player: Player)
 		lastHook = "",
 		heroSeat = nil :: any,
 		stage = nil :: any,
+		-- v3 outside world
+		streetLamps = {} :: { { bulb: Part, light: PointLight?, on: boolean, litColor: Color3, brightness: number } },
+		crackGroups = {} :: { { parts: { Part }, shownAt: number } },
+		streetEmbers = {} :: { Part },
+		streetFire = nil :: any,
+		streetSmoke = nil :: any,
+		streetFireLight = nil :: any,
+		bridgeLights = {} :: { { light: PointLight, brightness: number } },
+		stationLights = {} :: { PointLight },
+		giant = nil :: any,
+		giantHead = nil :: any,
+		giantEyes = {} :: { { part: Part, size: number, delay: number } },
+		giantBase = nil :: any,
+		giantDrop = 0,
+		giantDropNow = 0,
+		giantRiseAt = -1,
+		giantTurnAt = -1,
+		giantYaw = 0,
+		giantEyesAt = -1,
+		fin = nil :: any,
+		finWake = {} :: { Part },
+		finPos = Vector3.new(20, 0, 46),
+		finDropNow = 0,
+		finRiseAt = -1,
+		waterGlints = {} :: { { part: Part, index: number } },
+		glintsAt = -1,
+		shooters = {} :: { { part: Part, tail: Part, from: Vector3, dir: Vector3, at: number, dur: number } },
+		waterPart = nil :: any,
+		stillAt = -1,
+		pageShards = {} :: { { part: Part, base: CFrame, index: number } },
+		shardsAt = -1,
 	}, Scene)
 	return self
 end
@@ -637,6 +668,10 @@ function Scene:build()
 	CutsceneSet.buildViaduct(self)
 	CutsceneSet.buildCity(self)
 	CutsceneSet.buildStation(self)
+	CutsceneSet.buildStreet(self)
+	CutsceneSet.buildHarbourBridge(self)
+	CutsceneSet.buildGiant(self)
+	CutsceneSet.buildNightSea(self)
 	CutsceneSet.buildTrainExterior(self)
 	CutsceneCarriage.buildInterior(self)
 	CutsceneCarriage.buildWatchers(self)
@@ -737,21 +772,129 @@ function Scene:_tollHide()
 	end
 end
 
+-- Soft far edge only, for the wide exterior shots. Phone safe (0.2 or less).
+function Scene:_setWideDoF(on: boolean)
+	local dof = self.dof
+	if not dof then
+		return
+	end
+	if on then
+		dof.Enabled = true
+		dof.FocusDistance = TUNING.DoFWideFocus
+		dof.InFocusRadius = TUNING.DoFWideRadius
+		dof.FarIntensity = TUNING.DoFWideFar
+		dof.NearIntensity = 0
+	else
+		dof.Enabled = false
+	end
+end
+
+function Scene:_lampOut(index: number)
+	local lamp = self.streetLamps[index]
+	if not lamp or not lamp.on then
+		return
+	end
+	lamp.on = false
+	lamp.bulb.Transparency = if index == 1 then 0.8 else 0.6
+	lamp.bulb.Color = Color3.fromRGB(110, 132, 164)
+	if lamp.light then
+		lamp.light.Brightness = 0
+	end
+end
+
 function Scene:onShot(id: string)
-	if id == "Title" or id == "City" or id == "Arrival" or id == "Dive" then
+	if
+		id == "Title"
+		or id == "City"
+		or id == "Arrival"
+		or id == "Dive"
+		or id == "StreetsOut"
+		or id == "Giant"
+		or id == "WatcherRows"
+	then
 		self:_setAir(GRADE.AtmosphereOffset.City, GRADE.StartDistance.City)
 	elseif
 		id == "WindowIn"
 		or id == "Hero"
 		or id == "Tunnel"
 		or id == "StopPA"
+		or id == "Panel"
 		or id == "WindowOpens"
 		or id == "Toll"
 		or id == "Release"
 	then
 		self:_setAir(GRADE.AtmosphereOffset.Interior, GRADE.StartDistance.Interior)
-	elseif id == "HarbourDark" then
+	elseif id == "HarbourDark" or id == "StillWater" then
 		self:_setAir(GRADE.AtmosphereOffset.Harbour, GRADE.StartDistance.Harbour)
+	end
+	-- v3 exterior beats: rain, deep focus, harbour bridge lamps.
+	if id == "StreetsOut" or id == "Giant" or id == "WatcherRows" then
+		if self.rain then
+			self.rain.Enabled = true
+			self.rain.Rate = 150
+		end
+		if self.rainSplash then
+			self.rainSplash.Enabled = true
+		end
+		self:_setWideDoF(true)
+		for _, lamp in self.bridgeLights do
+			lamp.light.Brightness = lamp.brightness
+		end
+		if id == "StreetsOut" then
+			-- Turn the street lamps on for the first time in this shot.
+			for _, lamp in self.streetLamps do
+				if lamp.on and lamp.light then
+					lamp.light.Brightness = lamp.brightness
+				end
+			end
+		end
+		-- Interior fill and platform lamps are off for the whole exterior act.
+		for _, light in self.stationLights do
+			light.Enabled = false
+		end
+		if self.phoneLight then
+			self.phoneLight.Brightness = 0
+		end
+		if self.coldLight then
+			self.coldLight.Brightness = 0
+		end
+	elseif id == "StillWater" then
+		if self.coldLight then
+			self.coldLight.Brightness = 0.5
+		end
+		-- Inside at the harbour window: no rain, the fires outside are out.
+		if self.rain then
+			self.rain.Enabled = false
+		end
+		if self.rainSplash then
+			self.rainSplash.Enabled = false
+		end
+		self:_setWideDoF(false)
+		if self.streetFire then
+			self.streetFire.Enabled = false
+		end
+		if self.streetSmoke then
+			self.streetSmoke.Enabled = false
+		end
+		if self.streetFireLight then
+			self.streetFireLight.Brightness = 0
+		end
+		for _, ember in self.streetEmbers do
+			ember.Transparency = 1
+		end
+		if self.waterPart then
+			self.waterPart.Reflectance = 0.97
+			self.waterPart.Color = Color3.fromRGB(14, 22, 40)
+		end
+	elseif id == "Panel" then
+		self:_setWideDoF(false)
+		if self.colorCorrection then
+			self.colorCorrection.Brightness = -0.14
+		end
+	elseif id == "WindowOpens" then
+		if self.colorCorrection then
+			self.colorCorrection.Brightness = 0
+		end
 	end
 	if id == "Dive" then
 		-- The camera is about to come through the window: show the interior.
@@ -786,6 +929,13 @@ function Scene:onShot(id: string)
 	elseif id == "StopPA" then
 		if self.rain then
 			self.rain.Enabled = false
+		end
+		-- Back inside: the platform lamps and the phone glow return.
+		for _, light in self.stationLights do
+			light.Enabled = true
+		end
+		if self.phoneLight then
+			self.phoneLight.Brightness = 0.35
 		end
 	end
 end
@@ -891,7 +1041,7 @@ function Scene:onCue(id: string)
 		if self.seal then
 			self.seal.Transparency = 0.6
 		end
-	elseif id == "SeamGlow" then
+	elseif id == "SeamGlow" or id == "PanelSeam" then
 		if self.goldLight then
 			self.goldLight.Brightness = 0.8
 		end
@@ -931,6 +1081,71 @@ function Scene:onCue(id: string)
 	elseif id == "TollTip" then
 		-- Small bow toward the player, played out in update.
 		self.tollTipAt = self.time
+	elseif id == "StreetIn" or id == "GiantWake" then
+		self.lastHook = "open:" .. id
+	elseif id == "LampOut1" then
+		self:_lampOut(6)
+	elseif id == "LampOut2" then
+		self:_lampOut(5)
+	elseif id == "LampOut3" then
+		self:_lampOut(4)
+	elseif id == "LampOut4" then
+		self:_lampOut(3)
+	elseif id == "LampOut5" then
+		self:_lampOut(2)
+	elseif id == "LampOut6" then
+		self:_lampOut(1)
+	elseif id == "CrackPulse1" then
+		self.crackGroups[1].shownAt = self.time
+	elseif id == "CrackPulse2" then
+		self.crackGroups[2].shownAt = self.time
+	elseif id == "CrackPulse3" then
+		self.crackGroups[3].shownAt = self.time
+	elseif id == "StreetFires" then
+		if self.streetFire then
+			self.streetFire.Enabled = true
+		end
+		if self.streetSmoke then
+			self.streetSmoke.Enabled = true
+		end
+		for _, ember in self.streetEmbers do
+			ember.Transparency = 0.18
+		end
+		if self.streetFireLight then
+			self.streetFireLight.Brightness = 2.4
+		end
+	elseif id == "GiantEyes" then
+		self.giantEyesAt = self.time
+	elseif id == "GiantFin" or id == "FinRise" then
+		self.finRiseAt = self.time
+	elseif id == "GiantRise" then
+		self.giantRiseAt = self.time
+	elseif id == "GiantTurn" then
+		self.giantTurnAt = self.time
+	elseif id == "StillWater" then
+		self.stillAt = self.time
+	elseif id == "ShardsDrift" then
+		self.shardsAt = self.time
+	elseif id == "GlintsOn" then
+		self.glintsAt = self.time
+	elseif id == "RowWave1" then
+		self:_watcherWave(4)
+	elseif id == "RowWave2" then
+		self:_watcherWave(5)
+	elseif id == "RowWave3" then
+		self:_watcherWave(6)
+	elseif id == "RowWave4" then
+		self:_watcherWave(7)
+	elseif id == "ShootStar1" then
+		self.shooters[1].at = self.time
+	elseif id == "ShootStar2" then
+		self.shooters[2].at = self.time
+	elseif id == "PanelIn" or id == "PanelHold" then
+		self.lastHook = "panel:" .. id
+	elseif id == "PanelTear" then
+		if self.bloom then
+			self.bloom.Intensity = 0.5
+		end
 	elseif id == "TollGone" then
 		self:_tollHide()
 	elseif id == "WindowClose" then
@@ -1014,6 +1229,107 @@ function Scene:update(dt: number, time: number, cameraPosition: Vector3?, camera
 				end
 				watcher.part.Transparency = if hidden then 1 else lerp(0.08, 0.0, growth)
 			end
+		end
+	end
+
+	-- Giant: slides up out of the water, then one slow head turn. Eyes ignite first.
+	local giant = self.giant
+	if giant then
+		local drop = self.giantDrop
+		if self.giantRiseAt >= 0 then
+			local k = CutsceneData.ease("InOutSine", math.clamp((self.time - self.giantRiseAt) / 2.4, 0, 1))
+			drop = self.giantDrop * (1 - k)
+		end
+		local yaw = 0
+		if self.giantTurnAt >= 0 then
+			yaw = math.rad(8) * CutsceneData.ease("InOutSine", math.clamp((self.time - self.giantTurnAt) / 1.6, 0, 1))
+		end
+		if math.abs(drop - self.giantDropNow) > 0.001 or yaw ~= self.giantYaw then
+			self.giantDropNow = drop
+			self.giantYaw = yaw
+			giant:PivotTo(self.giantBase * CFrame.new(0, drop, 0))
+			if self.giantHead then
+				self.giantHead:PivotTo(giant:GetPivot() * CFrame.new(0, 100, 2) * CFrame.Angles(0, yaw, 0))
+			end
+		end
+		if self.giantEyesAt >= 0 then
+			local age = self.time - self.giantEyesAt
+			for _, eye in self.giantEyes do
+				local k = math.clamp((age - eye.delay) / 0.3, 0, 1)
+				if k > 0 then
+					eye.part.Transparency = 1 - k
+				end
+			end
+		end
+	end
+
+	-- Shark fin rises with a wake ring, then the ring fades out over the still water.
+	if self.fin and self.finRiseAt >= 0 then
+		local k = CutsceneData.ease("OutCubic", math.clamp((self.time - self.finRiseAt) / 1.2, 0, 1))
+		local drop = -9 * (1 - k)
+		if math.abs(drop - self.finDropNow) > 0.001 then
+			self.finDropNow = drop
+			self.fin:PivotTo(CFrame.new(world(self.finPos.X, drop, self.finPos.Z)))
+		end
+		local rip = math.clamp((self.time - self.finRiseAt) / 2.0, 0, 1)
+		for index, ring in self.finWake do
+			ring.Transparency = lerp(0.82, 1, rip)
+			local s = if index == 1 then 17 + rip * 16 else 9 + rip * 11
+			ring.Size = Vector3.new(0.12, s, s)
+		end
+	end
+
+	-- Crack seams: glow cyan for about half a second, then fade to dark.
+	for _, group in self.crackGroups do
+		if group.shownAt >= 0 then
+			local age = self.time - group.shownAt
+			local alpha = if age < 0.4 then 0.12 else lerp(0.12, 1, math.clamp((age - 0.4) / 0.55, 0, 1))
+			for _, seam in group.parts do
+				seam.Transparency = alpha
+			end
+		end
+	end
+
+	-- Still water: the watcher lights drop a second, shimmering row into the harbour.
+	if self.glintsAt >= 0 then
+		for _, glint in self.waterGlints do
+			local k = math.clamp((self.time - self.glintsAt - glint.index * 0.05) / 0.5, 0, 1)
+			glint.part.Transparency = lerp(1, 0.6, k)
+			glint.part.Size = Vector3.new(
+				1.3 + 0.45 * math.sin(self.time * 1.7 + glint.index),
+				0.04,
+				6.2 + 1.3 * math.sin(self.time * 2.3 + glint.index * 1.3)
+			)
+		end
+	end
+
+	-- Two shooting stars cross the night dome.
+	for _, star in self.shooters do
+		if star.at >= 0 then
+			local p = (self.time - star.at) / star.dur
+			if p >= 0 and p <= 1 then
+				local pos = star.from + star.dir * (p * 130)
+				local fade = math.sin(p * math.pi)
+				star.part.CFrame = CFrame.new(pos)
+				star.part.Transparency = 1 - fade
+				star.tail.CFrame = CFrame.lookAt(pos - star.dir * 15, pos)
+				star.tail.Transparency = 1 - 0.45 * fade
+			elseif star.part.Transparency < 1 then
+				star.part.Transparency = 1
+				star.tail.Transparency = 1
+			end
+		end
+	end
+
+	-- Paper shards drift past the harbour window in StillWater.
+	if self.shardsAt >= 0 then
+		local age = self.time - self.shardsAt
+		for _, shard in self.pageShards do
+			local index = shard.index
+			shard.part.CFrame = shard.base
+				* CFrame.new(age * 0.4, 0.22 * math.sin(age * 1.3 + index), 0)
+				* CFrame.Angles(0, age * 0.5 * index, age * 0.3)
+			shard.part.Transparency = 0.06
 		end
 	end
 

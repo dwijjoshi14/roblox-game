@@ -111,6 +111,16 @@ function Rig:apply(shot: CutsceneData.Shot, t: number, clock: number): (Vector3,
 	end
 
 	local fov = CutsceneData.sampleFov(shot.fov, eased)
+	-- Snap zoom on the gold window: a fast 6 degree push as it opens, then a
+	-- slow settle back. Only this shot has it.
+	if shot.id == "WindowOpens" then
+		local since = t - 0.55
+		if since > 0 then
+			local push = math.clamp(since / 0.12, 0, 1)
+			local settle = math.exp(-math.max(0, since - 0.12) * 2.6)
+			fov -= 6 * push * settle
+		end
+	end
 	if camera then
 		camera.CameraType = Enum.CameraType.Scriptable
 		camera.FieldOfView = fov

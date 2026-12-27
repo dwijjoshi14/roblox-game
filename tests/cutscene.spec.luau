@@ -42,7 +42,12 @@ local expectedOrder = {
 	"Hero",
 	"Tunnel",
 	"HarbourDark",
+	"StreetsOut",
+	"Giant",
+	"StillWater",
+	"WatcherRows",
 	"StopPA",
+	"Panel",
 	"WindowOpens",
 	"Toll",
 	"Release",
@@ -52,8 +57,17 @@ for index, id in expectedOrder do
 	local shot = CutsceneData.Shots[index]
 	check(`shot {index} is {id}`, shot ~= nil and shot.id == id)
 end
-check("total is 79.5 seconds first pass", near(CutsceneData.Total, 79.5, 0.001))
-check("total is under 90 seconds", CutsceneData.Total <= 90)
+check("total is 101.0 seconds with the outside world act", near(CutsceneData.Total, 101.0, 0.001))
+check("total is under 110 seconds", CutsceneData.Total <= 110)
+-- The five outside world beats hold about 20 seconds of new screen time.
+do
+	local outside = 0
+	for _, id in { "StreetsOut", "Giant", "StillWater", "WatcherRows", "Panel" } do
+		local shot = CutsceneData.shotById(id)
+		outside += if shot then shot.length else 0
+	end
+	check("outside world act is about 20 seconds", outside >= 20 and outside <= 22)
+end
 
 -- 3. Every shot can be looked up, and shotAt never returns nil.
 for _, id in expectedOrder do

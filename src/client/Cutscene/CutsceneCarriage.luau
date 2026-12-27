@@ -79,23 +79,60 @@ function CutsceneCarriage.buildInterior(scene: any)
 		end
 	end
 
-	-- Window frames and mullions on the city side (the HarbourDark and Tunnel view).
+	-- Window frames and mullions on both sides: the city side for HarbourDark and
+	-- Tunnel, the harbour side for StillWater and the hero shots.
 	-- Part fallback for the WindowFrame mesh in CutsceneData.AssetIds.
-	for _, wx in windowX do
-		newPart("WindowSillTop", Vector3.new(8.6, 0.22, 0.4), lc(wx, 45.3 + 2.22, -5.42), trimColor, { parent = model })
+	for _, side in { -1, 1 } do
+		for _, wx in windowX do
+			newPart(
+				"WindowSillTop",
+				Vector3.new(8.6, 0.22, 0.4),
+				lc(wx, 45.3 + 2.22, side * 5.42),
+				trimColor,
+				{ parent = model }
+			)
+			newPart(
+				"WindowSillBottom",
+				Vector3.new(8.6, 0.22, 0.4),
+				lc(wx, 45.3 - 2.22, side * 5.42),
+				trimColor,
+				{ parent = model }
+			)
+			newPart(
+				"WindowMullion",
+				Vector3.new(0.16, 4.2, 0.32),
+				lc(wx, 45.3, side * 5.44),
+				Color3.fromRGB(40, 38, 44),
+				{ parent = model }
+			)
+			-- Brass corner caps: bevel like detail where the frame meets the pillar.
+			for _, dx in { -4.2, 4.2 } do
+				newPart(
+					"WindowCornerCap",
+					Vector3.new(0.34, 0.34, 0.44),
+					lc(wx + dx, 45.3 + 2.2, side * 5.4),
+					Color3.fromRGB(118, 96, 68),
+					{ material = Enum.Material.Metal, parent = model }
+				)
+				newPart(
+					"WindowCornerCapLow",
+					Vector3.new(0.34, 0.34, 0.44),
+					lc(wx + dx, 45.3 - 2.2, side * 5.4),
+					Color3.fromRGB(118, 96, 68),
+					{ material = Enum.Material.Metal, parent = model }
+				)
+			end
+		end
+	end
+
+	-- Rounded ceiling coves hide the wall to ceiling corner.
+	for _, side in { -1, 1 } do
 		newPart(
-			"WindowSillBottom",
-			Vector3.new(8.6, 0.22, 0.4),
-			lc(wx, 45.3 - 2.22, -5.42),
-			trimColor,
-			{ parent = model }
-		)
-		newPart(
-			"WindowMullion",
-			Vector3.new(0.16, 4.2, 0.32),
-			lc(wx, 45.3, -5.44),
-			Color3.fromRGB(40, 38, 44),
-			{ parent = model }
+			"CeilingCove",
+			Vector3.new(54, 1.5, 1.5),
+			lc(13, 50.7, side * 4.6),
+			Color3.fromRGB(36, 38, 46),
+			{ shape = Enum.PartType.Cylinder, parent = model }
 		)
 	end
 
@@ -150,7 +187,22 @@ function CutsceneCarriage.buildInterior(scene: any)
 			{ material = Enum.Material.Metal, parent = model }
 		)
 		table.insert(scene.rearDoors, { part = door, openZ = side * 2.6, closedZ = side * 1.0 })
+		-- Black rubber jamb seals around the vestibule opening.
+		newPart(
+			"DoorRubber",
+			Vector3.new(0.42, 7.3, 0.16),
+			lc(-14.02, 43.55, side * 4.05),
+			Color3.fromRGB(9, 10, 13),
+			{ parent = model }
+		)
 	end
+	newPart(
+		"DoorRubberTop",
+		Vector3.new(0.42, 0.16, 8.2),
+		lc(-14.02, 47.22, 0),
+		Color3.fromRGB(9, 10, 13),
+		{ parent = model }
+	)
 	local seal = newPart(
 		"DoorSeal",
 		Vector3.new(0.32, 0.22, 4.2),
@@ -197,6 +249,36 @@ function CutsceneCarriage.buildInterior(scene: any)
 				lc(bx, 41.5, z - side * 1.2),
 				trimColor,
 				{ parent = model }
+			)
+			-- Bevel like seat detail: a rolled front edge, a headrest pad and an
+			-- aisle armrest so the seat is not a plain block in the close shots.
+			newPart(
+				"SeatFrontRoll",
+				Vector3.new(2.6, 0.84, 0.84),
+				lc(bx + 1.78, 41.12, z),
+				Color3.fromRGB(58, 70, 78),
+				{ shape = Enum.PartType.Cylinder, parent = model }
+			)
+			newPart(
+				"SeatHeadRest",
+				Vector3.new(0.56, 1.05, 1.3),
+				lc(bx - 2.03, 44.5, z) * CFrame.Angles(0, 0, math.rad(-7)),
+				Color3.fromRGB(56, 66, 74),
+				{ parent = model }
+			)
+			newPart(
+				"SeatArmRest",
+				Vector3.new(2.5, 0.14, 0.2),
+				lc(bx + 0.4, 42.12, z + 1.24),
+				trimColor,
+				{ parent = model }
+			)
+			newPart(
+				"SeatArmPost",
+				Vector3.new(0.18, 1.1, 0.2),
+				lc(bx + 1.45, 41.6, z + 1.24),
+				Color3.fromRGB(70, 72, 82),
+				{ material = Enum.Material.Metal, parent = model }
 			)
 		end
 	end
@@ -303,6 +385,20 @@ function CutsceneCarriage.buildInterior(scene: any)
 		{ material = Enum.Material.Neon, transparency = 1, parent = model }
 	)
 	scene.goldSeam = seam
+
+	-- Three paper page shards that drift past the harbour window in StillWater.
+	scene.pageShards = {}
+	for index = 1, 3 do
+		local base = lc(28 + index * 2.2, 1.8 + index * 0.5, 19 + index * 3.0)
+		local shard = newPart(
+			"PageShard" .. index,
+			Vector3.new(1.0, 1.35, 0.04),
+			base * CFrame.Angles(math.rad(18 * index), math.rad(24 * index), math.rad(-16 * index)),
+			Palette.Paper,
+			{ parent = model, transparency = 1 }
+		)
+		table.insert(scene.pageShards, { part = shard, base = base, index = index })
+	end
 end
 
 function CutsceneCarriage.buildWatchers(scene: any)
@@ -340,6 +436,41 @@ function CutsceneCarriage.buildWatchers(scene: any)
 			bornAt = -1,
 			blinked = false,
 		})
+	end
+	-- 7d. Four straight rows of watchers over the water, like an audience. Each
+	-- row is one wave (waves 4 to 7), perfectly level, a few blink once.
+	local rowCount = TUNING.WatcherRowCount
+	local rowsY = { 52, 68, 84, 100 }
+	local rowsZ = { 168, 175, 182, 189 }
+	for rowIndex = 1, TUNING.WatcherRowWaves do
+		for col = 1, rowCount do
+			local x = -10 + (col - 1) * 10.4
+			local size = 1.7 + CutsceneSet.rand() * 0.5
+			local color = if (rowIndex + col) % 4 == 0
+				then Color3.fromRGB(255, 216, 150)
+				else Color3.fromRGB(192, 226, 255)
+			local part = newPart(
+				"WatcherRow",
+				Vector3.new(size, size, size),
+				lc(x, rowsY[rowIndex], rowsZ[rowIndex]),
+				color,
+				{ material = Enum.Material.Neon, shape = Enum.PartType.Ball, transparency = 1, parent = model }
+			)
+			local blinkAt: number? = nil
+			if col == 4 or col == 11 then
+				blinkAt = 1.4 + CutsceneSet.rand() * 1.6
+			end
+			table.insert(scene.watchers, {
+				part = part,
+				wave = 3 + rowIndex,
+				blinkAt = blinkAt,
+				base = size,
+				litColor = color,
+				shown = false,
+				bornAt = -1,
+				blinked = false,
+			})
+		end
 	end
 	scene.watcherModel = model
 end

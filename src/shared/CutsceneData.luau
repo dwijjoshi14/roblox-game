@@ -167,6 +167,19 @@ CutsceneData.Texts = {
 		Line1 = "Trial One. Four minutes. Frequency 9 is listening.",
 		Line2 = "Read it all.",
 	},
+	-- Golden bracketed lines that fade in over the sky in WatcherRows.
+	Sky = {
+		"[The Constellations are watching]",
+		"[Row upon row, they take their seats]",
+		"[The harbour holds its breath]",
+		"[The page turns]",
+	},
+	-- Paper panel beat (2D page turn before the gold window opens).
+	Panel = {
+		Stamp = "NOCTURNE",
+		Caption = "CHAPTER 1,173 // THE NEXT STOP",
+		Vote = "[ ] TRIAL ONE",
+	},
 }
 
 -- Sound cue names. All of them are empty placeholders in SoundHooks.Ids until a
@@ -221,7 +234,7 @@ local shots: { Shot } = {
 		pos = { { 150, 96, 150 }, { 78, 78, 120 }, { -6, 66, 92 }, { -96, 60, 66 } },
 		look = { { 60, 46, 0 }, { 20, 42, 8 }, { -30, 40, 18 } },
 		fov = { 58, 52 },
-		shake = 0.035,
+		shake = 0.014,
 		cues = {
 			{ offset = 0.0, id = "RainStart" },
 			{ offset = 0.1, id = "CityDrift" },
@@ -236,7 +249,7 @@ local shots: { Shot } = {
 		pos = { { 82, 44.4, -10.8 }, { 80, 44.2, -10.2 }, { 76, 44.6, -8.6 } },
 		look = { { -240, 44.0, -1 }, { -140, 44.6, -1 }, { 40, 45.0, -1 } },
 		fov = { 48, 44 },
-		shake = 0.02,
+		shake = 0.01,
 		cues = {
 			{ offset = 0.0, id = "TrainArrive" },
 			{ offset = 6.6, id = "BrakeHiss" },
@@ -251,7 +264,7 @@ local shots: { Shot } = {
 		pos = { { 76, 44.6, -8.6 }, { 52, 58, -11 }, { 18, 54, 5 }, { 7.2, 45.55, 9.2 } },
 		look = { { 40, 45, -1 }, { 26, 46, 0 }, { 10, 45.2, 4 } },
 		fov = { 50, 64 },
-		shake = 0.06,
+		shake = 0.045,
 		cues = {
 			{ offset = 0.0, id = "DiveStart" },
 			{ offset = 2.4, id = "DiveGlassNear" },
@@ -266,7 +279,7 @@ local shots: { Shot } = {
 		pos = { { 7.2, 45.55, 9.2 }, { 7.05, 45.5, 6.6 }, { 8.1, 45.42, 3.9 }, { 10.4, 44.9, 1.7 } },
 		look = { { 5.5, 45.0, 3.6 }, { 6.3, 44.55, 3.5 } },
 		fov = { 62, 36 },
-		shake = 0.03,
+		shake = 0.015,
 		cues = {
 			{ offset = 1.0, id = "GlassCross" },
 			{ offset = 3.3, id = "InteriorArrive" },
@@ -283,7 +296,7 @@ local shots: { Shot } = {
 		pos = { { 10.4, 44.9, 1.7 }, { 9.8, 45.5, 0.9 }, { 8.3, 46.7, 0.75 }, { 8.5, 45.85, 0.45 } },
 		look = { { 6.3, 44.55, 3.5 }, { 6.2, 44.9, 3.55 } },
 		fov = { 36, 43 },
-		shake = 0.008,
+		shake = 0.004,
 		cues = {
 			{ offset = 0.2, id = "PhoneFocus" },
 			{ offset = 4.6, id = "PhoneGlow" },
@@ -298,7 +311,7 @@ local shots: { Shot } = {
 		pos = { { 17.5, 46.6, 0.2 }, { 14.5, 46.2, 0.8 }, { 8.4, 46.0, 2.2 } },
 		look = { { 3.5, 45.4, 3.9 }, { 4.6, 45.2, 3.6 }, { 5.0, 45.0, 3.6 } },
 		fov = { 56, 50 },
-		shake = 0.04,
+		shake = 0.022,
 		cues = {
 			{ offset = 0.0, id = "TunnelStart" },
 			{ offset = 1.2, id = "LightRowOut1" },
@@ -319,7 +332,7 @@ local shots: { Shot } = {
 		pos = { { 5.6, 45.5, -0.4 }, { 5.4, 45.6, 0.3 }, { 5.2, 45.7, 1.0 } },
 		look = { { 10, 54, -62 }, { 8, 56, -62 } },
 		fov = { 54, 46 },
-		shake = 0.02,
+		shake = 0.008,
 		cues = {
 			{ offset = 0.0, id = "BlackoutLift" },
 			{ offset = 1.3, id = "DistrictOff1" },
@@ -334,6 +347,96 @@ local shots: { Shot } = {
 		},
 	},
 	{
+		-- 7a. The city does not just switch off. It breaks. Low on the wet quay
+		-- under the viaduct, 1.3 studs up so the wet road fills the lower third.
+		-- Lens: 24 mm wide, slow dolly (1.4 studs per second).
+		id = "StreetsOut",
+		length = 4.5,
+		start = 0,
+		ease = "InOutSine",
+		pos = { { 46, 1.3, -14.5 }, { 52.3, 1.3, -14.5 } },
+		look = { { 110, 4.0, -17.5 }, { 122, 4.6, -18.0 } },
+		fov = { 50, 44 },
+		shake = 0.012,
+		cues = {
+			{ offset = 0.0, id = "StreetIn" },
+			{ offset = 0.45, id = "LampOut1" },
+			{ offset = 0.85, id = "LampOut2" },
+			{ offset = 0.9, id = "CrackPulse1" },
+			{ offset = 1.25, id = "LampOut3" },
+			{ offset = 1.65, id = "LampOut4" },
+			{ offset = 1.9, id = "CrackPulse2" },
+			{ offset = 2.05, id = "LampOut5" },
+			{ offset = 2.45, id = "LampOut6" },
+			{ offset = 2.9, id = "CrackPulse3" },
+			{ offset = 3.0, id = "StreetFires" },
+		},
+	},
+	{
+		-- 7b. Something enormous stands up behind the harbour bridge. Eyes first.
+		-- Low angle on the quay, tilt up 9 to 21 degrees, bridge deck in the lower
+		-- third, the giant behind it in rain haze. Lens: 40 mm.
+		id = "Giant",
+		length = 6.0,
+		start = 0,
+		ease = "InOutSine",
+		pos = { { 92, 4.5, -18 }, { 93, 5.4, -17 } },
+		look = { { 60, 26, 120 }, { 58, 62, 130 } },
+		fov = { 46, 38 },
+		shake = 0.02,
+		cues = {
+			{ offset = 0.0, id = "GiantWake" },
+			{ offset = 0.15, id = "GiantEyes" },
+			{ offset = 1.0, id = "GiantFin" },
+			{ offset = 1.4, id = "GiantRise" },
+			{ offset = 4.2, id = "GiantTurn" },
+		},
+	},
+	{
+		-- 7c. Back inside, at the harbour side window. The water stops moving and
+		-- the watcher lights drop a second row into it. Lens: 50 mm.
+		id = "StillWater",
+		length = 3.5,
+		start = 0,
+		ease = "InOutSine",
+		-- Low over the harbour surface, rain gone. Mirror still water, the fin and
+		-- its wake, glint rows, the bridge across the frame and the giant behind it.
+		pos = { { 32, 2.3, 8 }, { 29, 2.2, 11 } },
+		look = { { 22, 3.0, 50 }, { 21, 3.3, 50 } },
+		fov = { 46, 40 },
+		shake = 0.006,
+		cues = {
+			{ offset = 0.1, id = "StillWater" },
+			{ offset = 0.6, id = "FinRise" },
+			{ offset = 0.9, id = "ShardsDrift" },
+			{ offset = 1.5, id = "GlintsOn" },
+		},
+	},
+	{
+		-- 7d. Outside, low over the water. The watchers sit in rows; the giant's
+		-- eyes sit above all of them. Tilt up 12 to 25 degrees. Lens: 28 mm.
+		id = "WatcherRows",
+		length = 5.0,
+		start = 0,
+		ease = "InOutSine",
+		pos = { { 104, 5.5, -4 }, { 100, 6.5, -2 } },
+		look = { { 60, 44, 175 }, { 58, 88, 175 } },
+		fov = { 56, 48 },
+		shake = 0.01,
+		cues = {
+			{ offset = 0.15, id = "RowWave1" },
+			{ offset = 0.35, id = "SkyLine1" },
+			{ offset = 0.55, id = "ShootStar1" },
+			{ offset = 0.75, id = "RowWave2" },
+			{ offset = 1.15, id = "SkyLine2" },
+			{ offset = 1.35, id = "RowWave3" },
+			{ offset = 1.75, id = "ShootStar2" },
+			{ offset = 1.95, id = "RowWave4" },
+			{ offset = 2.25, id = "SkyLine3" },
+			{ offset = 3.3, id = "SkyLine4" },
+		},
+	},
+	{
 		-- Inside again. The doors seal. The PA speaks.
 		id = "StopPA",
 		length = 6.5,
@@ -342,7 +445,7 @@ local shots: { Shot } = {
 		pos = { { 12.6, 45.8, 0.4 }, { 10.6, 45.5, 0.8 } },
 		look = { { -6.0, 45.2, 1.2 }, { -11.0, 44.8, 0.8 } },
 		fov = { 46, 44 },
-		shake = 0.012,
+		shake = 0.006,
 		cues = {
 			{ offset = 0.9, id = "DoorSeal" },
 			{ offset = 1.3, id = "PAChime" },
@@ -351,7 +454,27 @@ local shots: { Shot } = {
 		},
 	},
 	{
-		-- The gold window folds open in the middle of the car.
+		-- 7e. One manhwa page slides in across the dimmed car, the gold seam
+		-- lights at its centre, then the paper tears and the gold window is behind
+		-- it. Camera is locked off in the aisle. Lens: 40 mm.
+		id = "Panel",
+		length = 2.5,
+		start = 0,
+		ease = "Linear",
+		pos = { { 14.8, 45.75, 1.2 }, { 14.6, 45.75, 1.2 } },
+		look = { { 5.6, 45.4, 2.6 }, { 5.6, 45.4, 2.6 } },
+		fov = { 40, 39 },
+		shake = 0.0,
+		cues = {
+			{ offset = 0.05, id = "PanelIn" },
+			{ offset = 0.55, id = "PanelHold" },
+			{ offset = 1.55, id = "PanelSeam" },
+			{ offset = 2.05, id = "PanelTear" },
+		},
+	},
+	{
+		-- The gold window folds open in the middle of the car, with one snap zoom
+		-- as it opens. Lens: 45 mm, push in.
 		id = "WindowOpens",
 		length = 9.0,
 		start = 0,
@@ -359,12 +482,11 @@ local shots: { Shot } = {
 		pos = { { 12.8, 45.5, 0.5 }, { 10.6, 45.5, 0.9 } },
 		look = { { 4.0, 45.5, 2.4 }, { 4.6, 45.9, 2.7 } },
 		fov = { 44, 40 },
-		shake = 0.015,
+		shake = 0.006,
 		cues = {
-			{ offset = 0.7, id = "SeamGlow" },
-			{ offset = 1.5, id = "WindowOpen" },
-			{ offset = 5.0, id = "WindowHeader" },
-			{ offset = 7.6, id = "WindowSettle" },
+			{ offset = 0.55, id = "WindowOpen" },
+			{ offset = 3.8, id = "WindowHeader" },
+			{ offset = 6.4, id = "WindowSettle" },
 		},
 	},
 	{
@@ -376,7 +498,7 @@ local shots: { Shot } = {
 		pos = { { 10.4, 46.2, 0.95 }, { 8.2, 49.6, 1.2 }, { 7.0, 50.6, 1.6 } },
 		look = { { 4.7, 46.2, 3.0 }, { 5.4, 50.6, 4.0 }, { 4.5, 51.35, 4.5 } },
 		fov = { 40, 34 },
-		shake = 0.01,
+		shake = 0.005,
 		cues = {
 			{ offset = 0.5, id = "TollAppear" },
 			{ offset = 1.6, id = "TollLine1" },
@@ -394,7 +516,7 @@ local shots: { Shot } = {
 		pos = { { 7.0, 50.6, 1.6 }, { 8.6, 46.4, 1.1 }, { 9.6, 45.9, 1.0 } },
 		look = { { 4.5, 51.35, 4.5 }, { 5.5, 45.3, 3.6 } },
 		fov = { 34, 52 },
-		shake = 0.006,
+		shake = 0.003,
 		cues = {
 			{ offset = 0.3, id = "WindowClose" },
 			{ offset = 2.8, id = "FadeOut" },
@@ -445,6 +567,10 @@ CutsceneData.Tuning = {
 	TunnelStreakCount = 14,
 	WatcherLights = 46,
 	WatcherBlinkCount = 6,
+	WatcherRowCount = 14,
+	WatcherRowWaves = 4,
+	WatcherRowsDistance = 172,
+	StreetsLamps = 6,
 	WatcherDistance = 190,
 	WatcherHeight = 96,
 	RainRate = 150,
@@ -452,6 +578,10 @@ CutsceneData.Tuning = {
 	PhoneTextSizeSmall = 22,
 	DoFFocusDistance = 5.2,
 	DoFInFocusRadius = 1.6,
+	-- Wide exterior shots: deep focus point, soft far edge only (phone safe).
+	DoFWideFocus = 140,
+	DoFWideRadius = 40,
+	DoFWideFar = 0.2,
 	SeatProbeWait = 0.25,
 	-- Every avatar is lifted or lowered to this seated head height, so the hero
 	-- and phone framing is identical for tall, short and R6 bodies.
@@ -516,6 +646,10 @@ CutsceneData.AssetIds = {
 	HangingStrap = "",
 	WindowFrame = "",
 	HandRail = "",
+	-- v3 slots (blender/cutscene_assets.py). Empty = part fallback in code.
+	GiantMesh = "",
+	CrackSeam = "",
+	PagePanel = "",
 	-- One shared texture for all cutscene meshes (blender/make_cutscene_atlas.py)
 	CutsceneAtlas = "",
 	RainTexture = "",
