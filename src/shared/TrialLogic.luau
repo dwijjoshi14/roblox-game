@@ -136,6 +136,14 @@ function TrialLogic.clearMarks(allStanding: boolean): number
 	return TrialData.Purse + (if allStanding then TrialData.TeamBonus else 0)
 end
 
+-- First run: grant the starting purse once, so a bandage is affordable before wave 1.
+function TrialLogic.claimStartingPurse(current: number, granted: boolean): (number, boolean)
+	if granted then
+		return clampInt(current, 0, MAX_MARKS), true
+	end
+	return clampInt(current + TrialData.StartingPurse, 0, MAX_MARKS), true
+end
+
 function TrialLogic.declineMarks(current: number): number
 	return clampInt(current + TrialData.DeclineMarks, 0, MAX_MARKS)
 end
@@ -214,6 +222,18 @@ function TrialLogic.isValidPatron(patronId: string): boolean
 		end
 	end
 	return false
+end
+
+-- True when the saved Patron id puts a Mark on the player (not empty or declined).
+function TrialLogic.hasPatronMark(patronId: string): boolean
+	return patronId ~= "" and patronId ~= "none" and TrialLogic.isValidPatron(patronId)
+end
+
+-- Accept line: the Mark on the player, and the Patron that now watches.
+function TrialLogic.patronWatchLine(patronName: string): string
+	return (string.gsub(TrialData.PatronCall.WatchLine, "{name}", function()
+		return patronName
+	end))
 end
 
 return TrialLogic
