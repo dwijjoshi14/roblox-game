@@ -17,6 +17,7 @@ local TrialData = require(Shared:WaitForChild("TrialData"))
 local TrialLayout = require(Shared:WaitForChild("TrialLayout"))
 
 local AudioDirector = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("AudioDirector"))
+local TrialBody = require(script.Parent:WaitForChild("TrialBody"))
 local TrialEffects = require(script.Parent:WaitForChild("TrialEffects"))
 local TrialGrade = require(script.Parent:WaitForChild("TrialGrade"))
 local TrialHud = require(script.Parent:WaitForChild("TrialHud"))
@@ -26,6 +27,7 @@ local TrialController = {}
 
 local view: TrialHud.View? = nil
 local fx: TrialEffects.Effects? = nil
+local body: TrialBody.Body? = nil
 local ride = TrialRide.new()
 local started = false
 local sessionActive = false
@@ -205,6 +207,10 @@ local function stopSession()
 	if fx then
 		fx:stop()
 	end
+	if body then
+		body:setTouchMove(0)
+		body:stop()
+	end
 	ride:stop()
 	TrialGrade.restore()
 	if clockOn then
@@ -243,10 +249,17 @@ function TrialController.start()
 		if fx == nil then
 			fx = TrialEffects.new()
 		end
+		if body == nil then
+			body = TrialBody.new()
+		end
 		local effects = fx :: TrialEffects.Effects
 		effects:setCameraKick(cameraKickOn and not reduceMotionOn)
 		ride:setSway(not reduceMotionOn)
 		ride:start(currentTrialId)
+		local activeBody = body :: TrialBody.Body
+		activeBody:setReduceMotion(reduceMotionOn)
+		activeBody:setTouchMove(0)
+		activeBody:start(currentTrialId)
 		TrialGrade.apply()
 		hud:show()
 		effects:show()
@@ -267,6 +280,9 @@ function TrialController.start()
 		end
 		if fx then
 			fx:setCameraKick(cameraKickOn and not reduceMotionOn)
+		end
+		if body then
+			(body :: TrialBody.Body):setReduceMotion(reduceMotionOn)
 		end
 		ride:setSway(not reduceMotionOn)
 	end
@@ -290,6 +306,9 @@ function TrialController.start()
 			reduceMotionOn = value
 			if fx then
 				fx:setCameraKick(cameraKickOn and not reduceMotionOn)
+			end
+			if body then
+				(body :: TrialBody.Body):setReduceMotion(reduceMotionOn)
 			end
 			ride:setSway(not reduceMotionOn)
 		end
@@ -363,6 +382,9 @@ function TrialController.start()
 				AudioDirector.play(soundName)
 			end
 			effects:onEvent(data.event, data)
+			if body then
+				(body :: TrialBody.Body):onEvent(data.event, data)
+			end
 			if data.event == TrialData.Events.Kill then
 				AudioDirector.play3D(TrialData.Sounds.SiltAsh, setPart("AshPuff"))
 			elseif data.event == TrialData.Events.Flare or data.event == TrialData.Events.Stun then
@@ -395,6 +417,9 @@ function TrialController.start()
 			return
 		end
 		if touchMove.Magnitude < 0.12 then
+			if body then
+				(body :: TrialBody.Body):setTouchMove(0)
+			end
 			if touchWasMoving then
 				touchWasMoving = false
 				humanoid:Move(Vector3.zero, false)
@@ -415,6 +440,9 @@ function TrialController.start()
 			direction = direction.Unit
 		end
 		humanoid:Move(direction, false)
+		if body then
+			(body :: TrialBody.Body):setTouchMove(touchMove.Magnitude)
+		end
 		touchWasMoving = true
 	end)
 

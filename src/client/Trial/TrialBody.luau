@@ -1,0 +1,326 @@
+--!strict
+--[[
+	TrialBody.luau (client)
+	Procedural motion for the local Bearer while a trial runs:
+	  * Idle: soft breathing and a small weight shift.
+	  * Walk and Run: limb swing matched to the real ground speed. The stride
+	    distance is speed times cycle (Anim.Player), so the feet stay with the
+	    floor and never skate. Hold Shift, or push the touch stick far, to run.
+	  * Stop: the horizontal velocity is cut the same frame input ends, so the
+	    Bearer stops at once instead of sliding.
+	  * Baton swing: wind up (0.10 s), hit (0.08 s), recovery (0.32 s). The hit
+	    carries a small forward step and the recovery carries a follow through.
+	    Total 0.50 s, inside the 0.6 s server swing cooldown.
+
+	Only Motor6D C0 offsets and a small forward root step are changed. No part,
+	light or emitter is added. Every value comes from shared/Anim.luau.
+--]]
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Anim = require(Shared:WaitForChild("Anim"))
+local Ease = require(Shared:WaitForChild("Ease"))
+local TrialData = require(Shared:WaitForChild("TrialData"))
+
+export type Body = {
+	start: (self: Body, trialId: string) -> (),
+	stop: (self: Body) -> (),
+	setReduceMotion: (self: Body, enabled: boolean) -> (),
+	setTouchMove: (self: Body, magnitude: number) -> (),
+	onEvent: (self: Body, eventName: string, data: any) -> (),
+	destroy: (self: Body) -> (),
+}
+
+local TrialBody = {}
+local RENDER_NAME = "TrialBodyMotion"
+
+type Joint = { motor: Motor6D, base: CFrame }
+
+function TrialBody.new(): Body
+	local bound = false
+	local active = false
+	local reduceMotion = false
+	local touchMagnitude = 0
+	local elapsed = 0
+	local moveWeight = 0
+	local runWeight = 0
+	local phase = 0
+	local swingT = -1
+	local swingStep = 0
+	local character: Model? = nil
+	local joints: { [string]: Joint } = {}
+	local oldWalkSpeed: number? = nil
+
+	local function collectJoints(model: Model)
+		joints = {}
+		local wanted: { [string]: string } = {
+			["RightShoulder"] = "RightShoulder",
+			["LeftShoulder"] = "LeftShoulder",
+			["RightHip"] = "RightHip",
+			["LeftHip"] = "LeftHip",
+			["Waist"] = "Waist",
+			["Right Shoulder"] = "RightShoulder",
+			["Left Shoulder"] = "LeftShoulder",
+			["Right Hip"] = "RightHip",
+			["Left Hip"] = "LeftHip",
+		}
+		for _, descendant in model:GetDescendants() do
+			if descendant:IsA("Motor6D") then
+				local key = wanted[descendant.Name]
+				if key ~= nil and joints[key] == nil then
+					joints[key] = { motor = descendant, base = descendant.C0 }
+				end
+			end
+		end
+	end
+
+	local function restoreJoints()
+		for _, joint in joints do
+			if joint.motor.Parent ~= nil then
+				joint.motor.C0 = joint.base
+			end
+		end
+	end
+
+	local function setJoint(key: string, angleX: number, angleY: number, angleZ: number)
+		local joint = joints[key]
+		if joint ~= nil and joint.motor.Parent ~= nil then
+			joint.motor.C0 = joint.base * CFrame.Angles(angleX, angleY, angleZ)
+		end
+	end
+
+	local function localCharacter(): (Model?, Humanoid?, BasePart?)
+		local player = Players.LocalPlayer
+		local model = player.Character
+		if model == nil then
+			return nil, nil, nil
+		end
+		local humanoid = model:FindFirstChildOfClass("Humanoid")
+		local root = model:FindFirstChild("HumanoidRootPart")
+		if humanoid == nil or root == nil or not root:IsA("BasePart") then
+			return model, humanoid, nil
+		end
+		return model, humanoid, root
+	end
+
+	local function swingAngle(): (number, number)
+		local swing = Anim.Player.Swing
+		local rest = math.rad(10)
+		if swingT < 0 then
+			return rest, 0
+		end
+		local windupEnd = swing.Windup
+		local hitEnd = windupEnd + swing.Hit
+		local total = swing.Total
+		if swingT <= windupEnd then
+			local t = Ease.outQuad(swingT / windupEnd)
+			return rest + math.rad(-62) * t, math.rad(14) * t
+		elseif swingT <= hitEnd then
+			local t = Ease.inQuad((swingT - windupEnd) / swing.Hit)
+			return rest + math.rad(-62) + math.rad(134) * t, math.rad(14) - math.rad(34) * t
+		elseif swingT <= total then
+			local t = (swingT - hitEnd) / swing.Recover
+			local back = 1 - Ease.outCubic(t)
+			local follow = math.sin(t * math.pi) * (1 - t) * math.rad(16)
+			return rest + math.rad(72) * back + follow, -math.rad(20) * back
+		end
+		return rest, 0
+	end
+
+	local function stepFraction(): number
+		local swing = Anim.Player.Swing
+		if swingT < 0 then
+			return 0
+		end
+		local windupEnd = swing.Windup
+		local hitEnd = windupEnd + swing.Hit
+		if swingT <= windupEnd then
+			return 0.35 * Ease.outQuad(swingT / windupEnd)
+		elseif swingT <= hitEnd then
+			return 0.35 + 0.65 * Ease.outCubic((swingT - windupEnd) / swing.Hit)
+		end
+		return 1
+	end
+
+	local function onRender(dt: number)
+		if not active then
+			return
+		end
+		elapsed += dt
+		local model, humanoid, root = localCharacter()
+		if model == nil or humanoid == nil or root == nil or humanoid.Health <= 0 then
+			if character ~= nil then
+				restoreJoints()
+				character = nil
+				joints = {}
+			end
+			return
+		end
+		if model ~= character then
+			if character ~= nil then
+				restoreJoints()
+			end
+			character = model
+			collectJoints(model)
+		end
+
+		-- Run input: Shift on a keyboard, or a far push on the touch stick.
+		local shiftDown = UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
+		local wantsRun = shiftDown or touchMagnitude >= 0.88
+		local moveDir = humanoid.MoveDirection
+		local moving = moveDir.Magnitude > 0.05
+		local velocity = root.AssemblyLinearVelocity
+		local groundSpeed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
+
+		-- Stop at once: no carried horizontal slide when input ends.
+		if not moving and groundSpeed > 0.1 then
+			root.AssemblyLinearVelocity = Vector3.new(0, velocity.Y, 0)
+			groundSpeed = 0
+		end
+
+		local walk = Anim.Player.Walk
+		local run = Anim.Player.Run
+		if moving then
+			runWeight = if wantsRun then 1 else 0
+			moveWeight = 1
+		else
+			runWeight = 0
+			moveWeight = 0
+			phase = 0
+		end
+		local speed = if moving
+			then math.max(groundSpeed, if wantsRun then run.Speed * 0.6 else walk.Speed * 0.6)
+			else 0
+		humanoid.WalkSpeed = if wantsRun then run.Speed else walk.Speed
+		local stride = if wantsRun then run.Stride else walk.Stride
+		if moving then
+			phase = (phase + (speed * dt) / stride) % 1
+		end
+
+		-- Swing timing and the small forward step.
+		local swinging = swingT >= 0
+		if swinging then
+			swingT += dt
+			if swingT >= Anim.Player.Swing.Total then
+				swingT = -1
+				swinging = false
+			end
+		end
+		if swinging and not reduceMotion then
+			local fraction = stepFraction()
+			local delta = (fraction - swingStep) * Anim.Player.Swing.Step
+			swingStep = fraction
+			if delta > 0 then
+				root.CFrame = root.CFrame * CFrame.new(0, 0, -delta)
+			end
+		elseif not swinging then
+			swingStep = 0
+		end
+
+		-- Idle breathing and the matched walk/run limb swing.
+		local idle = Anim.Player.Idle
+		local idleWave = math.sin(elapsed / idle.Cycle * math.pi * 2)
+		local motionScale = if reduceMotion then 0.25 else 1
+		local breath = idleWave * idle.Breath * motionScale
+		local legAmp = if runWeight > 0.5 then run.LegSwing else walk.LegSwing
+		local armAmp = if runWeight > 0.5 then run.ArmSwing else walk.ArmSwing
+		local lean = (if runWeight > 0.5 then run.Lean else walk.Lean) * moveWeight * motionScale
+		local bob = (if runWeight > 0.5 then run.Bob else walk.Bob) * moveWeight * motionScale
+		local cycle = phase * math.pi * 2
+		local legSwing = math.sin(cycle) * legAmp * motionScale
+		local armSwing = math.sin(cycle) * armAmp * motionScale
+		local bodyLift = math.abs(math.sin(cycle)) * bob
+		local armAngle, twist = swingAngle()
+
+		setJoint("LeftHip", legSwing, 0, 0)
+		setJoint("RightHip", -legSwing, 0, 0)
+		setJoint("LeftShoulder", armSwing + breath * 0.6, 0, 0)
+		if swinging then
+			setJoint("RightShoulder", armAngle, 0, 0)
+			setJoint("Waist", lean * 0.4, twist * 0.8, math.sin(elapsed * 1.6) * idle.Sway * 0.4 * motionScale)
+		else
+			setJoint("RightShoulder", armAngle - armSwing * 0.55, twist, 0)
+			setJoint(
+				"Waist",
+				lean + breath * 0.3 - bodyLift * 0.25,
+				-legSwing * 0.08,
+				math.sin(elapsed * 1.6) * idle.Sway * motionScale
+			)
+		end
+	end
+
+	local body: Body
+	body = {
+		start = function(_self: Body, _trialId: string)
+			if active then
+				return
+			end
+			active = true
+			swingT = -1
+			swingStep = 0
+			moveWeight = 0
+			runWeight = 0
+			phase = 0
+			elapsed = 0
+			local _, humanoid, _ = localCharacter()
+			if humanoid ~= nil then
+				oldWalkSpeed = humanoid.WalkSpeed
+			end
+			if not bound then
+				bound = true
+				RunService:BindToRenderStep(RENDER_NAME, Enum.RenderPriority.Character.Value + 1, onRender)
+			end
+		end,
+		stop = function(_self: Body)
+			if not active then
+				return
+			end
+			active = false
+			if bound then
+				bound = false
+				RunService:UnbindFromRenderStep(RENDER_NAME)
+			end
+			restoreJoints()
+			local _, humanoid, _ = localCharacter()
+			if humanoid ~= nil and oldWalkSpeed ~= nil then
+				humanoid.WalkSpeed = oldWalkSpeed
+			end
+			oldWalkSpeed = nil
+			character = nil
+			joints = {}
+			swingT = -1
+			swingStep = 0
+			phase = 0
+			moveWeight = 0
+			runWeight = 0
+		end,
+		setReduceMotion = function(_self: Body, enabled: boolean)
+			reduceMotion = enabled
+		end,
+		setTouchMove = function(_self: Body, magnitude: number)
+			touchMagnitude = magnitude
+		end,
+		onEvent = function(_self: Body, eventName: string, _data: any)
+			if not active then
+				return
+			end
+			if
+				eventName == TrialData.Events.Swing
+				or eventName == TrialData.Events.Hit
+				or eventName == TrialData.Events.Kill
+			then
+				swingT = 0
+				swingStep = 0
+			end
+		end,
+		destroy = function(_self: Body)
+			_self:stop()
+		end,
+	}
+	return body
+end
+
+return TrialBody
