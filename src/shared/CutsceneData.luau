@@ -1,0 +1,528 @@
+--!strict
+--[[
+	CutsceneData.luau
+	The single source of truth for the opening cutscene of MERIDIAN.
+	Shot timings, camera paths, on-screen text, sound cue names and tuning numbers.
+	The client director, the scene builder, the UI, the audio rig and the Lune spec
+	all read from here. Change a number here and everything follows.
+
+	Coordinates are in set-local studs, on top of CutsceneData.Site:
+	  x runs along the train and viaduct (the train faces +X),
+	  z is across the track (+Z is the harbour water and the night sky),
+	  y is up. The carriage floor is at y = 40.
+
+	Everything in this file is plain tables and maths, so Lune can test it
+	without Roblox. World objects (Vector3, CFrame) are built in the client.
+--]]
+
+export type Vec = { number }
+export type Cue = { offset: number, id: string }
+export type Shot = {
+	id: string,
+	length: number,
+	start: number,
+	ease: string,
+	-- 2 to 4 bezier control points: {x, y, z}
+	pos: { Vec },
+	-- 2 to 4 bezier control points: {x, y, z}
+	look: { Vec },
+	-- 2 or 3 field of view keys, in degrees
+	fov: { number },
+	-- camera shake amplitude in studs, first pass
+	shake: number,
+	cues: { Cue },
+}
+
+local CutsceneData = {}
+
+-- The set is built far from the origin so it never touches game space.
+CutsceneData.Site = { x = 2000, y = 0, z = 0 }
+
+-- Key places in set-local studs. The scene builder and the camera both use these.
+CutsceneData.Place = {
+	Carriage = {
+		floorY = 40,
+		ceilY = 51,
+		halfWidth = 5.5,
+		frontX = 40,
+		backX = -14,
+		-- wall windows (4 per side) on both z walls
+		windowX = { 31, 19, 7, -5 },
+		windowY = 45.3,
+		windowHeight = 4.2,
+		windowWidth = 8,
+	},
+	HeroSeat = { x = 5.5, y = 41.5, z = 3.6 },
+	HeroHead = { x = 5.5, y = 45.6, z = 3.6 },
+	Phone = { x = 7.05, y = 44.35, z = 3.45 },
+	Rack = { x = 4.2, y = 50.2, z = 4.65 },
+	Toll = { x = 4.2, y = 50.2, z = 4.65 },
+	GoldSeam = { x = 5.4, y = 45.9, z = 1.9 },
+	Platform = { x = 78, y = 40, z = -10.2 },
+	ViaductTopY = 40,
+	TunnelMouthX = 148,
+}
+
+-- ---------------------------------------------------------------- easing and paths
+
+local EASES: { [string]: (number) -> number } = {
+	Linear = function(t: number): number
+		return t
+	end,
+	InOutSine = function(t: number): number
+		return -(math.cos(math.pi * t) - 1) / 2
+	end,
+	InOutCubic = function(t: number): number
+		if t < 0.5 then
+			return 4 * t * t * t
+		end
+		return 1 - math.pow(-2 * t + 2, 3) / 2
+	end,
+	OutCubic = function(t: number): number
+		return 1 - math.pow(1 - t, 3)
+	end,
+	OutQuint = function(t: number): number
+		return 1 - math.pow(1 - t, 5)
+	end,
+	InCubic = function(t: number): number
+		return t * t * t
+	end,
+}
+
+function CutsceneData.ease(name: string, t: number): number
+	local fn = EASES[name] or EASES.InOutSine
+	return fn(math.clamp(t, 0, 1))
+end
+
+-- Blend two vecs or vec arrays of the same length. Used for position, look and fov.
+local function mix(a: Vec | { number }, b: Vec | { number }, alpha: number): { number }
+	local out: { number } = {}
+	for index = 1, #a do
+		local first = (a :: { number })[index]
+		local second = (b :: { number })[index]
+		out[index] = first + (second - first) * alpha
+	end
+	return out
+end
+
+CutsceneData.mix = mix
+
+-- One point on a bezier curve with 2, 3 or 4 control points.
+function CutsceneData.bezier(points: { Vec }, t: number): Vec
+	local clamped = math.clamp(t, 0, 1)
+	if #points == 2 then
+		return mix(points[1], points[2], clamped)
+	end
+	local layer: { Vec } = {}
+	for index = 1, #points do
+		layer[index] = points[index]
+	end
+	local count = #layer
+	while count > 1 do
+		for index = 1, count - 1 do
+			layer[index] = mix(layer[index], layer[index + 1], clamped)
+		end
+		count -= 1
+	end
+	return layer[1]
+end
+
+-- Field of view at progress t: 2 keys = lerp, 3 keys = quad bezier.
+function CutsceneData.sampleFov(fov: { number }, t: number): number
+	local clamped = math.clamp(t, 0, 1)
+	if #fov == 2 then
+		return fov[1] + (fov[2] - fov[1]) * clamped
+	end
+	if #fov == 3 then
+		local first = fov[1] + (fov[2] - fov[1]) * clamped
+		local second = fov[2] + (fov[3] - fov[2]) * clamped
+		return first + (second - first) * clamped
+	end
+	return fov[1]
+end
+
+-- ---------------------------------------------------------------- on-screen copy
+
+CutsceneData.Texts = {
+	Title = "MERIDIAN",
+	Tagline = "HARBOR LINE  ·  21:07",
+	Station = "MARLOW STREET",
+	Clock = "21:07",
+	PA = "This Line is now closed.",
+	Phone = {
+		Header = "NOCTURNE",
+		Chapter = "Chapter 1,173",
+		Lines = {
+			"She counted the windows.",
+			"Three stayed lit.",
+			"The train went into the tunnel at 9:07,",
+			"and it did not come out.",
+		},
+		Byline = "chapter ends",
+	},
+	Window = {
+		Title = "TRIAL ONE",
+		Subtitle = "NEXT STOP",
+		Footer = "FREQUENCY 9",
+		Line1 = "Trial One. Four minutes. Frequency 9 is listening.",
+		Line2 = "Read it all.",
+	},
+}
+
+-- Sound cue names. All of them are empty placeholders in SoundHooks.Ids until a
+-- real audio upload is pasted there. No real asset IDs are invented anywhere.
+CutsceneData.Sounds = {
+	MusicOpen = "CUT_Music_Open",
+	RainLoop = "CUT_Amb_Rain_Loop",
+	TrainLoop = "CUT_Amb_Train_Loop",
+	TunnelRush = "CUT_SFX_Tunnel_Rush",
+	TrainArrive = "CUT_SFX_Train_Arrive",
+	Brake = "CUT_SFX_Brake_Hiss",
+	Dive = "CUT_SFX_Dive",
+	Glass = "CUT_SFX_Glass_Slide",
+	LightsOut = "CUT_SFX_Lights_Out",
+	PAChime = "CUT_SFX_PA_Chime",
+	PAVoice = "CUT_VO_PA_Line",
+	WindowOpen = "CUT_SFX_Gold_Window_Open",
+	WindowClose = "CUT_SFX_Gold_Window_Close",
+	WindowHum = "CUT_SFX_Gold_Window_Hum",
+	TollAppear = "CUT_SFX_Toll_Appear",
+	TollLine1 = "CUT_VO_Toll_Line1",
+	TollLine2 = "CUT_VO_Toll_Line2",
+	WindowType = "CUT_SFX_Window_Type",
+	Wink = "CUT_SFX_Gold_Wink",
+}
+
+-- ---------------------------------------------------------------- the shot list
+
+-- Every shot has one idea. start is filled in by finalize().
+local shots: { Shot } = {
+	{
+		id = "Title",
+		length = 4.2,
+		start = 0,
+		ease = "Linear",
+		pos = { { 12, 46, 2 }, { 12, 46, 2 } },
+		look = { { 5.5, 45, 3.6 }, { 5.5, 45, 3.6 } },
+		fov = { 30, 30 },
+		shake = 0,
+		cues = {
+			{ offset = 0.25, id = "LetterboxIn" },
+			{ offset = 0.45, id = "TitleShow" },
+			{ offset = 3.15, id = "TitleHide" },
+		},
+	},
+	{
+		-- High over Brinewick harbour. Rain. The elevated Harbor Line curves to the city.
+		id = "City",
+		length = 8.0,
+		start = 0,
+		ease = "InOutSine",
+		pos = { { 150, 96, 150 }, { 78, 78, 120 }, { -6, 66, 92 }, { -96, 60, 66 } },
+		look = { { 60, 46, 0 }, { 20, 42, 8 }, { -30, 40, 18 } },
+		fov = { 58, 52 },
+		shake = 0.035,
+		cues = {
+			{ offset = 0.0, id = "RainStart" },
+			{ offset = 0.1, id = "CityDrift" },
+		},
+	},
+	{
+		-- Platform level. The 21:07 train pulls in with its headlight through the rain.
+		id = "Arrival",
+		length = 8.0,
+		start = 0,
+		ease = "OutCubic",
+		pos = { { 82, 44.4, -10.8 }, { 80, 44.2, -10.2 }, { 76, 44.6, -8.6 } },
+		look = { { -240, 44.0, -1 }, { -140, 44.6, -1 }, { 40, 45.0, -1 } },
+		fov = { 48, 44 },
+		shake = 0.02,
+		cues = {
+			{ offset = 0.0, id = "TrainArrive" },
+			{ offset = 6.6, id = "BrakeHiss" },
+		},
+	},
+	{
+		-- The dive: over the roof and down to the carriage window.
+		id = "Dive",
+		length = 3.2,
+		start = 0,
+		ease = "InOutCubic",
+		pos = { { 76, 44.6, -8.6 }, { 52, 58, -11 }, { 18, 54, 5 }, { 7.2, 45.55, 9.2 } },
+		look = { { 40, 45, -1 }, { 26, 46, 0 }, { 10, 45.2, 4 } },
+		fov = { 50, 64 },
+		shake = 0.06,
+		cues = {
+			{ offset = 0.0, id = "DiveStart" },
+			{ offset = 2.4, id = "DiveGlassNear" },
+		},
+	},
+	{
+		-- Through the glass, into the carriage, landing on the player's own avatar.
+		id = "WindowIn",
+		length = 3.6,
+		start = 0,
+		ease = "OutCubic",
+		pos = { { 7.2, 45.55, 9.2 }, { 7.05, 45.5, 6.6 }, { 8.1, 45.42, 3.9 }, { 10.4, 44.9, 1.7 } },
+		look = { { 5.5, 45.0, 3.6 }, { 6.3, 44.55, 3.5 } },
+		fov = { 62, 36 },
+		shake = 0.03,
+		cues = {
+			{ offset = 1.0, id = "GlassCross" },
+			{ offset = 3.3, id = "InteriorArrive" },
+		},
+	},
+	{
+		-- Hero shot: slow arc to over the player's shoulder. The phone screen is readable.
+		id = "Hero",
+		length = 7.5,
+		start = 0,
+		ease = "InOutCubic",
+		pos = { { 10.4, 44.9, 1.7 }, { 9.8, 45.5, 0.9 }, { 4.4, 46.5, 0.7 }, { 3.45, 46.15, 2.05 } },
+		look = { { 6.3, 44.55, 3.5 }, { 6.95, 44.45, 3.45 } },
+		fov = { 36, 33 },
+		shake = 0.008,
+		cues = {
+			{ offset = 0.2, id = "PhoneFocus" },
+			{ offset = 4.6, id = "PhoneGlow" },
+		},
+	},
+	{
+		-- The tunnel. Interior wide. Lights die row by row, warm to cold, then a beat of black.
+		id = "Tunnel",
+		length = 8.0,
+		start = 0,
+		ease = "InOutSine",
+		pos = { { 17.5, 46.6, 0.2 }, { 14.5, 46.2, 0.8 }, { 8.4, 46.0, 2.2 } },
+		look = { { 3.5, 45.4, 3.9 }, { 4.6, 45.2, 3.6 }, { 5.0, 45.0, 3.6 } },
+		fov = { 56, 50 },
+		shake = 0.04,
+		cues = {
+			{ offset = 0.0, id = "TunnelStart" },
+			{ offset = 1.2, id = "LightRowOut1" },
+			{ offset = 1.9, id = "LightRowOut2" },
+			{ offset = 2.6, id = "LightRowOut3" },
+			{ offset = 3.3, id = "LightRowOut4" },
+			{ offset = 4.0, id = "LightRowOut5" },
+			{ offset = 6.8, id = "Blackout" },
+		},
+	},
+	{
+		-- At the window. The harbour goes dark district by district.
+		-- The black sky fills with small watching lights that do not move like stars.
+		id = "HarbourDark",
+		length = 8.5,
+		start = 0,
+		ease = "InOutSine",
+		pos = { { 5.6, 45.2, 1.2 }, { 5.2, 45.3, 2.6 }, { 4.6, 45.4, 3.4 } },
+		look = { { 18, 54, 62 }, { 10, 56, 62 } },
+		fov = { 54, 46 },
+		shake = 0.02,
+		cues = {
+			{ offset = 0.0, id = "BlackoutLift" },
+			{ offset = 0.6, id = "DistrictOff1" },
+			{ offset = 1.6, id = "WatchersRise1" },
+			{ offset = 1.8, id = "DistrictOff2" },
+			{ offset = 3.0, id = "DistrictOff3" },
+			{ offset = 3.2, id = "WatchersRise2" },
+			{ offset = 4.2, id = "DistrictOff4" },
+			{ offset = 4.8, id = "WatchersRise3" },
+			{ offset = 5.8, id = "TrainSlow" },
+			{ offset = 6.9, id = "TrainStop" },
+		},
+	},
+	{
+		-- Inside again. The doors seal. The PA speaks.
+		id = "StopPA",
+		length = 6.5,
+		start = 0,
+		ease = "InOutSine",
+		pos = { { 12.6, 45.8, 0.4 }, { 10.6, 45.5, 0.8 } },
+		look = { { 2.0, 45.2, 2.6 }, { 3.6, 45.0, 3.3 } },
+		fov = { 46, 44 },
+		shake = 0.012,
+		cues = {
+			{ offset = 0.9, id = "DoorSeal" },
+			{ offset = 1.3, id = "PAChime" },
+			{ offset = 1.8, id = "PALine" },
+			{ offset = 4.9, id = "PAGone" },
+		},
+	},
+	{
+		-- The gold window folds open in the middle of the car.
+		id = "WindowOpens",
+		length = 9.0,
+		start = 0,
+		ease = "InOutSine",
+		pos = { { 12.8, 45.5, 0.5 }, { 10.6, 45.5, 0.9 } },
+		look = { { 4.0, 45.5, 2.4 }, { 4.6, 45.9, 2.7 } },
+		fov = { 44, 40 },
+		shake = 0.015,
+		cues = {
+			{ offset = 0.7, id = "SeamGlow" },
+			{ offset = 1.5, id = "WindowOpen" },
+			{ offset = 5.0, id = "WindowHeader" },
+			{ offset = 7.6, id = "WindowSettle" },
+		},
+	},
+	{
+		-- Toll on the luggage rack in his gold cap. Two lines, then he is gone.
+		id = "Toll",
+		length = 9.0,
+		start = 0,
+		ease = "InOutCubic",
+		pos = { { 10.6, 45.5, 0.9 }, { 8.6, 46.2, 1.2 }, { 7.0, 50.6, 1.6 } },
+		look = { { 4.6, 45.9, 2.9 }, { 6.0, 49.0, 3.8 }, { 4.5, 51.35, 4.5 } },
+		fov = { 40, 34 },
+		shake = 0.01,
+		cues = {
+			{ offset = 0.5, id = "TollAppear" },
+			{ offset = 1.6, id = "TollLine1" },
+			{ offset = 4.6, id = "TollLine2" },
+			{ offset = 7.0, id = "TollTip" },
+			{ offset = 7.7, id = "TollGone" },
+		},
+	},
+	{
+		-- Ease back to the player. The window folds shut. Fade to black and release control.
+		id = "Release",
+		length = 4.0,
+		start = 0,
+		ease = "InOutSine",
+		pos = { { 7.0, 50.6, 1.6 }, { 8.6, 46.4, 1.1 }, { 9.6, 45.9, 1.0 } },
+		look = { { 4.5, 51.35, 4.5 }, { 5.5, 45.3, 3.6 } },
+		fov = { 34, 52 },
+		shake = 0.006,
+		cues = {
+			{ offset = 0.3, id = "WindowClose" },
+			{ offset = 2.8, id = "FadeOut" },
+		},
+	},
+}
+
+-- Fill in start times. Returns total length.
+function CutsceneData.finalize(list: { Shot }): number
+	local cursor = 0
+	for _, shot in list do
+		shot.start = cursor
+		cursor += shot.length
+	end
+	return cursor
+end
+
+CutsceneData.Shots = shots
+CutsceneData.Total = CutsceneData.finalize(shots)
+
+-- The shot running at time t (absolute seconds), plus the local time in that shot.
+function CutsceneData.shotAt(time: number): (Shot?, number)
+	for _, shot in shots do
+		if time >= shot.start and time < shot.start + shot.length then
+			return shot, time - shot.start
+		end
+	end
+	return shots[#shots], shots[#shots].length
+end
+
+function CutsceneData.shotById(id: string): Shot?
+	for _, shot in shots do
+		if shot.id == id then
+			return shot
+		end
+	end
+	return nil
+end
+
+-- ---------------------------------------------------------------- tuning (first pass)
+
+CutsceneData.Tuning = {
+	FadeSeconds = 1.2,
+	LetterboxFraction = 0.11,
+	TrainArriveSeconds = 6.6,
+	TrainTravelStuds = 265,
+	TrainStopEase = "OutCubic",
+	TunnelStreakCount = 14,
+	WatcherLights = 46,
+	WatcherBlinkCount = 6,
+	WatcherDistance = 190,
+	WatcherHeight = 96,
+	RainRate = 150,
+	PhoneTextSize = 30,
+	PhoneTextSizeSmall = 22,
+	DoFFocusDistance = 5.2,
+	DoFInFocusRadius = 1.6,
+	SeatProbeWait = 0.25,
+}
+
+-- Asset slots. Leave empty to use the built-in part geometry. To use the
+-- Blender meshes made in blender/cutscene_assets.py: import the GLB in Studio,
+-- copy the MeshPart MeshId and TextureID here. See docs/design/cutscene-opening.md.
+CutsceneData.AssetIds = {
+	TollMesh = "",
+	TollTexture = "",
+	RainTexture = "",
+	GlassOverlay = "",
+}
+
+-- ---------------------------------------------------------------- self check (used by the Lune spec)
+
+function CutsceneData.validate(): { string }
+	local errors: { string } = {}
+	local seen: { [string]: boolean } = {}
+	local cursor = 0
+	local shotIds: { [string]: boolean } = {}
+	for _, shot in shots do
+		if shot.length <= 0 then
+			table.insert(errors, `shot {shot.id} has no length`)
+		end
+		if shotIds[shot.id] then
+			table.insert(errors, `duplicate shot id {shot.id}`)
+		end
+		shotIds[shot.id] = true
+		if math.abs(shot.start - cursor) > 1e-6 then
+			table.insert(errors, `shot {shot.id} start is not continuous`)
+		end
+		cursor = shot.start + shot.length
+		if #shot.pos < 2 or #shot.pos > 4 then
+			table.insert(errors, `shot {shot.id} needs 2 to 4 position keys`)
+		end
+		if #shot.look < 2 or #shot.look > 4 then
+			table.insert(errors, `shot {shot.id} needs 2 to 4 look keys`)
+		end
+		if #shot.fov < 2 or #shot.fov > 3 then
+			table.insert(errors, `shot {shot.id} needs 2 or 3 fov keys`)
+		end
+		for _, fov in shot.fov do
+			if fov < 10 or fov > 100 then
+				table.insert(errors, `shot {shot.id} fov out of range`)
+			end
+		end
+		for _, point in shot.pos do
+			if #point ~= 3 then
+				table.insert(errors, `shot {shot.id} position key is not a vec3`)
+			end
+		end
+		for _, point in shot.look do
+			if #point ~= 3 then
+				table.insert(errors, `shot {shot.id} look key is not a vec3`)
+			end
+		end
+		for _, cue in shot.cues do
+			if cue.offset < 0 or cue.offset >= shot.length then
+				table.insert(errors, `cue {cue.id} in {shot.id} is outside the shot`)
+			end
+			if seen[cue.id] then
+				table.insert(errors, `duplicate cue id {cue.id}`)
+			end
+			seen[cue.id] = true
+			if cue.id == "" then
+				table.insert(errors, `empty cue id in {shot.id}`)
+			end
+		end
+	end
+	if math.abs(cursor - CutsceneData.Total) > 1e-6 then
+		table.insert(errors, "total length is not the sum of shots")
+	end
+	return errors
+end
+
+return CutsceneData
