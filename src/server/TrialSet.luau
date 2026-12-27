@@ -1,14 +1,17 @@
 --!strict
 --[[
 	TrialSet.luau (server)
-	Builds the Trial One set once, from parts: the Marlow Street platform, one
+	Builds the Trial Two set once, from parts: the Marlow Street platform, one
 	open carriage beside it, the kiosk at the platform end, two platform lamps,
 	one carriage light, one kiosk light, the flare zone and burst, plus two
-	shared air emitters (drifting ash and low ground mist).
+	shared air emitters (drifting ash and low ground mist). Trial One's set lives
+	in TrialTrain.luau; this platform set keeps the folder name TrialTwoSet.
 
-	Phone first: 41 static parts, 7 lights, 3 emitters. Silt models are 7 parts
-	each and come from TrialSet.makeSilt (max 10 alive = 70 parts). Full arena:
-	111 parts, 7 lights, 3 emitters, inside the 120 part cap.
+	Also builds every enemy rig: Silt (7 parts), Loam (8 parts, brow tell) and
+	Moth (5 parts, glowing eyes that turn gold on windup), from parts only.
+
+	Phone first: 41 static parts, 7 lights, 3 emitters. Full Trial Two wave:
+	117 parts, 7 lights, 3 emitters, inside the 120 part cap.
 
 	All positions are in studs at TrialData.Site (the origin).
 --]]
@@ -93,12 +96,12 @@ end
 
 -- Build (or find) the trial set. Safe to call more than once.
 function TrialSet.build(): Handles
-	local existing = Workspace:FindFirstChild("TrialOneSet")
+	local existing = Workspace:FindFirstChild("TrialTwoSet")
 	if existing then
 		existing:Destroy()
 	end
 	local folder = Instance.new("Folder")
-	folder.Name = "TrialOneSet"
+	folder.Name = "TrialTwoSet"
 	folder.Parent = Workspace
 
 	local coldWhite = color(214, 228, 236)
@@ -512,6 +515,86 @@ end
 -- orange during the windup. Eight parts, no lights, no emitters, no meshes.
 function TrialSet.makeLoam(parent: Instance, index: number): SiltRig
 	return buildEnemy(parent, index, "Loam", TrialData.LoamLook, true)
+end
+
+export type MothRig = {
+	model: Model,
+	body: BasePart,
+	wingL: BasePart,
+	wingR: BasePart,
+	eyes: { BasePart },
+	parts: { BasePart },
+}
+
+-- Build one Moth: the Gilded Moth's brood. Dark body, two pale dry wings and two
+-- glowing eyes that turn gold on the windup. Five parts, no lights, no emitters,
+-- no meshes.
+function TrialSet.makeMoth(parent: Instance, index: number): MothRig
+	local look = TrialData.MothLook
+	local model = Instance.new("Model")
+	model.Name = `Moth{index}`
+
+	local bodyColor = color(look.BodyColor[1] * 255, look.BodyColor[2] * 255, look.BodyColor[3] * 255)
+	local wingColor = color(look.WingColor[1] * 255, look.WingColor[2] * 255, look.WingColor[3] * 255)
+	local eyeColor = color(look.EyeColor[1] * 255, look.EyeColor[2] * 255, look.EyeColor[3] * 255)
+
+	local body = newPart(
+		model,
+		"Body",
+		Vector3.new(look.BodySize[1], look.BodySize[2], look.BodySize[3]),
+		CFrame.new(0, 0, 0),
+		bodyColor
+	)
+	body.CanCollide = false
+	body.Massless = true
+	body.Material = Enum.Material.SmoothPlastic
+	body.Reflectance = 0.12
+
+	local function makeWing(name: string, side: number): BasePart
+		local wing = newPart(
+			model,
+			name,
+			Vector3.new(look.WingSize[1], look.WingSize[2], look.WingSize[3]),
+			CFrame.new(side * look.WingOffsetX, look.WingOffsetY, look.WingOffsetZ),
+			wingColor,
+			Enum.Material.Fabric
+		)
+		wing.CanCollide = false
+		wing.CanQuery = false
+		wing.Massless = true
+		wing.Transparency = 0.12
+		wing.Reflectance = 0.16
+		return wing
+	end
+	local wingL = makeWing("WingL", -1)
+	local wingR = makeWing("WingR", 1)
+
+	local eyes: { BasePart } = {}
+	for i, side in { -1, 1 } do
+		local eye = newPart(
+			model,
+			`Eye{i}`,
+			Vector3.new(look.EyeSize[1], look.EyeSize[2], look.EyeSize[3]),
+			CFrame.new(side * look.EyeOffsetX, look.EyeOffsetY, look.EyeOffsetZ),
+			eyeColor,
+			Enum.Material.Neon
+		)
+		eye.CanCollide = false
+		eye.CanQuery = false
+		eye.Massless = true
+		table.insert(eyes, eye)
+	end
+
+	model.PrimaryPart = body
+	model.Parent = parent
+	return {
+		model = model,
+		body = body,
+		wingL = wingL,
+		wingR = wingR,
+		eyes = eyes,
+		parts = { body, wingL, wingR, eyes[1], eyes[2] },
+	}
 end
 
 return TrialSet
