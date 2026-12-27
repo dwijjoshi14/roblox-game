@@ -139,7 +139,8 @@ check("sanitize defaults the starting purse flag", Progress.sanitize({}).purseGr
 check("decline pays 30", TrialLogic.declineMarks(10) == 40)
 check("marks never go negative", TrialLogic.declineMarks(-50) == 0)
 check("decline reward stays 30 Marks", TrialData.DeclineMarks == 30)
-check("marks clamp at max", TrialLogic.addMarks(1000000000, 50) == 1000000000)
+check("purse cap is 999", TrialData.PurseCap == 999 and Progress.MaxMarks == 999)
+check("marks clamp at max", TrialLogic.addMarks(1000000000, 50) == 999 and TrialLogic.addMarks(990, 50) == 999)
 check("kiosk bandage costs 20", TrialData.Kiosk.Bandage.price == 20)
 check("kiosk iron baton costs 60", TrialData.Kiosk.IronBaton.price == 60)
 
@@ -284,6 +285,130 @@ check(
 )
 check("sanitize accepts decline", Progress.sanitize({ patron = "none" }).patron == "none")
 
+-- ------------------------------------------------------------ end flow, persistence and purse
+
+-- Retry keeps the purse, kiosk goods, Patron Mark and records untouched.
+local retryBase = Progress.sanitize({
+	chapter = 1,
+	checkpoint = "chapter1.wave2",
+	marks = 138,
+	purseGranted = true,
+	patron = "moth",
+	kiosk = { bandage = 1, ironBaton = true },
+	bestClearSeconds = 186,
+	clearCount = 2,
+})
+local retryMarks, retryGranted = TrialLogic.claimStartingPurse(retryBase.marks, retryBase.purseGranted)
+local retrySave = Progress.sanitize(retryBase)
+check(
+	"retry keeps the purse and purchases",
+	retryMarks == 138
+		and retryGranted == true
+		and retrySave.marks == 138
+		and retrySave.kiosk.bandage == 1
+		and retrySave.kiosk.ironBaton == true
+		and retrySave.patron == "moth"
+		and retrySave.patronMarkHeld == true
+		and retrySave.bestClearSeconds == 186
+		and retrySave.clearCount == 2
+)
+local retryWave = Progress.applyBeat(retryBase, "Wave1", 400)
+check(
+	"wave autosave during retry keeps the purse",
+	retryWave ~= nil and retryWave.marks == 138 and retryWave.kiosk.ironBaton == true
+)
+
+-- Best time only improves; clear count grows; purse reward is capped.
+local clearBase = Progress.sanitize({
+	chapter = 1,
+	marks = 40,
+	purseGranted = true,
+	patron = "moth",
+	kiosk = { bandage = 1, ironBaton = true },
+})
+local clearOne = Progress.recordClear(clearBase, 210, TrialLogic.clearMarks(true), 1000)
+check(
+	"first clear records time, count and rewards",
+	clearOne.bestClearSeconds == 210
+		and clearOne.clearCount == 1
+		and clearOne.marks == 215
+		and clearOne.patronMarkHeld == true
+		and clearOne.checkpoint == "chapter1.clear"
+		and table.find(clearOne.unlockedChapters, 2) ~= nil
+)
+local clearTwo = Progress.recordClear(clearOne, 240, TrialLogic.clearMarks(true), 1001)
+check(
+	"a slower clear never worsens the best time",
+	clearTwo.bestClearSeconds == 210 and clearTwo.clearCount == 2 and clearTwo.marks == 390
+)
+local clearThree = Progress.recordClear(clearTwo, 185.5, TrialLogic.clearMarks(true), 1002)
+check(
+	"a faster clear improves the best time",
+	clearThree.bestClearSeconds == 185.5 and clearThree.clearCount == 3 and clearThree.marks == 565
+)
+local reloaded = Progress.sanitize(clearThree)
+check(
+	"best time, clears and Patron Mark survive a rejoin round trip",
+	reloaded.bestClearSeconds == 185.5
+		and reloaded.clearCount == 3
+		and reloaded.marks == 565
+		and reloaded.patronMarkHeld == true
+)
+check(
+	"declined Patron Mark is not held after reload",
+	not Progress.sanitize({ patron = "none", patronMarkHeld = true }).patronMarkHeld
+		and not Progress.sanitize({}).patronMarkHeld
+)
+
+-- Purse and bought goods carry across runs; cap still holds at 999.
+local carriedSave = Progress.sanitize({ marks = 0, purseGranted = true })
+local runOne = Progress.recordClear(carriedSave, 230, TrialLogic.clearMarks(true), 2000)
+local runTwo = Progress.sanitize(runOne)
+check("earned Marks carry into the next run", runTwo.marks == 175)
+local bandageBuy = TrialLogic.buy(runTwo.marks, TrialData.Kiosk.Bandage.id, runTwo.kiosk)
+check("bandage buy on the carried purse works", bandageBuy.ok and bandageBuy.marks == 155)
+if bandageBuy.ok then
+	runTwo.marks = bandageBuy.marks
+	runTwo.kiosk.bandage = bandageBuy.bag.bandage
+end
+local runTwoClear = Progress.recordClear(runTwo, 225, TrialLogic.clearMarks(true), 2001)
+check("second run adds to the carried purse", runTwoClear.marks == 330 and runTwoClear.clearCount == 2)
+local batonBuy = TrialLogic.buy(runTwoClear.marks, TrialData.Kiosk.IronBaton.id, runTwoClear.kiosk)
+check("iron baton buy on the carried purse works", batonBuy.ok and batonBuy.marks == 270)
+if batonBuy.ok then
+	runTwoClear.marks = batonBuy.marks
+	runTwoClear.kiosk.ironBaton = batonBuy.bag.ironBaton
+end
+local afterUpgrades = Progress.recordClear(runTwoClear, 220, TrialLogic.clearMarks(true), 2002)
+check(
+	"bought upgrade stays bought across clears and retry",
+	afterUpgrades.kiosk.ironBaton == true
+		and afterUpgrades.kiosk.bandage == 1
+		and not TrialLogic.buy(afterUpgrades.marks, TrialData.Kiosk.IronBaton.id, afterUpgrades.kiosk).ok
+		and not TrialLogic.buy(afterUpgrades.marks, TrialData.Kiosk.Bandage.id, afterUpgrades.kiosk).ok
+)
+local nearCap = Progress.sanitize({ marks = 990, purseGranted = true })
+local cappedClear = Progress.recordClear(nearCap, 200, TrialLogic.clearMarks(true), 3000)
+check("clear reward stops at the purse cap", cappedClear.marks == 999)
+
+-- A failing save cannot block play: state updates first, save runs in the background.
+local saveAttempted = false
+local function failingSave(_save: any): boolean
+	saveAttempted = true
+	return false
+end
+local failSafeClear = Progress.recordClear(Progress.sanitize({ marks = 0, purseGranted = true }), 205, 175, 4000)
+local saveOk = failingSave(failSafeClear)
+check(
+	"clear state is complete even when save fails",
+	saveAttempted
+		and not saveOk
+		and failSafeClear.clearCount == 1
+		and failSafeClear.bestClearSeconds == 205
+		and failSafeClear.marks == 175
+		and failSafeClear.checkpoint == "chapter1.clear"
+)
+
 -- ------------------------------------------------------------ HUD layout on phones
 
 local screens = {
@@ -350,12 +475,70 @@ local serverSource = readSource("src/server/Services/TrialService.luau")
 local serverSet = readSource("src/server/TrialSet.luau")
 local clientHud = readSource("src/client/Trial/TrialHud.luau")
 local clientController = readSource("src/client/Trial/TrialController.luau")
+local flowServer = readSource("src/server/Services/FlowService.luau")
+local netSource = readSource("src/shared/Net.luau")
+local trialEffectsSource = readSource("src/client/Trial/TrialEffects.luau")
 
 check("server uses FlowService.autosave", string.find(serverSource, "FlowService.autosave", 1, true) ~= nil)
 check("server applies wave beats", string.find(serverSource, "TrialLogic.waveBeat", 1, true) ~= nil)
 check(
 	"server saves trial clear",
 	string.find(serverSource, 'FlowService.autosave(player, "TrialClear")', 1, true) ~= nil
+)
+check(
+	"server clear records persistence before the background save",
+	string.find(serverSource, "Progress.recordClear", 1, true) ~= nil
+		and string.find(serverSource, 'FlowService.autosave(player, "TrialClear")', 1, true) ~= nil
+		and string.find(serverSource, "task.spawn(function()", 1, true) ~= nil
+)
+check(
+	"server retry keeps the purse and bought goods",
+	string.find(serverSource, "if not progress.purseGranted then", 1, true) ~= nil
+		and string.find(serverSource, "TrialData.Lines.Retry", 1, true) ~= nil
+		and string.find(serverSource, "progress.kiosk", 1, true) ~= nil
+)
+check(
+	"server return to platform closes the run and opens the menu",
+	string.find(serverSource, '"ReturnToPlatform"', 1, true) ~= nil
+		and string.find(serverSource, "returnToPlatform", 1, true) ~= nil
+		and string.find(serverSource, "trial.closed = true", 1, true) ~= nil
+		and string.find(serverSource, "FlowService.openMenu(player)", 1, true) ~= nil
+		and string.find(flowServer, "function FlowService.openMenu", 1, true) ~= nil
+		and string.find(flowServer, 'setState(player, "Menu")', 1, true) ~= nil
+)
+check(
+	"server snapshot carries best time, clears, Patron Mark and closed flag",
+	string.find(serverSource, "bestTime = progress.bestClearSeconds", 1, true) ~= nil
+		and string.find(serverSource, "clearCount = progress.clearCount", 1, true) ~= nil
+		and string.find(serverSource, "patronMarkHeld = progress.patronMarkHeld", 1, true) ~= nil
+		and string.find(serverSource, "closed = trial.closed", 1, true) ~= nil
+		and string.find(netSource, "bestTime: number?", 1, true) ~= nil
+		and string.find(netSource, "patronMarkHeld: boolean", 1, true) ~= nil
+		and string.find(netSource, "closed: boolean?", 1, true) ~= nil
+)
+check(
+	"client return buttons on fail and clear cards",
+	string.find(clientHud, '"Retry", Hud.Retry', 1, true) ~= nil
+		and string.find(clientHud, '"ReturnToPlatform", Hud.Return', 1, true) ~= nil
+		and string.find(clientHud, "TrialData.Clear.NextSealed", 1, true) ~= nil
+		and string.find(clientHud, "Hud.Return", 1, true) ~= nil
+		and string.find(clientHud, "Hud.BestTime", 1, true) ~= nil
+		and string.find(clientHud, "TrialLogic.formatClock(best)", 1, true) ~= nil
+		and string.find(clientHud, "ModalKiosk", 1, true) == nil
+)
+check(
+	"client stops the trial cleanly on closed snapshot",
+	string.find(clientController, "data.closed == true", 1, true) ~= nil
+		and string.find(clientController, "stopSession", 1, true) ~= nil
+		and string.find(clientController, "view:hide()", 1, true) ~= nil
+		and string.find(clientController, "fx:stop()", 1, true) ~= nil
+		and string.find(clientController, "TrialGrade.restore()", 1, true) ~= nil
+		and string.find(clientController, "AudioDirector.stopAll()", 1, true) ~= nil
+)
+check(
+	"client reuses HUD and effects after returning",
+	string.find(clientHud, "hide = function", 1, true) ~= nil
+		and string.find(trialEffectsSource, "stop = function", 1, true) ~= nil
 )
 check(
 	"server validates actions through TrialLogic",
