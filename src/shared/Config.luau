@@ -7,7 +7,7 @@
 local Config = {
 	GameName = "MERIDIAN",
 	SerialName = "Nocturne",
-	Version = "0.2.0",
+	Version = "0.3.0",
 
 	-- DataStore
 	DataStoreName = "PlayerProfile",
@@ -61,6 +61,9 @@ local Config = {
 		FlowState = "FlowState",
 		Continue = "Continue",
 		TrialStart = "TrialStart",
+		-- Trial One: client asks (TrialAction), server sends state snapshots (TrialState).
+		TrialAction = "TrialAction",
+		TrialState = "TrialState",
 	},
 } :: any
 

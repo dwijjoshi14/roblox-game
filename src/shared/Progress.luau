@@ -16,6 +16,11 @@
 	  HubTick        every 60 seconds while in the hub (refreshes savedAt only)
 --]]
 
+export type KioskData = {
+	bandage: number,
+	ironBaton: boolean,
+}
+
 export type SaveData = {
 	chapter: number,
 	checkpoint: string,
@@ -24,6 +29,9 @@ export type SaveData = {
 	gifts: { string },
 	unlockedChapters: { number },
 	savedAt: number,
+	-- Trial One extras: chosen Patron ("", "none" or a Patron id) and kiosk goods.
+	patron: string,
+	kiosk: KioskData,
 }
 
 export type BeatDef = {
@@ -41,6 +49,8 @@ Progress.MaxHealth = 100
 Progress.MinHealth = 0
 Progress.MaxGifts = 8
 Progress.MaxGiftLength = 40
+Progress.MaxBandages = 1
+Progress.PatronIds = { "none", "lamplighter", "tallyman", "moth" }
 
 Progress.Chapters = {
 	{ id = 1, name = "Trial One: Next Stop", station = "Marlow Street" },
@@ -80,6 +90,8 @@ function Progress.empty(): SaveData
 		gifts = {},
 		unlockedChapters = { 1 },
 		savedAt = 0,
+		patron = "",
+		kiosk = { bandage = 0, ironBaton = false },
 	}
 end
 
@@ -156,6 +168,20 @@ function Progress.sanitize(input: unknown): SaveData
 	end
 	table.sort(unlocked)
 	out.unlockedChapters = unlocked
+
+	if typeof(source.patron) == "string" then
+		for _, id in Progress.PatronIds do
+			if source.patron == id then
+				out.patron = id
+				break
+			end
+		end
+	end
+	if typeof(source.kiosk) == "table" then
+		local kiosk = source.kiosk :: { [any]: any }
+		out.kiosk.bandage = clampInt(kiosk.bandage, 0, Progress.MaxBandages, 0)
+		out.kiosk.ironBaton = kiosk.ironBaton == true
+	end
 	return out
 end
 

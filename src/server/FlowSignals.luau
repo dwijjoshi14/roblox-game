@@ -8,6 +8,9 @@
 
 local FlowSignals = {
 	CutsceneCompleted = Instance.new("BindableEvent"),
+	-- Fired by FlowService when a player is handed over to Trial One (after the
+	-- cutscene, or from the menu CONTINUE). TrialService listens for it.
+	TrialRequested = Instance.new("BindableEvent"),
 }
 
 return FlowSignals

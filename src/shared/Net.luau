@@ -68,6 +68,8 @@ export type ContinuePayload = {
 		gifts: { string },
 		unlockedChapters: { number },
 		savedAt: number,
+		patron: string,
+		kiosk: { bandage: number, ironBaton: boolean },
 	},
 }
 
@@ -84,7 +86,35 @@ export type FlowSnapshot = {
 		gifts: { string },
 		unlockedChapters: { number },
 		savedAt: number,
+		patron: string,
+		kiosk: { bandage: number, ironBaton: boolean },
 	},
+}
+
+-- Trial One server -> client snapshot. The server owns every value; the client
+-- only draws it and counts the clock down from secondsLeft.
+export type TrialSnapshot = {
+	active: boolean,
+	phase: "Idle" | "Active" | "Clear" | "Fail",
+	secondsLeft: number,
+	-- server clock time when the 4:00 trial ends (0 when not Active)
+	endsAt: number,
+	health: number,
+	maxHealth: number,
+	wave: number,
+	waveCount: number,
+	marks: number,
+	flares: number,
+	siltAlive: number,
+	bandage: number,
+	ironBaton: boolean,
+	canBuyBandage: boolean,
+	canBuyBaton: boolean,
+	patronChosen: string,
+	patronDone: boolean,
+	eventId: number,
+	event: string,
+	line: string,
 }
 
 local Net = {
@@ -113,6 +143,11 @@ local Net = {
 	FlowState = getRemote("RemoteEvent", Config.Remotes.FlowState) :: RemoteEvent,
 	Continue = getRemote("RemoteFunction", Config.Remotes.Continue) :: RemoteFunction,
 	TrialStart = getRemote("RemoteEvent", Config.Remotes.TrialStart) :: RemoteEvent,
+	-- Trial One:
+	--   client -> server  TrialAction(action: string, value: string?)  swing, flare, bandage, buy, patron, retry
+	--   server -> client  TrialState(snapshot)  authoritative state, line and event id
+	TrialAction = getRemote("RemoteEvent", Config.Remotes.TrialAction) :: RemoteEvent,
+	TrialState = getRemote("RemoteEvent", Config.Remotes.TrialState) :: RemoteEvent,
 }
 
 return Net
