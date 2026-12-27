@@ -5,6 +5,10 @@
 
 	Design notes:
 	- Data is loaded once, kept in memory, and written by UpdateAsync with retries.
+	- A session lock (SessionLock.luau) in its own key stops two servers from
+	  owning one profile at the same time. The autosave loop refreshes the lock.
+	- A real save is never overwritten by an empty one: Progress.merge keeps the
+	  stored checkpoint when the new copy has no progress in it.
 	- If DataStores are unreachable (Studio without API access, or a Roblox outage),
 	  the player gets an in-memory profile marked `fallback = true`.
 	  A fallback profile is NEVER written, so it cannot overwrite real data.
@@ -22,7 +26,9 @@ local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Net = require(Shared:WaitForChild("Net"))
+local Progress = require(Shared:WaitForChild("Progress"))
 local SettingsSchema = require(Shared:WaitForChild("Settings"))
+local SessionLock = require(script.Parent.Parent:WaitForChild("SessionLock"))
 
 export type ProfileData = {
 	version: number,
@@ -32,6 +38,10 @@ export type ProfileData = {
 	lastJoined: number,
 	-- Opening cutscene flag. False until the cutscene plays to the end once.
 	cutsceneSeen: boolean,
+	-- true once a checkpoint has been written at least once.
+	hasSave: boolean,
+	-- chapter, checkpoint, Marks, health, Gifts, unlocked chapters, savedAt.
+	progress: Progress.SaveData,
 }
 
 export type Record = {
@@ -39,6 +49,8 @@ export type Record = {
 	fallback: boolean,
 	dirty: boolean,
 	loaded: boolean,
+	sessionId: string?,
+	locked: boolean,
 }
 
 local CURRENT_VERSION = Config.DataStoreVersion
@@ -62,6 +74,8 @@ local function defaultData(): ProfileData
 		firstJoined = now,
 		lastJoined = now,
 		cutsceneSeen = false,
+		hasSave = false,
+		progress = Progress.empty(),
 	}
 end
 
@@ -79,6 +93,9 @@ local function reconcile(raw: unknown): ProfileData
 	data.lastJoined = if typeof(source.lastJoined) == "number" then source.lastJoined else data.lastJoined
 	-- Version 1 profiles have no cutsceneSeen field, so they start as false.
 	data.cutsceneSeen = source.cutsceneSeen == true
+	-- Version 3 adds the checkpoint save. Older profiles start with no save.
+	data.progress = Progress.sanitize(source.progress)
+	data.hasSave = source.hasSave == true and Progress.isMeaningful(data.progress)
 	-- Migrations: bump CURRENT_VERSION and convert old fields here.
 	data.version = CURRENT_VERSION
 	return data
@@ -104,6 +121,10 @@ end
 
 local function keyFor(player: Player): string
 	return `User_{player.UserId}`
+end
+
+local function lockKeyFor(player: Player): string
+	return `User_{player.UserId}_lock`
 end
 
 local function getStore(): DataStore?
@@ -141,7 +162,30 @@ function DataService.load(player: Player): Record
 		fallback = fallback,
 		dirty = not fallback,
 		loaded = true,
+		sessionId = nil,
+		locked = false,
 	}
+	-- Take the session lock only when the store is reachable. A locked profile
+	-- falls back to memory so this server never writes over another session.
+	if store and not fallback then
+		local sessionId = SessionLock.newId(player.UserId)
+		local ok, owned = SessionLock.acquire(
+			store,
+			lockKeyFor(player),
+			sessionId,
+			os.time(),
+			Config.Save.LockSeconds,
+			Config.Save.LockAttempts
+		)
+		if ok and owned then
+			record.sessionId = sessionId
+			record.locked = true
+		else
+			record.fallback = true
+			record.dirty = false
+			warn(`[DataService] Session lock busy for {player.Name}; using memory fallback for this session`)
+		end
+	end
 	record.data.joinCount += 1
 	record.data.lastJoined = os.time()
 	records[player] = record
@@ -177,6 +221,12 @@ function DataService.save(player: Player): boolean
 			if typeof(old) == "table" and typeof((old :: any).firstJoined) == "number" then
 				snapshot.firstJoined = math.min(snapshot.firstJoined, (old :: any).firstJoined)
 			end
+			-- Never overwrite a real save with an empty one.
+			local oldProgress = if typeof(old) == "table" then (old :: any).progress else nil
+			snapshot.progress = Progress.merge(oldProgress, snapshot.progress)
+			if Progress.isMeaningful(snapshot.progress) then
+				snapshot.hasSave = true
+			end
 			return snapshot
 		end)
 	end)
@@ -195,8 +245,15 @@ function DataService.touch(player: Player)
 end
 
 function DataService.release(player: Player)
-	if records[player] then
+	local record = records[player]
+	if record then
 		DataService.save(player)
+		if record.locked and record.sessionId then
+			local store = getStore()
+			if store then
+				SessionLock.release(store, lockKeyFor(player), record.sessionId)
+			end
+		end
 	end
 	records[player] = nil
 end
@@ -222,6 +279,20 @@ function DataService.init()
 				local record = records[player]
 				if record and record.dirty and not record.fallback then
 					DataService.save(player)
+				end
+				-- Refresh the session lock so it never expires under an active player.
+				if record and record.locked and record.sessionId then
+					local store = getStore()
+					if store then
+						SessionLock.acquire(
+							store,
+							lockKeyFor(player),
+							record.sessionId,
+							os.time(),
+							Config.Save.LockSeconds,
+							1
+						)
+					end
 				end
 			end
 		end

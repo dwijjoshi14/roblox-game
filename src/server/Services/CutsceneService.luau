@@ -27,6 +27,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local Net = require(Shared:WaitForChild("Net"))
 
 local RateLimiter = require(script.Parent.Parent:WaitForChild("RateLimiter"))
+local FlowSignals = require(script.Parent.Parent:WaitForChild("FlowSignals"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 
 export type CutsceneState = "Pending" | "Playing" | "Seen"
@@ -99,6 +100,8 @@ local function onDone(player: Player)
 		DataService.touch(player)
 		DataService.save(player)
 	end
+	-- FlowService writes the Trial One start checkpoint and hands the trial over.
+	FlowSignals.CutsceneCompleted:Fire(player)
 end
 
 local function onReady(player: Player)
