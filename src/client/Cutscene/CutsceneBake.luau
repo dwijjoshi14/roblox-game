@@ -538,6 +538,23 @@ local function processParts(parts: { any }, parent: any, opts: any): any
 	return { meshes = meshes, baked = baked, pending = false }
 end
 
+local function districtProxy(lit: { any }, off: any): any
+	local proxy: any = {}
+	return setmetatable(proxy, {
+		__newindex = function(self: any, key: string, value: any)
+			rawset(self, key, value)
+			if key == "Transparency" then
+				for _, mesh in lit do
+					mesh.Transparency = 1
+				end
+				if off ~= nil then
+					off.Transparency = value
+				end
+			end
+		end,
+	})
+end
+
 local function collectDynamic(scene: any): { [any]: boolean }
 	local set: { [any]: boolean } = {}
 	local seen: { [any]: boolean } = {}
@@ -639,9 +656,6 @@ function Bake.bakeDistricts(scene: any, parent: any): number
 	for _, part in scene.citySky or {} do
 		sky[part] = true
 	end
-	if not scene.bakedDistricts then
-		scene.bakedDistricts = {}
-	end
 	local total = 0
 	for district, list in scene.districts do
 		local candidates: { any } = {}
@@ -697,8 +711,8 @@ function Bake.bakeDistricts(scene: any, parent: any): number
 						table.insert(remaining, part)
 					end
 				end
+				table.insert(remaining, districtProxy(result.meshes, off))
 				scene.districts[district] = remaining
-				scene.bakedDistricts[district] = { lit = result.meshes, off = off }
 				total += #result.meshes + 1
 			else
 				for _, mesh in result.meshes do
