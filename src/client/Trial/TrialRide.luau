@@ -11,6 +11,7 @@
 	  * Condensation textures on the carriage glass
 	  * DustMotes and FloorMist particle emitters (emitters, not parts)
 	  * a far tunnel light that pulses with the train
+	  * four brass buckle beams at the lower ends of the hanging straps
 	Touch only phones get lighter emitters and a shorter far light reach.
 
 	Runs on its own render step after TrialEffects so the hit kick lands first
@@ -46,6 +47,7 @@ local COLD_AIR = Color3.fromRGB(168, 198, 255)
 local GLASS_PULSE = Color3.fromRGB(126, 178, 244)
 local CURTAIN_COLOR = Color3.fromRGB(64, 42, 50)
 local STRAP_COLOR = Color3.fromRGB(172, 134, 72)
+local BUCKLE_COLOR = Color3.fromRGB(214, 174, 96)
 
 type Mover = {
 	part: BasePart,
@@ -311,6 +313,19 @@ function TrialRide.new(): Ride
 					0.16,
 					0.16,
 					STRAP_COLOR
+				)
+				-- A worn brass buckle sits at the lower end of each strap and sways
+				-- on the same phase and period, so the two read as one piece.
+				addSway(
+					`CarriageStrapBuckle{index}`,
+					Vector3.new(x, 7.02 - strap.Length + 0.34, 0),
+					0.34,
+					index * 1.35,
+					strap.Length * math.sin(strap.Angle),
+					strap.Period + (index % 2) * 0.18,
+					0.38,
+					0.3,
+					BUCKLE_COLOR
 				)
 			end
 		end

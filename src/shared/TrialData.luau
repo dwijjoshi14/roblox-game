@@ -75,7 +75,7 @@ TrialData.Silt = {
 	Cooldown = 2.0, -- longer recovery between hits; the kite route stays open (Speed 8 vs 16)
 	Speed = 8, -- slow: a walking Bearer (16) can back away
 	AttackRange = 3.2,
-	Cap = 8, -- alive cap: 8 Loam = 64 parts, plus 54 static parts, stays inside 120
+	Cap = 8, -- alive cap: 8 Loam = 64 parts, plus 56 static parts, is the 120 part cap
 	TickSeconds = 0.1,
 }
 

@@ -267,6 +267,7 @@ check("ride rocks only inside the sway gate", has(ride, "if swayEnabled and came
 check("ride swings carriage lamps", has(ride, "for _, entry in lampRig do"))
 check("ride builds the door curtain", has(ride, "DoorCurtain"))
 check("ride builds hanging straps", has(ride, "CarriageStrap"))
+check("ride adds a brass buckle to each strap", has(ride, "CarriageStrapBuckle") and has(ride, "BUCKLE_COLOR"))
 check("ride pulses every glass pane", has(ride, "for _, pane in glassPanes do"))
 check("ride uses the ease library for the pulse", has(ride, "Ease.inOutSine(pulse)"))
 

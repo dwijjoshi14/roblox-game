@@ -164,6 +164,63 @@ function MaterialLibrary.applyMaterial(part: BasePart, key: string, tint: Color3
 	return count > 0
 end
 
+local function clearFaceTextures(part: BasePart, face: Enum.NormalId)
+	for _, child in part:GetChildren() do
+		if child:IsA("Texture") and child.Face == face and string.sub(child.Name, 1, 4) == "Mrd_" then
+			child:Destroy()
+		end
+	end
+end
+
+-- Dress one face of a part with a library material (albedo only). Used where
+-- only one face of a part can be seen, so no Texture instance goes on a hidden
+-- face. Small parts stay on flat colour, as with applyMaterial.
+function MaterialLibrary.applyFace(part: BasePart, key: string, face: Enum.NormalId, tint: Color3?): boolean
+	local item = MATERIALS[key]
+	if item == nil or item.albedo == "" then
+		return false
+	end
+	local size = part.Size
+	if math.max(size.X, size.Y, size.Z) < MIN_SPAN then
+		return false
+	end
+	clearFaceTextures(part, face)
+	local texture = Instance.new("Texture")
+	texture.Name = "Mrd_" .. key .. "_" .. face.Name
+	texture.Face = face
+	texture.Texture = PREFIX .. item.albedo
+	texture.StudsPerTileU = item.tile
+	texture.StudsPerTileV = item.tile
+	texture.Color3 = tint or Color3.new(1, 1, 1)
+	texture.Parent = part
+	return true
+end
+
+-- Dress one face of a part with a single uploaded image from IMAGES (paper
+-- details and small props). `tile` is the studs per repeat.
+function MaterialLibrary.applyImageFace(
+	part: BasePart,
+	key: string,
+	face: Enum.NormalId,
+	tile: number,
+	tint: Color3?
+): boolean
+	local id = IMAGES[key]
+	if id == nil or id == "" then
+		return false
+	end
+	clearFaceTextures(part, face)
+	local texture = Instance.new("Texture")
+	texture.Name = "Mrd_" .. key .. "_" .. face.Name
+	texture.Face = face
+	texture.Texture = PREFIX .. id
+	texture.StudsPerTileU = tile
+	texture.StudsPerTileV = tile
+	texture.Color3 = tint or Color3.new(1, 1, 1)
+	texture.Parent = part
+	return true
+end
+
 -- Which library material a part name takes. Everything not listed keeps its
 -- flat colour: emissive parts, water, sheen and moving lights stay untouched.
 local BY_NAME: { [string]: string } = {

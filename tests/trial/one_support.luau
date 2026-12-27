@@ -595,7 +595,7 @@ return function(check: (string, boolean) -> ())
 	)
 	check("train folder is TrialOneSet", train.folder.Name == "TrialOneSet")
 	check("platform folder is TrialTwoSet", TrialSetModule.build().folder.Name == "TrialTwoSet")
-	check("train static parts are 54", trainStats.parts == 54 and train.parts == 54)
+	check("train static parts are 56", trainStats.parts == 56 and train.parts == 56)
 	check("train lights are 4", trainStats.lights == 4 and train.lights == 4)
 	check("train emitters are 3", trainStats.emitters == 3 and train.emitters == 3)
 	check(
@@ -606,12 +606,16 @@ return function(check: (string, boolean) -> ())
 	)
 	check(
 		"train textures are real ids only",
-		trainStats.emptyTextures == 0 and train.textureIds == 3 and trainStats.textures <= 16
+		trainStats.emptyTextures == 0 and train.textureIds == 7 and trainStats.textures == 15
 	)
 	local realIds = {
 		MaterialLibrary.Materials.steel_plate_rust.albedo,
 		MaterialLibrary.Materials.carriage_enamel.albedo,
 		MaterialLibrary.Materials.soot_stone.albedo,
+		MaterialLibrary.Materials.wet_cloth.albedo,
+		MaterialLibrary.Materials.brass_patina.albedo,
+		MaterialLibrary.Materials.timber_platform.albedo,
+		MaterialLibrary.Images.paper_fibre,
 	}
 	local usedIds = {}
 	for _, child in train.folder:GetDescendants() do
@@ -625,7 +629,12 @@ return function(check: (string, boolean) -> ())
 			idsOk = false
 		end
 	end
-	check("train uses carriage_enamel, steel_plate_rust and soot_stone", idsOk)
+	check("train uses seven existing texture ids from the library", idsOk)
+	local idCount = 0
+	for _ in usedIds do
+		idCount += 1
+	end
+	check("train adds no texture id outside the library list", idCount == #realIds)
 
 	-- Shell: floor, ceiling, walls, pillars, glass and end walls hold the Bearers in.
 	local shellNames = {
@@ -639,12 +648,8 @@ return function(check: (string, boolean) -> ())
 		"PillarL4",
 		"PillarR1",
 		"PillarR4",
-		"GlassL1",
-		"GlassL2",
-		"GlassL3",
-		"GlassR1",
-		"GlassR2",
-		"GlassR3",
+		"GlassL",
+		"GlassR",
 		"EndWallFront",
 		"EndWallRear",
 	}
@@ -656,6 +661,26 @@ return function(check: (string, boolean) -> ())
 		end
 	end
 	check("carriage shell parts all hold the Bearer in", shellSealed)
+	local glassL = train.folder:FindFirstChild("GlassL")
+	local glassR = train.folder:FindFirstChild("GlassR")
+	local pillars = 0
+	for _, child in train.folder:GetChildren() do
+		if string.sub(child.Name, 1, 6) == "Pillar" then
+			pillars += 1
+		end
+	end
+	check(
+		"one merged glass pane per side sits behind eight pillars",
+		glassL ~= nil
+			and glassR ~= nil
+			and glassL.Size.X == 46
+			and glassL.Size.Y == 2.6
+			and glassL.Size.Z == 0.16
+			and glassR.Size.X == 46
+			and glassR.Size.Y == 2.6
+			and glassR.Size.Z == 0.16
+			and pillars == 8
+	)
 	check(
 		"no platform or exit inside the train set",
 		train.folder:FindFirstChild("PlatformFloor") == nil
@@ -759,9 +784,88 @@ return function(check: (string, boolean) -> ())
 	local worstTrain = trainStats.parts + stats(trainLoamFolder).parts
 	print(`trial train full wave: parts={worstTrain} lights={trainStats.lights} emitters={trainStats.emitters}`)
 	check(
-		"train full wave (8 Loam) stays under 120 parts",
-		worstTrain == 118 and worstTrain <= TrialData.Budget.ArenaParts
+		"train full wave (8 Loam) uses the 120 part cap",
+		worstTrain == 120 and worstTrain <= TrialData.Budget.ArenaParts
 	)
+	-- Close-up detail: six new parts (two armrests, two rack rails, a lost ticket
+	-- and a paper moth) paid for by merging six glass panes into two, plus the
+	-- existing parts holding surfaces, seals, the serial plate and the notice.
+	local detailParts = { "ArmrestL", "ArmrestR", "RackRailL", "RackRailR", "LostTicket", "PaperMoth" }
+	local detailOk = true
+	for _, name in detailParts do
+		local part = train.folder:FindFirstChild(name)
+		if part == nil or part.CanCollide ~= false then
+			detailOk = false
+		end
+	end
+	check("close-up detail parts exist and never block movement", detailOk)
+	local surfaceNames = {
+		"FloorDetail",
+		"GlassFrameL",
+		"GlassFrameR",
+		"DoorSeal",
+		"GapSeal",
+		"NocturnePlate",
+		"CarriageNotice",
+		"TicketPrint",
+		"PaperCreases",
+	}
+	local surfaces = {}
+	local guiCount = 0
+	for _, child in train.folder:GetDescendants() do
+		if child:IsA("SurfaceGui") then
+			guiCount += 1
+			surfaces[child.Name] = child
+		end
+	end
+	local surfacesOk = true
+	for _, name in surfaceNames do
+		if surfaces[name] == nil then
+			surfacesOk = false
+		end
+	end
+	check("close-up SurfaceGuis sit on existing and detail parts", surfacesOk and guiCount == 9)
+	local plateText = ""
+	if surfaces.NocturnePlate ~= nil then
+		for _, child in surfaces.NocturnePlate:GetDescendants() do
+			if child:IsA("TextLabel") then
+				plateText ..= child.Text .. " "
+			end
+		end
+	end
+	check("gold serial plate reads NOCTURNE", string.find(plateText, "NOCTURNE", 1, true) ~= nil)
+	local noticeText = ""
+	if surfaces.CarriageNotice ~= nil then
+		for _, child in surfaces.CarriageNotice:GetDescendants() do
+			if child:IsA("TextLabel") then
+				noticeText ..= child.Text .. " "
+			end
+		end
+	end
+	check(
+		"rear wall notice carries the closing line story prop",
+		string.find(noticeText, "KEEP YOUR SEAT", 1, true) ~= nil
+			and string.find(noticeText, "THE LINE IS NOW CLOSED", 1, true) ~= nil
+	)
+	local ticketText = ""
+	if surfaces.TicketPrint ~= nil then
+		for _, child in surfaces.TicketPrint:GetDescendants() do
+			if child:IsA("TextLabel") then
+				ticketText ..= child.Text .. " "
+			end
+		end
+	end
+	check(
+		"lost ticket names Pier Nine at 21:07",
+		string.find(ticketText, "PIER NINE", 1, true) ~= nil and string.find(ticketText, "21:07", 1, true) ~= nil
+	)
+	local decalCount = 0
+	for _, child in train.folder:GetDescendants() do
+		if child:IsA("Decal") then
+			decalCount += 1
+		end
+	end
+	check("train adds no decals", decalCount == 0)
 	check(
 		"train full wave stays under light and emitter ceilings",
 		trainStats.lights <= TrialData.Budget.ArenaLights and trainStats.emitters <= TrialData.Budget.ArenaEmitters

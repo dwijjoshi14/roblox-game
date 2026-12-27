@@ -9,9 +9,13 @@
 	spots (luggage rack, under the seats, conductor's cabinet, fallen bag),
 	two shared air emitters and the flare burst.
 
-	Phone first: 54 static parts, 4 lights, 3 emitters, 3 texture ids
-	(12 Texture instances). Enemies are 5 to 8 parts each; worst case 8 Loam
-	(64 parts) plus the car is 118 parts, inside the 120 part cap.
+	Phone first: 56 static parts, 4 lights, 3 emitters, 7 texture ids
+	(15 Texture instances) and no new uploads. Close-up detail rides on the
+	existing parts (textures, SurfaceGui seams, a door seal, a gold serial plate
+	and a wall notice) plus six parts: two worn armrest rails, two luggage rack
+	rails, a lost ticket and a folded paper moth. The six glass panes are merged
+	into one pane per side behind the pillars. Enemies are 5 to 8 parts each;
+	worst case 8 Loam (64 parts) plus the car is 120 parts, the 120 part cap.
 
 	All positions are in studs at TrialData.Site (the origin). Carriage
 	interior: x -22.5..22.5, z -5.8..5.8, floor y = 0, ceiling y = 7.15.
@@ -139,6 +143,64 @@ local function buildEmitter(part: BasePart, name: string): ParticleEmitter
 	return emitter
 end
 
+local function addSurface(
+	part: BasePart,
+	name: string,
+	face: Enum.NormalId,
+	pixelsPerStud: number,
+	lightInfluence: number
+): SurfaceGui
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = name
+	gui.Face = face
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = pixelsPerStud
+	gui.LightInfluence = lightInfluence
+	gui.Parent = part
+	return gui
+end
+
+local function addFrame(
+	parent: Instance,
+	name: string,
+	position: UDim2,
+	size: UDim2,
+	bg: Color3,
+	transparency: number
+): Frame
+	local frame = Instance.new("Frame")
+	frame.Name = name
+	frame.Position = position
+	frame.Size = size
+	frame.BackgroundColor3 = bg
+	frame.BackgroundTransparency = transparency
+	frame.BorderSizePixel = 0
+	frame.Parent = parent
+	return frame
+end
+
+local function addLabel(
+	parent: Instance,
+	name: string,
+	text: string,
+	position: UDim2,
+	size: UDim2,
+	textColor: Color3
+): TextLabel
+	local label = Instance.new("TextLabel")
+	label.Name = name
+	label.BackgroundTransparency = 1
+	label.Position = position
+	label.Size = size
+	label.Text = text
+	label.Font = Enum.Font.GothamBold
+	label.TextColor3 = textColor
+	label.TextScaled = true
+	label.TextStrokeTransparency = 1
+	label.Parent = parent
+	return label
+end
+
 -- Build (or find) the train set. Safe to call more than once.
 function TrialTrain.build(): Handles
 	local existing = Workspace:FindFirstChild("TrialOneSet")
@@ -155,16 +217,60 @@ function TrialTrain.build(): Handles
 	local warm = color(255, 214, 150)
 	local gold = color(255, 200, 87)
 	local tunnelBlue = color(120, 190, 255)
+	local brass = color(172, 132, 66)
+	local brassWorn = color(144, 112, 62)
+	local rubber = color(22, 24, 27)
+	local paper = color(232, 222, 198)
+	local ink = color(38, 31, 25)
 
 	-- ------------------------------------------------------------ carriage shell
 	local floor = newPart(folder, "CarriageFloor", Vector3.new(48, 0.6, 12), CFrame.new(0, -0.3, 0), color(42, 46, 54))
 	floor.Material = Enum.Material.Metal
 	floor.Reflectance = 0.08
-	MaterialLibrary.applyMaterial(floor, "steel_plate_rust", color(96, 104, 118))
+	MaterialLibrary.applyFace(floor, "steel_plate_rust", Enum.NormalId.Top, color(96, 104, 118))
+
+	-- Floor panel seams, rivets and dust in the corners, drawn on the floor top
+	-- face so the detail costs no parts. The layout is symmetric in X and Z, so
+	-- it reads the same whichever way the Top face UV runs.
+	local floorPps = 24
+	local floorGui = addSurface(floor, "FloorDetail", Enum.NormalId.Top, floorPps, 0.35)
+	local seamColor = color(9, 11, 14)
+	local dustColor = color(116, 113, 104)
+	local dustLight = color(136, 132, 122)
+	local function floorRect(name: string, x: number, z: number, w: number, h: number, bg: Color3, alpha: number): Frame
+		return addFrame(
+			floorGui,
+			name,
+			UDim2.fromOffset(math.floor((x + 24) * floorPps + 0.5), math.floor((z + 6) * floorPps + 0.5)),
+			UDim2.fromOffset(math.max(1, math.floor(w * floorPps + 0.5)), math.max(1, math.floor(h * floorPps + 0.5))),
+			bg,
+			alpha
+		)
+	end
+	-- Floor panels with seams: three bays along the car, a centre strip aisle.
+	floorRect("SeamL", -23.3, -3.46, 46.6, 0.08, seamColor, 0.1)
+	floorRect("SeamR", -23.3, 3.38, 46.6, 0.08, seamColor, 0.1)
+	floorRect("SeamA", -6.54, -5.95, 0.08, 11.9, seamColor, 0.1)
+	floorRect("SeamB", 6.46, -5.95, 0.08, 11.9, seamColor, 0.1)
+	local rivet = 0
+	for _, rx in { -19.5, -13, 13, 19.5 } do
+		for _, rz in { -3.42, 3.42 } do
+			rivet += 1
+			floorRect(`Rivet{rivet}`, rx - 0.05, rz - 0.05, 0.1, 0.1, seamColor, 0.05)
+		end
+	end
+	for _, side in { -1, 1 } do
+		local tag = if side < 0 then "L" else "R"
+		local edge = side * 5.6
+		floorRect(`DustEdge{tag}`, -23.2, edge - 0.36, 46.4, 0.72, dustColor, 0.78)
+		floorRect(`DustLip{tag}`, -23.2, edge - 0.14, 46.4, 0.28, dustLight, 0.62)
+		floorRect(`DustCornerF{tag}`, -22.9, side * 4.95 - 0.5, 1.1, 1.0, dustColor, 0.68)
+		floorRect(`DustCornerR{tag}`, 21.8, side * 4.95 - 0.5, 1.1, 1.0, dustColor, 0.68)
+	end
 
 	local ceiling =
 		newPart(folder, "CarriageCeiling", Vector3.new(48, 0.5, 12.4), CFrame.new(0, 7.4, 0), color(34, 38, 46))
-	MaterialLibrary.applyMaterial(ceiling, "carriage_enamel", color(112, 122, 138))
+	MaterialLibrary.applyFace(ceiling, "carriage_enamel", Enum.NormalId.Bottom, color(112, 122, 138))
 
 	-- Lower walls carry the enamel texture; upper walls stay dark above the glass.
 	for _, side in { -1, 1 } do
@@ -177,7 +283,8 @@ function TrialTrain.build(): Handles
 			color(32, 44, 60)
 		)
 		lower.Material = Enum.Material.Metal
-		MaterialLibrary.applyMaterial(lower, "carriage_enamel", color(104, 140, 178))
+		local wallInner = if side < 0 then Enum.NormalId.Back else Enum.NormalId.Front
+		MaterialLibrary.applyFace(lower, "carriage_enamel", wallInner, color(104, 140, 178))
 		local upper = newPart(
 			folder,
 			`WallUpper{tag}`,
@@ -202,19 +309,62 @@ function TrialTrain.build(): Handles
 			)
 			pillar.Material = Enum.Material.Metal
 		end
-		for i, x in { -16, 0, 16 } do
-			local pane = newPart(
-				folder,
-				`Glass{tag}{i}`,
-				Vector3.new(14, 2.6, 0.16),
-				CFrame.new(x, 3.7, side * 6.05),
-				color(64, 108, 148),
-				Enum.Material.Glass
+		-- One continuous pane per side behind the pillars: same three window
+		-- openings per side, four fewer parts for close-up detail.
+		local pane = newPart(
+			folder,
+			`Glass{tag}`,
+			Vector3.new(46, 2.6, 0.16),
+			CFrame.new(0, 3.7, side * 6.05),
+			color(64, 108, 148),
+			Enum.Material.Glass
+		)
+		-- The sheen catches the warm ceiling lamps and the cold tunnel light.
+		pane.Transparency = 0.52
+		pane.Reflectance = 0.55
+		pane.CastShadow = false
+
+		-- Glass edge with its frame: rubber gasket, brass bead and condensation
+		-- drops low on the pane, drawn on the aisle face so it costs no parts.
+		local glassPps = 24
+		local glassGui = addSurface(
+			pane,
+			`GlassFrame{tag}`,
+			if side < 0 then Enum.NormalId.Back else Enum.NormalId.Front,
+			glassPps,
+			0.25
+		)
+		local function glassRect(name: string, x: number, y: number, w: number, h: number, bg: Color3, alpha: number)
+			return addFrame(
+				glassGui,
+				name,
+				UDim2.fromOffset(math.floor(x * glassPps + 0.5), math.floor(y * glassPps + 0.5)),
+				UDim2.fromOffset(
+					math.max(1, math.floor(w * glassPps + 0.5)),
+					math.max(1, math.floor(h * glassPps + 0.5))
+				),
+				bg,
+				alpha
 			)
-			-- The sheen catches the warm ceiling lamps and the cold tunnel light.
-			pane.Transparency = 0.52
-			pane.Reflectance = 0.55
-			pane.CastShadow = false
+		end
+		glassRect("GasketTop", 0, 0, 46, 0.12, rubber, 0.05)
+		glassRect("GasketBottom", 0, 2.44, 46, 0.16, rubber, 0.02)
+		glassRect("GasketEndA", 0, 0, 0.12, 2.6, rubber, 0.05)
+		glassRect("GasketEndB", 45.88, 0, 0.12, 2.6, rubber, 0.05)
+		glassRect("BrassBead", 0.12, 2.37, 45.76, 0.07, brass, 0.08)
+		local drops = {
+			{ 1.8, 0.16, 0.1 },
+			{ 5.6, 0.1, 0.16 },
+			{ 9.4, 0.24, 0.08 },
+			{ 14.9, 0.12, 0.13 },
+			{ 21.6, 0.2, 0.07 },
+			{ 27.2, 0.1, 0.17 },
+			{ 32.8, 0.26, 0.09 },
+			{ 37.4, 0.12, 0.14 },
+			{ 42.1, 0.2, 0.1 },
+		}
+		for i, drop in drops do
+			glassRect(`Drop{i}`, drop[1], 2.36 - drop[3], drop[2], drop[3], color(190, 218, 244), 0.42)
 		end
 	end
 
@@ -233,6 +383,53 @@ function TrialTrain.build(): Handles
 	gap.Material = Enum.Material.SmoothPlastic
 	gap.CanCollide = false
 	gap.CastShadow = false
+
+	-- Door seal: rubber gasket frame, kick plate, handle and rust streaks on the
+	-- torn front door, plus a gasket lining the dark gap beside it. Drawn on the
+	-- faces that already exist, so it costs no parts.
+	local sealPps = 64
+	local doorGui = addSurface(door, "DoorSeal", Enum.NormalId.Right, sealPps, 0.2)
+	local function sealRect(
+		gui: SurfaceGui,
+		name: string,
+		x: number,
+		y: number,
+		w: number,
+		h: number,
+		bg: Color3,
+		alpha: number
+	)
+		return addFrame(
+			gui,
+			name,
+			UDim2.fromOffset(math.floor(x * sealPps + 0.5), math.floor(y * sealPps + 0.5)),
+			UDim2.fromOffset(math.max(1, math.floor(w * sealPps + 0.5)), math.max(1, math.floor(h * sealPps + 0.5))),
+			bg,
+			alpha
+		)
+	end
+	sealRect(doorGui, "SealLeft", 0, 0, 0.14, 5.6, rubber, 0.03)
+	sealRect(doorGui, "SealRight", 3.06, 0, 0.14, 5.6, rubber, 0.03)
+	sealRect(doorGui, "SealTop", 0, 0, 3.2, 0.14, rubber, 0.03)
+	sealRect(doorGui, "Sill", 0, 5.44, 3.2, 0.16, color(52, 56, 64), 0.05)
+	sealRect(doorGui, "PanelSeam", 0.14, 1.9, 2.92, 0.05, color(18, 21, 27), 0.28)
+	sealRect(doorGui, "StreakA", 0.34, 2.6, 0.06, 1.65, color(92, 58, 36), 0.55)
+	sealRect(doorGui, "StreakB", 0.95, 3.2, 0.05, 1.05, color(92, 58, 36), 0.62)
+	sealRect(doorGui, "KickPlate", 0.3, 4.65, 2.6, 0.52, brassWorn, 0.12)
+	sealRect(doorGui, "KickShine", 0.36, 4.72, 2.48, 0.07, color(214, 190, 136), 0.35)
+	sealRect(doorGui, "KickRivetA", 0.42, 4.93, 0.07, 0.07, color(60, 48, 28), 0.08)
+	sealRect(doorGui, "KickRivetB", 2.71, 4.93, 0.07, 0.07, color(60, 48, 28), 0.08)
+	sealRect(doorGui, "HandleShoe", 2.62, 1.42, 0.26, 1.06, color(30, 34, 42), 0.1)
+	sealRect(doorGui, "Handle", 2.69, 1.52, 0.12, 0.86, brass, 0.04)
+
+	local gapGui = addSurface(gap, "GapSeal", Enum.NormalId.Right, sealPps, 0.15)
+	sealRect(gapGui, "GasketA", 0, 0, 0.13, 5.6, rubber, 0.02)
+	sealRect(gapGui, "GasketB", 2.27, 0, 0.13, 5.6, rubber, 0.02)
+	sealRect(gapGui, "GasketTop", 0, 0, 2.4, 0.13, rubber, 0.02)
+	sealRect(gapGui, "GasketSill", 0, 5.44, 2.4, 0.16, color(60, 64, 72), 0.06)
+	sealRect(gapGui, "TornA", 0.13, 0.5, 0.05, 1.1, color(80, 88, 100), 0.14)
+	sealRect(gapGui, "TornB", 0.13, 2.4, 0.04, 0.7, color(80, 88, 100), 0.2)
+	sealRect(gapGui, "TornC", 2.22, 1.2, 0.05, 1.3, color(80, 88, 100), 0.16)
 
 	-- ------------------------------------------------------------ warm carriage lamps
 	for _, side in { -1, 1 } do
@@ -270,7 +467,37 @@ function TrialTrain.build(): Handles
 			Enum.Material.Fabric
 		)
 		back.Reflectance = 0.08
+		-- Moquette pattern: woven cloth on the seat top and the aisle face of the
+		-- backrest, tinted carriage blue.
+		MaterialLibrary.applyFace(bench, "wet_cloth", Enum.NormalId.Top, color(86, 116, 148))
+		local backFace = if side < 0 then Enum.NormalId.Back else Enum.NormalId.Front
+		MaterialLibrary.applyFace(back, "wet_cloth", backFace, color(72, 98, 128))
 	end
+	-- Worn brass armrests along the aisle edge of both benches.
+	local armrestL = newPart(
+		folder,
+		"ArmrestL",
+		Vector3.new(20, 0.14, 0.32),
+		CFrame.new(0, 0.86, -3.62),
+		brassWorn,
+		Enum.Material.Metal
+	)
+	armrestL.Reflectance = 0.2
+	armrestL.CanCollide = false
+	armrestL.CastShadow = false
+	MaterialLibrary.applyFace(armrestL, "brass_patina", Enum.NormalId.Top, color(206, 190, 164))
+	local armrestR = newPart(
+		folder,
+		"ArmrestR",
+		Vector3.new(20, 0.14, 0.32),
+		CFrame.new(0, 0.86, 3.62),
+		brassWorn,
+		Enum.Material.Metal
+	)
+	armrestR.Reflectance = 0.2
+	armrestR.CanCollide = false
+	armrestR.CastShadow = false
+	MaterialLibrary.applyFace(armrestR, "brass_patina", Enum.NormalId.Top, color(206, 190, 164))
 	local rackL =
 		newPart(folder, "RackL", Vector3.new(18, 0.16, 1.4), CFrame.new(-12, 5.55, -5.2), steel, Enum.Material.Metal)
 	rackL.CanCollide = false
@@ -279,6 +506,25 @@ function TrialTrain.build(): Handles
 		newPart(folder, "RackR", Vector3.new(18, 0.16, 1.4), CFrame.new(12, 5.55, 5.2), steel, Enum.Material.Metal)
 	rackR.CanCollide = false
 	rackR.CastShadow = false
+	-- Timber boards on the rack shelves and a brass rail along each aisle edge.
+	MaterialLibrary.applyFace(rackL, "timber_platform", Enum.NormalId.Top, color(146, 128, 108))
+	MaterialLibrary.applyFace(rackR, "timber_platform", Enum.NormalId.Top, color(146, 128, 108))
+	local rackRailL = newPart(
+		folder,
+		"RackRailL",
+		Vector3.new(18, 0.14, 0.14),
+		CFrame.new(-12, 5.7, -4.56),
+		brass,
+		Enum.Material.Metal
+	)
+	rackRailL.Reflectance = 0.28
+	rackRailL.CanCollide = false
+	rackRailL.CastShadow = false
+	local rackRailR =
+		newPart(folder, "RackRailR", Vector3.new(18, 0.14, 0.14), CFrame.new(12, 5.7, 4.56), brass, Enum.Material.Metal)
+	rackRailR.Reflectance = 0.28
+	rackRailR.CanCollide = false
+	rackRailR.CastShadow = false
 	for _, x in { -6.5, 6.5 } do
 		local tag = if x < 0 then "L" else "R"
 		local pole = newPart(
@@ -307,6 +553,61 @@ function TrialTrain.build(): Handles
 	)
 	cabinetRule.CanCollide = false
 	cabinetRule.CastShadow = false
+	-- Serial plate: a small gold plate on the cabinet, centred on its aisle face
+	-- (z = 2.4) so it reads the same whichever way the Left face UV runs.
+	local plateGui = addSurface(cabinet, "NocturnePlate", Enum.NormalId.Left, 128, 0.3)
+	addFrame(plateGui, "PlateShadow", UDim2.fromScale(0.334, 0.398), UDim2.fromScale(0.336, 0.146), color(6, 6, 8), 0.4)
+	addFrame(plateGui, "PlateRim", UDim2.fromScale(0.33, 0.389), UDim2.fromScale(0.34, 0.139), color(120, 84, 28), 0)
+	local plateField = addFrame(
+		plateGui,
+		"PlateField",
+		UDim2.fromScale(0.337, 0.398),
+		UDim2.fromScale(0.326, 0.121),
+		color(233, 196, 108),
+		0
+	)
+	local sheen = Instance.new("UIGradient")
+	sheen.Rotation = 90
+	sheen.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, color(250, 226, 156)),
+		ColorSequenceKeypoint.new(0.55, color(216, 174, 84)),
+		ColorSequenceKeypoint.new(1, color(156, 112, 42)),
+	})
+	sheen.Parent = plateField
+	for i, spot in { { 0.345, 0.404 }, { 0.645, 0.404 }, { 0.345, 0.494 }, { 0.645, 0.494 } } do
+		addFrame(
+			plateGui,
+			`PlateScrew{i}`,
+			UDim2.fromScale(spot[1], spot[2]),
+			UDim2.fromScale(0.018, 0.018),
+			color(86, 60, 22),
+			0.05
+		)
+	end
+	addLabel(
+		plateGui,
+		"SerialCap",
+		"SERIAL",
+		UDim2.fromScale(0.38, 0.404),
+		UDim2.fromScale(0.24, 0.03),
+		color(86, 58, 18)
+	)
+	addLabel(
+		plateGui,
+		"PlaqueHi",
+		"NOCTURNE",
+		UDim2.fromScale(0.349, 0.437),
+		UDim2.fromScale(0.306, 0.062),
+		color(255, 238, 176)
+	)
+	addLabel(
+		plateGui,
+		"PlaqueName",
+		"NOCTURNE",
+		UDim2.fromScale(0.345, 0.433),
+		UDim2.fromScale(0.306, 0.062),
+		color(42, 28, 10)
+	)
 	local bag = newPart(
 		folder,
 		"FallenBag",
@@ -318,13 +619,128 @@ function TrialTrain.build(): Handles
 	bag.CanCollide = false
 	bag.Reflectance = 0.06
 
+	-- Story props for a second run: a ticket to the last stop folded into the
+	-- backrest of the right bench, and a small origami moth on the left bench.
+	local ticket = newPart(
+		folder,
+		"LostTicket",
+		Vector3.new(1.05, 0.52, 0.04),
+		CFrame.new(6.4, 0.75, 5.17) * CFrame.Angles(math.rad(20), math.rad(-6), math.rad(2)),
+		paper,
+		Enum.Material.SmoothPlastic
+	)
+	ticket.CanCollide = false
+	ticket.CastShadow = false
+	MaterialLibrary.applyImageFace(ticket, "paper_fibre", Enum.NormalId.Front, 1.15, color(255, 248, 232))
+	local ticketGui = addSurface(ticket, "TicketPrint", Enum.NormalId.Front, 256, 0.3)
+	addLabel(ticketGui, "Line", "HARBOR LINE", UDim2.fromScale(0.07, 0.05), UDim2.fromScale(0.86, 0.17), ink)
+	addFrame(ticketGui, "Rule", UDim2.fromScale(0.07, 0.235), UDim2.fromScale(0.86, 0.03), color(150, 58, 36), 0.1)
+	addLabel(ticketGui, "Stop", "PIER NINE", UDim2.fromScale(0.07, 0.3), UDim2.fromScale(0.58, 0.32), ink)
+	addLabel(ticketGui, "Time", "21:07", UDim2.fromScale(0.64, 0.3), UDim2.fromScale(0.3, 0.32), color(150, 58, 36))
+	addLabel(ticketGui, "Admit", "ADMIT ONE BEARER", UDim2.fromScale(0.07, 0.69), UDim2.fromScale(0.6, 0.18), ink)
+	addLabel(ticketGui, "Way", "ONE WAY", UDim2.fromScale(0.68, 0.69), UDim2.fromScale(0.26, 0.18), ink)
+
+	local moth = newPart(
+		folder,
+		"PaperMoth",
+		Vector3.new(0.52, 0.03, 0.36),
+		CFrame.new(-4.4, 0.516, -4.5) * CFrame.Angles(0, math.rad(28), 0),
+		color(226, 204, 158),
+		Enum.Material.SmoothPlastic
+	)
+	moth.CanCollide = false
+	moth.CastShadow = false
+	local mothGui = addSurface(moth, "PaperCreases", Enum.NormalId.Top, 256, 0.35)
+	local crease = color(142, 116, 72)
+	local creaseBody =
+		addFrame(mothGui, "CreaseBody", UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.035, 0.74), crease, 0.35)
+	creaseBody.AnchorPoint = Vector2.new(0.5, 0.5)
+	local creaseL = addFrame(mothGui, "CreaseL", UDim2.fromScale(0.3, 0.5), UDim2.fromScale(0.42, 0.04), crease, 0.4)
+	creaseL.AnchorPoint = Vector2.new(0.5, 0.5)
+	creaseL.Rotation = 26
+	local creaseR = addFrame(mothGui, "CreaseR", UDim2.fromScale(0.7, 0.5), UDim2.fromScale(0.42, 0.04), crease, 0.4)
+	creaseR.AnchorPoint = Vector2.new(0.5, 0.5)
+	creaseR.Rotation = -26
+
+	-- A notice taped to the rear wall beside the cabinet: the third story prop,
+	-- centred on the wall face so the Left face UV cannot shift it.
+	local noticeGui = addSurface(rearWall, "CarriageNotice", Enum.NormalId.Left, 96, 0.3)
+	addFrame(
+		noticeGui,
+		"NoticeShadow",
+		UDim2.fromScale(0.454, 0.469),
+		UDim2.fromScale(0.097, 0.212),
+		color(4, 5, 7),
+		0.45
+	)
+	local noticePaper = addFrame(
+		noticeGui,
+		"NoticePaper",
+		UDim2.fromScale(0.452, 0.465),
+		UDim2.fromScale(0.096, 0.209),
+		color(214, 203, 178),
+		0
+	)
+	local fibre = Instance.new("ImageLabel")
+	fibre.Name = "PaperFibre"
+	fibre.Size = UDim2.fromScale(1, 1)
+	fibre.BackgroundTransparency = 1
+	fibre.Image = MaterialLibrary.imageUrl("paper_fibre")
+	fibre.ImageColor3 = color(255, 248, 232)
+	fibre.ImageTransparency = 0.35
+	fibre.ScaleType = Enum.ScaleType.Tile
+	fibre.TileSize = UDim2.fromScale(0.34, 0.34)
+	fibre.Parent = noticePaper
+	addLabel(noticePaper, "Line", "HARBOR LINE", UDim2.fromScale(0.09, 0.05), UDim2.fromScale(0.82, 0.11), ink)
+	addLabel(noticePaper, "Title", "NOTICE", UDim2.fromScale(0.09, 0.17), UDim2.fromScale(0.82, 0.16), ink)
+	addFrame(noticePaper, "Rule", UDim2.fromScale(0.16, 0.365), UDim2.fromScale(0.68, 0.025), color(126, 54, 36), 0.15)
+	addLabel(
+		noticePaper,
+		"Body",
+		"IF THE LAMPS GO OUT,\nKEEP YOUR SEAT.",
+		UDim2.fromScale(0.09, 0.42),
+		UDim2.fromScale(0.82, 0.34),
+		ink
+	)
+	addLabel(
+		noticePaper,
+		"Footer",
+		"THE LINE IS NOW CLOSED.",
+		UDim2.fromScale(0.09, 0.8),
+		UDim2.fromScale(0.82, 0.13),
+		color(138, 50, 34)
+	)
+	local tapeL = addFrame(
+		noticeGui,
+		"TapeL",
+		UDim2.fromScale(0.444, 0.455),
+		UDim2.fromScale(0.022, 0.02),
+		color(196, 176, 128),
+		0.3
+	)
+	tapeL.Rotation = -18
+	local tapeR = addFrame(
+		noticeGui,
+		"TapeR",
+		UDim2.fromScale(0.542, 0.455),
+		UDim2.fromScale(0.022, 0.02),
+		color(196, 176, 128),
+		0.3
+	)
+	tapeR.Rotation = 15
+
 	-- ------------------------------------------------------------ tunnel outside the glass
 	for _, side in { -1, 1 } do
 		local tag = if side < 0 then "L" else "R"
 		local wall = newPart(folder, `TunnelWall{tag}`, Vector3.new(140, 34, 2), CFrame.new(0, 6, side * 26), dark)
 		wall.CanCollide = false
 		wall.CastShadow = false
-		MaterialLibrary.applyMaterial(wall, "soot_stone", color(92, 108, 132))
+		MaterialLibrary.applyFace(
+			wall,
+			"soot_stone",
+			if side < 0 then Enum.NormalId.Back else Enum.NormalId.Front,
+			color(92, 108, 132)
+		)
 	end
 
 	local lamps: { BasePart } = {}
