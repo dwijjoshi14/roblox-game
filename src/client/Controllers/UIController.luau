@@ -17,6 +17,18 @@ local Net = require(Shared:WaitForChild("Net"))
 local Palette = require(Shared:WaitForChild("Palette"))
 local SettingsSchema = require(Shared:WaitForChild("Settings"))
 local Theme = require(Shared:WaitForChild("Theme"))
+local TextData = require(Shared:WaitForChild("TextData"))
+local Ui = TextData.Ui
+local MenuText = TextData.Menu.Settings
+
+local function fill(template: string, values: { [string]: string | number }): string
+	return (
+		string.gsub(template, "{(%w+)}", function(key: string): string
+			local value = values[key]
+			return if value ~= nil then tostring(value) else "{" .. key .. "}"
+		end)
+	)
+end
 
 local UIKit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("UIKit"))
 local ScreenManager = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("ScreenManager"))
@@ -60,10 +72,10 @@ local function pushSetting(key: string, value: number | boolean)
 		end)
 		if not ok or not accepted then
 			if hudGuide then
-				hudGuide("Could not save that setting. Try again.")
+				hudGuide(Ui.GuideSaveFailed)
 			end
 		elseif hudGuide then
-			hudGuide(if fallbackMode then "Saved for this session only." else "Setting saved.")
+			hudGuide(if fallbackMode then Ui.GuideSessionOnly else Ui.GuideSaved)
 		end
 	end)
 end
@@ -104,22 +116,18 @@ local function requestProfile()
 		end
 		if hudChipPing then
 			if fallbackMode then
-				hudChipPing(`DATA: MEMORY ONLY`, Palette.Warn)
+				hudChipPing(Ui.DataMemory, Palette.Warn)
 			else
-				hudChipPing(`DATA: SAVED`, Palette.CyanHolo)
+				hudChipPing(Ui.DataSaved, Palette.CyanHolo)
 			end
 		end
 		if hudGuide then
-			hudGuide(
-				if fallbackMode
-					then "Progress will not save this session. Enable API access in Studio."
-					else `Link stable. Server v{Config.Version} ready.`
-			)
+			hudGuide(if fallbackMode then Ui.GuideNoApi else fill(Ui.GuideReady, { version = Config.Version }))
 		end
 	else
 		warn("[UIController] Could not load profile; using local defaults")
 		if hudGuide then
-			hudGuide("Could not load your profile. Try rejoin.")
+			hudGuide(Ui.GuideLoadFailed)
 		end
 	end
 end
@@ -152,12 +160,12 @@ local function buildHud(root: CanvasGroup)
 	leftList.VerticalAlignment = Enum.VerticalAlignment.Center
 	leftList.Parent = left
 
-	UIKit.chip({ parent = left, text = `SERVER v{Config.Version}`, color = Palette.Paper })
-	local _, setData = UIKit.chip({ parent = left, text = "DATA: ...", color = Palette.CyanHolo })
-	local _, setPing = UIKit.chip({ parent = left, text = "PING --", color = Palette.CyanHolo })
+	UIKit.chip({ parent = left, text = fill(Ui.ServerChip, { version = Config.Version }), color = Palette.Paper })
+	local _, setData = UIKit.chip({ parent = left, text = Ui.DataLoading, color = Palette.CyanHolo })
+	local _, setPing = UIKit.chip({ parent = left, text = Ui.PingNone, color = Palette.CyanHolo })
 	hudChipPing = setData
 	local function updatePing(ms: number?)
-		setPing(if ms then `PING {math.round(ms)}ms` else "PING --", Palette.CyanHolo)
+		setPing(if ms then fill(Ui.PingMs, { ms = math.round(ms) }) else Ui.PingNone, Palette.CyanHolo)
 	end
 
 	-- Top-centre: phase strip
@@ -174,7 +182,7 @@ local function buildHud(root: CanvasGroup)
 	local phaseLabel = UIKit.label({
 		parent = strip,
 		name = "Phase",
-		text = "IDLE",
+		text = Ui.PhaseIdle,
 		font = Theme.Font.Display,
 		textSize = Theme.Size.Title,
 		color = Palette.Paper,
@@ -187,7 +195,7 @@ local function buildHud(root: CanvasGroup)
 	local timerLabel = UIKit.label({
 		parent = strip,
 		name = "Timer",
-		text = "0:00",
+		text = Ui.TimerZero,
 		font = Theme.Font.Mono,
 		textSize = Theme.Size.Title - 4,
 		color = Palette.CyanHolo,
@@ -201,7 +209,7 @@ local function buildHud(root: CanvasGroup)
 	local roundLabel = UIKit.label({
 		parent = strip,
 		name = "Round",
-		text = "ROUND 0",
+		text = fill(Ui.Round, { round = 0 }),
 		font = Theme.Font.Holo,
 		textSize = Theme.Size.Small,
 		color = Palette.StarGold,
@@ -225,7 +233,7 @@ local function buildHud(root: CanvasGroup)
 	UIKit.button({
 		parent = root,
 		name = "SettingsButton",
-		text = "SETTINGS  [P]",
+		text = Ui.SettingsButton,
 		variant = "secondary",
 		size = UDim2.fromOffset(150, 36),
 		position = UDim2.new(1, -14, 0, 12),
@@ -249,7 +257,7 @@ local function buildHud(root: CanvasGroup)
 
 	UIKit.label({
 		parent = guidePanel,
-		text = "GUIDE-01 // ONLINE",
+		text = Ui.GuideOnline,
 		font = Theme.Font.Holo,
 		textSize = Theme.Size.Small,
 		color = Palette.CyanHolo,
@@ -259,7 +267,7 @@ local function buildHud(root: CanvasGroup)
 
 	local guideText = UIKit.label({
 		parent = guidePanel,
-		text = "Systems warming up. Stand by.",
+		text = Ui.GuideWarming,
 		font = Theme.Font.Mono,
 		textSize = Theme.Size.Mono,
 		color = Palette.Paper,
@@ -276,7 +284,7 @@ local function buildHud(root: CanvasGroup)
 
 	-- Bottom-centre: system voice bar
 	local _, say = UIKit.systemVoice(root, UDim2.new(0.5, 0, 1, -22), UDim2.new(0.46, 0, 0, 58))
-	say(`Session started. Server v{Config.Version}. Awaiting game rules.`)
+	say(fill(Ui.SessionStart, { version = Config.Version }))
 
 	-- The Pong handler reaches the HUD setter through this hook.
 	updatePingExternal = updatePing
@@ -300,7 +308,7 @@ local function buildSettings(root: CanvasGroup)
 
 	UIKit.label({
 		parent = panel,
-		text = "SETTINGS",
+		text = Ui.SettingsTitle,
 		font = Theme.Font.Display,
 		textSize = Theme.Size.Display,
 		color = Palette.Ink,
@@ -311,7 +319,7 @@ local function buildSettings(root: CanvasGroup)
 
 	UIKit.label({
 		parent = panel,
-		text = "AUDIO + DISPLAY",
+		text = Ui.SettingsSubtitle,
 		font = Theme.Font.Holo,
 		textSize = Theme.Size.Small,
 		color = Palette.Cobalt,
@@ -323,7 +331,7 @@ local function buildSettings(root: CanvasGroup)
 	local closeButton = UIKit.button({
 		parent = panel,
 		name = "Close",
-		text = "X",
+		text = Ui.CloseGlyph,
 		variant = "primary",
 		size = UDim2.fromOffset(40, 40),
 		position = UDim2.new(1, 0, 0, 8),
@@ -370,10 +378,10 @@ local function buildSettings(root: CanvasGroup)
 		label.LayoutOrder = order
 	end
 
-	section("AUDIO", 1)
+	section(Ui.SectionAudio, 1)
 	local _, setMusic = UIKit.slider({
 		parent = scroller,
-		label = "Music volume",
+		label = MenuText.Music,
 		value = settings.MusicVolume :: number,
 		layoutOrder = 2,
 		onChanged = function(value: number)
@@ -386,7 +394,7 @@ local function buildSettings(root: CanvasGroup)
 
 	local _, setSfx = UIKit.slider({
 		parent = scroller,
-		label = "Effects volume",
+		label = MenuText.Effects,
 		value = settings.SfxVolume :: number,
 		layoutOrder = 3,
 		onChanged = function(value: number)
@@ -397,10 +405,10 @@ local function buildSettings(root: CanvasGroup)
 		setSfx(value :: number)
 	end
 
-	section("DISPLAY", 4)
+	section(Ui.SectionDisplay, 4)
 	local _, setReduceMotion = UIKit.toggle({
 		parent = scroller,
-		label = "Reduce motion",
+		label = MenuText.ReduceMotion,
 		value = settings.ReduceMotion == true,
 		layoutOrder = 5,
 		onChanged = function(value: boolean)
@@ -413,7 +421,7 @@ local function buildSettings(root: CanvasGroup)
 
 	local _, setShowHud = UIKit.toggle({
 		parent = scroller,
-		label = "Show HUD",
+		label = MenuText.ShowHud,
 		value = settings.ShowHud == true,
 		layoutOrder = 6,
 		onChanged = function(value: boolean)
@@ -424,7 +432,7 @@ local function buildSettings(root: CanvasGroup)
 		setShowHud(value == true)
 	end
 
-	section("ACTIONS", 7)
+	section(Ui.SectionActions, 7)
 	local actions = Instance.new("Frame")
 	actions.Name = "Actions"
 	actions.BackgroundTransparency = 1
@@ -442,21 +450,21 @@ local function buildSettings(root: CanvasGroup)
 	UIKit.button({
 		parent = actions,
 		name = "Reset",
-		text = "RESET DEFAULTS",
+		text = Ui.ResetDefaults,
 		variant = "secondary",
 		size = UDim2.fromOffset(170, Theme.TouchTarget),
 		onActivated = function()
 			for key, value in SettingsSchema.Defaults do
 				applySetting(key, value, false)
 			end
-			UIKit.toast(screens.gui, "Defaults restored", Palette.Cobalt)
+			UIKit.toast(screens.gui, Ui.DefaultsRestored, Palette.Cobalt)
 		end,
 	})
 
 	UIKit.button({
 		parent = actions,
 		name = "Done",
-		text = "DONE",
+		text = Ui.Done,
 		variant = "primary",
 		size = UDim2.fromOffset(120, Theme.TouchTarget),
 		onActivated = function()
@@ -479,13 +487,13 @@ local function updateHud(_deltaTime: number)
 	local endsAt = workspace:GetAttribute("LoopPhaseEndsAt")
 	local round = workspace:GetAttribute("LoopRound")
 
-	local phaseText = if typeof(phase) == "string" then string.upper(phase) else "IDLE"
+	local phaseText = if typeof(phase) == "string" then string.upper(phase) else Ui.PhaseIdle
 	if hudPhaseLabel then
 		hudPhaseLabel.Text = phaseText
 		hudPhaseLabel.TextColor3 = PHASE_COLORS[phaseText] or Palette.Paper
 	end
 	if hudRoundLabel then
-		hudRoundLabel.Text = `ROUND {if typeof(round) == "number" then round else 0}`
+		hudRoundLabel.Text = fill(Ui.Round, { round = if typeof(round) == "number" then round else 0 })
 	end
 
 	local remaining = 0
@@ -561,17 +569,13 @@ function UIController.start()
 	Net.ServerHello.OnClientEvent:Connect(function(version: unknown, isFallback: unknown)
 		fallbackMode = isFallback == true
 		if hudGuide then
-			hudGuide(
-				if fallbackMode
-					then "Progress will not save this session. Enable API access in Studio."
-					else `Link stable. Server v{version} ready.`
-			)
+			hudGuide(if fallbackMode then Ui.GuideNoApi else fill(Ui.GuideReady, { version = tostring(version) }))
 		end
 		if hudChipPing then
 			if fallbackMode then
-				hudChipPing("DATA: MEMORY ONLY", Palette.Warn)
+				hudChipPing(Ui.DataMemory, Palette.Warn)
 			else
-				hudChipPing("DATA: SAVED", Palette.CyanHolo)
+				hudChipPing(Ui.DataSaved, Palette.CyanHolo)
 			end
 		end
 	end)
