@@ -29,9 +29,11 @@ export type SaveData = {
 	gifts: { string },
 	unlockedChapters: { number },
 	savedAt: number,
-	-- Trial One extras: chosen Patron ("", "none" or a Patron id) and kiosk goods.
+	-- Trial One extras: chosen Patron ("", "none" or a Patron id), kiosk goods and
+	-- whether the one-time starting purse (40 Marks) has been granted.
 	patron: string,
 	kiosk: KioskData,
+	purseGranted: boolean,
 }
 
 export type BeatDef = {
@@ -92,6 +94,7 @@ function Progress.empty(): SaveData
 		savedAt = 0,
 		patron = "",
 		kiosk = { bandage = 0, ironBaton = false },
+		purseGranted = false,
 	}
 end
 
@@ -182,6 +185,7 @@ function Progress.sanitize(input: unknown): SaveData
 		out.kiosk.bandage = clampInt(kiosk.bandage, 0, Progress.MaxBandages, 0)
 		out.kiosk.ironBaton = kiosk.ironBaton == true
 	end
+	out.purseGranted = source.purseGranted == true
 	return out
 end
 
