@@ -11,7 +11,7 @@ local Config = {
 
 	-- DataStore
 	DataStoreName = "PlayerProfile",
-	DataStoreVersion = 2,
+	DataStoreVersion = 3,
 	AutosaveSeconds = 120,
 	-- Studio uses a separate store name, so tests never touch live data.
 	StudioStoreSuffix = "_studio",
@@ -30,6 +30,17 @@ local Config = {
 		RemoteTimeoutSeconds = 15,
 	},
 
+	-- Loading screen, menu and checkpoint saves.
+	Save = {
+		-- Session lock: a server holds the profile until it expires or releases it.
+		LockSeconds = 180,
+		LockAttempts = 3,
+		-- How often the hub refreshes the save timestamp while a player is in it.
+		HubAutosaveSeconds = 60,
+		-- The loading screen stays up at least this long so it does not blink.
+		MinLoadingSeconds = 1.2,
+	},
+
 	-- Client input
 	Keybinds = {
 		Settings = Enum.KeyCode.P,
@@ -46,6 +57,10 @@ local Config = {
 		CutsceneReady = "CutsceneReady",
 		CutsceneStart = "CutsceneStart",
 		CutsceneDone = "CutsceneDone",
+		BootDone = "BootDone",
+		FlowState = "FlowState",
+		Continue = "Continue",
+		TrialStart = "TrialStart",
 	},
 } :: any
 

@@ -55,6 +55,38 @@ export type ProfileSnapshot = {
 	fallback: boolean,
 }
 
+export type ContinuePayload = {
+	ok: boolean,
+	mode: "Continue" | "Enter",
+	saved: boolean,
+	message: string,
+	progress: {
+		chapter: number,
+		checkpoint: string,
+		marks: number,
+		health: number,
+		gifts: { string },
+		unlockedChapters: { number },
+		savedAt: number,
+	},
+}
+
+export type FlowSnapshot = {
+	route: "Cutscene" | "Menu",
+	hasSave: boolean,
+	cutsceneSeen: boolean,
+	fallback: boolean,
+	progress: {
+		chapter: number,
+		checkpoint: string,
+		marks: number,
+		health: number,
+		gifts: { string },
+		unlockedChapters: { number },
+		savedAt: number,
+	},
+}
+
 local Net = {
 	-- Client -> server requests (guarded on the server)
 	RequestProfile = getRemote("RemoteFunction", Config.Remotes.RequestProfile) :: RemoteFunction,
@@ -72,6 +104,15 @@ local Net = {
 	CutsceneReady = getRemote("RemoteEvent", Config.Remotes.CutsceneReady) :: RemoteEvent,
 	CutsceneStart = getRemote("RemoteEvent", Config.Remotes.CutsceneStart) :: RemoteEvent,
 	CutsceneDone = getRemote("RemoteEvent", Config.Remotes.CutsceneDone) :: RemoteEvent,
+	-- Loading screen and menu flow:
+	--   client -> server  BootDone  loading screen finished, real work is done
+	--   server -> client  FlowState "Cutscene" or "Menu", plus a save snapshot
+	--   client -> server  Continue  menu choice: resume or start the chapter
+	--   server -> client  TrialStart Trial One handed over after the cutscene
+	BootDone = getRemote("RemoteEvent", Config.Remotes.BootDone) :: RemoteEvent,
+	FlowState = getRemote("RemoteEvent", Config.Remotes.FlowState) :: RemoteEvent,
+	Continue = getRemote("RemoteFunction", Config.Remotes.Continue) :: RemoteFunction,
+	TrialStart = getRemote("RemoteEvent", Config.Remotes.TrialStart) :: RemoteEvent,
 }
 
 return Net
