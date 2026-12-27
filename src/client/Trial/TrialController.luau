@@ -19,6 +19,7 @@ local TrialLayout = require(Shared:WaitForChild("TrialLayout"))
 local AudioDirector = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("AudioDirector"))
 local TrialBody = require(script.Parent:WaitForChild("TrialBody"))
 local TrialEffects = require(script.Parent:WaitForChild("TrialEffects"))
+local TrialEnemyAnim = require(script.Parent:WaitForChild("TrialEnemyAnim"))
 local TrialGrade = require(script.Parent:WaitForChild("TrialGrade"))
 local TrialHud = require(script.Parent:WaitForChild("TrialHud"))
 local TrialRide = require(script.Parent:WaitForChild("TrialRide"))
@@ -28,6 +29,7 @@ local TrialController = {}
 local view: TrialHud.View? = nil
 local fx: TrialEffects.Effects? = nil
 local body: TrialBody.Body? = nil
+local enemyAnim: TrialEnemyAnim.EnemyAnim? = nil
 local ride = TrialRide.new()
 local started = false
 local sessionActive = false
@@ -211,6 +213,9 @@ local function stopSession()
 		body:setTouchMove(0)
 		body:stop()
 	end
+	if enemyAnim then
+		enemyAnim:stop()
+	end
 	ride:stop()
 	TrialGrade.restore()
 	if clockOn then
@@ -252,14 +257,19 @@ function TrialController.start()
 		if body == nil then
 			body = TrialBody.new()
 		end
+		if enemyAnim == nil then
+			enemyAnim = TrialEnemyAnim.new()
+		end
 		local effects = fx :: TrialEffects.Effects
 		effects:setCameraKick(cameraKickOn and not reduceMotionOn)
 		ride:setSway(not reduceMotionOn)
 		ride:start(currentTrialId)
 		local activeBody = body :: TrialBody.Body
+		local activeEnemyAnim = enemyAnim :: TrialEnemyAnim.EnemyAnim
 		activeBody:setReduceMotion(reduceMotionOn)
 		activeBody:setTouchMove(0)
 		activeBody:start(currentTrialId)
+		activeEnemyAnim:start(currentTrialId)
 		TrialGrade.apply()
 		hud:show()
 		effects:show()
@@ -384,6 +394,9 @@ function TrialController.start()
 			effects:onEvent(data.event, data)
 			if body then
 				(body :: TrialBody.Body):onEvent(data.event, data)
+			end
+			if enemyAnim then
+				(enemyAnim :: TrialEnemyAnim.EnemyAnim):onEvent(data.event, data)
 			end
 			if data.event == TrialData.Events.Kill then
 				AudioDirector.play3D(TrialData.Sounds.SiltAsh, setPart("AshPuff"))
