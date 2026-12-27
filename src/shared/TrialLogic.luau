@@ -15,6 +15,7 @@ local TrialLogic = {}
 export type KioskBag = {
 	bandage: number,
 	ironBaton: boolean,
+	signalFlare: boolean?,
 }
 
 export type BuyResult = {
@@ -81,6 +82,19 @@ function TrialLogic.isClockOver(elapsed: number): boolean
 	return elapsed >= TrialData.Clock.Seconds
 end
 
+-- Trial Two aware clock helpers. The trial def carries its own 4:30 clock.
+function TrialLogic.secondsLeftFor(def: any, elapsed: number): number
+	return math.max(0, def.Clock.Seconds - elapsed)
+end
+
+function TrialLogic.inFinalStretchFor(def: any, elapsed: number): boolean
+	return elapsed >= def.Clock.Seconds - def.Clock.WarningSeconds and elapsed < def.Clock.Seconds
+end
+
+function TrialLogic.isClockOverFor(def: any, elapsed: number): boolean
+	return elapsed >= def.Clock.Seconds
+end
+
 function TrialLogic.formatClock(seconds: number): string
 	local total = math.max(0, math.ceil(seconds))
 	return `{total // 60}:{string.format("%02d", total % 60)}`
@@ -136,12 +150,49 @@ function TrialLogic.clearMarks(allStanding: boolean): number
 	return TrialData.Purse + (if allStanding then TrialData.TeamBonus else 0)
 end
 
+function TrialLogic.trialTwoClearMarks(allStanding: boolean): number
+	return TrialData.TrialTwo.Purse + (if allStanding then TrialData.TrialTwo.TeamBonus else 0)
+end
+
+-- Clear reward for either trial, selected by the snapshot trial id.
+function TrialLogic.clearReward(trialId: string?, allStanding: boolean): number
+	if trialId == "trial-two" then
+		return TrialLogic.trialTwoClearMarks(allStanding)
+	end
+	return TrialLogic.clearMarks(allStanding)
+end
+
 -- First run: grant the starting purse once, so a bandage is affordable before wave 1.
 function TrialLogic.claimStartingPurse(current: number, granted: boolean): (number, boolean)
 	if granted then
 		return clampInt(current, 0, MAX_MARKS), true
 	end
 	return clampInt(current + TrialData.StartingPurse, 0, MAX_MARKS), true
+end
+
+-- Trial Two starting purse: 60 Marks once, on the first Trial Two run only.
+function TrialLogic.claimTrialTwoPurse(current: number, granted: boolean): (number, boolean)
+	if granted then
+		return clampInt(current, 0, MAX_MARKS), true
+	end
+	return clampInt(current + TrialData.TrialTwo.StartingPurse, 0, MAX_MARKS), true
+end
+
+-- Trial Two flare count: base 3, minus 1 pledged to the Patron, plus 1 Brass Flare.
+function TrialLogic.trialTwoFlares(base: number, patronChoice: string, hasSignalFlare: boolean): number
+	local pledged = if TrialLogic.hasPatronMark(patronChoice) then TrialData.TrialTwo.PatronCall.FlarePledge else 0
+	local extra = if hasSignalFlare then 1 else 0
+	return math.max(0, math.floor(base - pledged + extra))
+end
+
+-- Trial Two unlock gate: Step Through only exists on a cleared Trial One.
+function TrialLogic.canStepThrough(trialId: string, phase: string, unlocked: boolean): boolean
+	return trialId == "trial-one" and phase == "Clear" and unlocked == true
+end
+
+-- Menu Continue routes to Trial Two when it is unlocked, otherwise Trial One.
+function TrialLogic.menuTrialId(unlocked: boolean): string
+	return if unlocked then "trial-two" else "trial-one"
 end
 
 function TrialLogic.declineMarks(current: number): number
@@ -157,7 +208,7 @@ function TrialLogic.spendMarks(current: number, amount: number): number
 end
 
 function TrialLogic.emptyBag(): KioskBag
-	return { bandage = 0, ironBaton = false }
+	return { bandage = 0, ironBaton = false, signalFlare = false }
 end
 
 function TrialLogic.canBuy(marks: number, itemId: string, bag: KioskBag): boolean
@@ -168,7 +219,11 @@ end
 -- Buy one kiosk item. Pure: returns the new Marks and bag, never mutates.
 function TrialLogic.buy(marks: number, itemId: string, bag: KioskBag): BuyResult
 	local cleanMarks = math.max(0, math.floor(marks))
-	local nextBag: KioskBag = { bandage = bag.bandage, ironBaton = bag.ironBaton }
+	local nextBag: KioskBag = {
+		bandage = bag.bandage,
+		ironBaton = bag.ironBaton,
+		signalFlare = bag.signalFlare == true,
+	}
 	local price = 0
 	if itemId == TrialData.Kiosk.Bandage.id then
 		if nextBag.bandage >= TrialData.Bandage.Max then
@@ -188,6 +243,15 @@ function TrialLogic.buy(marks: number, itemId: string, bag: KioskBag): BuyResult
 			return { ok = false, reason = "marks", marks = cleanMarks, bag = nextBag }
 		end
 		nextBag.ironBaton = true
+	elseif itemId == TrialData.TrialTwo.Kiosk.SignalFlare.id then
+		if nextBag.signalFlare == true then
+			return { ok = false, reason = "owned", marks = cleanMarks, bag = nextBag }
+		end
+		price = TrialData.TrialTwo.Kiosk.SignalFlare.price
+		if cleanMarks < price then
+			return { ok = false, reason = "marks", marks = cleanMarks, bag = nextBag }
+		end
+		nextBag.signalFlare = true
 	else
 		return { ok = false, reason = "unknown", marks = cleanMarks, bag = nextBag }
 	end
@@ -206,7 +270,7 @@ function TrialLogic.waveBeat(waveIndex: number): string?
 	return nil
 end
 
-local VALID_BEATS = { Wave1 = true, Wave2 = true, Wave3 = true, TrialClear = true }
+local VALID_BEATS = { Wave1 = true, Wave2 = true, Wave3 = true, TrialClear = true, TrialTwoClear = true }
 
 function TrialLogic.isTrialBeat(beat: string): boolean
 	return VALID_BEATS[beat] == true
@@ -230,8 +294,8 @@ function TrialLogic.hasPatronMark(patronId: string): boolean
 end
 
 -- Accept line: the Mark on the player, and the Patron that now watches.
-function TrialLogic.patronWatchLine(patronName: string): string
-	return (string.gsub(TrialData.PatronCall.WatchLine, "{name}", function()
+function TrialLogic.patronWatchLine(patronName: string, template: string?): string
+	return (string.gsub(template or TrialData.PatronCall.WatchLine, "{name}", function()
 		return patronName
 	end))
 end

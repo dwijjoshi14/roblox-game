@@ -11,7 +11,8 @@
 	Autosave beats (fixed places, never on every hit):
 	  AfterCutscene  right after the opening cutscene ends -> Trial One starts
 	  Wave1..Wave3   after each wave of Trial One
-	  TrialClear     after the trial clears, unlocks Chapter 2
+	  TrialClear     after Trial One clears, unlocks Chapter 2
+	  TrialTwoClear  after Trial Two clears, keeps Trial Two records
 	  HubEnter       on entering the Pier Nine hub
 	  HubTick        every 60 seconds while in the hub (refreshes savedAt only)
 --]]
@@ -22,6 +23,7 @@ local P = TextData.Progress
 export type KioskData = {
 	bandage: number,
 	ironBaton: boolean,
+	signalFlare: boolean,
 }
 
 export type SaveData = {
@@ -41,6 +43,13 @@ export type SaveData = {
 	bestClearSeconds: number,
 	clearCount: number,
 	patronMarkHeld: boolean,
+	-- Trial Two extras: unlock/clear record, best time, clear count, one-time
+	-- starting purse, and the current Trial Two Patron pledge ("", "none" or id).
+	trialOneCleared: boolean,
+	trialTwoBestSeconds: number,
+	trialTwoClearCount: number,
+	trialTwoPurseGranted: boolean,
+	trialTwoPatron: string,
 }
 
 export type BeatDef = {
@@ -80,10 +89,11 @@ Progress.Beats = {
 	Wave2 = { checkpoint = "chapter1.wave2", chapter = 1, label = P.BeatWave2 },
 	Wave3 = { checkpoint = "chapter1.wave3", chapter = 1, label = P.BeatWave3 },
 	TrialClear = { checkpoint = "chapter1.clear", chapter = 1, label = P.BeatTrialClear, unlock = 2 },
+	TrialTwoClear = { checkpoint = "chapter2.clear", chapter = 2, label = P.BeatTrialTwoClear },
 	HubEnter = { checkpoint = "chapter2.hub", chapter = 2, label = P.BeatHubEnter, unlock = 2 },
 } :: { [string]: BeatDef }
 
-local beatOrder: { string } = { "AfterCutscene", "Wave1", "Wave2", "Wave3", "TrialClear", "HubEnter" }
+local beatOrder: { string } = { "AfterCutscene", "Wave1", "Wave2", "Wave3", "TrialClear", "TrialTwoClear", "HubEnter" }
 
 local checkpointLabels: { [string]: string } = {}
 for _, name in beatOrder do
@@ -102,11 +112,16 @@ function Progress.empty(): SaveData
 		unlockedChapters = { 1 },
 		savedAt = 0,
 		patron = "",
-		kiosk = { bandage = 0, ironBaton = false },
+		kiosk = { bandage = 0, ironBaton = false, signalFlare = false },
 		purseGranted = false,
 		bestClearSeconds = 0,
 		clearCount = 0,
 		patronMarkHeld = false,
+		trialOneCleared = false,
+		trialTwoBestSeconds = 0,
+		trialTwoClearCount = 0,
+		trialTwoPurseGranted = false,
+		trialTwoPatron = "",
 	}
 end
 
@@ -196,6 +211,7 @@ function Progress.sanitize(input: unknown): SaveData
 		local kiosk = source.kiosk :: { [any]: any }
 		out.kiosk.bandage = clampInt(kiosk.bandage, 0, Progress.MaxBandages, 0)
 		out.kiosk.ironBaton = kiosk.ironBaton == true
+		out.kiosk.signalFlare = kiosk.signalFlare == true
 	end
 	out.purseGranted = source.purseGranted == true
 	out.bestClearSeconds = if typeof(source.bestClearSeconds) == "number"
@@ -203,8 +219,34 @@ function Progress.sanitize(input: unknown): SaveData
 		then math.clamp(source.bestClearSeconds, 0, Progress.MaxBestSeconds)
 		else 0
 	out.clearCount = clampInt(source.clearCount, 0, Progress.MaxClearCount, 0)
-	out.patronMarkHeld = out.patron ~= "" and out.patron ~= "none"
+	-- Legacy saves that already cleared Trial One keep their unlock.
+	local legacyCleared = out.checkpoint == "chapter1.clear" or table.find(out.unlockedChapters, 2) ~= nil
+	out.trialOneCleared = source.trialOneCleared == true or (source.trialOneCleared == nil and legacyCleared)
+	out.trialTwoBestSeconds = if typeof(source.trialTwoBestSeconds) == "number"
+			and math.isfinite(source.trialTwoBestSeconds)
+		then math.clamp(source.trialTwoBestSeconds, 0, Progress.MaxBestSeconds)
+		else 0
+	out.trialTwoClearCount = clampInt(source.trialTwoClearCount, 0, Progress.MaxClearCount, 0)
+	out.trialTwoPurseGranted = source.trialTwoPurseGranted == true
+	if typeof(source.trialTwoPatron) == "string" then
+		for _, id in Progress.PatronIds do
+			if source.trialTwoPatron == id then
+				out.trialTwoPatron = id
+				break
+			end
+		end
+	end
+	out.patronMarkHeld = (out.patron ~= "" and out.patron ~= "none")
+		or (out.trialTwoPatron ~= "" and out.trialTwoPatron ~= "none")
 	return out
+end
+
+-- Trial Two opens only after Trial One is cleared.
+function Progress.isTrialTwoUnlocked(save: SaveData?): boolean
+	if save == nil then
+		return false
+	end
+	return Progress.sanitize(save).trialOneCleared == true
 end
 
 -- Record one cleared trial: add reward up to the purse cap, count the clear,
@@ -225,11 +267,69 @@ function Progress.recordClear(save: SaveData, elapsedSeconds: number, reward: nu
 	end
 	out.checkpoint = "chapter1.clear"
 	out.chapter = 1
+	out.trialOneCleared = true
 	out.savedAt = math.max(0, math.floor(now))
 	if not table.find(out.unlockedChapters, 2) then
 		table.insert(out.unlockedChapters, 2)
 		table.sort(out.unlockedChapters)
 	end
+	return out
+end
+
+-- Record one cleared Trial Two: add reward up to the purse cap, count the clear,
+-- keep only a faster Trial Two time, and keep all Trial One records and goods.
+function Progress.recordTrialTwoClear(save: SaveData, elapsedSeconds: number, reward: number, now: number): SaveData
+	local out = Progress.sanitize(save)
+	local cleanReward = if typeof(reward) == "number" and math.isfinite(reward)
+		then math.max(0, math.floor(reward))
+		else 0
+	out.marks = clampInt(out.marks + cleanReward, 0, Progress.MaxMarks, 0)
+	out.trialTwoClearCount = clampInt(out.trialTwoClearCount + 1, 0, Progress.MaxClearCount, 0)
+	if typeof(elapsedSeconds) == "number" and math.isfinite(elapsedSeconds) and elapsedSeconds > 0 then
+		local cleanTime = math.min(elapsedSeconds, Progress.MaxBestSeconds)
+		if out.trialTwoBestSeconds <= 0 or cleanTime < out.trialTwoBestSeconds then
+			out.trialTwoBestSeconds = cleanTime
+		end
+	end
+	out.chapter = 2
+	out.savedAt = math.max(0, math.floor(now))
+	if not table.find(out.unlockedChapters, 2) then
+		table.insert(out.unlockedChapters, 2)
+		table.sort(out.unlockedChapters)
+	end
+	return out
+end
+
+-- Trial Two Patron beat. A real choice with a cost either way:
+--   patronId -> set Mark, +acceptMarks, future Trial Two runs pledge one flare
+--   "none"   -> clear Mark, -declineCost Marks, full flares stay
+-- Pure and immediate, so a later save failure never blocks the card.
+function Progress.applyTrialTwoPatron(
+	save: SaveData,
+	choice: string,
+	acceptMarks: number,
+	declineCost: number,
+	now: number
+): SaveData
+	local out = Progress.sanitize(save)
+	if choice == "none" then
+		local cost = if typeof(declineCost) == "number" and math.isfinite(declineCost)
+			then math.max(0, math.floor(declineCost))
+			else 0
+		out.marks = clampInt(out.marks - cost, 0, Progress.MaxMarks, 0)
+		out.patron = "none"
+		out.trialTwoPatron = "none"
+	else
+		local gain = if typeof(acceptMarks) == "number" and math.isfinite(acceptMarks)
+			then math.max(0, math.floor(acceptMarks))
+			else 0
+		out.marks = clampInt(out.marks + gain, 0, Progress.MaxMarks, 0)
+		out.patron = choice
+		out.trialTwoPatron = choice
+	end
+	out.patronMarkHeld = (out.patron ~= "" and out.patron ~= "none")
+		or (out.trialTwoPatron ~= "" and out.trialTwoPatron ~= "none")
+	out.savedAt = math.max(0, math.floor(now))
 	return out
 end
 

@@ -69,11 +69,16 @@ export type ContinuePayload = {
 		unlockedChapters: { number },
 		savedAt: number,
 		patron: string,
-		kiosk: { bandage: number, ironBaton: boolean },
+		kiosk: { bandage: number, ironBaton: boolean, signalFlare: boolean },
 		purseGranted: boolean,
 		bestClearSeconds: number,
 		clearCount: number,
 		patronMarkHeld: boolean,
+		trialOneCleared: boolean,
+		trialTwoBestSeconds: number,
+		trialTwoClearCount: number,
+		trialTwoPurseGranted: boolean,
+		trialTwoPatron: string,
 	},
 }
 
@@ -91,11 +96,16 @@ export type FlowSnapshot = {
 		unlockedChapters: { number },
 		savedAt: number,
 		patron: string,
-		kiosk: { bandage: number, ironBaton: boolean },
+		kiosk: { bandage: number, ironBaton: boolean, signalFlare: boolean },
 		purseGranted: boolean,
 		bestClearSeconds: number,
 		clearCount: number,
 		patronMarkHeld: boolean,
+		trialOneCleared: boolean,
+		trialTwoBestSeconds: number,
+		trialTwoClearCount: number,
+		trialTwoPurseGranted: boolean,
+		trialTwoPatron: string,
 	},
 }
 
@@ -103,9 +113,10 @@ export type FlowSnapshot = {
 -- only draws it and counts the clock down from secondsLeft.
 export type TrialSnapshot = {
 	active: boolean,
+	trialId: string?,
 	phase: "Idle" | "Active" | "Clear" | "Fail",
 	secondsLeft: number,
-	-- server clock time when the 4:00 trial ends (0 when not Active)
+	-- server clock time when the trial ends (0 when not Active)
 	endsAt: number,
 	health: number,
 	maxHealth: number,
@@ -116,8 +127,10 @@ export type TrialSnapshot = {
 	siltAlive: number,
 	bandage: number,
 	ironBaton: boolean,
+	signalFlare: boolean?,
 	canBuyBandage: boolean,
 	canBuyBaton: boolean,
+	canBuySignalFlare: boolean?,
 	patronChosen: string,
 	patronDone: boolean,
 	-- Persisted trial record, loaded at join and shown on the result card.
