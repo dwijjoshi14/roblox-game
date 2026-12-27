@@ -97,8 +97,34 @@ function TrialSet.build(): Handles
 	local gold = color(255, 200, 87)
 
 	-- Platform: top surface at y = 0, 56 wide (x) by 26 deep (z from -7 to 19).
-	newPart(folder, "PlatformFloor", Vector3.new(56, 2, 26), CFrame.new(0, -1, 6), charcoal)
+	-- Wet platform: low reflectance plastic so the sky, lamps and kiosk sign smear across it.
+	local floor = newPart(folder, "PlatformFloor", Vector3.new(56, 2, 26), CFrame.new(0, -1, 6), color(20, 23, 29))
+	floor.Reflectance = 0.42
 	newPart(folder, "PlatformStripe", Vector3.new(56, 0.08, 1.0), CFrame.new(0, 0.04, -6.2), rust)
+	-- Two shallow puddles catch the neon and the lamp cones.
+	for i, spot in { { -9, 2.2, 6.2, 4.4 }, { 7, 9.5, 5.2, 3.6 } } do
+		local puddle = newPart(
+			folder,
+			`PlatformPuddle{i}`,
+			Vector3.new(spot[3], 0.04, spot[4]),
+			CFrame.new(spot[1], 0.03, spot[2]),
+			color(34, 50, 76)
+		)
+		puddle.Reflectance = 0.9
+		puddle.Transparency = 0.28
+	end
+	-- Cold window light from the carriage smeared across the wet floor.
+	for i, x in { -8, 0, 8 } do
+		local smear = newPart(
+			folder,
+			`WindowReflection{i}`,
+			Vector3.new(4.2, 0.03, 1.5),
+			CFrame.new(x, 0.045, -4.6),
+			color(120, 168, 214),
+			Enum.Material.Neon
+		)
+		smear.Transparency = 0.74
+	end
 
 	-- Backdrop behind the train: closes the tunnel side, keeps the sky off the carriage.
 	newPart(folder, "TunnelWall", Vector3.new(60, 16, 1), CFrame.new(0, 8, -16.5), dark)
@@ -135,7 +161,8 @@ function TrialSet.build(): Handles
 	)
 	addLight(ceilingLight, 18, 1.1, coldWhite)
 
-	-- Two platform lamp posts at the back edge.
+	-- Two platform lamp posts at the back edge, each with a glow halo, a downward
+	-- light cone (SpotLight) and a reflection streak on the wet floor.
 	for i, x in { -20, 20 } do
 		newPart(folder, `LampPost{i}`, Vector3.new(0.3, 8, 0.3), CFrame.new(x, 4, 17), steel)
 		local head = newPart(
@@ -146,14 +173,54 @@ function TrialSet.build(): Handles
 			coldWhite,
 			Enum.Material.Neon
 		)
-		addLight(head, 26, 1.3, coldWhite)
+		addLight(head, 26, 0.8, coldWhite)
+		local halo = newPart(
+			folder,
+			`LampHalo{i}`,
+			Vector3.new(1.8, 1.8, 1.8),
+			CFrame.new(x, 8.1, 17),
+			coldWhite,
+			Enum.Material.Neon
+		)
+		halo.Shape = Enum.PartType.Ball
+		halo.Transparency = 0.8
+		local cone = Instance.new("SpotLight")
+		cone.Name = "LampCone"
+		cone.Face = Enum.NormalId.Bottom
+		cone.Angle = 84
+		cone.Range = 30
+		cone.Brightness = 2.4
+		cone.Color = color(196, 220, 255)
+		cone.Shadows = false
+		cone.Parent = head
+		local streak = newPart(
+			folder,
+			`LampReflection{i}`,
+			Vector3.new(0.7, 0.03, 5.2),
+			CFrame.new(x, 0.05, 13.4),
+			color(170, 200, 240),
+			Enum.Material.Neon
+		)
+		streak.Transparency = 0.62
 	end
 
 	-- Kiosk at the platform end (right): body, roof, gold rule, cyan sign.
 	local kioskPos = Vector3.new(24, 0, 12)
 	newPart(folder, "KioskBody", Vector3.new(4.4, 3, 3), CFrame.new(24, 1.5, 12), charcoal)
 	newPart(folder, "KioskRoof", Vector3.new(5, 0.3, 3.6), CFrame.new(24, 3.15, 12), color(22, 24, 29))
-	newPart(folder, "KioskRule", Vector3.new(4.6, 0.12, 0.16), CFrame.new(24, 2.86, 10.42), gold, Enum.Material.Neon)
+	-- Roof lip and a gold rule running the full front, with a thinner gold line above it.
+	newPart(folder, "KioskAwning", Vector3.new(5.2, 0.16, 0.9), CFrame.new(24, 3.02, 10.08), color(28, 31, 38))
+	newPart(folder, "KioskRule", Vector3.new(4.6, 0.16, 0.18), CFrame.new(24, 2.8, 10.42), gold, Enum.Material.Neon)
+	newPart(folder, "KioskRuleThin", Vector3.new(4.6, 0.05, 0.14), CFrame.new(24, 2.6, 10.44), gold, Enum.Material.Neon)
+	-- Warm serving hatch behind the counter so the kiosk reads as a lit shop at night.
+	newPart(
+		folder,
+		"KioskHatch",
+		Vector3.new(2.8, 0.72, 0.1),
+		CFrame.new(24, 2.02, 10.46),
+		color(255, 196, 120),
+		Enum.Material.Neon
+	)
 	local sign =
 		newPart(folder, "KioskSign", Vector3.new(3.6, 0.9, 0.14), CFrame.new(24, 4.0, 11), cyan, Enum.Material.Neon)
 	addLight(sign, 12, 0.8, cyan)
@@ -235,6 +302,9 @@ function TrialSet.makeSilt(parent: Instance, index: number): SiltRig
 	)
 	body.CanCollide = false
 	body.Massless = true
+	-- Wet cloth: soft fabric material with a little sheen.
+	body.Material = Enum.Material.Fabric
+	body.Reflectance = 0.18
 
 	local hem = newPart(
 		model,
@@ -246,6 +316,8 @@ function TrialSet.makeSilt(parent: Instance, index: number): SiltRig
 	hem.CanCollide = false
 	hem.CanQuery = false
 	hem.Massless = true
+	hem.Material = Enum.Material.Fabric
+	hem.Reflectance = 0.32
 
 	local marks: { BasePart } = {}
 	for i, side in { -1, 1 } do

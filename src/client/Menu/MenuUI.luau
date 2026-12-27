@@ -219,7 +219,8 @@ local function new(options: Options): MenuUI
 		button.Name = name
 		button.Text = ""
 		button.AutoButtonColor = false
-		button.Size = UDim2.new(1, 0, 0, Theme.TouchTarget + 2)
+		-- 48 px minimum on the 801 x 413 phone size, even if the theme target is smaller.
+		button.Size = UDim2.new(1, 0, 0, math.max(Theme.TouchTarget + 2, 48))
 		button.BackgroundColor3 = DEEP_PANEL
 		button.BackgroundTransparency = 0.2
 		button.BorderSizePixel = 0
@@ -475,7 +476,7 @@ local function new(options: Options): MenuUI
 		name = "LedgerClose",
 		text = MenuData.Ledger.Close,
 		variant = "ghost",
-		size = UDim2.fromOffset(84, Theme.TouchTarget),
+		size = UDim2.fromOffset(84, 48),
 		position = UDim2.new(1, -16, 0, 14),
 		anchorPoint = Vector2.new(1, 0),
 		onActivated = function()
@@ -544,7 +545,7 @@ local function new(options: Options): MenuUI
 		name = "SettingsClose",
 		text = "X",
 		variant = "primary",
-		size = UDim2.fromOffset(40, 40),
+		size = UDim2.fromOffset(48, 48),
 		position = UDim2.new(1, -16, 0, 14),
 		anchorPoint = Vector2.new(1, 0),
 		onActivated = function()

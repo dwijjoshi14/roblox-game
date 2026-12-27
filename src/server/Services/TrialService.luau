@@ -358,13 +358,17 @@ end
 
 local DOOR_Z = -7.9
 local DOOR_HALF = 2.2
+-- Silt waits at doorInside (z = -9.4) until the lane is open, so the lane test must
+-- accept anything at or in front of that point; with a tighter value Silt deadlocks
+-- at the door and never reaches the platform.
+local DOOR_LANE_Z = -9.6
 
 local function aimPoint(silt: Silt, targetPos: Vector3): Vector3
 	local set = setHandle()
 	local siltInside = silt.pos.Z < DOOR_Z
 	local targetInside = targetPos.Z < DOOR_Z
 	if siltInside and not targetInside then
-		if math.abs(silt.pos.X) <= DOOR_HALF and silt.pos.Z > -9.0 then
+		if math.abs(silt.pos.X) <= DOOR_HALF and silt.pos.Z >= DOOR_LANE_Z then
 			return Vector3.new(targetPos.X, 0, -5.5)
 		end
 		return set.doorInside
@@ -392,7 +396,7 @@ local function moveSilt(silt: Silt, aim: Vector3, dt: number)
 	if silt.pos.Z < DOOR_Z then
 		-- Inside the carriage: walls clamp, the doorway corridor lets Silt through.
 		nextX = math.clamp(nextX, -11.3, 11.3)
-		if math.abs(silt.pos.X) <= DOOR_HALF and silt.pos.Z > -9.0 then
+		if math.abs(silt.pos.X) <= DOOR_HALF and silt.pos.Z >= DOOR_LANE_Z then
 			nextZ = math.clamp(nextZ, -13.0, -6.6)
 		else
 			nextZ = math.clamp(nextZ, -13.0, -8.35)
@@ -418,10 +422,19 @@ local function poseSilt(silt: Silt, targetPos: Vector3)
 	if flatDistance(silt.pos, targetPos) < 0.05 then
 		face = pos + Vector3.new(0, 0, -1)
 	end
-	local pivot = CFrame.lookAt(pos, face)
+	-- Wet-cloth motion: the body leans and rolls a little with each step, and the hem
+	-- drags behind it, widening and narrowing like soaked cloth.
+	local roll = math.sin(silt.bob * 0.7 + silt.id * 1.3) * 0.09
+	local pivot = CFrame.lookAt(pos, face) * CFrame.Angles(0, 0, roll)
 	silt.rig.model:PivotTo(pivot)
-	local sway = math.sin(silt.bob * 0.9 + silt.id) * look.Wobble
-	local hem = pivot * CFrame.new(0, -0.32, 0.1 + sway) * CFrame.Angles(0, sway * 0.8, math.sin(silt.bob * 1.7) * 0.05)
+	local width = 1 + 0.16 * math.sin(silt.bob * 2.1 + silt.id)
+	local height = 0.86 + 0.22 * math.sin(silt.bob * 1.3 + 1 + silt.id)
+	local depth = 1 + 0.1 * math.sin(silt.bob * 1.7 + silt.id)
+	silt.rig.hem.Size = Vector3.new(look.HemSize[1] * width, look.HemSize[2] * height, look.HemSize[3] * depth)
+	local drag = math.sin(silt.bob * 0.9 + silt.id) * look.Wobble
+	local hem = pivot
+		* CFrame.new(0, -0.32 - (1 - height) * 0.2, 0.1 + drag)
+		* CFrame.Angles(math.sin(silt.bob * 1.4) * 0.12, drag * 1.1, math.sin(silt.bob * 1.7 + silt.id) * 0.08)
 	silt.rig.hem.CFrame = hem
 
 	local charging = silt.state == "Windup" and silt.stunLeft <= 0

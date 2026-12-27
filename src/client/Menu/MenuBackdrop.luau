@@ -50,7 +50,7 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 		tex.Texture = windowGridId
 		tex.StudsPerTileU = studsU
 		tex.StudsPerTileV = studsV
-		tex.Color3 = Color3.new(2.2, 2.05, 1.8)
+		tex.Color3 = Color3.new(3.2, 3.0, 2.6)
 		tex.Parent = body
 	end
 
@@ -82,19 +82,44 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 		if windowGridId ~= "" then
 			facadeTexture(body, spec.w * 0.5, spec.h * 0.62)
 		else
-			for row = 0, 2 do
-				local warm = (index + row) % 2 == 0
-				part(
-					set,
-					"NearWindow",
-					Vector3.new(spec.w * 0.66, 0.55, 0.12),
-					at(spec.x, spec.h * (0.4 + row * 0.18), spec.z + spec.d / 2 + 0.07),
-					if warm then WINDOW_WARM else COLD_LAMP,
-					Enum.Material.Neon,
-					{ Transparency = 0.35 }
-				)
+			-- Fallback window grid: a 3 x 2 set of bright windows per block, so the near
+			-- skyline reads on a phone instead of standing as black slabs (and the scene
+			-- stays inside the 360 part phone budget).
+			for row = 0, 1 do
+				for col = 0, 2 do
+					local warm = (index + row + col) % 3 ~= 0
+					part(
+						set,
+						"NearWindow",
+						Vector3.new(spec.w * 0.16, 0.6, 0.12),
+						at(spec.x + (col - 1) * spec.w * 0.29, spec.h * (0.3 + row * 0.34), spec.z + spec.d / 2 + 0.07),
+						if warm then WINDOW_WARM else COLD_LAMP,
+						Enum.Material.Neon,
+						{ Transparency = 0.12 }
+					)
+				end
 			end
 		end
+	end
+
+	-- Haze bands in front of the near layer: thin sheets facing the menu camera (which
+	-- looks along +X), between the buildings and the lens, so the silhouettes lift off
+	-- the night sky on a phone.
+	for _, band in
+		{
+			{ y = 9, h = 15, x = 3, w = 150, t = 0.84 },
+			{ y = 4, h = 7, x = -14, w = 110, t = 0.88 },
+		}
+	do
+		part(
+			set,
+			"SkylineHaze",
+			Vector3.new(0.3, band.h, band.w),
+			at(band.x, band.y, -46),
+			Color3.fromHex("#41567F"),
+			Enum.Material.Neon,
+			{ Transparency = band.t, CanCollide = false }
+		)
 	end
 
 	-- Mid layer: eight slimmer towers with two cold strips each.
@@ -220,10 +245,12 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 		addLink(groupB[index], groupB[index + 1])
 	end
 
+	-- Gold system lines: kept in the upper and right sky, clear of the title and the
+	-- Fourth Wall line on the 801 x 413 phone size. Each label is scaled below 1.0.
 	local lineSpots = {
-		{ pos = Vector3.new(100, 168, -300), line = MenuData.Menu.SystemLines[1] },
-		{ pos = Vector3.new(258, 146, -300), line = MenuData.Menu.SystemLines[2] },
-		{ pos = Vector3.new(330, 78, -290), line = MenuData.Menu.SystemLines[3] },
+		{ pos = Vector3.new(64, 34, -3.8), line = MenuData.Menu.SystemLines[1] },
+		{ pos = Vector3.new(74.8, 23.9, 22.4), line = MenuData.Menu.SystemLines[2] },
+		{ pos = Vector3.new(62.9, 13.9, 2.7), line = MenuData.Menu.SystemLines[3] },
 	}
 	for _, spot in lineSpots do
 		local anchor =
@@ -231,10 +258,10 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 		anchor.Transparency = 1
 		local billboard = Instance.new("BillboardGui")
 		billboard.Name = "SystemLine"
-		billboard.Size = UDim2.fromOffset(280, 26)
+		billboard.Size = UDim2.fromOffset(220, 20)
 		billboard.AlwaysOnTop = true
 		billboard.LightInfluence = 0
-		billboard.MaxDistance = 1400
+		billboard.MaxDistance = 400
 		billboard.Adornee = anchor
 		billboard.Parent = anchor
 		local label = Instance.new("TextLabel")
@@ -247,8 +274,8 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 		label.TextScaled = true
 		label.Parent = billboard
 		local limit = Instance.new("UITextSizeConstraint")
-		limit.MaxTextSize = 18
-		limit.MinTextSize = 8
+		limit.MaxTextSize = 14
+		limit.MinTextSize = 7
 		limit.Parent = label
 	end
 
@@ -403,15 +430,17 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 	-- Page shards drifting in the middle distance.
 	local shards: { Shard } = {}
 	for index = 1, 8 do
-		local base = Vector3.new(-24 + ((index * 7) % 34), 2.5 + ((index * 5) % 11), 2 + ((index * 3) % 12))
+		-- Kept behind the camera plane (z_cam <= 0 for the menu camera), small and faint,
+		-- so they never drift across the lens as big white blobs.
+		local base = Vector3.new(-17 - ((index * 7) % 13), 2.5 + ((index * 5) % 11), 2 + ((index * 3) % 12))
 		local shardPart = part(
 			set,
 			"PageShard",
-			Vector3.new(1.3, 0.03, 0.95),
+			Vector3.new(0.95, 0.03, 0.7),
 			at(base.X, base.Y, base.Z),
 			PAPER,
 			Enum.Material.Neon,
-			{ Transparency = 0.25 }
+			{ Transparency = 0.62 }
 		)
 		table.insert(shards, {
 			part = shardPart,
@@ -425,8 +454,8 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 	-- Two big pages that drift past the camera, close to the lens.
 	local nearPages: { NearPage } = {}
 	local nearSpecsPages = {
-		{ baseY = 7.5, baseZ = 10.5, size = 3.4, speed = 0.85, offset = 0 },
-		{ baseY = 11.2, baseZ = 11.5, size = 2.5, speed = 0.6, offset = 11 },
+		{ baseY = 7.5, baseZ = 16.6, size = 2.1, speed = 0.85, offset = 0 },
+		{ baseY = 11.2, baseZ = 17.4, size = 1.7, speed = 0.6, offset = 11 },
 	}
 	for _, spec in nearSpecsPages do
 		local page = part(
@@ -436,7 +465,7 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 			at(-20, spec.baseY, spec.baseZ),
 			PAPER,
 			Enum.Material.SmoothPlastic,
-			{ Transparency = 0.15 }
+			{ Transparency = 0.45 }
 		)
 		table.insert(nearPages, {
 			part = page,

@@ -1135,18 +1135,38 @@ function CutsceneSet.buildGiant(scene: any)
 			material = material,
 		})
 	end
-	hd("GiantSkull", Vector3.new(23, 18, 22), 0, 0, 1)
-	hd("GiantSnout", Vector3.new(12, 8, 14), 0, -5, -16, CFrame.Angles(math.rad(-8), 0, 0))
-	hd("GiantJaw", Vector3.new(10, 4, 12), 0, -10.4, -13)
-	hd("GiantBrow", Vector3.new(26, 4, 10), 0, 9.0, -4, CFrame.Angles(math.rad(12), 0, 0), farColor)
-	hd("GiantHeadFin", Vector3.new(5, 34, 14), 0, 20, 10, CFrame.Angles(math.rad(24), 0, 0), farColor)
-	hd("GiantCheekL", Vector3.new(4.5, 20, 12), -13.4, -3, 3, CFrame.Angles(0, 0, math.rad(20)), farColor)
-	hd("GiantCheekR", Vector3.new(4.5, 20, 12), 13.4, -3, 3, CFrame.Angles(0, 0, math.rad(-20)), farColor)
-	-- Rounded crown, two spikes of different length and a soft glow shell round
-	-- the head, so the outline never ends in a flat rectangle.
-	hd("GiantCrown", Vector3.new(22, 13, 20), 0, 7.0, 2, nil, farColor, 0, Enum.PartType.Ball)
-	hd("GiantSpikeA", Vector3.new(4.5, 28, 10), -8, 18, 8, CFrame.Angles(math.rad(20), 0, math.rad(-30)), farColor)
-	hd("GiantSpikeB", Vector3.new(4, 16, 8), 9, 14, 9, CFrame.Angles(math.rad(26), 0, math.rad(26)), bodyColor)
+	-- Imported Blender head (exports/cutscene/Mrd_GiantHead.glb, MeshId in
+	-- CutsceneData.AssetIds.GiantMesh): skull, brow, crown, spikes and the shoulder
+	-- fins in one MeshPart, cloned from ReplicatedStorage.Assets because scripts
+	-- cannot write MeshId at runtime. The parts below stay as the fallback.
+	local headMeshId = CutsceneData.AssetIds.GiantMesh
+	local assetsFolder = game:GetService("ReplicatedStorage"):FindFirstChild("Assets")
+	local headTemplate = if headMeshId ~= "" and assetsFolder then assetsFolder:FindFirstChild("GiantHead") else nil
+	local headMesh = if headTemplate then headTemplate:FindFirstChildWhichIsA("MeshPart", true) else nil
+	if headMesh ~= nil and headMesh.MeshId == headMeshId then
+		local placed = headMesh:Clone()
+		placed.Name = "GiantHeadMesh"
+		placed.Anchored = true
+		placed.CanCollide = false
+		placed.CastShadow = false
+		placed.Material = Enum.Material.SmoothPlastic
+		placed.Color = bodyColor
+		placed.CFrame = g(HX, HY, HZ) * CFrame.Angles(math.rad(-90), math.rad(180), 0)
+		placed.Parent = head
+	else
+		hd("GiantSkull", Vector3.new(23, 18, 22), 0, 0, 1)
+		hd("GiantSnout", Vector3.new(12, 8, 14), 0, -5, -16, CFrame.Angles(math.rad(-8), 0, 0))
+		hd("GiantJaw", Vector3.new(10, 4, 12), 0, -10.4, -13)
+		hd("GiantBrow", Vector3.new(26, 4, 10), 0, 9.0, -4, CFrame.Angles(math.rad(12), 0, 0), farColor)
+		hd("GiantHeadFin", Vector3.new(5, 34, 14), 0, 20, 10, CFrame.Angles(math.rad(24), 0, 0), farColor)
+		hd("GiantCheekL", Vector3.new(4.5, 20, 12), -13.4, -3, 3, CFrame.Angles(0, 0, math.rad(20)), farColor)
+		hd("GiantCheekR", Vector3.new(4.5, 20, 12), 13.4, -3, 3, CFrame.Angles(0, 0, math.rad(-20)), farColor)
+		-- Rounded crown, two spikes of different length and a soft glow shell round
+		-- the head, so the outline never ends in a flat rectangle.
+		hd("GiantCrown", Vector3.new(22, 13, 20), 0, 7.0, 2, nil, farColor, 0, Enum.PartType.Ball)
+		hd("GiantSpikeA", Vector3.new(4.5, 28, 10), -8, 18, 8, CFrame.Angles(math.rad(20), 0, math.rad(-30)), farColor)
+		hd("GiantSpikeB", Vector3.new(4, 16, 8), 9, 14, 9, CFrame.Angles(math.rad(26), 0, math.rad(26)), bodyColor)
+	end
 	hd(
 		"GiantHeadGlow",
 		Vector3.new(32, 27, 30),
@@ -1210,21 +1230,27 @@ function CutsceneSet.buildGiant(scene: any)
 		{ transparency = 1, parent = halo }
 	)
 	halo.PrimaryPart = haloRoot
-	local haloSpecs = {
-		{ 184, 176, Color3.fromRGB(34, 54, 96), 0.955 },
-		{ 185, 138, Color3.fromRGB(52, 82, 132), 0.935 },
-		{ 186, 100, Color3.fromRGB(80, 118, 174), 0.905 },
-		{ 187, 66, Color3.fromRGB(116, 158, 214), 0.86 },
-		{ 188, 46, Color3.fromRGB(204, 228, 255), 0.72 },
-		{ 189, 30, Color3.fromRGB(234, 244, 255), 0.58 },
+	type HaloSpec = { z: number, size: number, color: Color3, transparency: number }
+	local haloSpecs: { HaloSpec } = {
+		{ z = 184, size = 176, color = Color3.fromRGB(34, 54, 96), transparency = 0.955 },
+		{ z = 185, size = 138, color = Color3.fromRGB(52, 82, 132), transparency = 0.935 },
+		{ z = 186, size = 100, color = Color3.fromRGB(80, 118, 174), transparency = 0.905 },
+		{ z = 187, size = 66, color = Color3.fromRGB(116, 158, 214), transparency = 0.86 },
+		{ z = 188, size = 46, color = Color3.fromRGB(204, 228, 255), transparency = 0.72 },
+		{ z = 189, size = 30, color = Color3.fromRGB(234, 244, 255), transparency = 0.58 },
 	}
 	for _, spec in haloSpecs do
 		CutsceneSet.newPart(
 			"GiantHaloDisc",
-			Vector3.new(0.6, spec[2], spec[2]),
-			haloAt * CFrame.new(0, 0, spec[1] - 184) * CFrame.Angles(0, math.rad(90), 0),
-			spec[3],
-			{ material = Enum.Material.Neon, shape = Enum.PartType.Cylinder, transparency = spec[4], parent = halo }
+			Vector3.new(0.6, spec.size, spec.size),
+			haloAt * CFrame.new(0, 0, spec.z - 184) * CFrame.Angles(0, math.rad(90), 0),
+			spec.color,
+			{
+				material = Enum.Material.Neon,
+				shape = Enum.PartType.Cylinder,
+				transparency = spec.transparency,
+				parent = halo,
+			}
 		)
 	end
 	for _, arc in { { 22, 54, 12 }, { 202, 54, 10 } } do

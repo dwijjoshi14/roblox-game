@@ -14,6 +14,7 @@ local Net = require(Shared:WaitForChild("Net"))
 local TrialData = require(Shared:WaitForChild("TrialData"))
 
 local SoundHooks = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("SoundHooks"))
+local TrialGrade = require(script.Parent:WaitForChild("TrialGrade"))
 local TrialHud = require(script.Parent:WaitForChild("TrialHud"))
 
 local TrialController = {}
@@ -93,6 +94,7 @@ function TrialController.start()
 		local data = snapshot :: Net.TrialSnapshot
 		if not shown then
 			shown = true
+			TrialGrade.apply()
 			hud:show()
 			hideGameGui()
 		end

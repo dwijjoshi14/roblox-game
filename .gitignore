@@ -6,6 +6,8 @@ build/
 *.rbxlx.lock
 *.rbxm
 *.rbxmx
+# Committed imported models (built into the place by Rojo, see default.project.json).
+!assets/models/*.rbxmx
 
 # Toolchain output
 sourcemap.json

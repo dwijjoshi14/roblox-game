@@ -647,7 +647,7 @@ CutsceneData.AssetIds = {
 	WindowFrame = "",
 	HandRail = "",
 	-- v3 slots (blender/cutscene_assets.py). Empty = part fallback in code.
-	GiantMesh = "",
+	GiantMesh = "rbxassetid://134212674564585",
 	CrackSeam = "",
 	PagePanel = "",
 	-- One shared texture for all cutscene meshes (blender/make_cutscene_atlas.py)
