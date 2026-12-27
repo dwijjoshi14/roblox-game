@@ -85,6 +85,7 @@ LoadingLayout.FramePlan = {
 	clockTicks = 12,
 	clockNumerals = 12,
 	clockHub = 1,
+	goldLeafBand = 1,
 	clockHands = 2,
 	progressSegments = 12,
 	progressHand = 1,
