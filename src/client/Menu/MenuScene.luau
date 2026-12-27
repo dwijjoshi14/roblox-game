@@ -23,6 +23,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local HubLogic = require(Shared:WaitForChild("HubLogic"))
 local MenuData = require(Shared:WaitForChild("MenuData"))
 local MenuStation = require(script.Parent:WaitForChild("MenuStation"))
 local MenuBackdrop = require(script.Parent:WaitForChild("MenuBackdrop"))
@@ -41,6 +42,11 @@ export type SceneStats = {
 	beams: number,
 }
 
+export type MenuSceneOptions = {
+	hasSave: boolean?,
+	progress: any?,
+}
+
 export type MenuScene = {
 	start: () -> (),
 	destroy: () -> (),
@@ -53,24 +59,33 @@ local MenuScene = {}
 -- any number goes over. The art direction doc caps emitters at 100 particles per second.
 MenuScene.Budget = {
 	parts = 360,
-	lights = 8,
+	lights = 10,
 	emitters = 7,
 	beams = 14,
 }
 
-local function new(): MenuScene
+local function new(options: MenuSceneOptions?): MenuScene
 	local lowTier = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 	local textures = MenuData.Menu.Textures
+	local hubOptions = {
+		hasSave = options ~= nil and options.hasSave == true,
+		progress = if options ~= nil then options.progress else nil,
+	}
 
 	local folder = Instance.new("Folder")
 	folder.Name = "MeridianMenuSet"
 	folder.Parent = workspace
 
-	local station = MenuStation.build(folder, lowTier, textures)
+	local station = MenuStation.build(folder, lowTier, textures, hubOptions)
 	local backdrop = MenuBackdrop.build(folder, station.set, lowTier, textures)
 	local trainModel = station.trainModel
 	local trainPivot = station.trainPivot
 	local lamps = station.lamps
+	local hub = station.hub
+	local beat = HubLogic.returnBeat(hubOptions.progress, hubOptions.hasSave)
+	if beat.result == "fail" then
+		hub.keeper.setLine(beat.keeperLine)
+	end
 	local dialCentre = station.dialCentre
 	local hourHand = station.hourHand
 	local minuteHand = station.minuteHand
@@ -233,6 +248,8 @@ local function new(): MenuScene
 	local lastSnap = 0
 	local snapUntil = -1
 	local started = false
+	local beatElapsed = 0
+	local beatDone = beat.result == "none"
 
 	local function placeHand(hand: Part, length: number, angleDegrees: number, zOffset: number)
 		local radians = math.rad(angleDegrees)
@@ -244,6 +261,39 @@ local function new(): MenuScene
 	local function update(deltaTime: number)
 		local dt = math.min(0.1, deltaTime)
 		elapsed += dt
+
+		-- Return beat, played once per visit. Clear: Watchers look up at the player
+		-- once and the wall lamps come up a shade. Fail: lamps are already on and
+		-- the keeper slip prints its line, then clears. Nothing loops.
+		if not beatDone then
+			beatElapsed += dt
+			if beat.result == "clear" then
+				local alpha = math.clamp(beatElapsed / 0.9, 0, 1)
+				local eased = alpha * alpha * (3 - 2 * alpha)
+				local playerPoint = Vector3.new(SITE.X - 30, 0, SITE.Z + 14.5)
+				for _, watcher in hub.watchers do
+					local target =
+						CFrame.lookAt(watcher.headPos, Vector3.new(playerPoint.X, watcher.headPos.Y, playerPoint.Z))
+					local head = watcher.baseHead:Lerp(target, eased)
+					watcher.head.CFrame = head
+					watcher.eyes.CFrame = head * watcher.baseHead:ToObjectSpace(watcher.baseEyes)
+				end
+				for _, lamp in hub.wallLamps do
+					lamp.light.Brightness = lamp.baseBrightness + (lamp.boostBrightness - lamp.baseBrightness) * eased
+					lamp.bulb.Transparency = 0.12 - 0.06 * eased
+				end
+				if alpha >= 1 then
+					beatDone = true
+				end
+			elseif beat.result == "fail" then
+				if beatElapsed >= 9 then
+					beatDone = true
+					hub.keeper.setLine("")
+				end
+			else
+				beatDone = true
+			end
+		end
 
 		-- The painted sky (nebula, stars, constellations) turns slowly around the harbour.
 		skySpin:PivotTo(Kit.at(200, 120, -300) * CFrame.Angles(0, elapsed * 0.012, 0))
