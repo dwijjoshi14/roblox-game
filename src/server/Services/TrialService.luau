@@ -119,6 +119,35 @@ local function mirrorHealth(player: Player, health: number)
 	end
 end
 
+-- Accept hook: a gold Mark on the player and a PatronMark attribute, saved by patron id.
+local function applyPatronMark(player: Player, patronId: string)
+	local attribute = TrialData.PatronCall.MarkAttribute
+	player:SetAttribute(attribute, patronId)
+	local character = player.Character
+	if character == nil then
+		return
+	end
+	character:SetAttribute(attribute, patronId)
+	if character:FindFirstChild("PatronMark") ~= nil then
+		return
+	end
+	local mark = Instance.new("Highlight")
+	mark.Name = "PatronMark"
+	mark.FillColor = Color3.fromRGB(255, 196, 84)
+	mark.FillTransparency = 0.85
+	mark.OutlineColor = Color3.fromRGB(255, 196, 84)
+	mark.OutlineTransparency = 0.25
+	mark.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	mark.Parent = character
+end
+
+local function refreshPatronMark(player: Player)
+	local markId = player:GetAttribute(TrialData.PatronCall.MarkAttribute)
+	if typeof(markId) == "string" and TrialLogic.hasPatronMark(markId) then
+		applyPatronMark(player, markId)
+	end
+end
+
 local function saveRecord(player: Player): boolean
 	local ok, result = pcall(function()
 		return DataService.save(player)
@@ -324,6 +353,19 @@ local function startTrial(player: Player, retry: boolean)
 		clearSilt(old)
 	end
 	local progress = Progress.sanitize(record.data.progress)
+	-- First run: 40 Marks once, so a bandage is buyable before wave 1.
+	if not progress.purseGranted then
+		progress.marks, progress.purseGranted = TrialLogic.claimStartingPurse(progress.marks, progress.purseGranted)
+		record.data.progress = progress
+		DataService.touch(player)
+		saveRecord(player)
+	end
+	-- The accepted Patron's Mark travels with the saved run.
+	if TrialLogic.hasPatronMark(progress.patron) then
+		applyPatronMark(player, progress.patron)
+	else
+		player:SetAttribute(TrialData.PatronCall.MarkAttribute, nil)
+	end
 	local set = setHandle()
 	local trial: Trial = {
 		phase = "Active",
@@ -767,10 +809,11 @@ local function handlePatron(player: Player, trial: Trial, action: string, value:
 	record.data.progress = progress
 	DataService.touch(player)
 	saveRecord(player)
+	applyPatronMark(player, patronId)
 	trial.patronChosen = patronId
 	trial.patronDone = true
 	setEvent(trial, TrialData.Events.AcceptPatron)
-	say(trial, `{TrialData.PatronCall.AcceptLine} {patronName}.`)
+	say(trial, `{TrialData.PatronCall.AcceptLine} {TrialLogic.patronWatchLine(patronName)}`)
 end
 
 local function onAction(player: Player, action: unknown, value: unknown)
@@ -849,6 +892,7 @@ function TrialService.start()
 	Players.PlayerAdded:Connect(function(player: Player)
 		player.CharacterAdded:Connect(function(character: Model)
 			task.wait(0.1)
+			refreshPatronMark(player)
 			local trial = trials[player]
 			if trial and trial.phase == "Active" and character.Parent then
 				character:PivotTo(setHandle().spawn)
@@ -858,6 +902,7 @@ function TrialService.start()
 	for _, player in Players:GetPlayers() do
 		player.CharacterAdded:Connect(function(character: Model)
 			task.wait(0.1)
+			refreshPatronMark(player)
 			local trial = trials[player]
 			if trial and trial.phase == "Active" and character.Parent then
 				character:PivotTo(setHandle().spawn)
