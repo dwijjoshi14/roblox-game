@@ -6,6 +6,7 @@ local TrialData = require("../../src/shared/TrialData")
 local AudioData = require("../../src/shared/AudioData")
 local TrialLogic = require("../../src/shared/TrialLogic")
 local TrialLayout = require("../../src/shared/TrialLayout")
+local TextData = require("../../src/shared/TextData")
 local Progress = require("../../src/shared/Progress")
 
 return function(check: (string, boolean) -> ())
@@ -450,6 +451,36 @@ return function(check: (string, boolean) -> ())
 			and TrialLayout.touchControlAlpha("Clear") == TrialLayout.TouchFade
 			and TrialLayout.touchControlAlpha("Fail") == TrialLayout.TouchFade
 			and TrialLayout.TouchFade < 0.5
+	)
+
+	-- Solo pause: the server holds clock, waves and enemies; a shared run cannot pause.
+	check(
+		"pause is available only on a solo active trial",
+		TrialLogic.pauseAvailable("Active", 1)
+			and not TrialLogic.pauseAvailable("Active", 2)
+			and not TrialLogic.pauseAvailable("Active", 0)
+			and not TrialLogic.pauseAvailable("Clear", 1)
+			and not TrialLogic.pauseAvailable("Fail", 1)
+	)
+	local trialOneDef = TrialData.TrialOne
+	local heldElapsed = TrialLogic.heldElapsed(40, 0.1, true)
+	check("held clock stops at its value", heldElapsed == 40)
+	check("enemy step is zero while held", TrialLogic.enemyDt(0.1, true) == 0 and TrialLogic.enemyDt(0.1, false) == 0.1)
+	check(
+		"resume continues clock from the held value",
+		math.abs(TrialLogic.secondsLeftFor(trialOneDef, heldElapsed) - 200) < 0.0001
+			and math.abs(
+					TrialLogic.secondsLeftFor(trialOneDef, TrialLogic.heldElapsed(heldElapsed, 0.1, false)) - 199.9
+				)
+				< 0.0001
+	)
+	local heldEndsAt = TrialLogic.resumeEndsAt(1000, TrialLogic.secondsLeftFor(trialOneDef, heldElapsed))
+	check("resumed end time is the held seconds from now", heldEndsAt == 1200)
+	check(
+		"pause card line is world voice and not a UI label",
+		TextData.Trial.Hud.PauseLine == TextData.TrialTwo.Hud.PauseLine
+			and #TextData.Trial.Hud.PauseLine > 20
+			and string.find(TextData.Trial.Hud.PauseLine, "keeps time", 1, true) == nil
 	)
 	local touchScreens = {
 		{ W = 390, H = 844 },
