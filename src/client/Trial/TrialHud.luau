@@ -1,0 +1,805 @@
+--!strict
+--[[
+	TrialHud.luau (client)
+	Draws Trial One: the cold blue glass top bar, the scenario window with its
+	gold rule in the same bracket-box style as the loading screen, the toast line,
+	the touch controls (BATON, FLARE, BANDAGE, KIOSK, READ WINDOW) and the
+	result and Patron Call card.
+
+	Reads nothing but the snapshot the server sends. Every button only asks:
+	TrialController sends the action to the server, the server decides.
+--]]
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Net = require(Shared:WaitForChild("Net"))
+local Palette = require(Shared:WaitForChild("Palette"))
+local Theme = require(Shared:WaitForChild("Theme"))
+local TrialData = require(Shared:WaitForChild("TrialData"))
+local TrialLayout = require(Shared:WaitForChild("TrialLayout"))
+local TrialLogic = require(Shared:WaitForChild("TrialLogic"))
+
+local SoundHooks = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("SoundHooks"))
+
+export type Rect = TrialLayout.Rect
+
+type Button = {
+	button: TextButton,
+	label: TextLabel?,
+}
+
+export type View = {
+	show: (self: View) -> (),
+	apply: (self: View, snapshot: Net.TrialSnapshot) -> (),
+	say: (self: View, line: string) -> (),
+	togglePanel: (self: View) -> (),
+	toggleKiosk: (self: View) -> (),
+	destroy: (self: View) -> (),
+}
+
+local TrialHud = {}
+
+local GLASS = Color3.fromRGB(10, 22, 36)
+local GLASS_DARK = Color3.fromRGB(7, 14, 24)
+local STROKE = Color3.fromRGB(79, 195, 247)
+local SOFT = Color3.fromRGB(150, 180, 200)
+local GOLD = Palette.StarGold
+local CYAN = Palette.CyanHolo
+local ERROR_RED = Color3.fromRGB(255, 120, 110)
+
+local function setRect(guiObject: GuiObject, r: Rect)
+	guiObject.Position = UDim2.fromOffset(r.x, r.y)
+	guiObject.Size = UDim2.fromOffset(r.w, r.h)
+end
+
+local function glassFrame(parent: Instance, name: string, strokeColor: Color3?): Frame
+	local frame = Instance.new("Frame")
+	frame.Name = name
+	frame.BackgroundColor3 = GLASS
+	frame.BackgroundTransparency = 0.16
+	frame.BorderSizePixel = 0
+	frame.Parent = parent
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 4)
+	corner.Parent = frame
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = strokeColor or STROKE
+	stroke.Transparency = 0.5
+	stroke.Thickness = 1
+	stroke.Parent = frame
+	return frame
+end
+
+local function makeLabel(
+	parent: Instance,
+	name: string,
+	text: string,
+	font: Font,
+	size: number,
+	color: Color3
+): TextLabel
+	local label = Instance.new("TextLabel")
+	label.Name = name
+	label.BackgroundTransparency = 1
+	label.Text = text
+	label.FontFace = font
+	label.TextSize = size
+	label.TextColor3 = color
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.TextYAlignment = Enum.TextYAlignment.Center
+	label.TextTruncate = Enum.TextTruncate.AtEnd
+	label.Parent = parent
+	return label
+end
+
+local function makeButton(
+	parent: Instance,
+	name: string,
+	text: string,
+	accent: Color3,
+	onClick: () -> (),
+	height: number?
+): TextButton
+	local button = Instance.new("TextButton")
+	button.Name = name
+	button.AutoButtonColor = false
+	button.BackgroundColor3 = Color3.fromRGB(12, 28, 46)
+	button.BackgroundTransparency = 0.12
+	button.BorderSizePixel = 0
+	button.Text = text
+	button.TextColor3 = accent
+	button.FontFace = Theme.Font.Holo
+	button.TextSize = 12
+	button.TextWrapped = true
+	button.TextYAlignment = Enum.TextYAlignment.Center
+	button.Parent = parent
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 4)
+	corner.Parent = button
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = accent
+	stroke.Transparency = 0.45
+	stroke.Thickness = 1
+	stroke.Parent = button
+	if height then
+		button.Size = UDim2.new(1, 0, 0, height)
+	end
+	button.Activated:Connect(function()
+		SoundHooks.play(TrialData.Sounds.Click, 0.5)
+		onClick()
+	end)
+	return button
+end
+
+-- Four cyan corner brackets: the cold glass bracket box from the loading screen.
+local function addBrackets(frame: Frame, size: number?): { Frame }
+	local length = 9
+	local thickness = 2
+	local corners: { Frame } = {}
+	local spots = {
+		{ Vector2.new(0, 0), Vector2.new(0, 0) },
+		{ Vector2.new(1, 0), Vector2.new(1, 0) },
+		{ Vector2.new(0, 1), Vector2.new(0, 1) },
+		{ Vector2.new(1, 1), Vector2.new(1, 1) },
+	}
+	for _, spot in spots do
+		local anchor = spot[1]
+		local pos = spot[2]
+		local h = Instance.new("Frame")
+		h.Name = "BracketH"
+		h.BackgroundColor3 = STROKE
+		h.BorderSizePixel = 0
+		h.AnchorPoint = anchor
+		h.Position = UDim2.new(pos.X, if pos.X == 0 then -1 else 1, pos.Y, if pos.Y == 0 then -1 else 1)
+		h.Size = UDim2.fromOffset(length, thickness)
+		h.Parent = frame
+		table.insert(corners, h)
+		local v = Instance.new("Frame")
+		v.Name = "BracketV"
+		v.BackgroundColor3 = STROKE
+		v.BorderSizePixel = 0
+		v.AnchorPoint = anchor
+		v.Position = UDim2.new(pos.X, if pos.X == 0 then -1 else 1, pos.Y, if pos.Y == 0 then -1 else 1)
+		v.Size = UDim2.fromOffset(thickness, length)
+		v.Parent = frame
+		table.insert(corners, v)
+	end
+	if size then
+		for _, c in corners do
+			c.Visible = size > 0
+		end
+	end
+	return corners
+end
+
+local function pageText(pageIndex: number): string
+	local page = TrialData.Window.Pages[pageIndex]
+	if page == nil then
+		return ""
+	end
+	local lines: { string } = {}
+	for _, row in page.rows do
+		table.insert(lines, `{row.label}  {row.value}`)
+	end
+	return table.concat(lines, "\n")
+end
+
+local function pageLabel(pageIndex: number): string
+	local page = TrialData.Window.Pages[pageIndex]
+	return if page then page.label else ""
+end
+
+function TrialHud.new(onAction: (string, string?) -> ()): View
+	local localPlayer = Players.LocalPlayer
+	local playerGui = localPlayer:WaitForChild("PlayerGui")
+
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "TrialGui"
+	gui.ResetOnSpawn = false
+	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.IgnoreGuiInset = false
+	-- Hidden until the server starts the trial, so the cutscene and menu stay clean.
+	gui.Enabled = false
+	gui.Parent = playerGui
+
+	local root = Instance.new("Frame")
+	root.Name = "Safe"
+	root.BackgroundTransparency = 1
+	root.BorderSizePixel = 0
+	root.Size = UDim2.fromScale(1, 1)
+	root.Parent = gui
+
+	local snapshot: Net.TrialSnapshot = {
+		active = false,
+		phase = "Idle",
+		secondsLeft = TrialData.Clock.Seconds,
+		endsAt = 0,
+		health = TrialData.Health.Max,
+		maxHealth = TrialData.Health.Max,
+		wave = 0,
+		waveCount = #TrialData.Waves,
+		marks = 0,
+		flares = 0,
+		siltAlive = 0,
+		bandage = 0,
+		ironBaton = false,
+		canBuyBandage = false,
+		canBuyBaton = false,
+		patronChosen = "",
+		patronDone = false,
+		eventId = 0,
+		event = "",
+		line = "",
+	}
+	local lastEventId = 0
+	local panelOpen = true
+	local page = 1
+	local kioskOpen = false
+	local toastLine = ""
+	local toastUntil = 0
+	local modalSignature = ""
+	local relayout: () -> ()
+	local refresh: () -> ()
+
+	-- ------------------------------------------------------------ top bar
+	local bar = glassFrame(root, "TopBar")
+	bar.ZIndex = 2
+
+	local timerLabel = makeLabel(bar, "Timer", "4:00", Theme.Font.Mono, 17, CYAN)
+	timerLabel.TextXAlignment = Enum.TextXAlignment.Center
+	timerLabel.ZIndex = 3
+
+	local healthBox = Instance.new("Frame")
+	healthBox.Name = "Health"
+	healthBox.BackgroundColor3 = GLASS_DARK
+	healthBox.BackgroundTransparency = 0.1
+	healthBox.BorderSizePixel = 0
+	healthBox.Parent = bar
+	local healthStroke = Instance.new("UIStroke")
+	healthStroke.Color = STROKE
+	healthStroke.Transparency = 0.6
+	healthStroke.Parent = healthBox
+	local healthFill = Instance.new("Frame")
+	healthFill.Name = "Fill"
+	healthFill.BackgroundColor3 = Palette.Good
+	healthFill.BorderSizePixel = 0
+	healthFill.Position = UDim2.fromOffset(2, 2)
+	healthFill.Size = UDim2.new(1, -4, 1, -4)
+	healthFill.Parent = healthBox
+	local healthLabel = makeLabel(healthBox, "Text", "HP 100", Theme.Font.Mono, 12, Palette.Paper)
+	healthLabel.Size = UDim2.fromScale(1, 1)
+	healthLabel.TextXAlignment = Enum.TextXAlignment.Center
+	healthLabel.ZIndex = 3
+
+	local waveLabel = makeLabel(bar, "Wave", "WAVE 0/3", Theme.Font.Holo, 10, GOLD)
+	waveLabel.TextXAlignment = Enum.TextXAlignment.Center
+	local marksLabel = makeLabel(bar, "Marks", "MARKS 0", Theme.Font.Mono, 11, GOLD)
+	marksLabel.TextXAlignment = Enum.TextXAlignment.Center
+	local flaresLabel = makeLabel(bar, "Flares", "FLARE 3", Theme.Font.Mono, 11, CYAN)
+	flaresLabel.TextXAlignment = Enum.TextXAlignment.Center
+
+	-- ------------------------------------------------------------ toast strip
+	local toast = makeLabel(root, "Toast", "", Theme.Font.Mono, 11, Palette.Paper)
+	toast.TextWrapped = true
+	toast.TextYAlignment = Enum.TextYAlignment.Center
+	toast.BackgroundColor3 = GLASS_DARK
+	toast.BackgroundTransparency = 0.3
+	toast.TextTruncate = Enum.TextTruncate.None
+	toast.Visible = false
+	toast.ZIndex = 2
+
+	-- ------------------------------------------------------------ scenario window
+	local panel = glassFrame(root, "ScenarioPanel", GOLD)
+	panel.ZIndex = 2
+	addBrackets(panel)
+	local panelTitle = makeLabel(panel, "Title", TrialData.Window.Title, Theme.Font.Holo, 10, GOLD)
+	panelTitle.Position = UDim2.fromOffset(8, 5)
+	panelTitle.Size = UDim2.new(1, -70, 0, 14)
+	panelTitle.ZIndex = 3
+	local panelPage = makeLabel(panel, "Page", pageLabel(1), Theme.Font.Mono, 9, CYAN)
+	panelPage.Position = UDim2.new(1, -66, 0, 5)
+	panelPage.Size = UDim2.fromOffset(58, 14)
+	panelPage.TextXAlignment = Enum.TextXAlignment.Right
+	panelPage.ZIndex = 3
+	local goldRule = Instance.new("Frame")
+	goldRule.Name = "GoldRule"
+	goldRule.BackgroundColor3 = GOLD
+	goldRule.BorderSizePixel = 0
+	goldRule.Position = UDim2.fromOffset(8, 21)
+	goldRule.Size = UDim2.new(1, -16, 0, 1)
+	goldRule.ZIndex = 3
+	goldRule.Parent = panel
+	local panelBody = makeLabel(panel, "Body", pageText(1), Theme.Font.Mono, 10, Palette.Paper)
+	panelBody.Position = UDim2.fromOffset(8, 25)
+	panelBody.Size = UDim2.new(1, -16, 1, -30)
+	panelBody.TextWrapped = true
+	panelBody.TextYAlignment = Enum.TextYAlignment.Top
+	panelBody.TextTruncate = Enum.TextTruncate.None
+	panelBody.LineHeight = 1.05
+	panelBody.ZIndex = 3
+	local panelTap = Instance.new("TextButton")
+	panelTap.Name = "PageTap"
+	panelTap.Text = ""
+	panelTap.BackgroundTransparency = 1
+	panelTap.Size = UDim2.fromScale(1, 1)
+	panelTap.ZIndex = 2
+	panelTap.Parent = panel
+	panelTap.Activated:Connect(function()
+		if not panelOpen then
+			return
+		end
+		page = if page >= #TrialData.Window.Pages then 1 else page + 1
+		panelBody.Text = pageText(page)
+		panelPage.Text = pageLabel(page)
+		SoundHooks.play(TrialData.Sounds.PageTurn, 0.6)
+	end)
+
+	local readBtn = makeButton(root, "ReadButton", "READ WINDOW", CYAN, function()
+		if panelOpen then
+			SoundHooks.play(TrialData.Sounds.WindowClose, 0.5)
+		else
+			SoundHooks.play(TrialData.Sounds.WindowOpen, 0.5)
+		end
+		panelOpen = not panelOpen
+		relayout()
+	end)
+	readBtn.ZIndex = 3
+
+	-- ------------------------------------------------------------ action buttons
+	local strikeBtn = makeButton(root, "StrikeButton", "BATON", Palette.Paper, function()
+		onAction("Swing", nil)
+	end)
+	local flareBtn = makeButton(root, "FlareButton", "FLARE 3", CYAN, function()
+		onAction("Flare", nil)
+	end)
+	local bandageBtn = makeButton(root, "BandageButton", "BANDAGE 0", Palette.Good, function()
+		onAction("Bandage", nil)
+	end)
+	local kioskBtn = makeButton(root, "KioskButton", "KIOSK", GOLD, function()
+		kioskOpen = not kioskOpen
+		modalSignature = ""
+		refresh()
+	end)
+	for _, b in { strikeBtn, flareBtn, bandageBtn, kioskBtn, readBtn } do
+		b.ZIndex = 4
+	end
+	readBtn.TextSize = 11
+	flareBtn.TextSize = 12
+	bandageBtn.TextSize = 10
+	kioskBtn.TextSize = 12
+
+	-- ------------------------------------------------------------ modal card (result, Patron Call, kiosk)
+	local modal = glassFrame(root, "Modal", GOLD)
+	modal.ZIndex = 6
+	modal.Visible = false
+	addBrackets(modal)
+	local modalContent = Instance.new("Frame")
+	modalContent.Name = "Content"
+	modalContent.BackgroundTransparency = 1
+	modalContent.Size = UDim2.fromScale(1, 1)
+	modalContent.ZIndex = 7
+	modalContent.Parent = modal
+
+	local function clearModal()
+		for _, child in modalContent:GetChildren() do
+			child:Destroy()
+		end
+	end
+
+	local function modalTitle(text: string, color: Color3): TextLabel
+		local label = makeLabel(modalContent, "Title", text, Theme.Font.Holo, 15, color)
+		label.Position = UDim2.fromOffset(12, 8)
+		label.Size = UDim2.new(1, -24, 0, 20)
+		label.ZIndex = 8
+		local rule = Instance.new("Frame")
+		rule.BackgroundColor3 = GOLD
+		rule.BorderSizePixel = 0
+		rule.Position = UDim2.fromOffset(12, 29)
+		rule.Size = UDim2.new(1, -24, 0, 1)
+		rule.ZIndex = 8
+		rule.Parent = modalContent
+		return label
+	end
+
+	local function modalText(text: string, y: number, height: number, color: Color3?, size: number?): TextLabel
+		local label = makeLabel(modalContent, "Line", text, Theme.Font.Mono, size or 11, color or Palette.Paper)
+		label.Position = UDim2.fromOffset(12, y)
+		label.Size = UDim2.new(1, -24, 0, height)
+		label.TextWrapped = true
+		label.TextYAlignment = Enum.TextYAlignment.Top
+		label.TextTruncate = Enum.TextTruncate.None
+		label.ZIndex = 8
+		return label
+	end
+
+	local function kioskView()
+		modalTitle("KIOSK // MARLOW STREET", GOLD)
+		modalText(`MARKS {snapshot.marks}`, 34, 14, GOLD)
+		local y = 50
+		local items = {
+			{
+				item = TrialData.Kiosk.Bandage,
+				owned = snapshot.bandage >= TrialData.Bandage.Max,
+				canBuy = snapshot.canBuyBandage,
+				action = "BuyBandage",
+			},
+			{
+				item = TrialData.Kiosk.IronBaton,
+				owned = snapshot.ironBaton,
+				canBuy = snapshot.canBuyBaton,
+				action = "BuyBaton",
+			},
+		}
+		for _, entry in items do
+			local row = Instance.new("Frame")
+			row.BackgroundColor3 = GLASS_DARK
+			row.BackgroundTransparency = 0.25
+			row.BorderSizePixel = 0
+			row.Position = UDim2.fromOffset(12, y)
+			row.Size = UDim2.new(1, -24, 0, 58)
+			row.ZIndex = 8
+			row.Parent = modalContent
+			local name = makeLabel(
+				row,
+				"Name",
+				`{entry.item.name}  {entry.item.price} Marks`,
+				Theme.Font.Holo,
+				11,
+				if entry.owned then SOFT else GOLD
+			)
+			name.Position = UDim2.fromOffset(6, 4)
+			name.Size = UDim2.new(1, -76, 0, 16)
+			name.ZIndex = 9
+			local blurb = makeLabel(row, "Blurb", entry.item.blurb, Theme.Font.Mono, 10, SOFT)
+			blurb.Position = UDim2.fromOffset(6, 20)
+			blurb.Size = UDim2.new(1, -76, 0, 34)
+			blurb.TextWrapped = true
+			blurb.TextYAlignment = Enum.TextYAlignment.Top
+			blurb.TextTruncate = Enum.TextTruncate.None
+			blurb.ZIndex = 9
+			local buyText = if entry.owned then "OWNED" else `BUY {entry.item.price}`
+			local buy = makeButton(row, "Buy", buyText, if entry.owned then SOFT else CYAN, function()
+				if entry.owned then
+					return
+				end
+				onAction(entry.action, nil)
+			end, 44)
+			buy.Position = UDim2.new(1, -64, 0, 7)
+			buy.Size = UDim2.fromOffset(58, 44)
+			buy.ZIndex = 9
+			buy.Active = not entry.owned and entry.canBuy
+			buy.BackgroundTransparency = if entry.owned or not entry.canBuy then 0.5 else 0.12
+			y += 62
+		end
+		local back = makeButton(modalContent, "Back", "BACK", Palette.Paper, function()
+			kioskOpen = false
+			modalSignature = ""
+			refresh()
+		end, 44)
+		back.AnchorPoint = Vector2.new(1, 1)
+		back.Position = UDim2.new(1, -12, 1, -10)
+		back.Size = UDim2.fromOffset(84, 44)
+		back.ZIndex = 9
+	end
+
+	local function patronName(id: string): string
+		for _, patron in TrialData.Patrons do
+			if patron.id == id then
+				return patron.name
+			end
+		end
+		return TrialData.PatronCall.DeclineName
+	end
+
+	local function clearView()
+		modalTitle(TrialData.Clear.Title, GOLD)
+		modalText(TrialData.Clear.Line, 34, 14, Palette.Paper)
+		local gain = TrialLogic.clearMarks(true)
+		modalText(`+{gain} MARKS  (150 purse + 25 team bonus)`, 50, 14, GOLD)
+		if snapshot.patronDone then
+			local chosen = if snapshot.patronChosen == "none"
+				then TrialData.PatronCall.DeclineLine
+				else `PATRON: {patronName(snapshot.patronChosen)}. The Debt stays hidden until your next trial.`
+			modalText(chosen, 68, 30, SOFT)
+		else
+			local heading = makeLabel(
+				modalContent,
+				"PatronCall",
+				`PATRON CALL  //  {TrialData.PatronCall.Sub}`,
+				Theme.Font.Holo,
+				10,
+				CYAN
+			)
+			heading.Position = UDim2.fromOffset(12, 68)
+			heading.Size = UDim2.new(1, -24, 0, 14)
+			heading.ZIndex = 8
+
+			local scroller = Instance.new("ScrollingFrame")
+			scroller.Name = "Patrons"
+			scroller.BackgroundTransparency = 1
+			scroller.BorderSizePixel = 0
+			scroller.Position = UDim2.fromOffset(12, 84)
+			scroller.Size = UDim2.new(1, -24, 1, -84 - 56)
+			scroller.CanvasSize = UDim2.new(0, 0, 0, 0)
+			scroller.AutomaticCanvasSize = Enum.AutomaticSize.Y
+			scroller.ScrollBarThickness = 3
+			scroller.ScrollBarImageColor3 = CYAN
+			scroller.ZIndex = 8
+			scroller.Parent = modalContent
+
+			local y = 0
+			for _, patron in TrialData.Patrons do
+				local card = Instance.new("Frame")
+				card.BackgroundColor3 = GLASS_DARK
+				card.BackgroundTransparency = 0.25
+				card.BorderSizePixel = 0
+				card.Position = UDim2.fromOffset(0, y)
+				card.Size = UDim2.new(1, -4, 0, 66)
+				card.ZIndex = 8
+				card.Parent = scroller
+				local name = makeLabel(card, "Name", patron.name, Theme.Font.Holo, 10, GOLD)
+				name.Position = UDim2.fromOffset(6, 3)
+				name.Size = UDim2.new(1, -70, 0, 14)
+				name.ZIndex = 9
+				local term = makeLabel(
+					card,
+					"Term",
+					`{patron.term}\nGift: {patron.gift}  Debt: {patron.debt}`,
+					Theme.Font.Mono,
+					9,
+					SOFT
+				)
+				term.Position = UDim2.fromOffset(6, 17)
+				term.Size = UDim2.new(1, -70, 0, 46)
+				term.TextWrapped = true
+				term.TextYAlignment = Enum.TextYAlignment.Top
+				term.TextTruncate = Enum.TextTruncate.None
+				term.ZIndex = 9
+				local accept = makeButton(card, "Accept", "ACCEPT", CYAN, function()
+					onAction("AcceptPatron", patron.id)
+				end, 44)
+				accept.Position = UDim2.new(1, -60, 0, 4)
+				accept.Size = UDim2.fromOffset(54, 44)
+				accept.ZIndex = 9
+				y += 70
+			end
+
+			-- Decline: its own real choice, pays 30 Marks.
+			local declineCard = Instance.new("Frame")
+			declineCard.BackgroundColor3 = GLASS_DARK
+			declineCard.BackgroundTransparency = 0.2
+			declineCard.BorderSizePixel = 0
+			declineCard.Position = UDim2.fromOffset(0, y)
+			declineCard.Size = UDim2.new(1, -4, 0, 58)
+			declineCard.ZIndex = 8
+			declineCard.Parent = scroller
+			local declineName = makeLabel(
+				declineCard,
+				"Name",
+				`{TrialData.PatronCall.DeclineName}  +{TrialData.DeclineMarks} Marks`,
+				Theme.Font.Holo,
+				10,
+				Palette.Paper
+			)
+			declineName.Position = UDim2.fromOffset(6, 3)
+			declineName.Size = UDim2.new(1, -70, 0, 14)
+			declineName.ZIndex = 9
+			local declineTerm = makeLabel(
+				declineCard,
+				"Term",
+				`{TrialData.PatronCall.DeclineTerm} {TrialData.PatronCall.DeclineShort}`,
+				Theme.Font.Mono,
+				9,
+				SOFT
+			)
+			declineTerm.Position = UDim2.fromOffset(6, 17)
+			declineTerm.Size = UDim2.new(1, -70, 0, 38)
+			declineTerm.TextWrapped = true
+			declineTerm.TextYAlignment = Enum.TextYAlignment.Top
+			declineTerm.TextTruncate = Enum.TextTruncate.None
+			declineTerm.ZIndex = 9
+			local decline = makeButton(declineCard, "Decline", "DECLINE", GOLD, function()
+				onAction("Decline", nil)
+			end, 44)
+			decline.Position = UDim2.new(1, -60, 0, 6)
+			decline.Size = UDim2.fromOffset(54, 44)
+			decline.ZIndex = 9
+		end
+
+		-- Bottom row: kiosk + ride again.
+		local kioskModal = makeButton(modalContent, "ModalKiosk", "KIOSK", GOLD, function()
+			kioskOpen = true
+			modalSignature = ""
+			refresh()
+		end, 44)
+		kioskModal.AnchorPoint = Vector2.new(0, 1)
+		kioskModal.Position = UDim2.new(0, 12, 1, -10)
+		kioskModal.Size = UDim2.fromOffset(76, 44)
+		kioskModal.ZIndex = 9
+
+		local retry = makeButton(modalContent, "Retry", "RIDE AGAIN", CYAN, function()
+			onAction("Retry", nil)
+		end, 44)
+		retry.AnchorPoint = Vector2.new(1, 1)
+		retry.Position = UDim2.new(1, -12, 1, -10)
+		retry.Size = UDim2.fromOffset(104, 44)
+		retry.ZIndex = 9
+	end
+
+	local function failView()
+		modalTitle(TrialData.Clear.FailTitle, ERROR_RED)
+		modalText(TrialData.Clear.FailLine, 36, 34, Palette.Paper, 13)
+		modalText(TrialData.Clear.FailSub, 74, 32, SOFT)
+		local retry = makeButton(modalContent, "Retry", "RIDE AGAIN", CYAN, function()
+			onAction("Retry", nil)
+		end, 44)
+		retry.AnchorPoint = Vector2.new(1, 1)
+		retry.Position = UDim2.new(1, -12, 1, -10)
+		retry.Size = UDim2.fromOffset(104, 44)
+		retry.ZIndex = 9
+		local kioskModal = makeButton(modalContent, "ModalKiosk", "KIOSK", GOLD, function()
+			kioskOpen = true
+			modalSignature = ""
+			refresh()
+		end, 44)
+		kioskModal.AnchorPoint = Vector2.new(0, 1)
+		kioskModal.Position = UDim2.new(0, 12, 1, -10)
+		kioskModal.Size = UDim2.fromOffset(76, 44)
+		kioskModal.ZIndex = 9
+	end
+
+	local function rebuildModal()
+		local signature = table.concat({
+			snapshot.phase,
+			tostring(snapshot.patronDone),
+			snapshot.patronChosen,
+			tostring(kioskOpen),
+			tostring(snapshot.bandage),
+			tostring(snapshot.ironBaton),
+			tostring(snapshot.canBuyBandage),
+			tostring(snapshot.canBuyBaton),
+			tostring(snapshot.marks),
+		}, "|")
+		if signature == modalSignature then
+			return
+		end
+		modalSignature = signature
+		clearModal()
+		local showModal = kioskOpen or snapshot.phase == "Clear" or snapshot.phase == "Fail"
+		modal.Visible = showModal
+		modal.Active = showModal
+		if not showModal then
+			return
+		end
+		if kioskOpen then
+			kioskView()
+		elseif snapshot.phase == "Clear" then
+			clearView()
+		elseif snapshot.phase == "Fail" then
+			failView()
+		end
+	end
+
+	-- ------------------------------------------------------------ layout and refresh
+	relayout = function()
+		local size = root.AbsoluteSize
+		local W = math.max(320, size.X)
+		local H = math.max(240, size.Y)
+		local layout = TrialLayout.compute(W, H, panelOpen)
+		setRect(bar, layout.bar)
+		setRect(timerLabel, layout.timer)
+		setRect(healthBox, layout.health)
+		setRect(waveLabel, layout.wave)
+		setRect(marksLabel, layout.marks)
+		setRect(flaresLabel, layout.flares)
+		setRect(readBtn, layout.readBtn)
+		setRect(panel, layout.panel)
+		panel.Visible = panelOpen
+		readBtn.Text = if panelOpen then "FOLD WINDOW" else "READ WINDOW"
+		setRect(kioskBtn, layout.kioskBtn)
+		setRect(strikeBtn, layout.strikeBtn)
+		setRect(flareBtn, layout.flareBtn)
+		setRect(bandageBtn, layout.bandageBtn)
+		setRect(modal, layout.window)
+		-- Toast sits right of the scenario column under the top bar.
+		local toastRect = TrialLayout.toastRect(W, H, panelOpen)
+		setRect(toast, toastRect)
+	end
+
+	refresh = function()
+		timerLabel.Text = TrialLogic.formatClock(
+			if snapshot.active and snapshot.endsAt > 0
+				then math.max(0, snapshot.endsAt - workspace:GetServerTimeNow())
+				else snapshot.secondsLeft
+		)
+		local ratio = math.clamp(snapshot.health / math.max(1, snapshot.maxHealth), 0, 1)
+		healthFill.Size = UDim2.new(ratio, -4 * ratio, 1, -4)
+		healthFill.BackgroundColor3 = if ratio > 0.6 then Palette.Good elseif ratio > 0.3 then GOLD else ERROR_RED
+		healthLabel.Text = `HP {snapshot.health}`
+		healthLabel.TextColor3 = Palette.Paper
+		waveLabel.Text = `WAVE {snapshot.wave}/{snapshot.waveCount}`
+		marksLabel.Text = `MARKS {snapshot.marks}`
+		marksLabel.TextColor3 = if snapshot.marks >= TrialData.Kiosk.Bandage.price then CYAN else GOLD
+		flaresLabel.Text = `FLARE {snapshot.flares}`
+		flaresLabel.TextColor3 = if snapshot.flares > 0 then CYAN else SOFT
+		flareBtn.Text = `FLARE {snapshot.flares}`
+		flareBtn.TextColor3 = if snapshot.flares > 0 then CYAN else SOFT
+		bandageBtn.Text = `BANDAGE {snapshot.bandage}`
+		bandageBtn.TextColor3 = if snapshot.bandage > 0 and snapshot.health < snapshot.maxHealth
+			then Palette.Good
+			else SOFT
+		timerLabel.TextColor3 = if snapshot.active and snapshot.secondsLeft <= TrialData.Clock.WarningSeconds
+			then GOLD
+			else CYAN
+		toast.Visible = toastLine ~= "" and os.clock() < toastUntil
+		toast.Text = toastLine
+		rebuildModal()
+	end
+
+	local view: View = {
+		show = function(_self: View)
+			gui.Enabled = true
+		end,
+		say = function(_self: View, line: string)
+			if line ~= "" then
+				toastLine = line
+				toastUntil = os.clock() + 4.2
+				toast.Text = line
+				toast.Visible = true
+			end
+		end,
+		apply = function(_self: View, nextSnapshot: Net.TrialSnapshot)
+			snapshot = nextSnapshot
+			if nextSnapshot.line ~= "" and nextSnapshot.eventId ~= lastEventId then
+				toastLine = nextSnapshot.line
+				toastUntil = os.clock() + 4.2
+			end
+			if nextSnapshot.eventId ~= lastEventId then
+				lastEventId = nextSnapshot.eventId
+				toastLine = if nextSnapshot.line ~= "" then nextSnapshot.line else toastLine
+				toastUntil = os.clock() + 4.2
+			end
+			refresh()
+		end,
+		togglePanel = function(_self: View)
+			panelOpen = not panelOpen
+			SoundHooks.play(TrialData.Sounds.Click, 0.5)
+			relayout()
+		end,
+		toggleKiosk = function(_self: View)
+			kioskOpen = not kioskOpen
+			modalSignature = ""
+			SoundHooks.play(TrialData.Sounds.Click, 0.5)
+			refresh()
+		end,
+		destroy = function(_self: View)
+			gui:Destroy()
+		end,
+	}
+
+	root:GetPropertyChangedSignal("AbsoluteSize"):Connect(relayout)
+	relayout()
+	-- Message sound on first open, like the gold window unfolding.
+	SoundHooks.play(TrialData.Sounds.WindowOpen, 0.6)
+	RunService.RenderStepped:Connect(function()
+		if gui.Parent == nil then
+			return
+		end
+		if snapshot.active and snapshot.endsAt > 0 then
+			timerLabel.Text = TrialLogic.formatClock(math.max(0, snapshot.endsAt - workspace:GetServerTimeNow()))
+			if snapshot.secondsLeft <= TrialData.Clock.WarningSeconds then
+				timerLabel.TextColor3 = GOLD
+			end
+		end
+		if toast.Visible and os.clock() >= toastUntil then
+			toast.Visible = false
+		end
+	end)
+	refresh()
+	return view
+end
+
+return TrialHud
