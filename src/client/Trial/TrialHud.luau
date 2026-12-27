@@ -312,11 +312,11 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 	addBrackets(panel)
 	local panelTitle = makeLabel(panel, "Title", TrialData.Window.Title, Theme.Font.Holo, 10, GOLD)
 	panelTitle.Position = UDim2.fromOffset(8, 5)
-	panelTitle.Size = UDim2.new(1, -70, 0, 14)
+	panelTitle.Size = UDim2.new(1, -58, 0, 14)
 	panelTitle.ZIndex = 3
 	local panelPage = makeLabel(panel, "Page", pageLabel(1), Theme.Font.Mono, 9, CYAN)
-	panelPage.Position = UDim2.new(1, -66, 0, 5)
-	panelPage.Size = UDim2.fromOffset(58, 14)
+	panelPage.Position = UDim2.new(1, -52, 0, 5)
+	panelPage.Size = UDim2.fromOffset(46, 14)
 	panelPage.TextXAlignment = Enum.TextXAlignment.Right
 	panelPage.ZIndex = 3
 	local goldRule = Instance.new("Frame")
@@ -837,6 +837,8 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 		setRect(bandageBtn, layout.bandageBtn)
 		modalRect = layout.window
 		setRect(modal, layout.window)
+		-- Portrait: the card is 45 percent wide, so its title drops one point.
+		panelTitle.TextSize = if W < 520 then 9 else 10
 		-- Toast sits right of the scenario column under the top bar.
 		local toastRect = TrialLayout.toastRect(W, H, panelOpen)
 		setRect(toast, toastRect)

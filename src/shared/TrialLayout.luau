@@ -47,12 +47,13 @@ function TrialLayout.compute(W: number, H: number, panelOpen: boolean): Layout
 
 	local bar = rect(INSET, INSET, width - INSET * 2, BAR_H)
 
-	-- Top bar: timer, health, wave, marks, flares in one row.
+	-- Top bar: timer, health, wave, marks, flares in one row. The wave chip is
+	-- wide enough for "WAVE 3/3" at the HUD font (50 px cut it to "WAVE...").
 	local innerPad = 5
-	local timerW = 54
-	local waveW = 50
+	local timerW = 50
+	local waveW = 66
 	local marksW = 56
-	local flaresW = 50
+	local flaresW = 48
 	local fixed = timerW + waveW + marksW + flaresW + GDIM * 4
 	local healthW = math.max(64, bar.w - innerPad * 2 - fixed)
 	local cursor = bar.x + innerPad
@@ -67,10 +68,13 @@ function TrialLayout.compute(W: number, H: number, panelOpen: boolean): Layout
 	local flares = rect(cursor, bar.y, flaresW, bar.h)
 
 	-- Scenario window: READ button always reachable; the card opens below it.
+	-- On a narrow screen the card uses the full 45 percent column so its title
+	-- and body keep their space next to the fight.
+	local narrow = width < 520
 	local readBtn = rect(INSET, bar.y + bar.h + INSET, 118, READ_H)
-	local panelW = math.min(214, math.floor(width * 0.42))
+	local panelW = if narrow then math.floor(width * 0.45) - INSET - 1 else math.min(214, math.floor(width * 0.42))
 	local panel = if panelOpen
-		then rect(INSET, readBtn.y + READ_H + 4, panelW, 118)
+		then rect(INSET, readBtn.y + READ_H + GDIM + 1, panelW, 118)
 		else rect(INSET, readBtn.y, 118, READ_H)
 
 	-- Bottom action row: kiosk left, baton/flare/bandage right.
@@ -189,13 +193,20 @@ function TrialLayout.validate(layout: Layout, W: number, H: number): { string }
 end
 
 -- Rect of the toast strip, under the top bar and right of the scenario column.
+-- On a portrait screen the card is nearly full width, so the toast goes in the
+-- free band right of the READ button instead (landscape keeps it beside the card).
 function TrialLayout.toastRect(W: number, H: number, panelOpen: boolean): Rect
 	local layout = TrialLayout.compute(W, H, panelOpen)
+	local width = math.max(320, math.floor(W))
+	local y = layout.bar.y + layout.bar.h + INSET
+	if width < 520 then
+		local left = layout.readBtn.x + layout.readBtn.w + GDIM
+		return rect(left, y, math.max(80, width - INSET - left), 28)
+	end
 	local left = if panelOpen
 		then layout.panel.x + layout.panel.w + GDIM
 		else layout.readBtn.x + layout.readBtn.w + GDIM
 	local right = W - INSET
-	local y = layout.bar.y + layout.bar.h + INSET
 	return rect(left, y, math.max(80, right - left), 28)
 end
 

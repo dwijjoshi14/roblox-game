@@ -112,33 +112,56 @@ function MaterialLibrary.imageUrl(key: string): string
 	return PREFIX .. id
 end
 
--- Dress a part with a library material: one repeating Texture per face using
--- the albedo image. `tint` colours the texture; pass Color3.new(1, 1, 1) (the
--- default) to show the image as painted. Returns false when the material has
--- no albedo id.
+-- Minimum size of a part that gets a texture: smaller parts keep their flat
+-- colour (a texture on a 1-2 stud part is not readable and only adds draws).
+local MIN_SPAN = 4
+-- Faces a camera can see on a part: at most two.
+--  * A floor / slab (Y is the smallest span): top face; a ceiling also shows
+--    its underside, so flat parts get both.
+--  * A wall or box: the two broad side faces across its wider horizontal axis.
+local function visibleFaces(size: Vector3): { Enum.NormalId }
+	if size.Y <= size.X and size.Y <= size.Z then
+		return { Enum.NormalId.Top, Enum.NormalId.Bottom }
+	end
+	if size.X >= size.Z then
+		return { Enum.NormalId.Front, Enum.NormalId.Back }
+	end
+	return { Enum.NormalId.Left, Enum.NormalId.Right }
+end
+
+-- Dress a part with a library material: repeating Textures on the faces a
+-- camera can see (one on a floor, two on a wall or box), using the albedo
+-- image. `tint` colours the texture; nil shows the image as painted. Returns
+-- false when the material has no albedo id or the part is too small.
 function MaterialLibrary.applyMaterial(part: BasePart, key: string, tint: Color3?): boolean
 	local item = MATERIALS[key]
 	if item == nil or item.albedo == "" then
 		return false
 	end
-	local url = PREFIX .. item.albedo
-	for _, face in Enum.NormalId:GetEnumItems() do
-		local name = "Mrd_" .. key .. "_" .. face.Name
-		local texture = part:FindFirstChild(name)
-		if texture == nil or not texture:IsA("Texture") then
-			local created = Instance.new("Texture")
-			created.Name = name
-			created.Face = face
-			created.Parent = part
-			texture = created
-		end
-		local tex = texture :: Texture
-		tex.Texture = url
-		tex.StudsPerTileU = item.tile
-		tex.StudsPerTileV = item.tile
-		tex.Color3 = tint or Color3.new(1, 1, 1)
+	local size = part.Size
+	if math.max(size.X, size.Y, size.Z) < MIN_SPAN then
+		return false
 	end
-	return true
+	-- Drop any texture this library put on the part before (re-apply / repaint).
+	for _, child in part:GetChildren() do
+		if child:IsA("Texture") and string.sub(child.Name, 1, 4) == "Mrd_" then
+			child:Destroy()
+		end
+	end
+	local url = PREFIX .. item.albedo
+	local count = 0
+	for _, face in visibleFaces(size) do
+		local texture = Instance.new("Texture")
+		texture.Name = "Mrd_" .. key .. "_" .. face.Name
+		texture.Face = face
+		texture.Texture = url
+		texture.StudsPerTileU = item.tile
+		texture.StudsPerTileV = item.tile
+		texture.Color3 = tint or Color3.new(1, 1, 1)
+		texture.Parent = part
+		count += 1
+	end
+	return count > 0
 end
 
 -- Which library material a part name takes. Everything not listed keeps its
