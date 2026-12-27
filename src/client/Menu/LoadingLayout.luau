@@ -8,6 +8,11 @@
 	  compact: wide and short (phone landscape, 568 x 320). Dial left, text column right.
 	  tall:    portrait (phone, 390 x 844). Dial in the middle, text column below.
 
+	The loading screen is a clock face you fall into (docs/design/title-sequence.md):
+	the dial disc, the 12 ring segments, the second hand as the progress bar and the
+	percent inside the hub all come from the dial rect below. The parallax layers are
+	full screen and sit behind these rects, so they do not change the fit.
+
 	All rects are pixels from the top left of the screen. The screen builds from these
 	rects, so a check here is a check on the real layout.
 --]]
@@ -34,12 +39,16 @@ export type Layout = {
 	w: number,
 	h: number,
 	title: TextRect,
+	rule: Rect,
 	serial: TextRect,
 	tagline: TextRect,
 	dial: Dial,
+	hubRadius: number,
+	percent: TextRect,
 	bracket: Rect,
 	bracketSize: number,
 	bracketRows: number,
+	bracketTilt: number,
 	story: TextRect,
 	progress: ProgressRect,
 	train: Rect,
@@ -58,54 +67,74 @@ LoadingLayout.HeadingFactor = 0.6
 LoadingLayout.FrameBudget = 130
 LoadingLayout.FramePlan = {
 	root = 1,
-	dial = 1,
+	farLayer = 1,
 	field = 1,
 	nebula = 3,
-	stars = 16,
+	stars = 12,
 	constellationLines = 10,
 	shootingStar = 2,
-	train = 6,
-	clockRims = 2,
+	midLayer = 1,
+	gears = 3,
+	gearTeeth = 6,
+	pages = 10,
+	pageRules = 3,
+	nearLayer = 1,
+	dial = 1,
 	clockFace = 1,
+	clockRims = 2,
 	clockTicks = 12,
 	clockNumerals = 12,
 	clockHub = 1,
-	clockHands = 3,
-	gears = 3,
-	gearTeeth = 9,
-	pages = 16,
-	pageRules = 4,
+	clockHands = 2,
+	progressSegments = 12,
+	progressHand = 1,
+	bloom = 2,
 	wisp = 1,
 	wispGlow = 1,
-	wispTrail = 3,
+	wispTrail = 2,
+	bracketRig = 1,
 	bracket = 1,
+	bracketSheen = 1,
 	bracketCorners = 2,
 	bracketGlyph = 1,
 	bracketLines = 3,
 	title = 1,
-	serial = 1,
+	titleGhost = 1,
 	titleRule = 1,
+	serial = 1,
 	tagline = 1,
 	story = 1,
-	progressTrack = 1,
-	progressFill = 1,
-	progressHand = 1,
 	progressLabel = 1,
+	percent = 1,
+	vignette = 2,
+	flash = 1,
+	shutter = 2,
 	fade = 1,
 }
 
 -- Timing constants shared by the screen and the docs.
 LoadingLayout.Timing = {
-	LineStart = 0.35, -- first fourth wall line starts typing
+	TitleSnap = 0.12, -- MERIDIAN snaps in with a glitch
+	RuleStart = 0.18, -- gold rule starts to draw itself
+	RuleSeconds = 0.42,
+	SerialStart = 0.5, -- NOCTURNE types in
+	SerialCharSeconds = 0.045,
+	BracketIn = 0.45,
+	LineStart = 0.6, -- first fourth wall line starts typing
 	CharSeconds = 0.045, -- one character
 	LineGap = 0.25, -- gap between line 1 and line 2
 	ReaderGap = 1.0, -- gap before the third (reader) line
-	SnapEvery = 4.5, -- forward snap of the whole clock
-	SnapHold = 0.03,
-	SnapDegrees = 12,
-	ClockBackDegrees = 0.6, -- whole dial turns backwards, degrees per second
+	SnapAtProgress = 0.35, -- the one forward snap, tied to real progress
+	SnapAfter = 2.4, -- or at this time if the load is fast
+	SnapSeconds = 0.16,
+	SnapDegrees = 16,
+	ClockBackDegrees = 2.2, -- whole dial turns backwards, degrees per second
+	WispStart = 1.5,
+	WispSeconds = 1.3,
 	StorySeconds = 2.8,
 	TypingLimit = 4.6, -- the fade never waits for the intro longer than this
+	ShutterSeconds = 0.55, -- default clock hand shutter wipe
+	PulseSeconds = 1.1,
 }
 
 function LoadingLayout.textWidth(text: string, size: number, factor: number): number
@@ -146,6 +175,11 @@ function LoadingLayout.compute(w: number, h: number, fourthWall: { string }?): L
 	if mode == "compact" then
 		local titleSize = clamp(math.floor(w * 0.066), 24, 40)
 		local dialSize = clamp(math.floor(h - 104), 150, 330)
+		local dialX = margin
+		local dialY = 92
+		local radius = dialSize / 2
+		local cx = dialX + radius
+		local cy = dialY + radius
 		local colX = margin + dialSize + margin
 		local colW = w - colX - margin
 		local bracketTop = 92
@@ -153,24 +187,36 @@ function LoadingLayout.compute(w: number, h: number, fourthWall: { string }?): L
 		local bracketSize = 11
 		local innerW = colW - 16
 		local progressW = colW
+		local percentW = radius * 0.5
+		local percentH = radius * 0.26
 		return {
 			mode = mode,
 			w = w,
 			h = h,
 			title = { x = 0, y = 8, w = w, h = 46, size = titleSize },
+			rule = { x = w / 2 - 60, y = 55, w = 120, h = 2 },
 			serial = { x = 0, y = 57, w = w, h = 13, size = 12 },
 			tagline = { x = 0, y = 71, w = w, h = 14, size = 11 },
 			dial = {
-				x = margin,
-				y = 92,
+				x = dialX,
+				y = dialY,
 				size = dialSize,
-				cx = margin + dialSize / 2,
-				cy = 92 + dialSize / 2,
-				radius = dialSize / 2,
+				cx = cx,
+				cy = cy,
+				radius = radius,
+			},
+			hubRadius = radius * 0.3,
+			percent = {
+				x = cx - percentW / 2,
+				y = cy - percentH / 2,
+				w = percentW,
+				h = percentH,
+				size = clamp(math.floor(percentW / (4 * LoadingLayout.MonoFactor)), 11, 26),
 			},
 			bracket = { x = colX, y = bracketTop, w = colW, h = bracketH },
 			bracketSize = bracketSize,
 			bracketRows = LoadingLayout.bracketRows(lines, innerW, bracketSize),
+			bracketTilt = -3,
 			story = { x = colX, y = bracketTop + bracketH + 8, w = colW, h = 22, size = 12 },
 			progress = {
 				x = colX,
@@ -194,16 +240,7 @@ function LoadingLayout.compute(w: number, h: number, fourthWall: { string }?): L
 	local dialSize = clamp(math.floor(w * 0.84), 180, 360)
 	local dialX = (w - dialSize) / 2
 	local dialY = 216
-	-- Short wide viewports (a small Studio window, a split screen) cannot hold a
-	-- 360 dial plus the bracket box, the story line and the progress row. Shrink
-	-- the dial so the whole stack stays on screen. At 1080 and 844 tall nothing
-	-- changes here.
-	local progressY0 = h - 52
-	local stackNeeded = dialY + 15 + 122 + 10 + 22 + 12 -- dial top to story bottom
-	local lowest = progressY0 - 6
-	if stackNeeded + dialSize > lowest then
-		dialSize = math.max(120, lowest - stackNeeded)
-	end
+	local radius = dialSize / 2
 	local colX = margin
 	local colW = w - margin * 2
 	local bracketTop = dialY + dialSize + 15
@@ -211,25 +248,37 @@ function LoadingLayout.compute(w: number, h: number, fourthWall: { string }?): L
 	local bracketSize = 13
 	local innerW = colW - 16
 	local storyY = bracketTop + bracketH + 10
-	local progressY = progressY0
+	local progressY = h - 52
+	local percentW = radius * 0.5
+	local percentH = radius * 0.26
 	return {
 		mode = mode,
 		w = w,
 		h = h,
 		title = { x = 0, y = 110, w = w, h = 58, size = titleSize },
+		rule = { x = w / 2 - 60, y = 169, w = 120, h = 2 },
 		serial = { x = 0, y = 171, w = w, h = 16, size = 14 },
 		tagline = { x = 0, y = 190, w = w, h = 15, size = 12 },
 		dial = {
 			x = dialX,
 			y = dialY,
 			size = dialSize,
-			cx = dialX + dialSize / 2,
-			cy = dialY + dialSize / 2,
-			radius = dialSize / 2,
+			cx = dialX + radius,
+			cy = dialY + radius,
+			radius = radius,
+		},
+		hubRadius = radius * 0.3,
+		percent = {
+			x = dialX + radius - percentW / 2,
+			y = dialY + radius - percentH / 2,
+			w = percentW,
+			h = percentH,
+			size = clamp(math.floor(percentW / (4 * LoadingLayout.MonoFactor)), 11, 26),
 		},
 		bracket = { x = colX, y = bracketTop, w = colW, h = bracketH },
 		bracketSize = bracketSize,
 		bracketRows = LoadingLayout.bracketRows(lines, innerW, bracketSize),
+		bracketTilt = -4,
 		story = { x = colX, y = storyY, w = colW, h = 22, size = 13 },
 		progress = {
 			x = margin,
@@ -303,6 +352,12 @@ function LoadingLayout.problems(layout: Layout, label: string, fourthWall: { str
 	if not insideScreen(progressTrackRect(layout), layout.w, layout.h) then
 		table.insert(out, `${label}: progress track is off screen`)
 	end
+	if not insideScreen(rectOf(layout.percent), layout.w, layout.h) then
+		table.insert(out, `${label}: percent is off screen`)
+	end
+	if not insideScreen(layout.rule, layout.w, layout.h) then
+		table.insert(out, `${label}: gold rule is off screen`)
+	end
 	if not insideScreen(layout.train, layout.w, layout.h) then
 		-- The train is allowed to hang off the left edge, but not off the bottom.
 		if layout.train.y + layout.train.h > layout.h then
@@ -326,6 +381,14 @@ function LoadingLayout.problems(layout: Layout, label: string, fourthWall: { str
 		end
 	end
 
+	-- The percent sits inside the hub by design, and the whole rect must fit inside it.
+	local percent = layout.percent
+	local px = math.max(math.abs(percent.x - layout.dial.cx), math.abs(percent.x + percent.w - layout.dial.cx))
+	local py = math.max(math.abs(percent.y - layout.dial.cy), math.abs(percent.y + percent.h - layout.dial.cy))
+	if math.sqrt(px * px + py * py) > layout.hubRadius then
+		table.insert(out, `${label}: percent does not fit in the hub`)
+	end
+
 	-- Text width checks with conservative glyph factors.
 	if LoadingLayout.textWidth("MERIDIAN", layout.title.size, holo) > layout.title.w then
 		table.insert(out, `${label}: title is wider than the screen`)
@@ -334,7 +397,10 @@ function LoadingLayout.problems(layout: Layout, label: string, fourthWall: { str
 		table.insert(out, `${label}: serial is wider than the screen`)
 	end
 	if LoadingLayout.textWidth("HARBOR LINE  ·  21:07", layout.tagline.size, mono) > layout.tagline.w then
-		table.insert(out, `${label}: tagline is wider than the screen`)
+		table.insert(out, `${label}: tagline is wider than its rect`)
+	end
+	if LoadingLayout.textWidth("100%", layout.percent.size, mono) > layout.percent.w then
+		table.insert(out, `${label}: percent is wider than the hub`)
 	end
 	local labelText = "[ LOADING THE WORLD LINE 100% ]"
 	if LoadingLayout.textWidth(labelText, layout.progress.labelSize, mono) > layout.progress.labelW then
