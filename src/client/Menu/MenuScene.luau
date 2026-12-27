@@ -5,8 +5,9 @@
 	cutscene set, so the two never touch.
 
 	Rebuilt in the cinematic language of docs/design/cinematic-art-direction.md.
-	The set is built by MenuTrain (train), MenuStation (platform, clock tower) and
-	MenuBackdrop (city layers, sky, fog, rain, ghost train, pages). This module grades the light,
+	The set is built by MenuStation (Pier Nine waiting hall, quay and harbour) and
+	MenuBackdrop (city glow layers, cranes, sky, fog, rain, ghost train, pages). The last
+	train is gone; only its ghost runs the empty rails. This module grades the light,
 	moves the clouds, drives the one RenderStepped loop and counts every instance
 	against the phone budget.
 
@@ -83,9 +84,8 @@ local function new(options: MenuSceneOptions?): MenuScene
 
 	local station = MenuStation.build(folder, lowTier, textures, hubOptions)
 	local backdrop = MenuBackdrop.build(folder, station.set, lowTier, textures)
-	local trainModel = station.trainModel
-	local trainPivot = station.trainPivot
 	local lamps = station.lamps
+	local clockLight = station.clockLight
 	local hub = station.hub
 	local beat = HubLogic.returnBeat(hubOptions.progress, hubOptions.hasSave)
 	if beat.result == "fail" then
@@ -191,7 +191,7 @@ local function new(options: MenuSceneOptions?): MenuScene
 	bloom.Threshold = air.bloomThreshold
 	bloom.Parent = Lighting
 
-	-- Shallow focus: the train stays sharp, the far skyline and the near pages soften.
+	-- Shallow focus: the hall stays sharp, the far skyline and the near pages soften.
 	-- AirRule turns it off for touch only phones and for any device that cannot
 	-- carry it, so the menu keeps its frame rate.
 	local dof: DepthOfFieldEffect? = nil
@@ -342,7 +342,7 @@ local function new(options: MenuSceneOptions?): MenuScene
 		end
 		local alpha = math.clamp(ghostAlpha, 0, 1)
 		if ghostX then
-			ghost:PivotTo(at(ghostX, 0, 0))
+			ghost:PivotTo(at(ghostX, 0, 4.2))
 			ghostBody.Transparency = 0.35 + (1 - alpha) * 0.65
 			for _, child in ghost:GetChildren() do
 				if child:IsA("BasePart") and child ~= ghostBody then
@@ -353,7 +353,7 @@ local function new(options: MenuSceneOptions?): MenuScene
 			ghostHighlight.FillTransparency = 1 - alpha * 0.22
 			ghostHighlight.OutlineTransparency = 1 - alpha * 0.45
 		else
-			ghost:PivotTo(at(-400, 0, 0))
+			ghost:PivotTo(at(-400, 0, 4.2))
 			ghostLight.Brightness = 0
 			ghostHighlight.FillTransparency = 1
 			ghostHighlight.OutlineTransparency = 1
@@ -365,12 +365,8 @@ local function new(options: MenuSceneOptions?): MenuScene
 		end
 		local shake = math.clamp(math.max(alpha * 0.5, jolt * 0.85), 0, 1)
 
-		-- Train idle: slow sideways tilt, small settle bob, a dip when the ghost passes.
-		local roll = math.rad(math.sin(elapsed * 0.55) * 0.38 + shake * 0.3)
-		local bob = math.sin(elapsed * 1.15) * 0.03 - shake * 0.05
-		trainModel:PivotTo(trainPivot * CFrame.new(0, bob, 0) * CFrame.Angles(0, 0, roll))
-
-		-- Tower clock: hands run backwards, then snap forward for one frame every 5.5 s.
+		-- Brass clock: hands run backwards, then snap forward for one frame every 5.5 s.
+		-- The face light is the one gold source in the hall; it breathes slowly.
 		local minuteAngle = -(elapsed * 30) % 360
 		local hourAngle = -(elapsed * 2.5) % 360
 		local secondAngle = -(elapsed * 140) % 360
@@ -384,15 +380,16 @@ local function new(options: MenuSceneOptions?): MenuScene
 			hourAngle = (hourAngle + 5) % 360
 			secondAngle = (secondAngle + 40) % 360
 		end
-		placeHand(minuteHand, 2.3, minuteAngle, 0.23)
-		placeHand(hourHand, 1.55, hourAngle, 0.16)
-		placeHand(secondHand, 2.75, secondAngle, 0.27)
+		placeHand(minuteHand, 1.5, minuteAngle, 0.19)
+		placeHand(hourHand, 1.0, hourAngle, 0.15)
+		placeHand(secondHand, 1.8, secondAngle, 0.23)
+		clockLight.Brightness = 2.3 + 0.2 * math.sin(elapsed * 1.3)
 
-		-- Hanging lamps flicker: a fast shimmer plus a rare brownout dip.
+		-- Cold hanging lamps flicker: a fast shimmer plus a rare brownout dip.
 		for index, lamp in lamps do
 			local ripple = 0.88 + 0.12 * math.sin(elapsed * 23 + index * 2.1)
 			local dip = math.max(0, math.sin(elapsed * 1.1 + index * 1.7)) ^ 28
-			lamp.light.Brightness = 2.2 * ripple * (1 - 0.7 * dip)
+			lamp.light.Brightness = 1.7 * ripple * (1 - 0.7 * dip)
 			lamp.bulb.Transparency = 0.05 + dip * 0.55
 			lamp.halo.Transparency = 0.78 + dip * 0.2
 		end
@@ -440,10 +437,10 @@ local function new(options: MenuSceneOptions?): MenuScene
 				* shake
 			local pos = Vector3.new(
 				SITE.X - 30 + math.sin(elapsed * 0.11) * 2.2,
-				9.2 + math.sin(elapsed * 0.17) * 0.5,
-				14.5 + math.cos(elapsed * 0.09) * 1.2
+				9.0 + math.sin(elapsed * 0.17) * 0.35,
+				14.8 + math.cos(elapsed * 0.09) * 1.1
 			) + breath + kick
-			local lookAt = Vector3.new(SITE.X + 3, 8.2 + math.sin(elapsed * 0.13) * 0.4, -5)
+			local lookAt = Vector3.new(SITE.X + 3, 6.9 + math.sin(elapsed * 0.13) * 0.3, -5.5)
 				+ Vector3.new(
 					math.noise(elapsed * 5.1, 2) * 0.35 * shake,
 					math.noise(elapsed * 5.1, 8.4) * 0.3 * shake,

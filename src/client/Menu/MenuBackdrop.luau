@@ -1,8 +1,10 @@
 --!strict
 --[[
 	MenuBackdrop.luau
-	Builds the city skyline layers, sky dressing, fog band, rain, splashes, canopy drip,
-	the ghost train, page shards and near pages for the menu scene.
+	Builds the harbour and night around Pier Nine: the three city glow layers,
+	the far quay cranes and buoys, the drifting fog banks, rain, splashes and
+	canopy drip, the ghost echo train on the empty rails, drifting page shards
+	and the two big pages near the lens, plus the AirRule sky.
 --]]
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -13,6 +15,7 @@ local Kit = require(script.Parent:WaitForChild("MenuKit"))
 local MenuTextures = require(script.Parent:WaitForChild("MenuTextures"))
 
 local CHARCOAL_DARK = Kit.CHARCOAL_DARK
+local STEEL = Kit.STEEL
 local WINDOW_WARM = Kit.WINDOW_WARM
 local COLD_LAMP = Kit.COLD_LAMP
 local FOG_COLOR = Kit.FOG_COLOR
@@ -41,8 +44,8 @@ export type BackdropHandles = {
 
 local MenuBackdrop = {}
 
--- Lit window grid on a building face: a SurfaceGui of small warm and cold panes, so
--- the far skyline reads as windows at night. GUI frames cost no scene parts.
+-- Lit window grid on a building face: a SurfaceGui of small warm and cold panes,
+-- so the far skyline reads as windows at night. GUI frames cost no scene parts.
 local function addWindowGrid(body: Part, cols: number, rows: number, seed: number)
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "LitWindowGrid"
@@ -70,7 +73,7 @@ local function addWindowGrid(body: Part, cols: number, rows: number, seed: numbe
 end
 
 function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, textures: any): BackdropHandles
-	-- ============================================================== city: three layers
+	-- ============================================================== city glow: three layers
 
 	local windowGridId = textures.WindowGrid
 	local function facadeTexture(body: Part, studsU: number, studsV: number)
@@ -84,15 +87,14 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 		tex.Parent = body
 	end
 
-	-- Near layer: seven blocks with lit window grids.
+	-- Near layer: six blocks on the far shore with lit window grids.
 	local nearSpecs = {
-		{ x = 10, z = -62, w = 13, h = 30, d = 12 },
-		{ x = 27, z = -70, w = 15, h = 40, d = 13 },
-		{ x = 46, z = -64, w = 12, h = 26, d = 12 },
-		{ x = 88, z = -70, w = 16, h = 44, d = 14 },
-		{ x = 108, z = -62, w = 13, h = 32, d = 12 },
-		{ x = 126, z = -72, w = 15, h = 38, d = 13 },
-		{ x = -14, z = -86, w = 16, h = 34, d = 14 },
+		{ x = -16, z = -54, w = 13, h = 26, d = 12 },
+		{ x = 6, z = -68, w = 14, h = 36, d = 13 },
+		{ x = 30, z = -60, w = 14, h = 28, d = 13 },
+		{ x = 54, z = -68, w = 15, h = 42, d = 14 },
+		{ x = 82, z = -60, w = 15, h = 32, d = 12 },
+		{ x = 110, z = -70, w = 14, h = 38, d = 13 },
 	}
 	for index, spec in nearSpecs do
 		local body = part(
@@ -112,27 +114,16 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 		if windowGridId ~= "" then
 			facadeTexture(body, spec.w * 0.5, spec.h * 0.62)
 		else
-			for row = 0, 2 do
-				local warm = (index + row) % 2 == 0
-				part(
-					set,
-					"NearWindow",
-					Vector3.new(spec.w * 0.66, 0.55, 0.12),
-					at(spec.x, spec.h * (0.4 + row * 0.18), spec.z + spec.d / 2 + 0.07),
-					if warm then WINDOW_WARM else COLD_LAMP,
-					Enum.Material.Neon,
-					{ Transparency = 0.35 }
-				)
-			end
+			addWindowGrid(body, 4, 5, index + 2)
 		end
 	end
 
 	-- Mid layer: eight slimmer towers with a lit window grid each.
 	local midSpecs = {
-		{ x = -30, h = 46 },
-		{ x = -8, h = 58 },
-		{ x = 18, h = 42 },
-		{ x = 42, h = 64 },
+		{ x = -36, h = 46 },
+		{ x = -12, h = 58 },
+		{ x = 14, h = 42 },
+		{ x = 40, h = 64 },
 		{ x = 66, h = 50 },
 		{ x = 92, h = 70 },
 		{ x = 118, h = 54 },
@@ -141,7 +132,7 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 	for index, spec in midSpecs do
 		local h = spec.h
 		local w = 10 + (index % 3) * 2
-		local z = -132 - (index % 2) * 22
+		local z = -126 - (index % 2) * 22
 		local tower = part(set, "MidTower", Vector3.new(w, h, w), at(spec.x, h / 2, z), CHARCOAL_DARK)
 		part(set, "MidTowerRoof", Vector3.new(w * 0.6, 3, w * 0.6), at(spec.x, h + 1.5, z), CHARCOAL_DARK)
 		addWindowGrid(tower, 3, 4, index)
@@ -150,12 +141,73 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 	-- Far ring: twelve low contrast slabs in haze.
 	for index = 1, 12 do
 		local angle = (index / 12) * math.pi * 2
-		local rx = 110 + math.cos(angle) * 190
+		local rx = 100 + math.cos(angle) * 195
 		local rz = -150 + math.sin(angle) * 150
 		local rh = 38 + ((index * 29) % 34)
 		local rw = 16 + ((index * 7) % 10)
 		local slab = part(set, "FarRing", Vector3.new(rw, rh, 12), at(rx, rh / 2, rz), Color3.fromHex("#0E1626"))
 		addWindowGrid(slab, 2, 3, index + 20)
+	end
+	-- Low cold city glow behind the far ring.
+	part(
+		set,
+		"CityGlow",
+		Vector3.new(320, 42, 1),
+		at(40, 16, -212),
+		Color3.fromHex("#162A52"),
+		Enum.Material.Neon,
+		{ Transparency = 0.8 }
+	)
+
+	-- ============================================================== harbour: far quay, cranes, buoys
+	part(set, "HarbourQuay", Vector3.new(84, 1.4, 7), at(2, -0.3, -38), Color3.fromHex("#0B1220"))
+	local function crane(index: number, cx: number, cz: number, dir: number)
+		local dark = Color3.fromHex("#0E1726")
+		part(set, `Crane{index}LegL`, Vector3.new(0.8, 17.6, 0.8), at(cx - 2.0, 9.2, cz), dark, Enum.Material.Metal)
+		part(set, `Crane{index}LegR`, Vector3.new(0.8, 17.6, 0.8), at(cx + 2.0, 9.2, cz), dark, Enum.Material.Metal)
+		part(set, `Crane{index}Beam`, Vector3.new(5.8, 0.6, 0.9), at(cx, 18.1, cz), dark, Enum.Material.Metal)
+		part(
+			set,
+			`Crane{index}Boom`,
+			Vector3.new(17, 0.5, 0.8),
+			at(cx + dir * 4.6, 19.3, cz) * CFrame.Angles(0, 0, math.rad(12) * dir),
+			dark,
+			Enum.Material.Metal
+		)
+		part(set, `Crane{index}Cabin`, Vector3.new(1.8, 1.6, 1.8), at(cx + dir * 1.4, 17.0, cz + 0.5), dark)
+		part(
+			set,
+			`Crane{index}Hook`,
+			Vector3.new(0.3, 2.2, 0.3),
+			at(cx + dir * 10.4, 19.5, cz),
+			STEEL,
+			Enum.Material.Metal
+		)
+		part(
+			set,
+			`Crane{index}Beacon`,
+			Vector3.new(0.35, 0.35, 0.35),
+			at(cx + dir * 12.7, 21.3, cz),
+			COLD_LAMP,
+			Enum.Material.Neon,
+			{ Shape = Enum.PartType.Ball, Transparency = 0.25 }
+		)
+	end
+	crane(1, -34, -38, 1)
+	crane(2, -10, -39, -1)
+	crane(3, 20, -38, 1)
+
+	-- Two cold buoys out on the water.
+	for index, spec in { { -36, -16 }, { 4, -23 } } do
+		part(
+			set,
+			`Buoy{index}`,
+			Vector3.new(0.9, 0.9, 0.9),
+			at(spec[1], -2.3, spec[2]),
+			COLD_LAMP,
+			Enum.Material.Neon,
+			{ Shape = Enum.PartType.Ball, Transparency = 0.35 }
+		)
 	end
 
 	-- ============================================================== sky, nebula, constellations
@@ -306,7 +358,7 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 			attachment(rig, Vector3.new(node.x - sky.center[1], node.y - sky.center[2], node.z - sky.center[3]))
 		)
 	end
-	-- One soft gold halo behind the accent star: the story's single warm point.
+	-- One soft gold halo behind the accent star: the sky's single warm point.
 	local accentNode: any = nodes[sky.accentStar]
 	local halo = part(
 		skySpin,
@@ -368,23 +420,62 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 	end
 
 	-- ============================================================== fog, rain, splashes, drips
-
 	local fogSheets: { FogSheet } = {}
-	for index = 0, 3 do
-		local fx = -10 + index * 15
-		local fy = 1.1 + (index % 2) * 0.45
-		local fz = -3.6 - (index % 2) * 3.2
+	local fogSpecs = {
+		{ x = -24, y = 0.2, z = -16, w = 42, h = 1.1, d = 6 },
+		{ x = -6, y = 0.8, z = -29, w = 50, h = 1.4, d = 7 },
+		{ x = -34, y = 1.4, z = -44, w = 44, h = 1.8, d = 8 },
+		{ x = 4, y = 0.6, z = 0.4, w = 34, h = 0.5, d = 4 },
+	}
+	for index, spec in fogSpecs do
 		local sheet = part(
 			set,
 			"FogBand",
-			Vector3.new(46, 0.55, 5),
-			at(fx, fy, fz),
+			Vector3.new(spec.w, spec.h, spec.d),
+			at(spec.x, spec.y, spec.z),
 			FOG_COLOR,
 			Enum.Material.SmoothPlastic,
-			{ Transparency = 0.87 }
+			{ Transparency = 0.86 }
 		)
-		table.insert(fogSheets, { sheet = sheet, baseX = fx, baseY = fy, baseZ = fz, phase = index * 1.4 })
+		table.insert(fogSheets, {
+			sheet = sheet,
+			baseX = spec.x,
+			baseY = spec.y,
+			baseZ = spec.z,
+			phase = index * 1.4,
+		})
 	end
+
+	-- Low harbour mist out over the water: one emitter, lower rate on touch phones.
+	local mistAnchor = part(
+		set,
+		"HarbourMist",
+		Vector3.new(1, 1, 1),
+		at(-22, -1.6, -18),
+		Color3.fromHex("#5A708C"),
+		nil,
+		{ Transparency = 1 }
+	)
+	local harbourMist = Instance.new("ParticleEmitter")
+	harbourMist.Name = "HarbourMist"
+	harbourMist.EmissionDirection = Enum.NormalId.Top
+	harbourMist.Rate = if lowTier then 4 else 9
+	harbourMist.Lifetime = NumberRange.new(7, 11)
+	harbourMist.Speed = NumberRange.new(0.2, 0.6)
+	harbourMist.SpreadAngle = Vector2.new(180, 180)
+	harbourMist.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 8),
+		NumberSequenceKeypoint.new(1, 16),
+	})
+	harbourMist.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.92),
+		NumberSequenceKeypoint.new(0.5, 0.86),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	harbourMist.Color = ColorSequence.new(Color3.fromRGB(110, 140, 180))
+	harbourMist.LightEmission = 0
+	harbourMist.LightInfluence = 0.5
+	harbourMist.Parent = mistAnchor
 
 	-- Rain rig that follows the camera.
 	local rainRig = part(set, "RainRig", Vector3.new(1, 1, 1), at(0, 12, 10), PAPER, Enum.Material.SmoothPlastic, {
@@ -414,9 +505,9 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 	end
 	rain.Parent = rainAttachment
 
-	-- Splash rings where the rain hits the big puddle.
+	-- Splash rings where the rain hits the big puddle on the quay.
 	local splashAnchor =
-		part(set, "SplashAnchor", Vector3.new(0.2, 0.2, 0.2), at(12, 0.08, -3.6), PAPER, nil, { Transparency = 1 })
+		part(set, "SplashAnchor", Vector3.new(0.2, 0.2, 0.2), at(7, 0.06, 2.0), PAPER, nil, { Transparency = 1 })
 	local splashAttachment = attachment(splashAnchor, Vector3.new(0, 0, 0))
 	local splash = Instance.new("ParticleEmitter")
 	splash.Name = "SplashRings"
@@ -443,9 +534,9 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 	end
 	splash.Parent = splashAttachment
 
-	-- Slow drip from the canopy edge.
+	-- Slow drip from the hall canopy edge.
 	local dripAnchor =
-		part(set, "DripAnchor", Vector3.new(0.12, 0.12, 0.12), at(9, 8.28, -2.86), PAPER, nil, { Transparency = 1 })
+		part(set, "DripAnchor", Vector3.new(0.12, 0.12, 0.12), at(-2, 8.06, -1.1), PAPER, nil, { Transparency = 1 })
 	local dripAttachment = attachment(dripAnchor, Vector3.new(0, 0, 0))
 	local drip = Instance.new("ParticleEmitter")
 	drip.Name = "CanopyDrip"
@@ -472,8 +563,10 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 	end
 	drip.Parent = dripAttachment
 
-	-- ============================================================== ghost train, pages
+	-- ============================================================== ghost train, floating pages
 
+	-- The echo of the last train: a cold cyan ghost that runs the empty rails
+	-- every 16 seconds and never stops at the hall.
 	local ghost = Instance.new("Model")
 	ghost.Name = "GhostTrain"
 	ghost.Parent = set
@@ -499,7 +592,7 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 		)
 	end
 	ghost.PrimaryPart = ghostBody
-	ghost:PivotTo(at(-400, 0, 0))
+	ghost:PivotTo(at(-400, 0, 4.2))
 	local ghostLight = Instance.new("PointLight")
 	ghostLight.Name = "GhostGlow"
 	ghostLight.Color = CYAN
@@ -515,10 +608,20 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 	ghostHighlight.OutlineTransparency = 1
 	ghostHighlight.Parent = ghost
 
-	-- Page shards drifting in the middle distance.
+	-- Floating pages: small loose sheets drifting inside the hall near the boards.
 	local shards: { Shard } = {}
-	for index = 1, 8 do
-		local base = Vector3.new(-24 + ((index * 7) % 34), 2.5 + ((index * 5) % 11), 2 + ((index * 3) % 12))
+	local shardSpecs = {
+		{ -16, 4.2, -8.6 },
+		{ -12, 5.4, -4.4 },
+		{ -6, 3.4, -7.2 },
+		{ -1, 5.8, -5.6 },
+		{ 4, 4.4, -6.8 },
+		{ 9, 5.2, -7.4 },
+		{ 14, 3.8, -4.8 },
+		{ 19, 5.6, -8.2 },
+	}
+	for index, pos in shardSpecs do
+		local base = Vector3.new(pos[1], pos[2], pos[3])
 		local shardPart = part(
 			set,
 			"PageShard",
@@ -540,8 +643,8 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 	-- Two big pages that drift past the camera, close to the lens.
 	local nearPages: { NearPage } = {}
 	local nearSpecsPages = {
-		{ baseY = 7.5, baseZ = 10.5, size = 3.4, speed = 0.85, offset = 0 },
-		{ baseY = 11.2, baseZ = 11.5, size = 2.5, speed = 0.6, offset = 11 },
+		{ baseY = 5.2, baseZ = 10.5, size = 3.4, speed = 0.85, offset = 0 },
+		{ baseY = 8.2, baseZ = 11.5, size = 2.5, speed = 0.6, offset = 11 },
 	}
 	for _, spec in nearSpecsPages do
 		local page = part(
