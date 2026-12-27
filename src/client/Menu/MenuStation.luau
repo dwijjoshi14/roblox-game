@@ -1,9 +1,8 @@
 --!strict
 --[[
 	MenuStation.luau
-	Builds the platform and the clock tower for the menu scene. The train comes
-	from MenuTrain. Returns the handles MenuScene animates (train pivot, lamps,
-	clock hands).
+	Builds the train, the platform and the clock tower for the menu scene.
+	Returns the handles MenuScene animates (train pivot, lamps, clock hands).
 --]]
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -602,6 +601,172 @@ function MenuStation.build(folder: Instance, lowTier: boolean, textures: any): S
 	faceLight.Range = 28
 	faceLight.Shadows = false
 	faceLight.Parent = dialFace
+
+	-- ============================================================== gold window gate
+	-- A tall gold window frame standing between the reveal camera and the platform.
+	-- MenuScene starts the camera behind it and pushes through the panes into the scene.
+	local gateX = -44
+	local gateZ = 8
+	local gateY = 8.5
+	for _, side in { -10, 10 } do
+		part(
+			set,
+			"GoldGatePillar",
+			Vector3.new(0.9, 17, 0.9),
+			at(gateX, gateY, gateZ + side),
+			GOLD,
+			Enum.Material.Neon,
+			{ Transparency = 0.18 }
+		)
+	end
+	part(
+		set,
+		"GoldGateTop",
+		Vector3.new(0.9, 0.9, 20.9),
+		at(gateX, gateY + 8, gateZ),
+		GOLD,
+		Enum.Material.Neon,
+		{ Transparency = 0.18 }
+	)
+	part(
+		set,
+		"GoldGateBottom",
+		Vector3.new(0.9, 0.7, 20.9),
+		at(gateX, 0.55, gateZ),
+		GOLD,
+		Enum.Material.Neon,
+		{ Transparency = 0.25 }
+	)
+	part(
+		set,
+		"GoldGateMullion",
+		Vector3.new(0.8, 17, 0.5),
+		at(gateX, gateY, gateZ),
+		GOLD,
+		Enum.Material.Neon,
+		{ Transparency = 0.15 }
+	)
+	part(
+		set,
+		"GoldGateTransom",
+		Vector3.new(0.8, 0.5, 20),
+		at(gateX, gateY, gateZ),
+		GOLD,
+		Enum.Material.Neon,
+		{ Transparency = 0.15 }
+	)
+	for _, side in { -5.1, 5.1 } do
+		part(
+			set,
+			"GoldGatePane",
+			Vector3.new(0.2, 16, 9.5),
+			at(gateX, gateY, gateZ + side),
+			WINDOW_WARM,
+			Enum.Material.Glass,
+			{ Transparency = 0.84, Reflectance = 0.25 }
+		)
+	end
+	local gateGlow = part(
+		set,
+		"GoldGateLamp",
+		Vector3.new(0.5, 0.5, 0.5),
+		at(gateX + 0.5, gateY + 8, gateZ),
+		BULB_WARM,
+		Enum.Material.Neon,
+		{ Shape = Enum.PartType.Ball }
+	)
+	local gateLight = Instance.new("PointLight")
+	gateLight.Name = "GoldGateLight"
+	gateLight.Color = GOLD
+	gateLight.Brightness = 2.4
+	gateLight.Range = 34
+	gateLight.Shadows = false
+	gateLight.Parent = gateGlow
+
+	-- ============================================================== title sign over the platform
+	-- The film title sits in the world as a gold sign above the train.
+	local titleBoard = part(
+		set,
+		"TitleSign",
+		Vector3.new(17, 3.2, 0.34),
+		at(8, 13.6, -13) * CFrame.Angles(0, math.rad(-4), 0),
+		Color3.fromHex("#071129")
+	)
+	part(
+		set,
+		"TitleSignTrim",
+		Vector3.new(17.4, 0.16, 0.4),
+		at(8, 15.26, -13),
+		GOLD,
+		Enum.Material.Neon,
+		{ Transparency = 0.1 }
+	)
+	part(
+		set,
+		"TitleSignTrim",
+		Vector3.new(17.4, 0.16, 0.4),
+		at(8, 11.94, -13),
+		GOLD,
+		Enum.Material.Neon,
+		{ Transparency = 0.1 }
+	)
+	part(
+		set,
+		"TitleSignGlow",
+		Vector3.new(16.4, 0.1, 0.12),
+		at(8, 15.0, -12.78),
+		BULB_WARM,
+		Enum.Material.Neon,
+		{ Transparency = 0.25 }
+	)
+	local titleGui = Instance.new("SurfaceGui")
+	titleGui.Name = "TitleSignGui"
+	titleGui.Face = Enum.NormalId.Back
+	titleGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	titleGui.PixelsPerStud = 64
+	titleGui.LightInfluence = 0
+	titleGui.Parent = titleBoard
+	local titleText = Instance.new("TextLabel")
+	titleText.BackgroundTransparency = 1
+	titleText.Position = UDim2.fromScale(0.04, 0.12)
+	titleText.Size = UDim2.fromScale(0.92, 0.62)
+	titleText.Text = MenuData.Title
+	titleText.FontFace = Theme.Font.Holo
+	titleText.TextColor3 = GOLD
+	titleText.TextScaled = true
+	titleText.TextXAlignment = Enum.TextXAlignment.Center
+	titleText.Parent = titleGui
+	local titleSub = Instance.new("TextLabel")
+	titleSub.BackgroundTransparency = 1
+	titleSub.Position = UDim2.fromScale(0.06, 0.74)
+	titleSub.Size = UDim2.fromScale(0.88, 0.18)
+	titleSub.Text = MenuData.Loading.Serial .. "  //  " .. MenuData.Tagline
+	titleSub.FontFace = Theme.Font.Mono
+	titleSub.TextColor3 = PAPER
+	titleSub.TextTransparency = 0.15
+	titleSub.TextScaled = true
+	titleSub.TextXAlignment = Enum.TextXAlignment.Center
+	titleSub.Parent = titleGui
+
+	-- ============================================================== tower reflection on the wet floor
+	part(
+		set,
+		"TowerReflection",
+		Vector3.new(2.2, 0.02, 6.4),
+		at(60, 0.04, -6.2),
+		GOLD,
+		Enum.Material.Neon,
+		{ Transparency = 0.74 }
+	)
+	part(
+		set,
+		"TowerReflectionWarm",
+		Vector3.new(1.3, 0.02, 4.2),
+		at(64, 0.04, -7.2),
+		BRASS_LIGHT,
+		Enum.Material.Neon,
+		{ Transparency = 0.82 }
+	)
 
 	return {
 		set = set,
