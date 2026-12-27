@@ -31,7 +31,7 @@ local function clampInt(value: number, min: number, max: number): number
 	return math.clamp(math.floor(value), min, max)
 end
 
--- How many Silt a wave sends: base count plus one per extra Bearer, then the alive cap.
+-- How many enemies a wave sends: base count plus one per extra Bearer, then the alive cap.
 function TrialLogic.waveCount(waveIndex: number, bearers: number): number
 	local wave = TrialData.Waves[waveIndex]
 	if wave == nil then
@@ -41,7 +41,7 @@ function TrialLogic.waveCount(waveIndex: number, bearers: number): number
 	return wave.count + extra
 end
 
--- How many can enter now while staying under the alive cap.
+-- How many can enter now while staying under the alive cap (8 for the car).
 function TrialLogic.spawnAllowed(wanted: number, alive: number): number
 	local room = TrialData.Silt.Cap - math.max(0, math.floor(alive))
 	return math.clamp(math.floor(wanted), 0, math.max(0, room))
@@ -131,6 +131,37 @@ function TrialLogic.batonDamage(hasIronBaton: boolean): number
 	return if hasIronBaton then TrialData.Baton.IronDamage else TrialData.Baton.Damage
 end
 
+-- Weapon damage for a swing: Iron Baton 15 beats the found Coupling Hook 13,
+-- which beats the plain baton 10.
+function TrialLogic.weaponDamage(hasIronBaton: boolean, hasHook: boolean): number
+	if hasIronBaton then
+		return TrialData.Baton.IronDamage
+	end
+	if hasHook then
+		return TrialData.Tool.HookDamage
+	end
+	return TrialData.Baton.Damage
+end
+
+-- Search spots: find a spot by id and check the reach distance.
+function TrialLogic.searchSpot(id: string): any
+	for _, spot in TrialData.Search.Spots do
+		if spot.id == id then
+			return spot
+		end
+	end
+	return nil
+end
+
+function TrialLogic.inSearchReach(distance: number): boolean
+	return distance >= 0 and distance <= TrialData.Search.Reach
+end
+
+-- The car takes up to 4 Bearers in one shared room.
+function TrialLogic.maxPlayers(): number
+	return TrialData.MaxPlayers
+end
+
 function TrialLogic.hitsToKill(health: number, hasIronBaton: boolean): number
 	local damage = TrialLogic.batonDamage(hasIronBaton)
 	if damage <= 0 then
@@ -169,6 +200,34 @@ end
 
 function TrialLogic.canUseBandage(health: number, maxHealth: number, bag: KioskBag): boolean
 	return bag.bandage > 0 and health < maxHealth and health > 0
+end
+
+-- Search reward applied to a run bag. Pure: returns the next bag values.
+function TrialLogic.applySpot(
+	spot: any,
+	bag: KioskBag,
+	flares: number,
+	hasHook: boolean,
+	bonusBandages: number
+): {
+	bag: KioskBag,
+	flares: number,
+	hasHook: boolean,
+	bonusBandages: number,
+}
+	local nextBag: KioskBag =
+		{ bandage = bag.bandage, ironBaton = bag.ironBaton, signalFlare = bag.signalFlare == true }
+	local nextFlares = flares
+	local nextHook = hasHook
+	local nextBonus = bonusBandages
+	if spot.item == "hook" then
+		nextHook = true
+	elseif spot.item == "bandage" then
+		nextBonus += math.max(0, math.floor(spot.amount or 1))
+	elseif spot.item == "flare" then
+		nextFlares += math.max(0, math.floor(spot.amount or 0))
+	end
+	return { bag = nextBag, flares = nextFlares, hasHook = nextHook, bonusBandages = nextBonus }
 end
 
 -- Purse on a clear: 150, plus 25 when every Bearer is still standing.

@@ -664,6 +664,16 @@ AudioData.Cues = {
 		MaxDistance = 50,
 		Duck = false,
 	},
+	SFX_Moth_Wings = {
+		File = "SFX_Moth_Wings.wav",
+		Id = "",
+		Looped = false,
+		Volume = 0.30,
+		PitchMin = 0.94,
+		PitchMax = 1.06,
+		MaxDistance = 45,
+		Duck = false,
+	},
 } :: { [string]: Cue }
 
 return AudioData
