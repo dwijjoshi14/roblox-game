@@ -21,6 +21,7 @@ if [ ! -f "$DEFS" ]; then
 fi
 step "types (luau-lsp analyze)" luau-lsp analyze --platform=roblox --definitions="$DEFS" --sourcemap=sourcemap.json src/
 step "pure logic tests (lune)" lune run tests/settings.spec.luau
+step "audio data tests (lune)" lune run tests/audio.spec.luau
 step "profile flow tests (lune)" lune run tests/profile.spec.luau
 step "cutscene data tests (lune)" lune run tests/cutscene.spec.luau
 step "progress flow tests (lune)" lune run tests/progress.spec.luau
