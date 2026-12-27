@@ -4,7 +4,7 @@
 Every map is a seamless PNG written to assets/textures/:
   - ten materials, each with albedo (ColorMap), normal (NormalMap) and roughness (RoughnessMap)
   - three 256 x 256 VFX sprite sheets (smoke puff, light shaft, dust mote)
-  - a star field and a nebula gradient for the sky
+  - a star field, a nebula gradient and a paper sheet
 
 No downloads, no paid assets. Only Pillow and the Python standard library.
 Run from the repo root:  python3 tools/make_textures.py
@@ -19,7 +19,7 @@ import math
 import os
 import random
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 from texture_core import OUT, SIZE, blend, clamp, fbm, mul, ramp, save_png, screen
 from texture_maps import MATERIALS
@@ -133,6 +133,45 @@ def star_field():
     return img
 
 
+def paper_fibre():
+    """256 paper sheet for the loading pages: soft mottle, warm fibres and flecks."""
+    size = 256
+    mottle = fbm(830, base=6, octaves=4, size=size)
+    grain = fbm(841, base=48, octaves=2, size=size)
+    base = ramp(
+        blend(mottle, grain, 0.4),
+        [(0.0, (214, 203, 178)), (0.5, (236, 227, 206)), (1.0, (249, 243, 226))],
+    )
+    fibres = Image.new("L", (size, size), 0)
+    rnd = random.Random(850)
+    lines = []
+    for _ in range(420):
+        x = rnd.randrange(0, size)
+        y = rnd.randrange(0, size)
+        ang = rnd.uniform(0, math.pi)
+        length = rnd.randrange(6, 26)
+        lines.append(((x, y, x + math.cos(ang) * length, y + math.sin(ang) * length), 1, rnd.randrange(40, 150)))
+    # draw_lines wraps on SIZE, so draw at native size and wrap by hand.
+    d = ImageDraw.Draw(fibres)
+    for (x0, y0, x1, y1), width, fill in lines:
+        for ox in (-size, 0, size):
+            for oy in (-size, 0, size):
+                d.line([(x0 + ox, y0 + oy), (x1 + ox, y1 + oy)], fill=fill, width=width)
+    fibres = fibres.filter(ImageFilter.GaussianBlur(0.4))
+    fleck = ramp(mottle, [(0.0, (160, 142, 112)), (1.0, (206, 192, 164))])
+    img = blend(base, Image.composite(fleck, base, fibres), 0.55)
+    # A few darker ink flecks.
+    dots = Image.new("L", (size, size), 0)
+    dd = ImageDraw.Draw(dots)
+    for _ in range(90):
+        x, y = rnd.randrange(0, size), rnd.randrange(0, size)
+        r = rnd.choice([1, 1, 2])
+        dd.ellipse([x - r, y - r, x + r, y + r], fill=rnd.randrange(40, 110))
+    dots = dots.filter(ImageFilter.GaussianBlur(0.5))
+    img = blend(img, Image.composite(fleck, img, dots), 0.4)
+    return img
+
+
 def nebula_gradient():
     """512 nebula cloud gradient, tileable, deep blue to violet with gold dust."""
     a = fbm(801, base=3, octaves=4, persistence=0.6)
@@ -172,6 +211,7 @@ def main() -> None:
         "vfx_dust_mote.png": dust_mote(),
         "sky_star_field.png": star_field(),
         "sky_nebula_gradient.png": nebula_gradient(),
+        "paper_fibre.png": paper_fibre(),
     }
     for fname, img in extras.items():
         size = save_png(img, fname)
