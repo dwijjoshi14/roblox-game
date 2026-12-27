@@ -20,7 +20,7 @@ library only: no downloads, no paid assets. Run `python3 tools/make_textures.py`
 
 1. Open the Creator Dashboard for the game.
 2. Go to **Development Items** then **Images** (also called Decals / Image assets).
-3. Upload each PNG from `assets/textures/` (35 files). Give each one the file name so it
+3. Upload each PNG from `assets/textures/` (36 files). Give each one the file name so it
    is easy to find.
 4. Copy the numeric asset id from each uploaded image.
 5. Paste the id into the matching line below where it says `REPLACE_ID`, or into
@@ -148,6 +148,7 @@ appearance.RoughnessMap = "rbxassetid://REPLACE_ID" -- gold_leaf_roughness.png
 | `vfx_dust_mote.png` | 256 x 256, 2 x 2 sheet | Soft alpha, RGBA | Dust motes in lamp cones and the carriage interior; also good for `Sparkles`. |
 | `sky_star_field.png` | 512 x 512, seamless tile, RGB | No alpha | Star dome / `Sky` backdrop card, constellation plane behind the menu scene, or a `Decal` on a large inverted sky part. |
 | `sky_nebula_gradient.png` | 512 x 512, seamless tile, RGB | No alpha | Nebula cloud layer over the star field; add as a second layer with a slow rotation (`SkySpin`). |
+| `paper_fibre.png` | 256 x 256, seamless tile, RGB, 40.9 KB | No alpha | Loading screen drifting pages (the paper fibres). |
 
 Particle line example (read the id from the shared data module):
 
@@ -157,7 +158,7 @@ emitter.Texture = "rbxassetid://REPLACE_ID" -- vfx_smoke_puff.png
 
 ## File list and sizes
 
-All 35 files are in `assets/textures/`. The script refuses to finish if any file is over
+All 36 files are in `assets/textures/`. The script refuses to finish if any file is over
 45 KB. Sizes on the current run:
 
 | Material | Albedo | Normal | Roughness |
@@ -180,3 +181,33 @@ All 35 files are in `assets/textures/`. The script refuses to finish if any file
 | vfx_dust_mote.png | 9.2 KB |
 | sky_star_field.png | 31.7 KB |
 | sky_nebula_gradient.png | 16.0 KB |
+| paper_fibre.png | 40.9 KB (256) |
+
+## Texture ids to upload for the loading screen and menu
+
+The loading screen and the menu read every texture id from one table:
+`MenuData.Menu.Materials` in `src/shared/MenuData.luau`. Each slot has `Id = ""` (the
+number from the Creator Dashboard) and `Color` (the flat colour used today). While `Id`
+is empty the screen keeps that colour, so the game runs before the upload and upgrades
+itself the moment the ids are pasted into the table. No Luau change is needed.
+
+Paste only the numeric id. Do not paste `rbxassetid://`; `MenuTextures.luau` adds that.
+
+| Slot in `MenuData.Menu.Materials` | File to upload | Fallback colour | Where it shows |
+| --- | --- | --- | --- |
+| `StarField` | `sky_star_field.png` | `#0B1426` | Loading background; menu skybox faces |
+| `Nebula` | `sky_nebula_gradient.png` | `#3A2A6E` | Loading nebula discs; menu sky glow balls |
+| `Paper` | `paper_fibre.png` | `#F5F1E8` | Loading drifting pages |
+| `GoldLeaf` | `gold_leaf_albedo.png` | `#E0B86A` | Loading dial face, rim and numerals sheen |
+| `SootStone` | `soot_stone_albedo.png` | `#071023` | Loading dial hub |
+| `BrassPatina` | `brass_patina_albedo.png` | `#9C7A45` | Loading gears |
+| `ConcreteWetAlbedo`, `ConcreteWetNormal`, `ConcreteWetRoughness` | `concrete_wet_albedo.png`, `concrete_wet_normal.png`, `concrete_wet_roughness.png` | `#0D1424` (albedo) | Menu platform floor (`SurfaceAppearance`) |
+| `StationTileAlbedo`, `StationTileNormal`, `StationTileRoughness` | `station_tile_albedo.png`, `station_tile_normal.png`, `station_tile_roughness.png` | `#1A2030` (albedo) | Menu station wall behind the departure board (`SurfaceAppearance`) |
+| `CarriageGlassAlbedo`, `CarriageGlassNormal`, `CarriageGlassRoughness` | `carriage_glass_albedo.png`, `carriage_glass_normal.png`, `carriage_glass_roughness.png` | `#DCEBFF` (albedo) | Menu train windows (`SurfaceAppearance`) |
+| `SteelPlateAlbedo`, `SteelPlateNormal`, `SteelPlateRoughness` | `steel_plate_rust_albedo.png`, `steel_plate_rust_normal.png`, `steel_plate_rust_roughness.png` | `#2A3242` (albedo) | Menu train body (`SurfaceAppearance`) |
+
+A `SurfaceAppearance` is only created when the albedo `Id` is filled in. Normal and
+roughness ids can be added after the albedo id; a missing one is skipped.
+
+The four older slots in `MenuData.Menu.Textures` (`WindowGrid`, `Glow`, `Ring`,
+`RainStreak`, files in `assets/menu/`) are still empty and are not needed for this pass.
