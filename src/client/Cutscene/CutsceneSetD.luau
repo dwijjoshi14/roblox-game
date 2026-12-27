@@ -6,7 +6,6 @@
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local CutsceneData = require(Shared:WaitForChild("CutsceneData"))
-local Palette = require(Shared:WaitForChild("Palette"))
 
 local CutsceneSet = require(script.Parent:WaitForChild("CutsceneHelpers"))
 local M = {}
