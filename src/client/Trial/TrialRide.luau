@@ -6,11 +6,21 @@
 	pulse as they keep pace, and the camera sways gently with the car. The sway
 	turns off with the Reduce Motion setting.
 
+	The air detail is built here on the client, on top of the parts TrialTrain
+	already makes, so the server part and light counts stay the same:
+	  * Condensation textures on the carriage glass
+	  * DustMotes and FloorMist particle emitters (emitters, not parts)
+	  * a far tunnel light that pulses with the train
+	Touch only phones get lighter emitters and a shorter far light reach.
+
 	Runs on its own render step after TrialEffects so the hit kick lands first
 	and the sway rides on top. Never decides a game number.
 --]]
 
 local RunService = game:GetService("RunService")
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local MaterialLibrary = require(Shared:WaitForChild("MaterialLibrary"))
+local DeviceTier = require(Shared:WaitForChild("DeviceTier"))
 
 export type Ride = {
 	start: (self: Ride, trialId: string) -> (),
@@ -28,6 +38,9 @@ local SPEED = 24
 -- Gentle carriage sway: a small roll and a soft floor bob.
 local SWAY_ROLL = 0.008
 local SWAY_BOB = 0.03
+-- Tunnel light pulse: a slow breath that follows the car, never a strobe.
+local PULSE_SPEED = 2.1
+local COLD_AIR = Color3.fromRGB(168, 198, 255)
 
 type Mover = {
 	part: BasePart,
@@ -41,6 +54,13 @@ type Eye = {
 	phase: number,
 }
 
+type PulsingLight = {
+	light: any,
+	base: number,
+	phase: number,
+	depth: number,
+}
+
 function TrialRide.new(): Ride
 	local bound = false
 	local active = false
@@ -48,6 +68,8 @@ function TrialRide.new(): Ride
 	local elapsed = 0
 	local movers: { Mover } = {}
 	local eyes: { Eye } = {}
+	local decor: { Instance } = {}
+	local pulsing: { PulsingLight } = {}
 
 	local function setBase(part: BasePart)
 		if part.Name:sub(1, 10) == "WatcherEye" then
@@ -55,6 +77,149 @@ function TrialRide.new(): Ride
 		else
 			table.insert(movers, { part = part, base = part.CFrame, phase = 0 })
 		end
+	end
+
+	-- Glass and mist: textures and emitters only. No new parts, no new instances
+	-- in the server set, and every instance is destroyed when the ride stops.
+	local function buildAtmosphere(folder: Instance, groups: { [string]: { BasePart } })
+		local low = DeviceTier.isLowTier()
+		local glassTex = MaterialLibrary.imageUrl("carriage_glass")
+		local moteTex = MaterialLibrary.imageUrl("vfx_dust_mote")
+		local mistTex = MaterialLibrary.imageUrl("vfx_smoke_puff")
+
+		-- Condensation low on the carriage glass: the warm interior meets the cold
+		-- tunnel air. A cool tinted copy of the glass albedo, on both faces so it
+		-- reads from inside and from outside the carriage.
+		if glassTex ~= "" then
+			for _, child in folder:GetChildren() do
+				if child:IsA("BasePart") and child.Name:sub(1, 5) == "Glass" then
+					for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+						local tex = Instance.new("Texture")
+						tex.Name = "Condensation"
+						tex.Face = face
+						tex.Texture = glassTex
+						tex.StudsPerTileU = 5
+						tex.StudsPerTileV = 4
+						tex.Color3 = if low then Color3.fromRGB(150, 178, 220) else Color3.fromRGB(176, 204, 244)
+						tex.Transparency = if low then 0.56 else 0.44
+						tex.Parent = child
+						table.insert(decor, tex)
+					end
+				end
+			end
+		end
+
+		-- Drifting dust motes in the warm carriage air.
+		local ceiling = folder:FindFirstChild("CarriageCeiling")
+		if ceiling and ceiling:IsA("BasePart") and moteTex ~= "" then
+			local motes = Instance.new("ParticleEmitter")
+			motes.Name = "DustMotes"
+			motes.Texture = moteTex
+			motes.Rate = if low then 4 else 9
+			motes.Lifetime = NumberRange.new(6, 11)
+			motes.Speed = NumberRange.new(0.15, 0.45)
+			motes.SpreadAngle = Vector2.new(180, 180)
+			motes.EmissionDirection = Enum.NormalId.Right
+			motes.Acceleration = Vector3.new(0.12, -0.05, 0.04)
+			motes.Size = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.08),
+				NumberSequenceKeypoint.new(0.5, 0.22),
+				NumberSequenceKeypoint.new(1, 0.1),
+			})
+			motes.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1),
+				NumberSequenceKeypoint.new(0.25, 0.35),
+				NumberSequenceKeypoint.new(0.75, 0.35),
+				NumberSequenceKeypoint.new(1, 1),
+			})
+			motes.Color = ColorSequence.new(COLD_AIR)
+			motes.LightEmission = 0.55
+			motes.LightInfluence = 0.35
+			motes.Rotation = NumberRange.new(0, 360)
+			motes.RotSpeed = NumberRange.new(-12, 12)
+			motes.Parent = ceiling
+			table.insert(decor, motes)
+		end
+
+		-- Thin mist near the floor of the carriage. Slow, low and faint, so it
+		-- pools under the seats without hiding the floor panel.
+		local floor = folder:FindFirstChild("CarriageFloor")
+		if floor and floor:IsA("BasePart") and mistTex ~= "" then
+			local mist = Instance.new("ParticleEmitter")
+			mist.Name = "FloorMist"
+			mist.Texture = mistTex
+			mist.Rate = if low then 2 else 4
+			mist.Lifetime = NumberRange.new(9, 14)
+			mist.Speed = NumberRange.new(0.05, 0.2)
+			mist.SpreadAngle = Vector2.new(75, 12)
+			mist.EmissionDirection = Enum.NormalId.Top
+			mist.Acceleration = Vector3.new(0.06, -0.015, 0)
+			mist.Size = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1.6),
+				NumberSequenceKeypoint.new(0.5, 3.4),
+				NumberSequenceKeypoint.new(1, 4.6),
+			})
+			mist.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1),
+				NumberSequenceKeypoint.new(0.3, 0.9),
+				NumberSequenceKeypoint.new(0.7, 0.93),
+				NumberSequenceKeypoint.new(1, 1),
+			})
+			mist.Color = ColorSequence.new(Color3.fromRGB(138, 170, 224))
+			mist.LightEmission = 0.08
+			mist.LightInfluence = 0.4
+			mist.Rotation = NumberRange.new(0, 360)
+			mist.RotSpeed = NumberRange.new(-4, 4)
+			mist.Parent = floor
+			table.insert(decor, mist)
+		end
+
+		-- Far tunnel light: the one cold source down the tunnel, opposite the
+		-- fixed TunnelLight. It pulses with the train on the render step.
+		local farLamp = folder:FindFirstChild("TunnelLamp4")
+		if farLamp and farLamp:IsA("BasePart") then
+			local far = Instance.new("PointLight")
+			far.Name = "TunnelLightFar"
+			far.Color = Color3.fromRGB(132, 188, 255)
+			far.Brightness = if low then 0.6 else 0.9
+			far.Range = if low then 24 else 34
+			far.Shadows = false
+			far.Parent = farLamp
+			table.insert(decor, far)
+		end
+
+		-- Pulse every tunnel lamp light: the fixed near light and the far light
+		-- breathe out of step, as if the train were passing each lamp.
+		local lamps = groups.TunnelLamp
+		if lamps then
+			for _, lamp in lamps do
+				local light = lamp:FindFirstChildOfClass("PointLight")
+				if light then
+					local isFar = light.Name == "TunnelLightFar"
+					table.insert(pulsing, {
+						light = light,
+						base = light.Brightness,
+						phase = if isFar then 1.9 else 0,
+						depth = if isFar then (if low then 0.2 else 0.32) else (if low then 0.1 else 0.16),
+					})
+				end
+			end
+		end
+	end
+
+	local function restoreDecor()
+		for _, entry in pulsing do
+			if entry.light.Parent ~= nil then
+				entry.light.Brightness = entry.base
+			end
+		end
+		pulsing = {}
+		for _, instance in decor do
+			if instance.Parent ~= nil then
+				instance:Destroy()
+			end
+		end
+		decor = {}
 	end
 
 	local function restore()
@@ -71,6 +236,7 @@ function TrialRide.new(): Ride
 		end
 		movers = {}
 		eyes = {}
+		restoreDecor()
 	end
 
 	-- Collect tunnel pieces and spread their wrap phases so lights pass evenly.
@@ -103,6 +269,7 @@ function TrialRide.new(): Ride
 				})
 			end
 		end
+		buildAtmosphere(folder, groups)
 	end
 
 	local function onRender(dt: number)
@@ -127,6 +294,12 @@ function TrialRide.new(): Ride
 				local bob = math.sin(elapsed * 0.9 + entry.phase) * 0.12
 				entry.part.CFrame = entry.base * CFrame.new(0, bob, 0)
 				entry.part.Transparency = 0.24 + 0.16 * math.sin(elapsed * 1.6 + entry.phase)
+			end
+		end
+		for _, entry in pulsing do
+			if entry.light.Parent ~= nil then
+				local wave = 0.5 + 0.5 * math.sin(elapsed * PULSE_SPEED + entry.phase)
+				entry.light.Brightness = entry.base * (1 - entry.depth + entry.depth * wave)
 			end
 		end
 	end
