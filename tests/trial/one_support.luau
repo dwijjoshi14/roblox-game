@@ -96,6 +96,70 @@ return function(check: (string, boolean) -> ())
 		string.find(clientHud, "hide = function", 1, true) ~= nil
 			and string.find(trialEffectsSource, "stop = function", 1, true) ~= nil
 	)
+
+	-- ------------------------------------------------------------ touch paths
+
+	local layoutSource = readSource("src/shared/TrialLayout.luau")
+	check(
+		"touch controls are gated to touch-only input",
+		string.find(layoutSource, "function TrialLayout.isTouch", 1, true) ~= nil
+			and string.find(
+				clientHud,
+				"TrialLayout.isTouch(UserInputService.TouchEnabled, UserInputService.KeyboardEnabled)",
+				1,
+				true
+			) ~= nil
+			and string.find(clientHud, 'Name = "TouchLayer"', 1, true) ~= nil
+			and string.find(clientHud, "if touchMode then", 1, true) ~= nil
+	)
+	check(
+		"touch HUD builds resting ring, swipe fire and pause only in touch mode",
+		string.find(clientHud, 'Name = "MovePad"', 1, true) ~= nil
+			and string.find(clientHud, 'Name = "MoveKnob"', 1, true) ~= nil
+			and string.find(clientHud, '"PauseButton"', 1, true) ~= nil
+			and string.find(clientHud, '"StrikeButton"', 1, true) ~= nil
+			and string.find(clientHud, '"FlareButton"', 1, true) ~= nil
+			and string.find(clientHud, "Hud.Pause", 1, true) ~= nil
+	)
+	check(
+		"touch camera drag on right half and thumbstick input",
+		string.find(clientHud, "UserInputService.InputBegan", 1, true) ~= nil
+			and string.find(clientHud, "UserInputService.InputChanged", 1, true) ~= nil
+			and string.find(clientHud, "UserInputService.InputEnded", 1, true) ~= nil
+			and string.find(clientHud, "root.AbsoluteSize.X * 0.5", 1, true) ~= nil
+			and string.find(clientHud, "touchCallbacks.look(delta)", 1, true) ~= nil
+			and string.find(clientHud, "touchCallbacks.move(vec)", 1, true) ~= nil
+	)
+	check(
+		"touch movement walks camera-relative and default controls are disabled only on touch",
+		string.find(clientController, "touchCallbacks", 1, true) ~= nil
+			and string.find(clientController, "humanoid:Move(direction, false)", 1, true) ~= nil
+			and string.find(clientController, "camera.CFrame.LookVector", 1, true) ~= nil
+			and string.find(clientController, "function setTouchControlsEnabled", 1, true) ~= nil
+			and string.find(clientController, "if not touchMode then", 1, true) ~= nil
+			and string.find(clientController, "controls:Disable()", 1, true) ~= nil
+	)
+	check(
+		"touch controls fade low while the end card is up",
+		string.find(clientHud, "TrialLayout.touchControlAlpha(snapshot.phase)", 1, true) ~= nil
+			and string.find(clientHud, "GroupTransparency = 1 - TrialLayout.touchControlAlpha", 1, true) ~= nil
+	)
+	check(
+		"touch buy button meets 44 point target",
+		string.find(clientHud, "if touchMode then 44 else 42", 1, true) ~= nil
+	)
+	check(
+		"every trial action still has its touch button path",
+		string.find(clientHud, 'onAction("Swing", nil)', 1, true) ~= nil
+			and string.find(clientHud, 'onAction("Flare", nil)', 1, true) ~= nil
+			and string.find(clientHud, 'onAction("Bandage", nil)', 1, true) ~= nil
+			and string.find(clientHud, 'onAction("Retry", nil)', 1, true) ~= nil
+			and string.find(clientHud, 'onAction("ReturnToPlatform", nil)', 1, true) ~= nil
+			and string.find(clientHud, 'onAction("StepThrough", nil)', 1, true) ~= nil
+			and string.find(clientHud, "onAction(entry.action, nil)", 1, true) ~= nil
+			and string.find(clientHud, 'onAction("AcceptPatron", patron.id)', 1, true) ~= nil
+			and string.find(clientHud, 'onAction("Decline", nil)', 1, true) ~= nil
+	)
 	check(
 		"server validates actions through TrialLogic",
 		string.find(serverSource, "TrialLogic.canSwing", 1, true) ~= nil
