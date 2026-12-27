@@ -1,0 +1,31 @@
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
+	<Item class="Model" referent="RBX0">
+		<Properties>
+			<string name="Name">MenuStationTileAlbedo</string>
+		</Properties>
+		<Item class="MeshPart" referent="RBX1">
+			<Properties>
+				<string name="Name">Block</string>
+				<Content name="MeshContent"><uri>rbxassetid://112861057019289</uri></Content>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<bool name="CastShadow">false</bool>
+				<float name="Transparency">1</float>
+				<token name="Material">272</token>
+				<Vector3 name="size">
+					<X>2</X>
+					<Y>2</Y>
+					<Z>2</Z>
+				</Vector3>
+			</Properties>
+			<Item class="SurfaceAppearance" referent="RBX2">
+				<Properties>
+					<string name="Name">Material</string>
+					<Content name="ColorMap"><url>rbxassetid://103310141103701</url></Content>
+					<Content name="NormalMap"><url>rbxassetid://129403318722567</url></Content>
+					<Content name="RoughnessMap"><url>rbxassetid://77661154194095</url></Content>
+				</Properties>
+			</Item>
+		</Item>
+	</Item>
+</roblox>

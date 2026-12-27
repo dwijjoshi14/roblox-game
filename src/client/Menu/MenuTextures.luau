@@ -86,25 +86,70 @@ function MenuTextures.applyImage(label: ImageLabel, name: string, options: Image
 	return true
 end
 
--- The baked SurfaceAppearance template for an albedo slot, from
--- ReplicatedStorage.Assets.menu. Its ColorMap/NormalMap/RoughnessMap ids sit in
--- the place at build time (assets/models/menu/<slot>.rbxmx), so a clone carries
--- them. A live client refuses a runtime write to those maps, so the maps are
--- never written here.
-local function bakedTemplate(albedo: string): any
+-- The baked MeshPart template for an albedo slot, from ReplicatedStorage.Assets
+-- (assets/models/Menu<slot>.rbxmx). The MeshPart carries its SurfaceAppearance
+-- with ColorMap/NormalMap/RoughnessMap ids from build time, so a clone keeps
+-- them. A live client refuses a runtime write to those maps, and a
+-- SurfaceAppearance can only be parented to a MeshPart.
+local function bakedMeshPart(albedo: string): any
 	local assets: any = game:GetService("ReplicatedStorage"):FindFirstChild("Assets")
-	local folder: any = if assets then assets:FindFirstChild("menu") else nil
-	local template: any = if folder then folder:FindFirstChild(albedo) else nil
+	local template: any = if assets then assets:FindFirstChild("Menu" .. albedo) else nil
 	if template == nil then
 		return nil
 	end
-	return template:FindFirstChildOfClass("SurfaceAppearance")
+	return template:FindFirstChildWhichIsA("MeshPart", true)
 end
 
--- Attach a SurfaceAppearance with the albedo, normal and roughness slots.
--- The look comes from a clone of the baked template, because a live client
--- cannot write the map properties. Returns nil and leaves the part's flat
--- colour (with a warning) when the albedo id or the baked template is missing.
+-- Clone a baked, textured MeshPart for the menu. Falls back to a plain flat Part
+-- with a warning when the template is missing, so the scene never errors.
+function MenuTextures.bakedPart(
+	parent: Instance,
+	name: string,
+	albedo: string,
+	size: Vector3,
+	cf: CFrame,
+	color: Color3,
+	material: Enum.Material?,
+	props: { [string]: any }?
+): BasePart
+	local template: any = bakedMeshPart(albedo)
+	local meshPart: BasePart? = nil
+	if template ~= nil then
+		local okClone, copy: any = pcall(function()
+			return template:Clone()
+		end)
+		if okClone and copy ~= nil and copy:IsA("BasePart") then
+			meshPart = copy
+		else
+			warn(`[MenuTextures] could not clone the baked {albedo} MeshPart: {tostring(copy)}`)
+		end
+	else
+		warn(`[MenuTextures] no baked MeshPart for {albedo}; {name} uses a plain Part`)
+	end
+	local p: BasePart = meshPart or Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.CanCollide = false
+	p.CastShadow = false
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Size = size
+	p.CFrame = cf
+	p.Color = color
+	p.Material = material or Enum.Material.SmoothPlastic
+	if props then
+		for key, value in props do
+			(p :: any)[key] = value
+		end
+	end
+	p.Parent = parent
+	return p
+end
+
+-- Attach the albedo, normal and roughness SurfaceAppearance from the baked
+-- template. Returns nil and leaves the part's flat colour (with a warning)
+-- when the albedo id is empty, the part is not a MeshPart, or the template is
+-- missing. Never writes the map properties: a live client refuses that.
 function MenuTextures.applyPart(
 	part: BasePart,
 	albedo: string,
@@ -115,7 +160,14 @@ function MenuTextures.applyPart(
 	if albedoUrl == "" then
 		return nil
 	end
-	local source: any = bakedTemplate(albedo)
+	if not part:IsA("MeshPart") then
+		warn(
+			`[MenuTextures] {part.Name} is not a MeshPart; SurfaceAppearance needs a MeshPart, keeping its flat colour`
+		)
+		return nil
+	end
+	local template: any = bakedMeshPart(albedo)
+	local source: any = if template then template:FindFirstChildOfClass("SurfaceAppearance") else nil
 	if source == nil then
 		warn(`[MenuTextures] no baked SurfaceAppearance for {albedo}; {part.Name} keeps its flat colour`)
 		return nil

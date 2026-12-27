@@ -71,9 +71,16 @@ function MenuStation.build(
 
 	-- ============================================================== platform
 
-	-- Wet concrete pavement: falls back to the flat dark blue until the ids are in.
-	local platform = part(set, "Platform", Vector3.new(64, 2, 9), at(4, -1, -5.5), Color3.fromHex("#0D1424"))
-	MenuTextures.applyPart(platform, "ConcreteWetAlbedo", "ConcreteWetNormal", "ConcreteWetRoughness")
+	-- Wet concrete pavement: a baked MeshPart clone with its SurfaceAppearance
+	-- maps, or a flat Part fallback when the template is missing.
+	MenuTextures.bakedPart(
+		set,
+		"Platform",
+		"ConcreteWetAlbedo",
+		Vector3.new(64, 2, 9),
+		at(4, -1, -5.5),
+		Color3.fromHex("#0D1424")
+	)
 	part(set, "SafetyLine", Vector3.new(64, 0.05, 0.35), at(4, 0.03, -1.2), Color3.fromHex("#8A6A1E"))
 	part(set, "Ground", Vector3.new(420, 1, 220), at(0, -0.5, -40), ASPHALT)
 	part(set, "Water", Vector3.new(420, 0.4, 150), at(0, -0.75, -120), WATER)
@@ -376,9 +383,14 @@ function MenuStation.build(
 	-- glazed wall instead of the night. Flat charcoal until the tile ids are in.
 	local boardX = 21
 	local boardZ = -8.2
-	local stationWall =
-		part(set, "StationWall", Vector3.new(11, 7.4, 0.5), at(boardX, 4.0, boardZ - 1.5), Color3.fromHex("#1A2030"))
-	MenuTextures.applyPart(stationWall, "StationTileAlbedo", "StationTileNormal", "StationTileRoughness")
+	MenuTextures.bakedPart(
+		set,
+		"StationWall",
+		"StationTileAlbedo",
+		Vector3.new(11, 7.4, 0.5),
+		at(boardX, 4.0, boardZ - 1.5),
+		Color3.fromHex("#1A2030")
+	)
 	for _, side in { -1.6, 1.6 } do
 		part(
 			set,

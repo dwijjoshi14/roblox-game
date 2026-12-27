@@ -47,8 +47,14 @@ function MenuTrain.build(folder: Instance, lowTier: boolean, textures: any): Tra
 	for carIndex, cx in trainCars do
 		-- Body: lower shell, dark skirt, rounded roof barrel. Rusty riveted steel plate
 		-- once the ids are in; flat train paint until then.
-		local carBody = part(trainModel, "CarBody", Vector3.new(carLength, 3.4, carWidth), at(cx, 2.9, 0), TRAIN_PAINT)
-		MenuTextures.applyPart(carBody, "SteelPlateAlbedo", "SteelPlateNormal", "SteelPlateRoughness")
+		MenuTextures.bakedPart(
+			trainModel,
+			"CarBody",
+			"SteelPlateAlbedo",
+			Vector3.new(carLength, 3.4, carWidth),
+			at(cx, 2.9, 0),
+			TRAIN_PAINT
+		)
 		part(trainModel, "CarSkirt", Vector3.new(carLength - 0.5, 0.5, carWidth + 0.06), at(cx, 1.05, 0), TRIM_DARK)
 		part(
 			trainModel,
@@ -118,16 +124,16 @@ function MenuTrain.build(folder: Instance, lowTier: boolean, textures: any): Tra
 		gradient.Parent = glowFrame
 		-- Carriage glass sheet in front of the warm glow: smudges and rain marks read
 		-- over the light. Flat glass tint until the ids are in.
-		local windowGlass = part(
+		MenuTextures.bakedPart(
 			trainModel,
 			"WindowGlass",
+			"CarriageGlassAlbedo",
 			Vector3.new(21.0, 1.06, 0.03),
 			at(cx, 3.72, 1.72),
 			Kit.GLASS_TINT,
 			Enum.Material.Glass,
 			{ Transparency = 0.28, Reflectance = 0.12 }
 		)
-		MenuTextures.applyPart(windowGlass, "CarriageGlassAlbedo", "CarriageGlassNormal", "CarriageGlassRoughness")
 		part(
 			trainModel,
 			"WindowFrameTop",
