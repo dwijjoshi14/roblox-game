@@ -122,12 +122,12 @@ function MenuTrain.build(folder: Instance, lowTier: boolean, textures: any): Tra
 			NumberSequenceKeypoint.new(1, 0.42),
 		})
 		gradient.Parent = glowFrame
-		-- Carriage glass sheet in front of the warm glow: smudges and rain marks read
-		-- over the light. Flat glass tint until the ids are in.
-		MenuTextures.bakedPart(
+		-- Tinted transparent glass in front of the warm glow. The baked glass
+		-- texture pack was moderated and failed to load live, so the pane keeps a
+		-- plain glass material.
+		part(
 			trainModel,
 			"WindowGlass",
-			"CarriageGlassAlbedo",
 			Vector3.new(21.0, 1.06, 0.03),
 			at(cx, 3.72, 1.72),
 			Kit.GLASS_TINT,

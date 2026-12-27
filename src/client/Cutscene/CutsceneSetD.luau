@@ -4,9 +4,6 @@
 	Night sea, sky and still water builder.
 --]]
 
-local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local CutsceneData = require(Shared:WaitForChild("CutsceneData"))
-
 local CutsceneSet = require(script.Parent:WaitForChild("CutsceneHelpers"))
 local M = {}
 
@@ -30,14 +27,9 @@ function M.buildNightSea(scene: any)
 		{ transparency = 1, parent = finModel }
 	)
 	finModel.PrimaryPart = finRoot
-	-- v8 baked fin (Mrd_MonsterFin) with normal, roughness and AO maps. The two
-	-- part shapes are the fallback: they are built only when the mesh is missing.
-	local finMesh = CutsceneSet.assetMesh("MonsterFin", CutsceneData.AssetIds.MonsterFin)
-	if finMesh then
-		finMesh.Name = "FinMesh"
-		finMesh.Parent = finModel
-		finMesh.CFrame = CutsceneSet.lc(FX, 0, FZ) * CFrame.Angles(0, math.pi, 0)
-	else
+	-- The v8 baked fin MeshPart did not draw live, so the fin uses the two part
+	-- shapes again.
+	do
 		CutsceneSet.newPart(
 			"FinBlade",
 			Vector3.new(2.8, 11, 17),

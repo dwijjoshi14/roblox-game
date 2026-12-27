@@ -34,6 +34,7 @@ local Theme = require(Shared:WaitForChild("Theme"))
 local CutsceneSet = require(script.Parent:WaitForChild("CutsceneSet"))
 local CutsceneCarriage = require(script.Parent:WaitForChild("CutsceneCarriage"))
 local CutsceneRig = require(script.Parent:WaitForChild("CutsceneRig"))
+local CutsceneBake = require(script.Parent:WaitForChild("CutsceneBake"))
 local MaterialLibrary = require(Shared:WaitForChild("MaterialLibrary"))
 
 local newPart = CutsceneSet.newPart
@@ -663,6 +664,13 @@ end
 -- ---------------------------------------------------------------- build
 
 function Scene:build()
+	local buildStart = os.clock()
+	local memoryStart = 0
+	pcall(function()
+		memoryStart = game:GetService("Stats"):GetTotalMemoryUsageMb()
+	end)
+	CutsceneBake.stats.meshes = 0
+	CutsceneBake.stats.seconds = 0
 	local root = Instance.new("Folder")
 	root.Name = "CutsceneSet"
 	root.Parent = workspace
@@ -686,7 +694,19 @@ function Scene:build()
 	CutsceneRig.build(self)
 	-- v9: the uploaded texture library on the cutscene set (non-menu parts).
 	MaterialLibrary.paintTree(root)
-	warn(`[BakeDiag] cutscene set built: parts={self:_countParts()}`)
+	local memoryEnd = 0
+	pcall(function()
+		memoryEnd = game:GetService("Stats"):GetTotalMemoryUsageMb()
+	end)
+	warn(
+		`[BakeDiag] cutscene set built: parts={self:_countParts()} lights={self:_countLights()} buildSeconds={string.format(
+			"%.2f",
+			os.clock() - buildStart
+		)} bakeMeshes={CutsceneBake.stats.meshes} bakeSeconds={string.format("%.2f", CutsceneBake.stats.seconds)} memoryStartMb={string.format(
+			"%.1f",
+			memoryStart
+		)} memoryEndMb={string.format("%.1f", memoryEnd)}`
+	)
 end
 
 -- ---------------------------------------------------------------- cues
@@ -838,7 +858,7 @@ function Scene:onShot(id: string)
 			end)
 		end
 	end
-	warn(`[Open] parts at {id}: {self:_countParts()}`)
+	warn(`[Open] parts at {id}: {self:_countParts()} lights: {self:_countLights()}`)
 	CutsceneRig.apply(self, id)
 	-- Tunnel dressing only exists inside the Tunnel shot (its own cue turns it
 	-- on at 0 s). Reset it here so a pose or a skipped cue can never leave dark
@@ -1320,6 +1340,18 @@ function Scene:_countParts(): number
 	return count
 end
 
+function Scene:_countLights(): number
+	local count = 0
+	if self.root then
+		for _, item in self.root:GetDescendants() do
+			if item:IsA("PointLight") or item:IsA("SpotLight") or item:IsA("SurfaceLight") then
+				count += 1
+			end
+		end
+	end
+	return count
+end
+
 -- [GiantDiag] temporary: dump the giant state to the Player log.
 function Scene:_giantDiag(tag: string)
 	local giant = self.giant
@@ -1336,13 +1368,8 @@ function Scene:_giantDiag(tag: string)
 			if item:IsA("MeshPart") then
 				meshes += 1
 				local mesh = item :: MeshPart
-				local okLoaded, loaded = pcall(function()
-					return (mesh :: any):IsLoaded()
-				end)
 				warn(
-					`[GiantDiag] {tag} mesh {mesh.Name}: size={tostring(mesh.Size)} transparency={mesh.Transparency} meshId={mesh.MeshId} loaded={if okLoaded
-						then tostring(loaded)
-						else "ERR:" .. tostring(loaded)}`
+					`[GiantDiag] {tag} mesh {mesh.Name}: size={tostring(mesh.Size)} transparency={mesh.Transparency} meshId={mesh.MeshId}`
 				)
 			elseif #sample < 5 then
 				table.insert(sample, `{item.Name}({item.ClassName} size={tostring(item.Size)} t={item.Transparency})`)

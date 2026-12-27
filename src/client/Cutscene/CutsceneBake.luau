@@ -17,6 +17,9 @@ local MaterialLibrary = require(Shared:WaitForChild("MaterialLibrary"))
 
 local Bake = {}
 
+-- [BakeDiag] temporary: total mesh time and count for the build report.
+Bake.stats = { meshes = 0, seconds = 0 }
+
 local ASSET_PREFIX = "rbxassetid://"
 local SKIP_TEXTURE: { [string]: boolean } = {
 	timber_platform = true,
@@ -526,7 +529,12 @@ local function processParts(parts: { any }, parent: any, opts: any): any
 
 	local built: { any } = {}
 	for _, group in groups do
+		local t0 = os.clock()
 		local mesh = buildMesh(group.entries, group.info)
+		if mesh ~= nil then
+			Bake.stats.meshes += 1
+			Bake.stats.seconds += os.clock() - t0
+		end
 		if mesh == nil then
 			warn(`[BakeDiag] group failed ({#group.entries} parts), keeping source parts`)
 			for _, item in built do

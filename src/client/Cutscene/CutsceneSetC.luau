@@ -5,7 +5,6 @@
 --]]
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local CutsceneData = require(Shared:WaitForChild("CutsceneData"))
 local Palette = require(Shared:WaitForChild("Palette"))
 
 local GOLD = Palette.StarGold
@@ -185,16 +184,9 @@ function M.buildGiant(scene: any)
 		})
 	end
 	-- Lower body, narrow torso, swept shoulders and long arm fins.
-	-- v8 baked body (Mrd_GiantBody): hunched shoulders, long arms with claws,
-	-- ribs, hanging cables and a spike crown in one MeshPart with normal,
-	-- roughness and AO maps. The body parts are the fallback: they are built
-	-- only when the mesh is missing, so no hidden parts sit in the set.
-	local bodyMesh = CutsceneSet.assetMesh("GiantBody", CutsceneData.AssetIds.GiantBody)
-	if bodyMesh then
-		bodyMesh.Name = "GiantBodyMesh"
-		bodyMesh.Parent = model
-		bodyMesh.CFrame = g(0, 0, 0) * CFrame.Angles(0, math.pi, 0)
-	else
+	-- The v8 baked body MeshPart did not draw live, so the giant uses the part
+	-- model again (the same shapes, scale and place as the old fallback).
+	do
 		body("GiantHip", Vector3.new(50, 26, 34), g(0, 10, 2))
 		body("GiantTorso", Vector3.new(38, 66, 28), g(0, 38, 2))
 		body("GiantChest", Vector3.new(32, 22, 26), g(0, 66, -2), farColor)
@@ -284,25 +276,9 @@ function M.buildGiant(scene: any)
 			material = material,
 		})
 	end
-	-- Imported Blender head (exports/cutscene/Mrd_GiantHead.glb, MeshId in
-	-- CutsceneData.AssetIds.GiantMesh): skull, brow, crown, spikes and the shoulder
-	-- fins in one MeshPart, cloned from ReplicatedStorage.Assets because scripts
-	-- cannot write MeshId at runtime. The parts below stay as the fallback.
-	local headMeshId = CutsceneData.AssetIds.GiantMesh
-	local assetsFolder = game:GetService("ReplicatedStorage"):FindFirstChild("Assets")
-	local headTemplate = if headMeshId ~= "" and assetsFolder then assetsFolder:FindFirstChild("GiantHead") else nil
-	local headMesh = if headTemplate then headTemplate:FindFirstChildWhichIsA("MeshPart", true) else nil
-	if headMesh ~= nil and headMesh.MeshId == headMeshId then
-		local placed = headMesh:Clone()
-		placed.Name = "GiantHeadMesh"
-		placed.Anchored = true
-		placed.CanCollide = false
-		placed.CastShadow = false
-		placed.Material = Enum.Material.SmoothPlastic
-		placed.Color = bodyColor
-		placed.CFrame = g(HX, HY, HZ) * CFrame.Angles(math.rad(-90), math.rad(180), 0)
-		placed.Parent = head
-	else
+	-- The v8 baked head MeshPart did not draw live, so the skull, brow, crown,
+	-- spikes and cheek fins use the part model again.
+	do
 		hd("GiantSkull", Vector3.new(23, 18, 22), 0, 0, 1)
 		hd("GiantSnout", Vector3.new(12, 8, 14), 0, -5, -16, CFrame.Angles(math.rad(-8), 0, 0))
 		hd("GiantJaw", Vector3.new(10, 4, 12), 0, -10.4, -13)
@@ -445,18 +421,8 @@ function M.buildGiant(scene: any)
 				if item:IsA("MeshPart") then
 					bodyMeshes += 1
 					local mesh = item :: MeshPart
-					local okSize, meshSize = pcall(function()
-						return (mesh :: any):GetMeshSize()
-					end)
-					local okLoaded, loaded = pcall(function()
-						return (mesh :: any):IsLoaded()
-					end)
 					warn(
-						`[GiantDiag] build mesh {mesh.Name}: size={tostring(mesh.Size)} transparency={mesh.Transparency} meshId={mesh.MeshId} meshSize={if okSize
-							then tostring(meshSize)
-							else "ERR:" .. tostring(meshSize)} loaded={if okLoaded
-							then tostring(loaded)
-							else "ERR:" .. tostring(loaded)}`
+						`[GiantDiag] build mesh {mesh.Name}: size={tostring(mesh.Size)} transparency={mesh.Transparency} meshId={mesh.MeshId}`
 					)
 				end
 			end
