@@ -75,6 +75,7 @@ local function new(): MenuScene
 	local secondHand = station.secondHand
 	local fogSheets = backdrop.fogSheets
 	local rainRig = backdrop.rainRig
+	local skySpin = backdrop.skySpin
 	local ghost = backdrop.ghost
 	local ghostBody = backdrop.ghostBody
 	local ghostLight = backdrop.ghostLight
@@ -104,13 +105,13 @@ local function new(): MenuScene
 		lightingAny.LightingStyle = (Enum :: any).LightingStyle.Realistic
 		lightingAny.PrioritizeLightingQuality = true
 	end)
-	Lighting.Ambient = Color3.fromRGB(8, 12, 22)
-	Lighting.OutdoorAmbient = Color3.fromRGB(24, 38, 64)
-	Lighting.Brightness = 2
+	Lighting.Ambient = Color3.fromRGB(34, 44, 74)
+	Lighting.OutdoorAmbient = Color3.fromRGB(60, 78, 122)
+	Lighting.Brightness = 2.6
 	Lighting.ClockTime = 21.1
-	Lighting.EnvironmentDiffuseScale = 0.6
+	Lighting.EnvironmentDiffuseScale = 0.75
 	Lighting.EnvironmentSpecularScale = 1.0
-	Lighting.ExposureCompensation = -0.2
+	Lighting.ExposureCompensation = 0.0
 
 	local sky = Instance.new("Sky")
 	sky.Name = "MenuSky"
@@ -121,26 +122,26 @@ local function new(): MenuScene
 	sky.Parent = Lighting
 	local atmosphere = Instance.new("Atmosphere")
 	atmosphere.Name = "MenuAtmosphere"
-	atmosphere.Density = 0.36
-	atmosphere.Offset = 0.35
-	atmosphere.Color = Color3.fromHex("#16223C")
-	atmosphere.Decay = Color3.fromHex("#3A2E66")
-	atmosphere.Haze = 2.4
-	atmosphere.Glare = 0.15
-	atmosphere.StartDistance = 120
+	atmosphere.Density = 0.42
+	atmosphere.Offset = 0.38
+	atmosphere.Color = Color3.fromHex("#22335A")
+	atmosphere.Decay = Color3.fromHex("#4A3A7A")
+	atmosphere.Haze = 3.0
+	atmosphere.Glare = 0.25
+	atmosphere.StartDistance = 110
 	atmosphere.Parent = Lighting
 	local correction = Instance.new("ColorCorrectionEffect")
 	correction.Name = "MenuGrade"
-	correction.Saturation = -0.08
-	correction.Contrast = 0.18
-	correction.Brightness = -0.02
-	correction.TintColor = Color3.fromHex("#D6E2FF")
+	correction.Saturation = -0.04
+	correction.Contrast = 0.14
+	correction.Brightness = 0.0
+	correction.TintColor = Color3.fromHex("#DCE6FF")
 	correction.Parent = Lighting
 	local bloom = Instance.new("BloomEffect")
 	bloom.Name = "MenuBloom"
 	bloom.Intensity = 0.55
-	bloom.Size = 18
-	bloom.Threshold = 0.95
+	bloom.Size = 20
+	bloom.Threshold = 0.9
 	bloom.Parent = Lighting
 
 	-- Shallow focus: the train stays sharp, the far skyline and the near pages soften.
@@ -230,6 +231,9 @@ local function new(): MenuScene
 	local function update(deltaTime: number)
 		local dt = math.min(0.1, deltaTime)
 		elapsed += dt
+
+		-- The painted sky (nebula, stars, constellations) turns slowly around the harbour.
+		skySpin:PivotTo(Kit.at(200, 120, -300) * CFrame.Angles(0, elapsed * 0.012, 0))
 
 		-- Ghost echo train: 16 s loop with its own cyan glow and a soft shake.
 		local cycle = elapsed % 16
@@ -354,10 +358,20 @@ local function new(): MenuScene
 					math.noise(elapsed * 5.1, 8.4) * 0.3 * shake,
 					0
 				)
+
+			-- The reveal: start behind the gold window gate and push through it into the
+			-- platform. A low camera path, 42 to 55 degrees of view, ease out cubic.
+			local introT = math.clamp(elapsed / 2.6, 0, 1)
+			local introEase = 1 - (1 - introT) * (1 - introT) * (1 - introT)
+			local introStart = Vector3.new(SITE.X - 62, 8.2, 9.5)
+			local introLook = Vector3.new(SITE.X - 42, 8.4, 8.5)
+			local camPos = introStart:Lerp(pos, introEase)
+			local camLook = introLook:Lerp(lookAt, introEase)
 			local rollCam = math.rad(math.sin(elapsed * 0.33) * 0.18 + shake * math.noise(elapsed * 7.7, 4.4) * 0.55)
-			camera.CFrame = CFrame.lookAt(pos, lookAt) * CFrame.Angles(0, 0, rollCam)
-			camera.FieldOfView = 55 + math.sin(elapsed * 0.07) * 1.2
-			rainRig.CFrame = CFrame.new(pos + Vector3.new(0, 6, 0))
+				* (0.35 + 0.65 * introEase)
+			camera.CFrame = CFrame.lookAt(camPos, camLook) * CFrame.Angles(0, 0, rollCam)
+			camera.FieldOfView = 42 + 13 * introEase + math.sin(elapsed * 0.07) * 1.2 * introEase
+			rainRig.CFrame = CFrame.new(camPos + Vector3.new(0, 6, 0))
 		end
 	end
 
@@ -375,7 +389,8 @@ local function new(): MenuScene
 				oldFov = camera.FieldOfView
 				oldCframe = camera.CFrame
 				camera.CameraType = Enum.CameraType.Scriptable
-				camera.FieldOfView = 55
+				camera.FieldOfView = 42
+				camera.CFrame = CFrame.lookAt(Vector3.new(SITE.X - 62, 8.2, 9.5), Vector3.new(SITE.X - 42, 8.4, 8.5))
 				cameraCaptured = true
 			end
 			connection = RunService.RenderStepped:Connect(update)
