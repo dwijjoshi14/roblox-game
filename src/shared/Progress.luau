@@ -1,0 +1,197 @@
+--!strict
+--[[
+	Progress.luau
+	The saved checkpoint of one player. Plain data and pure functions, so Lune can
+	test every rule without Roblox.
+
+	The save is small on purpose: chapter, checkpoint id, Marks, health, Gifts,
+	unlocked chapters and the time of the last write. The server owns it. The client
+	only ever receives a copy.
+
+	Autosave beats (fixed places, never on every hit):
+	  AfterCutscene  right after the opening cutscene ends -> Trial One starts
+	  Wave1..Wave3   after each wave of Trial One
+	  TrialClear     after the trial clears, unlocks Chapter 2
+	  HubEnter       on entering the Pier Nine hub
+	  HubTick        every 60 seconds while in the hub (refreshes savedAt only)
+--]]
+
+export type SaveData = {
+	chapter: number,
+	checkpoint: string,
+	marks: number,
+	health: number,
+	gifts: { string },
+	unlockedChapters: { number },
+	savedAt: number,
+}
+
+export type BeatDef = {
+	checkpoint: string,
+	chapter: number,
+	label: string,
+	unlock: number?,
+}
+
+local Progress = {}
+
+Progress.MaxChapter = 2
+Progress.MaxMarks = 1000000000
+Progress.MaxHealth = 100
+Progress.MinHealth = 0
+Progress.MaxGifts = 8
+Progress.MaxGiftLength = 40
+
+Progress.Chapters = {
+	{ id = 1, name = "Trial One: Next Stop", station = "Marlow Street" },
+	{ id = 2, name = "Pier Nine", station = "Pier Nine" },
+}
+
+local chapterNames: { [number]: string } = {}
+for _, chapter in Progress.Chapters do
+	chapterNames[chapter.id] = chapter.name
+end
+
+-- Every fixed autosave beat. `HubTick` is handled by touchSavedAt, not here.
+Progress.Beats = {
+	AfterCutscene = { checkpoint = "chapter1.start", chapter = 1, label = "Trial One: Next Stop" },
+	Wave1 = { checkpoint = "chapter1.wave1", chapter = 1, label = "Trial One: Wave 1" },
+	Wave2 = { checkpoint = "chapter1.wave2", chapter = 1, label = "Trial One: Wave 2" },
+	Wave3 = { checkpoint = "chapter1.wave3", chapter = 1, label = "Trial One: Wave 3" },
+	TrialClear = { checkpoint = "chapter1.clear", chapter = 1, label = "Trial One cleared", unlock = 2 },
+	HubEnter = { checkpoint = "chapter2.hub", chapter = 2, label = "Pier Nine hub", unlock = 2 },
+} :: { [string]: BeatDef }
+
+local beatOrder: { string } = { "AfterCutscene", "Wave1", "Wave2", "Wave3", "TrialClear", "HubEnter" }
+
+local checkpointLabels: { [string]: string } = {}
+for _, name in beatOrder do
+	local def = Progress.Beats[name]
+	checkpointLabels[def.checkpoint] = def.label
+end
+
+-- The starting save. `checkpoint = ""` means nothing has been saved yet.
+function Progress.empty(): SaveData
+	return {
+		chapter = 1,
+		checkpoint = "",
+		marks = 0,
+		health = Progress.MaxHealth,
+		gifts = {},
+		unlockedChapters = { 1 },
+		savedAt = 0,
+	}
+end
+
+-- A save with real progress in it. An empty save must never overwrite this.
+function Progress.isMeaningful(save: SaveData?): boolean
+	return save ~= nil and typeof(save) == "table" and save.checkpoint ~= ""
+end
+
+function Progress.chapterName(id: number): string
+	return chapterNames[id] or "Unknown chapter"
+end
+
+function Progress.checkpointLabel(id: string): string
+	if id == "" then
+		return "Not started"
+	end
+	return checkpointLabels[id] or "Saved stop"
+end
+
+function Progress.isBeat(name: string): boolean
+	return Progress.Beats[name] ~= nil or name == "HubTick"
+end
+
+local function clampInt(value: unknown, min: number, max: number, fallback: number): number
+	if typeof(value) ~= "number" or not math.isfinite(value) then
+		return fallback
+	end
+	return math.clamp(math.floor(value), min, max)
+end
+
+-- Turn any loaded or received table into a complete, valid save.
+function Progress.sanitize(input: unknown): SaveData
+	local out = Progress.empty()
+	if typeof(input) ~= "table" then
+		return out
+	end
+	local source = input :: { [any]: any }
+	out.chapter = clampInt(source.chapter, 1, Progress.MaxChapter, 1)
+	local checkpoint = source.checkpoint
+	if typeof(checkpoint) == "string" and checkpointLabels[checkpoint] ~= nil then
+		out.checkpoint = checkpoint
+	end
+	out.marks = clampInt(source.marks, 0, Progress.MaxMarks, 0)
+	out.health = clampInt(source.health, Progress.MinHealth, Progress.MaxHealth, Progress.MaxHealth)
+	out.savedAt = clampInt(source.savedAt, 0, 9000000000, 0)
+
+	local seenGifts: { [string]: boolean } = {}
+	local gifts: { string } = {}
+	if typeof(source.gifts) == "table" then
+		for _, gift in source.gifts :: { any } do
+			if typeof(gift) == "string" and #gift > 0 and #gift <= Progress.MaxGiftLength and not seenGifts[gift] then
+				if #gifts >= Progress.MaxGifts then
+					break
+				end
+				seenGifts[gift] = true
+				table.insert(gifts, gift)
+			end
+		end
+	end
+	out.gifts = gifts
+
+	local seenChapters: { [number]: boolean } = { [1] = true }
+	local unlocked: { number } = { 1 }
+	if typeof(source.unlockedChapters) == "table" then
+		for _, raw in source.unlockedChapters :: { any } do
+			if typeof(raw) == "number" and math.isfinite(raw) then
+				local id = math.floor(raw)
+				if id >= 1 and id <= Progress.MaxChapter and not seenChapters[id] then
+					seenChapters[id] = true
+					table.insert(unlocked, id)
+				end
+			end
+		end
+	end
+	table.sort(unlocked)
+	out.unlockedChapters = unlocked
+	return out
+end
+
+-- Apply one fixed autosave beat. Returns nil for an unknown beat.
+function Progress.applyBeat(save: SaveData, beat: string, now: number): SaveData?
+	local def = Progress.Beats[beat]
+	if def == nil then
+		return nil
+	end
+	local out = Progress.sanitize(save)
+	out.checkpoint = def.checkpoint
+	out.chapter = def.chapter
+	out.savedAt = math.max(0, math.floor(now))
+	if def.unlock and not table.find(out.unlockedChapters, def.unlock) then
+		table.insert(out.unlockedChapters, def.unlock)
+		table.sort(out.unlockedChapters)
+	end
+	return out
+end
+
+-- Hub heartbeat: refresh the timestamp only, never move the checkpoint back.
+function Progress.touchSavedAt(save: SaveData, now: number): SaveData
+	local out = Progress.sanitize(save)
+	out.savedAt = math.max(0, math.floor(now))
+	return out
+end
+
+-- Never overwrite a real save with an empty one.
+function Progress.merge(existing: SaveData?, incoming: SaveData?): SaveData
+	local cleanNew = Progress.sanitize(incoming)
+	if not Progress.isMeaningful(cleanNew) and Progress.isMeaningful(existing) then
+		local kept = Progress.sanitize(existing)
+		kept.savedAt = math.max(kept.savedAt, cleanNew.savedAt)
+		return kept
+	end
+	return cleanNew
+end
+
+return Progress

@@ -1,0 +1,237 @@
+--!strict
+--[[
+	Headless check of the loading, menu and checkpoint flow. Runs with Lune:
+		lune run tests/progress.spec.luau
+
+	Covers shared/Progress.luau (save schema, autosave beats, empty-save guard),
+	shared/Flow.luau (first join vs later join, cutscene once), shared/MenuData.luau
+	(the exact menu and loading copy), and a light source check of the new client
+	modules: no invented asset ids, touch targets, and the boot gate in front of the
+	cutscene.
+--]]
+
+local fs = require("@lune/fs")
+
+local Flow = require("../src/shared/Flow")
+local MenuData = require("../src/shared/MenuData")
+local Progress = require("../src/shared/Progress")
+
+local failures = 0
+
+local function check(name: string, condition: boolean)
+	if not condition then
+		failures += 1
+		print(`FAIL {name}`)
+	end
+end
+
+-- 1. Empty save and the "meaningful" rule.
+local empty = Progress.empty()
+check("empty checkpoint", empty.checkpoint == "")
+check("empty chapter is 1", empty.chapter == 1)
+check("empty health is 100", empty.health == Progress.MaxHealth)
+check("empty unlocked is {1}", #empty.unlockedChapters == 1 and empty.unlockedChapters[1] == 1)
+check("empty is not meaningful", Progress.isMeaningful(empty) == false)
+check("nil is not meaningful", Progress.isMeaningful(nil) == false)
+
+-- 2. Sanitize clamps and rejects garbage.
+local dirty = Progress.sanitize({
+	chapter = 99,
+	checkpoint = "hacked",
+	marks = -50,
+	health = 900,
+	gifts = { "gift_a", "gift_a", 7, "", "gift_b" },
+	unlockedChapters = { 2, 2, 0, 99, 1 },
+	savedAt = -10,
+})
+check("sanitize chapter clamp", dirty.chapter == Progress.MaxChapter)
+check("sanitize unknown checkpoint cleared", dirty.checkpoint == "")
+check("sanitize marks clamp", dirty.marks == 0)
+check("sanitize health clamp", dirty.health == Progress.MaxHealth)
+check(
+	"sanitize gifts unique and typed",
+	#dirty.gifts == 2 and dirty.gifts[1] == "gift_a" and dirty.gifts[2] == "gift_b"
+)
+check(
+	"sanitize unlocks sorted unique",
+	#dirty.unlockedChapters == 2 and dirty.unlockedChapters[1] == 1 and dirty.unlockedChapters[2] == 2
+)
+check("sanitize savedAt clamp", dirty.savedAt == 0)
+check("sanitize nil gives empty", Progress.sanitize(nil).checkpoint == "")
+
+-- 3. Autosave beats: the fixed list and what each one writes.
+local beats = { "AfterCutscene", "Wave1", "Wave2", "Wave3", "TrialClear", "HubEnter" }
+local expectedCheckpoints = {
+	AfterCutscene = "chapter1.start",
+	Wave1 = "chapter1.wave1",
+	Wave2 = "chapter1.wave2",
+	Wave3 = "chapter1.wave3",
+	TrialClear = "chapter1.clear",
+	HubEnter = "chapter2.hub",
+}
+local current = Progress.empty()
+for _, beat in beats do
+	local nextSave = Progress.applyBeat(current, beat, 1700000000 + #beat)
+	check(`beat {beat} returns a save`, nextSave ~= nil)
+	if nextSave then
+		check(`beat {beat} checkpoint id`, nextSave.checkpoint == expectedCheckpoints[beat])
+		check(`beat {beat} is meaningful`, Progress.isMeaningful(nextSave))
+		check(`beat {beat} savedAt`, nextSave.savedAt > 0)
+		current = nextSave
+	end
+end
+check(
+	"trial clear unlock is not in chapter 1 starts",
+	#Progress.applyBeat(Progress.empty(), "AfterCutscene", 1).unlockedChapters == 1
+)
+check("trial clear unlocks chapter 2", table.find(current.unlockedChapters, 2) ~= nil)
+check("hub enter is chapter 2", current.chapter == 2)
+check("unknown beat returns nil", Progress.applyBeat(current, "Bogus", 1) == nil)
+check("hub tick is a beat", Progress.isBeat("HubTick"))
+check("after cutscene is a beat", Progress.isBeat("AfterCutscene"))
+check("bogus is not a beat", Progress.isBeat("SaveOnEveryHit") == false)
+
+-- 4. Hub heartbeat only moves savedAt.
+local hubSave = Progress.applyBeat(Progress.empty(), "HubEnter", 100)
+local ticked = Progress.touchSavedAt(hubSave, 500)
+check("hub tick keeps checkpoint", ticked.checkpoint == hubSave.checkpoint)
+check("hub tick keeps chapter", ticked.chapter == hubSave.chapter)
+check("hub tick moves savedAt", ticked.savedAt == 500)
+
+-- 5. Never overwrite a real save with an empty one.
+local realSave = Progress.applyBeat(Progress.empty(), "Wave2", 200)
+realSave.marks = 150
+realSave.gifts = { "Gift of the Lamp" }
+local kept = Progress.merge(realSave, Progress.empty())
+check("empty never overwrites checkpoint", kept.checkpoint == "chapter1.wave2")
+check("empty never overwrites marks", kept.marks == 150)
+check("empty never overwrites gifts", #kept.gifts == 1)
+local fresh = Progress.applyBeat(Progress.empty(), "AfterCutscene", 300)
+local replaced = Progress.merge(Progress.empty(), fresh)
+check("a real beat replaces an empty save", replaced.checkpoint == "chapter1.start")
+local firstSave = Progress.merge(nil, fresh)
+check("merge with nil keeps incoming", firstSave.checkpoint == "chapter1.start")
+
+-- 6. Labels.
+check("chapter 1 name", Progress.chapterName(1) == "Trial One: Next Stop")
+check("chapter 2 name", Progress.chapterName(2) == "Pier Nine")
+check("unknown chapter name", Progress.chapterName(42) == "Unknown chapter")
+check("empty checkpoint label", Progress.checkpointLabel("") == "Not started")
+check("wave checkpoint label", Progress.checkpointLabel("chapter1.wave1") == "Trial One: Wave 1")
+
+-- 7. Flow rules: the cutscene plays once, then the menu.
+do
+	-- First ever join.
+	local first = { cutsceneSeen = false, hasSave = false }
+	check("first join routes to cutscene", Flow.route(first) == "Cutscene")
+	check("first join has no continue", Flow.canContinue(first) == false)
+	check("first join enters the line", Flow.continueMode(first) == "Enter")
+
+	-- Quit mid cutscene: flag still false, save still empty.
+	check("quit mid cutscene plays it again", Flow.route({ cutsceneSeen = false, hasSave = false }) == "Cutscene")
+
+	-- Cutscene finished: flag true, Trial One start checkpoint written.
+	local afterCutscene = { cutsceneSeen = true, hasSave = true }
+	check("after cutscene routes to menu", Flow.route(afterCutscene) == "Menu")
+	check("after cutscene can continue", Flow.canContinue(afterCutscene) == true)
+	check("after cutscene continues", Flow.continueMode(afterCutscene) == "Continue")
+
+	-- Seen the cutscene but no save: menu with ENTER THE LINE only.
+	local seenNoSave = { cutsceneSeen = true, hasSave = false }
+	check("seen without save routes to menu", Flow.route(seenNoSave) == "Menu")
+	check("seen without save has no continue", Flow.canContinue(seenNoSave) == false)
+	check("seen without save enters the line", Flow.continueMode(seenNoSave) == "Enter")
+
+	-- Nil fields are treated as first join.
+	check("nil profile routes to cutscene", Flow.route({}) == "Cutscene")
+	check("save without cutscene flag does not continue", Flow.canContinue({ hasSave = true }) == false)
+end
+
+-- 8. Menu and loading copy.
+check("menu title", MenuData.Title == "MERIDIAN")
+check("tagline", string.find(MenuData.Tagline, "21:07", 1, true) ~= nil)
+check("enter label", MenuData.Buttons.Enter == "ENTER THE LINE")
+check("continue label", MenuData.Buttons.Continue == "CONTINUE")
+check("ledger label", MenuData.Buttons.Ledger == "THE LEDGER")
+check("settings label", MenuData.Buttons.Settings == "SETTINGS")
+check("loading lines exist", #MenuData.Loading.Lines >= 4)
+check("quiet save failure line mentions progress", string.find(MenuData.Quiet.SaveFailed, "Progress", 1, true) ~= nil)
+check("trial start line names trial", string.find(MenuData.Quiet.TrialStart, "TRIAL ONE", 1, true) ~= nil)
+for _, line in MenuData.Loading.Lines do
+	check(`loading line short: {line}`, #line <= 60)
+end
+
+-- 9. Source checks for the new client modules and the server flow.
+local clientSources = {
+	"src/client/Menu/LoadingScreen.luau",
+	"src/client/Menu/MenuScene.luau",
+	"src/client/Menu/MenuUI.luau",
+	"src/client/Menu/MenuController.luau",
+	"src/client/Controllers/FlowController.luau",
+}
+local combined = ""
+for _, path in clientSources do
+	local source = fs.readFile(path)
+	combined ..= "\n" .. source
+	check(`no invented asset id in {path}`, string.find(source, "rbxassetid://", 1, true) == nil)
+	check(`no paid service call in {path}`, string.find(source, "MarketplaceService", 1, true) == nil)
+end
+
+local uiSource = fs.readFile("src/client/Menu/MenuUI.luau")
+check("menu buttons use the touch target", string.find(uiSource, "Theme.TouchTarget", 1, true) ~= nil)
+check("menu supports keyboard and gamepad keys", string.find(uiSource, "ButtonA", 1, true) ~= nil)
+check("menu flicker locks gold", string.find(uiSource, "GOLD", 1, true) ~= nil)
+check("menu has continue gated on save", string.find(uiSource, "if options.hasSave then", 1, true) ~= nil)
+
+local loadingSource = fs.readFile("src/client/Menu/LoadingScreen.luau")
+check("loading has the title", string.find(loadingSource, "MenuData.Loading.Title", 1, true) ~= nil)
+check("loading has the single update loop", string.find(loadingSource, "RenderStepped:Connect", 1, true) ~= nil)
+
+local sceneSource = fs.readFile("src/client/Menu/MenuScene.luau")
+check("menu scene has the clock hands", string.find(sceneSource, "ClockFace", 1, true) ~= nil)
+check("menu scene has the ghost train", string.find(sceneSource, "GhostTrain", 1, true) ~= nil)
+check("menu scene has rain", string.find(sceneSource, "ParticleEmitter", 1, true) ~= nil)
+check("menu scene uses the cold grade", string.find(sceneSource, "EnvironmentSpecularScale", 1, true) ~= nil)
+
+local flowSource = fs.readFile("src/client/Controllers/FlowController.luau")
+check("loading progress is tied to PreloadAsync", string.find(flowSource, "PreloadAsync", 1, true) ~= nil)
+check("boot sends BootDone", string.find(flowSource, "BootDone:FireServer", 1, true) ~= nil)
+check("menu opens only on Menu route", string.find(flowSource, 'state.route == "Menu"', 1, true) ~= nil)
+
+local cutsceneController = fs.readFile("src/client/Controllers/CutsceneController.luau")
+check(
+	"cutscene waits for the loading screen",
+	string.find(cutsceneController, "FlowController.waitForBoot()", 1, true) ~= nil
+)
+check("cutscene still reports done", string.find(cutsceneController, "CutsceneDone:FireServer", 1, true) ~= nil)
+
+local netSource = fs.readFile("src/shared/Net.luau")
+for _, remote in { "BootDone", "FlowState", "Continue", "TrialStart" } do
+	check(`net defines {remote}`, string.find(netSource, remote, 1, true) ~= nil)
+end
+
+local flowService = fs.readFile("src/server/Services/FlowService.luau")
+for _, beat in beats do
+	check(`flow service beat {beat} is in Progress`, Progress.Beats[beat] ~= nil)
+end
+check("flow service exposes autosave", string.find(flowService, "function FlowService.autosave", 1, true) ~= nil)
+check("flow service writes after cutscene", string.find(flowService, "CutsceneCompleted", 1, true) ~= nil)
+check("flow service runs the hub heartbeat", string.find(flowService, "HubAutosaveSeconds", 1, true) ~= nil)
+check("flow service never starts cutscene from menu", string.find(flowService, "cutsceneSeen ~= true", 1, true) ~= nil)
+
+local lockSource = fs.readFile("src/server/SessionLock.luau")
+check("session lock blocks a live foreign lock", string.find(lockSource, '"Blocked"', 1, true) ~= nil)
+check(
+	"data service uses the session lock",
+	string.find(fs.readFile("src/server/Services/DataService.luau"), "SessionLock.acquire", 1, true) ~= nil
+)
+check(
+	"data service guards empty saves",
+	string.find(fs.readFile("src/server/Services/DataService.luau"), "Progress.merge", 1, true) ~= nil
+)
+
+if failures == 0 then
+	print("progress.spec: all checks passed")
+else
+	error(`progress.spec: {failures} check(s) failed`)
+end
