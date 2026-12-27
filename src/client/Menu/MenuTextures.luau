@@ -88,12 +88,7 @@ end
 
 -- Attach a SurfaceAppearance with the albedo, normal and roughness slots.
 -- Returns nil and leaves the part's flat colour when the albedo id is empty.
-function MenuTextures.applyPart(
-	part: BasePart,
-	albedo: string,
-	normal: string?,
-	roughness: string?
-): SurfaceAppearance?
+function MenuTextures.applyPart(part: BasePart, albedo: string, normal: string?, roughness: string?): SurfaceAppearance?
 	local albedoUrl = MenuTextures.url(albedo)
 	if albedoUrl == "" then
 		return nil
