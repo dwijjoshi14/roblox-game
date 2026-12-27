@@ -197,6 +197,19 @@ function LoadingBuild.build(root: Frame, width: number, height: number): Handles
 		table.insert(stars, { frame = frame, nx = nx, ny = ny, phase = index * 0.7, base = size })
 	end
 
+	-- Soft gold halo behind the accent star: the one warm point in the sky.
+	local goldHalo = make("Frame", {
+		Name = "GoldHalo",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(20, 20),
+		BorderSizePixel = 0,
+		BackgroundColor3 = GOLD,
+		BackgroundTransparency = 0.84,
+		ZIndex = 2,
+		Parent = farLayer,
+	})
+	circle(goldHalo)
+
 	-- Constellation lines: cold and faint, with exactly one gold accent line from
 	-- the gold star down to the last star of its chain.
 	local skyLines: { SkyLine } = {}
@@ -222,16 +235,16 @@ function LoadingBuild.build(root: Frame, width: number, height: number): Handles
 			height = lineHeight,
 		})
 	end
-	addLine(1, 2, 0.5)
-	addLine(2, 3, 0.7)
-	addLine(3, 4, 0.9)
-	addLine(4, 5, 1.1)
-	addLine(5, 6, 1.3)
-	addLine(6, 7, 1.5, true)
-	addLine(8, 9, 2.2)
-	addLine(9, 10, 2.4)
-	addLine(10, 11, 2.6)
-	addLine(11, 12, 2.8)
+	addLine(1, 2, 0.45)
+	addLine(2, 3, 0.65)
+	addLine(3, 4, 0.85)
+	addLine(4, 5, 1.05)
+	addLine(5, 6, 1.25)
+	addLine(6, 7, 1.45, true)
+	addLine(8, 9, 2.0)
+	addLine(9, 10, 2.2)
+	addLine(10, 11, 2.4)
+	addLine(11, 12, 2.6)
 
 	local shootingHead = make("Frame", {
 		Name = "ShootingStarHead",
@@ -267,13 +280,15 @@ function LoadingBuild.build(root: Frame, width: number, height: number): Handles
 	})
 
 	local gears: { Gear } = {}
+	-- Gears are sized and placed off the hero dial in LoadingPlace, so they scale
+	-- with the clock on every screen. Offsets are fractions of the dial size.
 	local gearSpecs = {
-		{ nx = 0.2, ny = 0.26, size = 0.34, speed = -9, phase = 0.0 },
-		{ nx = 0.78, ny = 0.38, size = 0.24, speed = 14, phase = 1.1 },
-		{ nx = 0.62, ny = 0.82, size = 0.28, speed = -18, phase = 2.4 },
+		{ ox = -0.42, oy = -0.36, frac = 0.54, speed = -5, phase = 0.0 },
+		{ ox = 0.44, oy = -0.16, frac = 0.4, speed = 7, phase = 1.1 },
+		{ ox = 0.3, oy = 0.46, frac = 0.46, speed = -9, phase = 2.4 },
 	}
 	for _, spec in gearSpecs do
-		local sizePx = math.min(width, height) * spec.size
+		local sizePx = math.max(width, height) * spec.frac * 0.5
 		local gear = make("ImageLabel", {
 			Name = "Gear",
 			AnchorPoint = Vector2.new(0.5, 0.5),
@@ -285,8 +300,9 @@ function LoadingBuild.build(root: Frame, width: number, height: number): Handles
 			Parent = midLayer,
 		})
 		MenuTextures.applyImage(gear, "BrassPatina", { Tint = BRASS_LIGHT, Transparency = 0.3 })
-		gear:SetAttribute("NX", spec.nx)
-		gear:SetAttribute("NY", spec.ny)
+		gear:SetAttribute("OX", spec.ox)
+		gear:SetAttribute("OY", spec.oy)
+		gear:SetAttribute("FRAC", spec.frac)
 		circle(gear)
 		stroke(gear, BRASS, 2, 0.35)
 		for tooth = 1, 2 do
@@ -512,24 +528,23 @@ function LoadingBuild.build(root: Frame, width: number, height: number): Handles
 		EmptyTransparent = true,
 	})
 
-	-- 12 progress segments on the outer ring. They light from 12 o'clock clockwise as
-	-- real work reports in. The second hand below is the actual progress bar.
-	local progressSegments: { Frame } = {}
-	for index = 1, LoadingLayout.FramePlan.progressSegments do
-		local seg = make("Frame", {
-			Name = "RingSegment" .. index,
+	-- Five stage pips: one per named loading step. LoadingScreen lights them
+	-- gold as each real stage reports in, and the bar and percent track the
+	-- same real load.
+	local stagePips: { Frame } = {}
+	for index = 1, LoadingLayout.FramePlan.stagePips do
+		local pip = make("Frame", {
+			Name = "StagePip" .. index,
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.045),
-			Size = UDim2.fromScale(0.036, 0.07),
+			Size = UDim2.fromOffset(6, 6),
 			BorderSizePixel = 0,
 			BackgroundColor3 = GOLD,
 			BackgroundTransparency = 0.82,
-			Rotation = (index - 1) * 30,
-			ZIndex = 4,
-			Parent = dial,
+			ZIndex = 20,
+			Parent = root,
 		})
-		circle(seg)
-		table.insert(progressSegments, seg)
+		circle(pip)
+		table.insert(stagePips, pip)
 	end
 
 	local function makeHand(name: string, length: number, thickness: number, color: Color3, alpha: number): Frame
@@ -605,47 +620,48 @@ function LoadingBuild.build(root: Frame, width: number, height: number): Handles
 	})
 	vignetteBottomGradient.Parent = vignetteBottom
 
-	local wispGlow = make("Frame", {
-		Name = "WispGlow",
+	-- The small ghost: a pale rounded wisp with two dark eyes and a soft halo.
+	-- It drifts around the dial rim in LoadingScreen so the player can find it.
+	local ghost = make("Frame", {
+		Name = "Ghost",
 		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(14, 16),
+		BorderSizePixel = 0,
+		BackgroundColor3 = Color3.fromHex("#DCEBFF"),
+		BackgroundTransparency = 0.22,
+		ZIndex = 17,
+		Parent = root,
+	})
+	local ghostCorner = Instance.new("UICorner")
+	ghostCorner.CornerRadius = UDim.new(0.5, 0)
+	ghostCorner.Parent = ghost
+	stroke(ghost, STAR_CYAN, 1, 0.35)
+	local ghostGlow = make("Frame", {
+		Name = "GhostGlow",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(34, 34),
 		BorderSizePixel = 0,
 		BackgroundColor3 = STAR_CYAN,
-		BackgroundTransparency = 0.82,
-		ZIndex = 15,
-		Parent = root,
-	})
-	circle(wispGlow)
-	local wispBody = make("Frame", {
-		Name = "Wisp",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Size = UDim2.fromOffset(10, 10),
-		BorderSizePixel = 0,
-		BackgroundColor3 = Color3.fromHex("#EAF4FF"),
-		BackgroundTransparency = 0.02,
+		BackgroundTransparency = 0.9,
 		ZIndex = 16,
-		Parent = root,
+		Parent = ghost,
 	})
-	circle(wispBody)
-	local wispTrail: { Frame } = {}
-	for trail = 1, LoadingLayout.FramePlan.wispTrail do
-		local dotSize = 7 - trail * 1.6
-		local dot = make("Frame", {
-			Name = "WispTrail" .. trail,
+	circle(ghostGlow)
+	local ghostEyes: { Frame } = {}
+	for eyeIndex = 1, LoadingLayout.FramePlan.ghostEyes do
+		local eye = make("Frame", {
+			Name = "GhostEye" .. eyeIndex,
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Size = UDim2.fromOffset(dotSize, dotSize),
+			Position = UDim2.fromScale(if eyeIndex == 1 then 0.34 else 0.66, 0.4),
+			Size = UDim2.fromOffset(3, 4),
 			BorderSizePixel = 0,
-			BackgroundColor3 = STAR_CYAN,
-			BackgroundTransparency = 0.45 + trail * 0.14,
-			ZIndex = 14,
-			Parent = root,
+			BackgroundColor3 = Color3.fromHex("#0B1426"),
+			ZIndex = 18,
+			Parent = ghost,
 		})
-		circle(dot)
-		table.insert(wispTrail, dot)
-	end
-	local wispVisible = { wispBody, wispGlow }
-	for _, dot in wispTrail do
-		table.insert(wispVisible, dot)
+		circle(eye)
+		table.insert(ghostEyes, eye)
 	end
 
 	local flash = make("Frame", {
@@ -667,6 +683,7 @@ function LoadingBuild.build(root: Frame, width: number, height: number): Handles
 		nebulaSpecs = nebulaSpecs,
 		dustLanes = dustLanes,
 		stars = stars,
+		goldHalo = goldHalo,
 		starCount = starCount,
 		skyLines = skyLines,
 		addLine = addLine,
@@ -686,7 +703,7 @@ function LoadingBuild.build(root: Frame, width: number, height: number): Handles
 		faceStroke = faceStroke,
 		outerRim = outerRim,
 		innerRing = innerRing,
-		progressSegments = progressSegments,
+		stagePips = stagePips,
 		goldLeafBand = goldLeafBand,
 		makeHand = makeHand,
 		hourHand = hourHand,
@@ -697,10 +714,9 @@ function LoadingBuild.build(root: Frame, width: number, height: number): Handles
 		vignetteTopGradient = vignetteTopGradient,
 		vignetteBottom = vignetteBottom,
 		vignetteBottomGradient = vignetteBottomGradient,
-		wispGlow = wispGlow,
-		wispBody = wispBody,
-		wispTrail = wispTrail,
-		wispVisible = wispVisible,
+		ghost = ghost,
+		ghostGlow = ghostGlow,
+		ghostEyes = ghostEyes,
 		flash = flash,
 	}
 end

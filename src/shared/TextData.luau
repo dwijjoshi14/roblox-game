@@ -28,6 +28,8 @@ TextData.Loading = {
 	},
 	Phase = {
 		Loading = "LOADING THE WORLD LINE",
+		Watchers = "WAKING THE WATCHERS",
+		Bearers = "SEATING THE BEARERS",
 		Opening = "OPENING THE LINE",
 		Ready = "READY",
 	},

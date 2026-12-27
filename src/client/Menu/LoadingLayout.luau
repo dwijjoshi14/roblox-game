@@ -5,19 +5,24 @@
 	and the test suite can check the fit at 568 x 320 and 390 x 844.
 
 	The screen has two modes:
-	  compact: wide and short (phone landscape, 568 x 320). Dial left, text column right.
-	  tall:    portrait (phone, 390 x 844). Dial in the middle, text column below.
+	  compact: wide and short (phone landscape, 568 x 320). The brass clock takes the
+	           left side as the hero. Title, fourth wall panel, story and the progress
+	           row stack in a reading column on the right.
+	  tall:    portrait (phone, 390 x 844). Title on top, the clock centred and big,
+	           then the progress row directly under the dial, the fourth wall panel
+	           and the story line.
 
 	The loading screen is a clock face you fall into (docs/design/title-sequence.md):
-	the dial disc, the 12 ring segments, the second hand as the progress bar and the
-	percent inside the hub all come from the dial rect below. The parallax layers are
-	full screen and sit behind these rects, so they do not change the fit.
+	the dial disc, the ring ticks, the progress pips, the hand as the progress bar
+	and the percent inside the hub all come from the rects below. The parallax layers
+	are full screen and sit behind these rects, so they do not change the fit.
 
 	All rects are pixels from the top left of the screen. The screen builds from these
 	rects, so a check here is a check on the real layout.
 --]]
 
 export type Rect = { x: number, y: number, w: number, h: number }
+export type PipRow = { x: number, y: number, w: number, h: number, gap: number, count: number }
 export type TextRect = { x: number, y: number, w: number, h: number, size: number }
 export type Dial = { x: number, y: number, size: number, cx: number, cy: number, radius: number }
 export type ProgressRect = {
@@ -50,6 +55,7 @@ export type Layout = {
 	bracketRows: number,
 	bracketTilt: number,
 	story: TextRect,
+	pips: PipRow,
 	progress: ProgressRect,
 	train: Rect,
 }
@@ -72,6 +78,7 @@ LoadingLayout.FramePlan = {
 	nebula = 3,
 	dustLanes = 2,
 	stars = 12,
+	goldHalo = 1,
 	constellationLines = 10,
 	shootingStar = 2,
 	midLayer = 1,
@@ -88,12 +95,12 @@ LoadingLayout.FramePlan = {
 	clockHub = 1,
 	goldLeafBand = 1,
 	clockHands = 2,
-	progressSegments = 12,
+	stagePips = 5,
 	progressHand = 1,
 	bloom = 2,
-	wisp = 1,
-	wispGlow = 1,
-	wispTrail = 2,
+	ghost = 1,
+	ghostGlow = 1,
+	ghostEyes = 2,
 	bracketRig = 1,
 	bracket = 1,
 	bracketSheen = 1,
@@ -107,6 +114,7 @@ LoadingLayout.FramePlan = {
 	tagline = 1,
 	story = 1,
 	progressLabel = 1,
+	progressBar = 3,
 	percent = 1,
 	vignette = 2,
 	flash = 1,
@@ -171,46 +179,49 @@ end
 
 function LoadingLayout.compute(w: number, h: number, fourthWall: { string }?): Layout
 	local mode = LoadingLayout.modeFor(w, h)
-	local margin = if mode == "compact" then 16 else 20
 	local lines = fourthWall or {}
 
 	if mode == "compact" then
-		local titleSize = clamp(math.floor(w * 0.066), 24, 40)
-		local dialSize = clamp(math.floor(h - 104), 150, 330)
+		-- Wide and short (phone landscape): the brass clock takes the left side
+		-- as the hero. Everything else stacks in a reading column on the right.
+		local margin = 16
+		local dialSize = clamp(math.floor(h - 16), 150, 330)
 		local dialX = margin
-		local dialY = 92
+		local dialY = 8
 		local radius = dialSize / 2
-		local cx = dialX + radius
-		local cy = dialY + radius
-		local colX = margin + dialSize + margin
-		local colW = w - colX - margin
-		local bracketTop = 92
-		local bracketH = 104
-		local bracketSize = 11
+		local colX = dialX + dialSize + 14
+		local colW = math.max(140, w - colX - margin)
+		local titleSize = clamp(math.floor(colW / (8 * LoadingLayout.HoloFactor)) - 1, 16, 34)
+		local bracketTop = 82
+		local bracketSize = 10
+		local bracketH = 128
 		local innerW = colW - 16
-		local progressW = colW
+		local storyY = bracketTop + bracketH + 6
+		local pipsY = storyY + 26
+		local barY = pipsY + 8
+		local labelY = barY + 10
 		local percentW = radius * 0.5
 		local percentH = radius * 0.26
 		return {
 			mode = mode,
 			w = w,
 			h = h,
-			title = { x = 0, y = 8, w = w, h = 46, size = titleSize },
-			rule = { x = w / 2 - 60, y = 55, w = 120, h = 2 },
-			serial = { x = 0, y = 57, w = w, h = 13, size = 12 },
-			tagline = { x = 0, y = 71, w = w, h = 14, size = 11 },
+			title = { x = colX, y = 8, w = colW, h = 34, size = titleSize },
+			rule = { x = colX + colW / 2 - 50, y = 44, w = 100, h = 2 },
+			serial = { x = colX, y = 47, w = colW, h = 13, size = 12 },
+			tagline = { x = colX, y = 62, w = colW, h = 14, size = 10 },
 			dial = {
 				x = dialX,
 				y = dialY,
 				size = dialSize,
-				cx = cx,
-				cy = cy,
+				cx = dialX + radius,
+				cy = dialY + radius,
 				radius = radius,
 			},
 			hubRadius = radius * 0.3,
 			percent = {
-				x = cx - percentW / 2,
-				y = cy - percentH / 2,
+				x = dialX + radius - percentW / 2,
+				y = dialY + radius - percentH / 2,
 				w = percentW,
 				h = percentH,
 				size = clamp(math.floor(percentW / (4 * LoadingLayout.MonoFactor)), 11, 26),
@@ -219,48 +230,58 @@ function LoadingLayout.compute(w: number, h: number, fourthWall: { string }?): L
 			bracketSize = bracketSize,
 			bracketRows = LoadingLayout.bracketRows(lines, innerW, bracketSize),
 			bracketTilt = -3,
-			story = { x = colX, y = bracketTop + bracketH + 8, w = colW, h = 22, size = 12 },
+			story = { x = colX, y = storyY, w = colW, h = 22, size = 11 },
+			pips = { x = colX, y = pipsY, w = colW, h = 6, gap = 6, count = LoadingLayout.FramePlan.stagePips },
 			progress = {
 				x = colX,
-				y = 262,
-				w = progressW,
-				h = 4,
+				y = barY,
+				w = colW,
+				h = 6,
 				labelX = colX,
-				labelY = 268,
-				labelW = progressW,
+				labelY = labelY,
+				labelW = colW,
 				labelH = 16,
 				labelSize = 11,
-				pivotX = colX + 2,
-				pivotY = 264,
+				pivotX = colX,
+				pivotY = barY + 3,
 				handLen = 18,
 			},
 			train = { x = -54, y = h - 104, w = 164, h = 88 },
 		}
 	end
 
+	-- Portrait (phone, tablet, desktop): the brass clock is centred and large, and
+	-- the named step and progress bar sit directly under it.
+	local margin = 20
+	local titleY = math.floor(h * 0.105)
 	local titleSize = clamp(math.floor(w * 0.125), 28, 56)
-	local dialSize = clamp(math.floor(w * 0.84), 180, 360)
+	local ruleY = titleY + 62
+	local serialY = ruleY + 2
+	local taglineY = serialY + 18
+	local dialY = math.floor(h * 0.26)
+	local dialSize = clamp(math.floor(math.min(w * 0.9, h * 0.4)), 170, 360)
 	local dialX = (w - dialSize) / 2
-	local dialY = 216
 	local radius = dialSize / 2
 	local colX = margin
 	local colW = w - margin * 2
-	local bracketTop = dialY + dialSize + 15
+	local pipsY = dialY + dialSize + 12
+	local barY = pipsY + 11
+	local labelY = barY + 12
+	local bracketTop = labelY + 16 + 12
 	local bracketH = 122
 	local bracketSize = 13
 	local innerW = colW - 16
 	local storyY = bracketTop + bracketH + 10
-	local progressY = h - 52
 	local percentW = radius * 0.5
 	local percentH = radius * 0.26
 	return {
 		mode = mode,
 		w = w,
 		h = h,
-		title = { x = 0, y = 110, w = w, h = 58, size = titleSize },
-		rule = { x = w / 2 - 60, y = 169, w = 120, h = 2 },
-		serial = { x = 0, y = 171, w = w, h = 16, size = 14 },
-		tagline = { x = 0, y = 190, w = w, h = 15, size = 12 },
+		title = { x = 0, y = titleY, w = w, h = 58, size = titleSize },
+		rule = { x = w / 2 - 60, y = ruleY, w = 120, h = 2 },
+		serial = { x = 0, y = serialY, w = w, h = 16, size = 14 },
+		tagline = { x = 0, y = taglineY, w = w, h = 15, size = 12 },
 		dial = {
 			x = dialX,
 			y = dialY,
@@ -282,21 +303,22 @@ function LoadingLayout.compute(w: number, h: number, fourthWall: { string }?): L
 		bracketRows = LoadingLayout.bracketRows(lines, innerW, bracketSize),
 		bracketTilt = -4,
 		story = { x = colX, y = storyY, w = colW, h = 22, size = 13 },
+		pips = { x = colX, y = pipsY, w = colW, h = 6, gap = 8, count = LoadingLayout.FramePlan.stagePips },
 		progress = {
-			x = margin,
-			y = progressY,
+			x = colX,
+			y = barY,
 			w = colW,
-			h = 4,
-			labelX = margin,
-			labelY = progressY + 6,
+			h = 6,
+			labelX = colX,
+			labelY = labelY,
 			labelW = colW,
-			labelH = 18,
+			labelH = 16,
 			labelSize = 12,
-			pivotX = margin + 2,
-			pivotY = progressY + 2,
+			pivotX = colX,
+			pivotY = barY + 3,
 			handLen = 20,
 		},
-		train = { x = -56, y = progressY - 58, w = 150, h = 56 },
+		train = { x = -56, y = h - 104, w = 150, h = 56 },
 	}
 end
 
@@ -353,6 +375,14 @@ function LoadingLayout.problems(layout: Layout, label: string, fourthWall: { str
 	end
 	if not insideScreen(progressTrackRect(layout), layout.w, layout.h) then
 		table.insert(out, `${label}: progress track is off screen`)
+	end
+	if
+		layout.pips.x < 0
+		or layout.pips.y < 0
+		or layout.pips.x + layout.pips.w > layout.w + 0.001
+		or layout.pips.y + layout.pips.h > layout.h + 0.001
+	then
+		table.insert(out, `${label}: stage pips are off screen`)
 	end
 	if not insideScreen(rectOf(layout.percent), layout.w, layout.h) then
 		table.insert(out, `${label}: percent is off screen`)

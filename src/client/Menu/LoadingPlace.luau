@@ -19,36 +19,50 @@ function LoadingPlace.apply(
 	height: number,
 	FOURTH_WALL: { string }
 ): ()
-	-- Stars, constellation nodes and built.gears.
+	-- Stars, the gold accent halo and the gears. The gears sit around the hero
+	-- dial and scale with it, so the clock reads the same on phone and desktop.
 	for _, star in built.stars do
 		star.frame.Position = UDim2.fromOffset(star.nx * width, star.ny * height)
 	end
+	local accent = built.stars[7]
+	if accent and built.goldHalo then
+		built.goldHalo.Position = UDim2.fromOffset(accent.nx * width, accent.ny * height)
+	end
+	local dialCentre = layout.dial
 	for _, gear in built.gears do
-		gear.frame.Position = UDim2.fromOffset(
-			(gear.frame:GetAttribute("NX") :: number) * width,
-			(gear.frame:GetAttribute("NY") :: number) * height
-		)
+		local frame = gear.frame
+		local ox = frame:GetAttribute("OX") :: number
+		local oy = frame:GetAttribute("OY") :: number
+		local frac = frame:GetAttribute("FRAC") :: number
+		frame.Position = UDim2.fromOffset(dialCentre.cx + ox * dialCentre.size, dialCentre.cy + oy * dialCentre.size)
+		local side = dialCentre.size * frac
+		frame.Size = UDim2.fromOffset(side, side)
 	end
 
-	-- Title block: titled.title, ghost copy, rule, titled.serial, titled.tagline.
-	titled.title.Position = UDim2.fromOffset(width / 2, layout.title.y + layout.title.h / 2)
-	titled.title.Size = UDim2.fromOffset(layout.title.w, layout.title.h)
-	titled.titleLimit.MaxTextSize = layout.title.size
+	-- Title block: centred on its rect (the right column in compact mode, the
+	-- full width in tall mode).
+	local titleRect = layout.title
+	local titleCx = titleRect.x + titleRect.w / 2
+	titled.title.Position = UDim2.fromOffset(titleCx, titleRect.y + titleRect.h / 2)
+	titled.title.Size = UDim2.fromOffset(titleRect.w, titleRect.h)
+	titled.titleLimit.MaxTextSize = titleRect.size
 	titled.titleGhost.Position = titled.title.Position
 	titled.titleGhost.Size = titled.title.Size
-	titled.titleGhostLimit.MaxTextSize = layout.title.size
+	titled.titleGhostLimit.MaxTextSize = titleRect.size
 	titled.titleRule.Position = UDim2.fromOffset(layout.rule.x + layout.rule.w / 2, layout.rule.y + layout.rule.h / 2)
 	titled.titleRule.Size = UDim2.fromOffset(0, layout.rule.h)
-	titled.serial.Position = UDim2.fromOffset(width / 2, layout.serial.y + layout.serial.h / 2)
-	titled.serial.Size = UDim2.fromOffset(layout.serial.w, layout.serial.h)
-	titled.serialLimit.MaxTextSize = layout.serial.size
-	titled.tagline.Position = UDim2.fromOffset(width / 2, layout.tagline.y + layout.tagline.h / 2)
-	titled.tagline.Size = UDim2.fromOffset(layout.tagline.w, layout.tagline.h)
-	titled.taglineLimit.MaxTextSize = layout.tagline.size
+	local serialRect = layout.serial
+	titled.serial.Position = UDim2.fromOffset(serialRect.x + serialRect.w / 2, serialRect.y + serialRect.h / 2)
+	titled.serial.Size = UDim2.fromOffset(serialRect.w, serialRect.h)
+	titled.serialLimit.MaxTextSize = serialRect.size
+	local taglineRect = layout.tagline
+	titled.tagline.Position = UDim2.fromOffset(taglineRect.x + taglineRect.w / 2, taglineRect.y + taglineRect.h / 2)
+	titled.tagline.Size = UDim2.fromOffset(taglineRect.w, taglineRect.h)
+	titled.taglineLimit.MaxTextSize = taglineRect.size
 
 	-- Dial turns around its own centre.
-	built.dial.Position = UDim2.fromOffset(layout.dial.cx, layout.dial.cy)
-	built.dial.Size = UDim2.fromOffset(layout.dial.size, layout.dial.size)
+	built.dial.Position = UDim2.fromOffset(dialCentre.cx, dialCentre.cy)
+	built.dial.Size = UDim2.fromOffset(dialCentre.size, dialCentre.size)
 
 	-- Tilted glass bracket panel; children are placed from the panel top left.
 	local panel = layout.bracket
@@ -75,9 +89,10 @@ function LoadingPlace.apply(
 	end
 
 	-- Story line.
-	titled.story.Position = UDim2.fromOffset(layout.story.x + layout.story.w / 2, layout.story.y + layout.story.h / 2)
-	titled.story.Size = UDim2.fromOffset(layout.story.w, layout.story.h)
-	titled.storyLimit.MaxTextSize = layout.story.size
+	local story = layout.story
+	titled.story.Position = UDim2.fromOffset(story.x + story.w / 2, story.y + story.h / 2)
+	titled.story.Size = UDim2.fromOffset(story.w, story.h)
+	titled.storyLimit.MaxTextSize = story.size
 
 	-- Percent inside the hub.
 	titled.percentLabel.Position =
@@ -85,13 +100,28 @@ function LoadingPlace.apply(
 	titled.percentLabel.Size = UDim2.fromOffset(layout.percent.w, layout.percent.h)
 	titled.percentLimit.MaxTextSize = layout.percent.size
 
-	-- Phase line low on screen.
+	-- Stage pips: a row of dots centred over the progress bar.
+	local pip = layout.pips
+	local pipCount = #built.stagePips
+	local pipGap = pip.gap
+	local pipSide = 6
+	local totalPipW = pipCount * pipSide + math.max(0, pipCount - 1) * pipGap
+	local pipStart = pip.x + pip.w / 2 - totalPipW / 2 + pipSide / 2
+	for index, frame in built.stagePips do
+		frame.Position = UDim2.fromOffset(pipStart + (index - 1) * (pipSide + pipGap), pip.y + pip.h / 2)
+	end
+
+	-- Progress bar and the named step line under the dial.
 	local prog = layout.progress
+	titled.barTrack.Position = UDim2.fromOffset(prog.x + prog.w / 2, prog.y + prog.h / 2)
+	titled.barTrack.Size = UDim2.fromOffset(prog.w, prog.h)
+	titled.barFill.Size = UDim2.fromScale(0, 1)
+	titled.barHead.Position = UDim2.fromScale(0, 0.5)
 	titled.progressLabel.Position = UDim2.fromOffset(prog.labelX + prog.labelW / 2, prog.labelY + prog.labelH / 2)
 	titled.progressLabel.Size = UDim2.fromOffset(prog.labelW, prog.labelH)
 	titled.progressLimit.MaxTextSize = prog.labelSize
 
-	-- Shutter bars pivot on the built.dial centre.
+	-- Shutter bars pivot on the dial centre.
 	titled.shutterTop.Position = UDim2.fromOffset(width / 2, layout.dial.cy)
 	titled.shutterBottom.Position = UDim2.fromOffset(width / 2, layout.dial.cy)
 end

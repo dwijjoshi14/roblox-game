@@ -113,6 +113,8 @@ local function setGameGuiVisible(visible: boolean)
 end
 
 local function runBoot(loading: LoadingScreen.LoadingScreen): string?
+	-- Every stage below is named on screen under the dial, and the bar, the
+	-- percent and the pips all read the same real value.
 	loading.setProgress(0.06, PHASE.Loading)
 
 	-- Real work 1: preload the loading screen's own instances and built-in fonts.
@@ -126,13 +128,13 @@ local function runBoot(loading: LoadingScreen.LoadingScreen): string?
 	pcall(function()
 		ContentProvider:PreloadAsync(assets, function(_contentId: string, _status: Enum.AssetFetchStatus)
 			preloaded += 1
-			local alpha = 0.06 + 0.62 * math.clamp(preloaded / math.max(1, #assets), 0, 1)
+			local alpha = 0.06 + 0.58 * math.clamp(preloaded / math.max(1, #assets), 0, 1)
 			loading.setProgress(alpha, PHASE.Loading)
 		end)
 	end)
-	loading.setProgress(0.72, PHASE.Loading)
 
-	-- Real work 2: wait for the server profile (ServerHello) or a timeout.
+	-- Real work 2: wake the Watchers, the server profile load (ServerHello) or a timeout.
+	loading.setProgress(0.7, PHASE.Watchers)
 	local profileReady = false
 	local helloConnection = Net.ServerHello.OnClientEvent:Connect(function()
 		profileReady = true
@@ -142,25 +144,33 @@ local function runBoot(loading: LoadingScreen.LoadingScreen): string?
 		task.wait(0.05)
 	end
 	helloConnection:Disconnect()
-	loading.setProgress(0.9, PHASE.Opening)
 
-	-- Short settle so the screen never blinks.
+	-- Profile in hand: seat the Bearers, then hold the short settle so the screen
+	-- never blinks.
+	loading.setProgress(0.84, PHASE.Bearers)
 	local settleStart = os.clock()
 	while os.clock() - settleStart < Config.Save.MinLoadingSeconds do
 		task.wait(0.05)
 	end
-	loading.setProgress(1, PHASE.Ready)
+	loading.setProgress(0.94, PHASE.Opening)
 
-	-- Wait for the fourth wall intro (or its limit) before the fade starts.
+	-- Wait for the fourth wall intro (or its limit) before the final step.
 	while not loading.readyToFade() do
 		task.wait(0.05)
 	end
 
+	-- Hold at 100 percent READY until the world is truly ready: the server has
+	-- answered BootDone with the route (FlowState) or a short safety timeout passes.
+	loading.setProgress(1, PHASE.Ready)
 	Net.BootDone:FireServer()
 	warn("[Open] client boot done")
+	local routeDeadline = os.clock() + 2.5
+	while snapshot == nil and os.clock() < routeDeadline do
+		task.wait(0.05)
+	end
 	task.wait(0.12)
-	-- fadeOut yields until the screen is gone, so nothing starts under it.
-	loading.fadeOut(0.45)
+	-- Soft close: fadeOut yields until the screen is gone, so nothing starts under it.
+	loading.fadeOut(0.5)
 	booted = true
 	bootEvent:Fire()
 	return nil

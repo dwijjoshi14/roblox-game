@@ -291,6 +291,63 @@ function LoadingTitle.build(root: Frame, gui: ScreenGui, options: Options): Hand
 	progressLimit.MinTextSize = 7
 	progressLimit.Parent = progressLabel
 
+	-- Real progress bar under the dial: a dark track, a gold fill and a small
+	-- bright head that rides the end of the fill. LoadingScreen drives the fill
+	-- from the real load, so the bar and the percent never disagree.
+	local barTrack = make("Frame", {
+		Name = "ProgressTrack",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BorderSizePixel = 0,
+		BackgroundColor3 = Color3.fromHex("#061024"),
+		BackgroundTransparency = 0.35,
+		ZIndex = 20,
+		Parent = root,
+	})
+	local barCorner = Instance.new("UICorner")
+	barCorner.CornerRadius = UDim.new(1, 0)
+	barCorner.Parent = barTrack
+	local barStroke = Instance.new("UIStroke")
+	barStroke.Color = STAR_CYAN
+	barStroke.Thickness = 1
+	barStroke.Transparency = 0.7
+	barStroke.Parent = barTrack
+
+	local barFill = make("Frame", {
+		Name = "ProgressFill",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.fromScale(0, 0.5),
+		Size = UDim2.fromScale(0, 1),
+		BorderSizePixel = 0,
+		BackgroundColor3 = GOLD,
+		ZIndex = 21,
+		Parent = barTrack,
+	})
+	local barFillCorner = Instance.new("UICorner")
+	barFillCorner.CornerRadius = UDim.new(1, 0)
+	barFillCorner.Parent = barFill
+	local barGradient = Instance.new("UIGradient")
+	barGradient.Rotation = 0
+	barGradient.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromHex("#E0A040")),
+		ColorSequenceKeypoint.new(0.6, GOLD),
+		ColorSequenceKeypoint.new(1, Color3.fromHex("#FFF1CC")),
+	})
+	barGradient.Parent = barFill
+
+	local barHead = make("Frame", {
+		Name = "ProgressHead",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0, 0.5),
+		Size = UDim2.fromOffset(7, 7),
+		BorderSizePixel = 0,
+		BackgroundColor3 = Color3.fromHex("#FFF6DC"),
+		ZIndex = 22,
+		Parent = barTrack,
+	})
+	local barHeadCorner = Instance.new("UICorner")
+	barHeadCorner.CornerRadius = UDim.new(1, 0)
+	barHeadCorner.Parent = barHead
+
 	-- ============================================================== shutter and fade
 
 	local shutterTop = make("Frame", {
@@ -349,6 +406,9 @@ function LoadingTitle.build(root: Frame, gui: ScreenGui, options: Options): Hand
 		percentLimit = percentLimit,
 		progressLabel = progressLabel,
 		progressLimit = progressLimit,
+		barTrack = barTrack,
+		barFill = barFill,
+		barHead = barHead,
 		shutterTop = shutterTop,
 		shutterBottom = shutterBottom,
 		fade = fade,

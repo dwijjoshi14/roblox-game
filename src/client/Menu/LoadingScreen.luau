@@ -5,29 +5,49 @@
 	GUI is built by LoadingBuild and LoadingTitle; positions come from LoadingPlace and
 	LoadingLayout. Design notes and sources: docs/design/title-sequence.md.
 
+	The brass clock and gears are the hero. Behind them sit the nebula, the dust lanes
+	and the constellation lines drawing in star to star. A small ghost drifts around the
+	dial rim where the player can find it. Under the dial, five stage pips and a real
+	progress bar follow the load, with a named step per stage. The bar, the percent, the
+	hand and the pips all read the same real value.
+
 	The fade waits for real work in FlowController (PreloadAsync and the profile wait) and
 	for the second fourth wall line to finish. fadeOut() yields until the screen is gone,
-	so the cutscene and the menu never start under it.
+	so the cutscene and the menu never start under it, and the close eases to black
+	instead of cutting.
 --]]
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local MenuData = require(Shared:WaitForChild("MenuData"))
 local Palette = require(Shared:WaitForChild("Palette"))
 local LoadingLayout = require(script.Parent:WaitForChild("LoadingLayout"))
 local AudioDirector = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("AudioDirector"))
+local UIKit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("UIKit"))
 
 local LoadingBuild = require(script.Parent:WaitForChild("LoadingBuild"))
 local LoadingTitle = require(script.Parent:WaitForChild("LoadingTitle"))
 local LoadingPlace = require(script.Parent:WaitForChild("LoadingPlace"))
 local GOLD = Palette.StarGold
 local PAPER = Palette.Paper
+local STAR_CYAN = Color3.fromHex("#BFD8FF")
 local FLASH_WHITE = Color3.fromHex("#FFF6DC")
 
 local TIMING = LoadingLayout.Timing
 local PHASE = MenuData.Loading.Phase
 local FOURTH_WALL = MenuData.Loading.FourthWall
+
+-- One named step per stage of the real boot. The order is the order FlowController
+-- reports them in: preload, server profile, settle, open, ready.
+local STEP_INDEX: { [string]: number } = {
+	[PHASE.Loading] = 1,
+	[PHASE.Watchers] = 2,
+	[PHASE.Bearers] = 3,
+	[PHASE.Opening] = 4,
+	[PHASE.Ready] = 5,
+}
 
 export type LoadingScreen = {
 	gui: ScreenGui,
@@ -58,6 +78,10 @@ local function new(): LoadingScreen
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
 	gui.DisplayOrder = 50
+	-- Respect the safe area on notched phones. Older clients keep the default.
+	pcall(function()
+		gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
+	end)
 	-- PlayerGui has no AbsoluteSize. Parent the ScreenGui first, then read its size.
 	gui.Parent = playerGui
 	local viewport = gui.AbsoluteSize
@@ -79,6 +103,7 @@ local function new(): LoadingScreen
 	local nebulae = built.nebulae
 	local dustLanes = built.dustLanes
 	local stars = built.stars
+	local goldHalo = built.goldHalo
 	local skyLines = built.skyLines
 	local shootingHead = built.shootingHead
 	local shootingTail = built.shootingTail
@@ -89,14 +114,12 @@ local function new(): LoadingScreen
 	local dial = built.dial
 	local bloomOuter = built.bloomOuter
 	local bloomInner = built.bloomInner
-	local progressSegments = built.progressSegments
+	local stagePips = built.stagePips
 	local hourHand = built.hourHand
 	local minuteHand = built.minuteHand
 	local secondHand = built.secondHand
-	local wispGlow = built.wispGlow
-	local wispBody = built.wispBody
-	local wispTrail = built.wispTrail
-	local wispVisible = built.wispVisible
+	local ghost = built.ghost
+	local ghostEyes = built.ghostEyes
 	local flash = built.flash
 	local title = titled.title
 	local titleScale = titled.titleScale
@@ -112,6 +135,8 @@ local function new(): LoadingScreen
 	local story = titled.story
 	local percentLabel = titled.percentLabel
 	local progressLabel = titled.progressLabel
+	local barFill = titled.barFill
+	local barHead = titled.barHead
 	local shutterTop = titled.shutterTop
 	local shutterBottom = titled.shutterBottom
 	local fade = titled.fade
@@ -146,6 +171,7 @@ local function new(): LoadingScreen
 	local targetAlpha = 0
 	local shownAlpha = 0
 	local phase = PHASE.Loading
+	local step = 1
 	local shownChars: { number } = { 0, 0, 0 }
 	local storyIndex = 1
 	local nextStoryAt = TIMING.StorySeconds
@@ -177,27 +203,25 @@ local function new(): LoadingScreen
 		page.vy = (dy / len) * speed
 	end
 
-	local function setWispVisible(visible: boolean)
-		for _, part in wispVisible do
-			part.Visible = visible
-		end
-	end
-	setWispVisible(false)
-
 	local function update(deltaTime: number)
 		if destroyed then
 			return
 		end
 		local dt = math.min(0.1, deltaTime)
 		elapsed += dt
+		local motion = UIKit.motionEnabled()
 
-		-- Real progress: smoothing, second hand, ring segments, percent.
+		-- Real progress: smoothing, bar, head, pips, second hand, percent. One value
+		-- drives them all, so the bar and the percent can never disagree.
 		shownAlpha += (targetAlpha - shownAlpha) * math.min(1, dt * 10)
 		local percent = math.floor(math.clamp(shownAlpha, 0, 1) * 100 + 0.5)
 		progressLabel.Text = LoadingLayout.progressLabel(phase, shownAlpha)
 		percentLabel.Text = tostring(percent) .. "%"
+		barFill.Size = UDim2.fromScale(shownAlpha, 1)
+		barHead.Position = UDim2.fromScale(shownAlpha, 0.5)
 
-		-- Completion pulse: ring, second hand and percent flash gold.
+		-- Completion pulse: pips, hand, bar head and percent flash gold, then the
+		-- ready state holds with a slow breath until the world is truly ready.
 		if completeAt < 0 and targetAlpha >= 0.999 and shownAlpha >= 0.985 then
 			completeAt = elapsed
 		end
@@ -207,19 +231,32 @@ local function new(): LoadingScreen
 			local env = 1 - pulseAge / TIMING.PulseSeconds
 			pulse = env * (0.5 + 0.5 * math.sin(pulseAge * 18))
 		end
+		local holding = targetAlpha >= 0.999 and shownAlpha >= 0.985
+		local breath = if holding then 0.5 + 0.5 * math.sin(elapsed * 2.2) else 0
 		percentLabel.TextColor3 = if pulse > 0.05 then GOLD:Lerp(FLASH_WHITE, pulse) else PAPER
 		percentLabel.TextTransparency = 1 - 0.06 - 0.94 * math.clamp((elapsed - 0.4) / 0.5, 0, 1)
+		if holding then
+			barHead.Size = UDim2.fromOffset(7 + breath * 2, 7 + breath * 2)
+			barHead.BackgroundTransparency = 0.05 + breath * 0.25
+		else
+			barHead.Size = UDim2.fromOffset(7, 7)
+			barHead.BackgroundTransparency = 0.05
+		end
 
-		local lit = shownAlpha * #progressSegments
-		for index, seg in progressSegments do
-			local on = math.clamp(lit - (index - 1), 0, 1)
-			if pulse > 0.05 then
-				seg.BackgroundColor3 = GOLD:Lerp(FLASH_WHITE, pulse)
-				seg.BackgroundTransparency = 0.75 - on * 0.68 - pulse * 0.2
+		for index, pip in stagePips do
+			local reached = index <= step
+			if reached then
+				pip.BackgroundColor3 = if pulse > 0.05 then GOLD:Lerp(FLASH_WHITE, pulse) else GOLD
+				pip.BackgroundTransparency = if index == step then (0.05 + breath * 0.15) else 0.32
 			else
-				seg.BackgroundColor3 = GOLD
-				seg.BackgroundTransparency = 0.82 - on * 0.72
+				pip.BackgroundColor3 = STAR_CYAN
+				pip.BackgroundTransparency = 0.78
 			end
+			local side = if index == step then 7 else 6
+			if pulse > 0.05 and reached then
+				side = 7
+			end
+			pip.Size = UDim2.fromOffset(side, side)
 		end
 		secondHand.Rotation = shownAlpha * 360
 		secondHand.BackgroundColor3 = if pulse > 0.05 then GOLD:Lerp(FLASH_WHITE, pulse) else GOLD
@@ -230,14 +267,13 @@ local function new(): LoadingScreen
 		midLayer.Position = UDim2.fromOffset(math.sin(elapsed * 0.19 + 1) * 12, math.cos(elapsed * 0.15 + 1) * 6)
 		nearLayer.Position = UDim2.fromOffset(-math.sin(elapsed * 0.1) * 3, -math.cos(elapsed * 0.08) * 2)
 
-		-- Nebula drift and star twinkle.
+		-- Nebula drift, dust lanes and star twinkle.
 		for _, blob in nebulae do
 			blob.frame.Position = UDim2.fromScale(
 				blob.nx + math.sin(elapsed * 0.07 + blob.phase) * 0.03,
 				blob.ny + math.cos(elapsed * 0.05 + blob.phase) * 0.025
 			)
 		end
-		-- Dust lanes drift on their own slow path across the nebula band.
 		for _, lane in dustLanes do
 			lane.frame.Position = UDim2.fromScale(
 				lane.nx + math.sin(elapsed * 0.05 + lane.phase) * 0.04,
@@ -252,13 +288,17 @@ local function new(): LoadingScreen
 				star.frame.BackgroundTransparency = 0.05 + 0.22 * (0.5 + 0.5 * math.sin(elapsed * 1.6 + star.phase))
 			end
 		end
+		if goldHalo then
+			goldHalo.BackgroundTransparency = 0.82 + 0.07 * math.sin(elapsed * 1.15)
+		end
 
-		-- Constellation links draw themselves in point by point.
+		-- Constellation links draw in star to star with a soft ease out.
 		for _, line in skyLines do
-			local draw = math.clamp((elapsed - line.delay) / 0.4, 0, 1)
+			local draw = math.clamp((elapsed - line.delay) / 0.55, 0, 1)
 			if draw <= 0 then
 				line.frame.Size = UDim2.fromOffset(0, line.height)
 			else
+				local eased = 1 - (1 - draw) * (1 - draw) * (1 - draw)
 				local ax, ay = line.ax * width, line.ay * height
 				local bx, by = line.bx * width, line.by * height
 				local dx = bx - ax
@@ -266,7 +306,30 @@ local function new(): LoadingScreen
 				local len = math.sqrt(dx * dx + dy * dy)
 				line.frame.Position = UDim2.fromOffset(ax, ay)
 				line.frame.Rotation = math.deg(math.atan2(dy, dx))
-				line.frame.Size = UDim2.fromOffset(len * draw, line.height)
+				line.frame.Size = UDim2.fromOffset(len * eased, line.height)
+			end
+		end
+
+		-- The small ghost drifts around the clock rim where it can be found.
+		local dialLayout = layout.dial
+		if motion then
+			local angle = 0.35 + elapsed * 0.24
+			local reach = dialLayout.radius * 1.08
+			ghost.Position = UDim2.fromOffset(
+				dialLayout.cx + math.cos(angle) * reach,
+				dialLayout.cy + math.sin(angle) * reach * 0.82 + math.sin(elapsed * 1.9) * 2.5
+			)
+			ghost.Rotation = math.sin(elapsed * 1.3) * 9
+			local blink = (elapsed % 4.3) > 4.12
+			for _, eye in ghostEyes do
+				eye.Size = if blink then UDim2.fromOffset(3, 1) else UDim2.fromOffset(3, 4)
+			end
+		else
+			ghost.Position =
+				UDim2.fromOffset(dialLayout.cx + dialLayout.radius * 0.92, dialLayout.cy + dialLayout.radius * 0.84)
+			ghost.Rotation = 0
+			for _, eye in ghostEyes do
+				eye.Size = UDim2.fromOffset(3, 4)
 			end
 		end
 
@@ -293,7 +356,7 @@ local function new(): LoadingScreen
 			shootingTail.BackgroundTransparency = 1
 		end
 
-		-- Gears turn, each at its own speed and direction.
+		-- Gears turn slowly, each at its own speed and direction.
 		for _, gear in gears do
 			gear.frame.Rotation = (elapsed * gear.speed + gear.phase * 57.2958) % 360
 		end
@@ -347,11 +410,19 @@ local function new(): LoadingScreen
 			local glitchEnv = math.clamp(1 - titleAge / 0.36, 0, 1)
 			if glitchEnv > 0 then
 				local jitter = math.sin(titleAge * 95) * 7 * glitchEnv
-				title.Position = UDim2.fromOffset(width / 2 + jitter * 0.4, layout.title.y + layout.title.h / 2)
-				titleGhost.Position = UDim2.fromOffset(width / 2 - jitter * 1.5, layout.title.y + layout.title.h / 2)
+				title.Position = UDim2.fromOffset(
+					layout.title.x + layout.title.w / 2 + jitter * 0.4,
+					layout.title.y + layout.title.h / 2
+				)
+				titleGhost.Position = UDim2.fromOffset(
+					layout.title.x + layout.title.w / 2 - jitter * 1.5,
+					layout.title.y + layout.title.h / 2
+				)
 				titleGhost.TextTransparency = 0.15 + 0.5 * (1 - glitchEnv)
 			else
 				titleGhost.TextTransparency = 1
+				title.Position =
+					UDim2.fromOffset(layout.title.x + layout.title.w / 2, layout.title.y + layout.title.h / 2)
 			end
 		end
 		local ruleDraw = math.clamp((elapsed - TIMING.RuleStart) / TIMING.RuleSeconds, 0, 1)
@@ -372,7 +443,7 @@ local function new(): LoadingScreen
 			serial.Text = ""
 		end
 		serial.Position = UDim2.fromOffset(
-			width / 2,
+			layout.serial.x + layout.serial.w / 2,
 			layout.serial.y + layout.serial.h / 2 + (1 - math.clamp((elapsed - TIMING.TitleSnap) / 0.3, 0, 1)) * 6
 		)
 
@@ -422,31 +493,6 @@ local function new(): LoadingScreen
 			end
 		end
 
-		-- The wisp crosses in front of the dial once.
-		local wispAge = elapsed - TIMING.WispStart
-		if wispAge >= 0 and wispAge <= TIMING.WispSeconds then
-			setWispVisible(true)
-			local w = wispAge / TIMING.WispSeconds
-			local eased = w * w * (3 - 2 * w)
-			local startX = layout.dial.cx - layout.dial.radius * 1.45
-			local endX = layout.dial.cx + layout.dial.radius * 1.45
-			local wx = startX + (endX - startX) * eased
-			local wy = layout.dial.cy - layout.dial.radius * 0.28 - math.sin(w * math.pi) * layout.dial.radius * 0.3
-			local wispFade = math.clamp(math.min(w / 0.12, (1 - w) / 0.12), 0, 1)
-			wispBody.Position = UDim2.fromOffset(wx, wy)
-			wispBody.BackgroundTransparency = 1 - 0.98 * wispFade
-			wispGlow.Position = UDim2.fromOffset(wx, wy)
-			wispGlow.BackgroundTransparency = 1 - 0.18 * wispFade
-			for index, dot in wispTrail do
-				local lag = index * 0.045
-				local behind = startX + (endX - startX) * math.clamp(eased - lag, 0, 1)
-				dot.Position = UDim2.fromOffset(behind, wy + index * 2)
-				dot.BackgroundTransparency = 1 - (0.5 - index * 0.12) * wispFade
-			end
-		else
-			setWispVisible(false)
-		end
-
 		-- Fourth wall typing, one character at a time, blip every third one.
 		if elapsed >= lineStart[3] and not readerShown then
 			readerShown = true
@@ -477,15 +523,16 @@ local function new(): LoadingScreen
 		local storyIn = math.clamp((elapsed - storyChangedAt) / 0.5, 0, 1)
 		story.TextTransparency = 0.15 + 0.3 * (1 - storyIn)
 
-		-- Shutter wipe from the clock hands, then black.
+		-- Soft close: the clock shutters ease shut with a smooth curve and the
+		-- black veil eases in under them, so the cutscene opens out of black.
 		if fading then
 			local k = math.clamp((elapsed - fadeStart) / fadeDuration, 0, 1)
-			local ease = k * k
+			local ease = k * k * (3 - 2 * k)
 			shutterTop.Size = UDim2.fromOffset(width * 1.5, math.max(2, (layout.dial.cy + 4) * ease))
 			shutterBottom.Size = UDim2.fromOffset(width * 1.5, math.max(2, (height - layout.dial.cy + 4) * ease))
 			shutterTop.Rotation = -6 * (1 - ease)
 			shutterBottom.Rotation = 6 * (1 - ease)
-			fade.BackgroundTransparency = 1 - math.clamp((k - 0.55) / 0.45, 0, 1)
+			fade.BackgroundTransparency = 1 - math.clamp((k - 0.35) / 0.65, 0, 1)
 		end
 	end
 
@@ -513,6 +560,10 @@ local function new(): LoadingScreen
 			targetAlpha = math.clamp(alpha, 0, 1)
 			if nextPhase then
 				phase = nextPhase
+				local nextStep = STEP_INDEX[nextPhase]
+				if nextStep and nextStep > step then
+					step = nextStep
+				end
 			end
 			if targetAlpha >= 1 and not goldPulsed then
 				goldPulsed = true
