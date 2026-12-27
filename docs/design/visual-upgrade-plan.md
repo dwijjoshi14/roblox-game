@@ -233,3 +233,80 @@ No code is changed in this turn. When the plan is built, the likely files are:
 | `docs/design/cutscene-opening.md`, `part2` | Update the set, asset and budget sections |
 
 Every mesh keeps a part-based fallback until its ID is pasted in `CutsceneData.AssetIds`, so the cutscene never blocks on an import.
+
+## 11. The world outside becomes the novel
+
+New cutscene beats Dwij asked for. **Not built this turn.** This is the spec for the cutscene pass that comes after the PC playtest lands. The existing opening stays as is until then. When these are built, `CutsceneData.Total` grows from 79.5 s to about 99.5 s and `tests/cutscene.spec.luau` updates with it.
+
+These beats follow the manhwa's shot structure with our own art. The outside world stops being a city and starts behaving like a page of *Nocturne*. Same grade as the rest of the opening: cold deep blues, gold as the only warm light, white page shards.
+
+Where they go: **HarbourDark splits open.** After the watcher lights rise (the existing `WatchersRise1` to `3`), the train has stopped. The camera leaves the window and the next five shots play before `StopPA`. Then `StopPA` runs with the PA line, and `WindowOpens` now starts from the panel beat.
+
+| # | Shot id | Length | Insert after | Size |
+| --- | --- | --- | --- | --- |
+| 7a | `StreetsOut` | 4.5 s | HarbourDark (after TrainStop) | medium |
+| 7b | `Giant` | 6.0 s | StreetsOut | big |
+| 7c | `StillWater` | 3.5 s | Giant | cheap |
+| 7d | `WatcherRows` | 5.0 s | StillWater | medium |
+| 7e | `Panel` | 2.5 s | StopPA (before WindowOpens) | big |
+
+### 7a. StreetsOut (4.5 s)
+- **Idea:** the city does not just switch off. It breaks.
+- **Camera:** exterior, low on the wet quay under the viaduct. Slow dolly forward at 1.4 studs per second, FOV 50 to 44. The camera is 1.2 studs above the wet asphalt so the reflections fill the lower third.
+- **What happens:**
+  - 0.0 s: the last row of street lamps ahead of the camera dies from far to near. Warm sweeps to cold, then off. One lamp at the frame edge is the last gold light and dies at 1.8 s.
+  - 0.6 s to 3.6 s: roads crack in three pulses. Each pulse is a thin cold-white `Beam` (or Neon seam) that races out from a drain cover, turns at 45 degrees, and branches. No dust, no debris. The seams glow cyan for half a second and then go dark.
+  - 3.2 s: the water reflection streaks die with the lamps. Black water.
+- **VFX:** 3 crack groups, each 4 to 6 thin seam parts, one-shot. 1 rain emitter continues. No new lights.
+- **Phone cost:** about 20 small parts, 1 draw call per seam texture if shared. Fits inside the existing harbour exterior budget.
+
+### 7b. Giant (6.0 s)
+- **Idea:** something enormous stands up behind the bridge. Backlit. Eyes first.
+- **Camera:** on the quay, low angle. Position tilts up from 4 to 22 degrees over 5 s, FOV 44 to 38, slight shake 0.03 that stops when the figure settles. The bridge deck crosses the lower third of the frame.
+- **What happens:**
+  - 0.0 s to 0.6 s: two cold-white points ignite in the dark behind the bridge. Nothing else moves. They are the eyes. This is the first beat the player sees.
+  - 0.6 s to 3.0 s: the silhouette rises, backlit by the rain haze. A single large Blender mesh (far silhouette, 400 to 600 tris) slides up from behind the bridge, 80 studs tall, at z = -160. Its material is near-black matte. The backlight is one large, very faint cold `SpotLight` or a bright haze band behind it, not a lit front.
+  - 3.0 s to 6.0 s: rain passes in front of it. The eyes stay open. One slow head turn of about 8 degrees toward the train. The silhouette holds still. No roar, no music hit until the eyes open.
+- **VFX:** 2 Neon eye points with a small glow emitter each, 1 one-shot burst when they ignite (`Emit(8)`). Rain unchanged. A faint `Beam` backlight cone is optional; skip on low quality.
+- **Scale recipe:** silhouette small on screen against a big sky, haze cutting its feet, nothing in front at its scale. That is what makes it read as huge.
+- **Phone cost:** 1 mesh, 2 emitters, 1 light. Cheap.
+
+### 7c. StillWater (3.5 s)
+- **Idea:** the harbour stops moving.
+- **Camera:** back inside the carriage, on the window. Slow push toward the glass, FOV 46 to 40. The glass has one thin reflection line.
+- **What happens:**
+  - 0.0 s to 1.0 s: the water's small wave parts stop animating. The fake reflection streaks freeze and sharpen to a mirror-still line.
+  - 0.5 s to 2.5 s: the rain slows in the window view. Rain particles over the water drop from 150 to 20 per second and their lifetime stretches, so drops seem to hang for a frame. A few white page shards float past the glass, standing in for the rain.
+  - 3.0 s: total quiet. The watcher lights are reflected in the still water as a second row.
+- **VFX:** no new emitters. Lower rain rate with a tween. 3 shard parts.
+- **Phone cost:** negative (fewer particles at the end).
+
+### 7d. WatcherRows (5.0 s)
+- **Idea:** the lights in the sky are an audience, and they are seated in rows.
+- **Camera:** exterior, from the water line looking up at the sky over the bridge. Slow upward tilt 10 to 28 degrees, FOV 56 to 48.
+- **What happens:**
+  - The 46 scattered watcher lights stay, plus about 60 more in 4 to 5 clearly straight horizontal rows at increasing height, like a stadium or a bank of windows in the dark. They appear in 4 waves of one row each, 0.55 s apart.
+  - Rows are evenly spaced and perfectly level. The stillness is the scare. Six lights blink once.
+  - The giant's eyes sit above all rows and do not blink.
+- **VFX:** about 60 Neon parts (cheap) in one folder, 4 wave timings. No emitters needed; reuse the existing glow emitter for the front rows. Hold still: no twinkle, no drift.
+- **Phone cost:** about 60 small Neon parts, no lights. Under one draw call each only if they share mesh and colour; otherwise 60 small parts is fine. Measure in Studio.
+- **Budget rule:** total watcher lights stay under 120. If a phone drops frames, cut the back rows first, never the front row.
+
+### 7e. Panel (2.5 s)
+- **Idea:** one beat of a manhwa page on screen before the gold window opens.
+- **Camera:** static in the car aisle, FOV 40. The world dims behind the panel.
+- **What happens:**
+  - 0.0 s to 0.5 s: a full-screen paper panel slides in from the right like a page turn. Paper texture (warm white, `Paper`), a black ink border, screentone dots in the corners, one thin diagonal speed line group, and a small caption box: `CHAPTER 1,173 // THE NEXT STOP`. These are 2D `Frame` layers plus one paper texture from the atlas; no asset upload beyond the shared atlas.
+  - The panel is built from 2D frames: paper base, ink border, screentone gradient, caption box, vote panel. Same door as the gold window UI, but paper instead of glass.
+  - 0.5 s to 2.0 s: the panel holds. The gold seam starts to glow at the panel's centre without cutting it a corner. The panel peels away from the centre seam as the gold window opens behind it.
+  - 2.0 s to 2.5 s: the paper tears along the seam and the gold window takes the screen. This replaces the old `SeamGlow` opening of `WindowOpens`.
+- **Colours:** paper white `#F5F1E8`, ink `#14141A`, one gold accent only, screentone in cool grey-blue. No ORV fan hexes.
+- **VFX:** 1 screentone texture (from the shared atlas or a generated PNG), 2D only.
+- **Phone cost:** a handful of 2D frames, no 3D cost.
+
+### Summary for the next cutscene pass
+- New total: about 99.5 s across 17 shots (12 existing plus 5). Update `CutsceneData.Total`, the shot order list in `tests/cutscene.spec.luau` and the shot list table in `cutscene-opening.md` together.
+- New meshes: far giant silhouette (400 to 600 tris), crack seam strip (24 tris, instanced 15). Both from the Blender script, both with a part fallback.
+- New textures: screentone tile and paper tile in the shared atlas.
+- New lights: 1 backlight. New emitters: 1 eye glow (one-shot bursts). Watcher parts grow from 46 to about 106.
+- Nothing here touches `src/client/Cutscene` in this turn. The PC playtest and tune of the current 79.5 s cutscene finishes first.
