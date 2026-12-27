@@ -11,6 +11,7 @@ local Theme = require(Shared:WaitForChild("Theme"))
 local Kit = require(script.Parent:WaitForChild("MenuKit"))
 local MenuTrain = require(script.Parent:WaitForChild("MenuTrain"))
 local MenuTextures = require(script.Parent:WaitForChild("MenuTextures"))
+local MenuHub = require(script.Parent:WaitForChild("MenuHub"))
 
 local SITE = Kit.SITE
 local CHARCOAL = Kit.CHARCOAL
@@ -47,11 +48,17 @@ export type StationHandles = {
 	hourHand: Part,
 	minuteHand: Part,
 	secondHand: Part,
+	hub: MenuHub.HubHandles,
 }
 
 local MenuStation = {}
 
-function MenuStation.build(folder: Instance, lowTier: boolean, textures: any): StationHandles
+function MenuStation.build(
+	folder: Instance,
+	lowTier: boolean,
+	textures: any,
+	hubOptions: MenuHub.HubOptions?
+): StationHandles
 	local set = Instance.new("Model")
 	set.Name = "Set"
 	set.Parent = folder
@@ -776,6 +783,10 @@ function MenuStation.build(folder: Instance, lowTier: boolean, textures: any): S
 		{ Transparency = 0.82 }
 	)
 
+	-- ============================================================== hub memory
+	-- Record board, sealed doors, Watchers, kiosk keeper and wall lamps.
+	local hub = MenuHub.build(set, hubOptions)
+
 	return {
 		set = set,
 		trainModel = trainModel,
@@ -785,6 +796,7 @@ function MenuStation.build(folder: Instance, lowTier: boolean, textures: any): S
 		hourHand = hourHand,
 		minuteHand = minuteHand,
 		secondHand = secondHand,
+		hub = hub,
 	}
 end
 
