@@ -181,7 +181,7 @@ function Scene:_applyGlobals()
 	Lighting.OutdoorAmbient = rgb(GRADE.OutdoorAmbient)
 	Lighting.Brightness = GRADE.Brightness
 	Lighting.ClockTime = GRADE.CloudClockTime
-	Lighting.GlobalShadows = false
+	Lighting.GlobalShadows = true
 	Lighting.FogEnd = 520
 	Lighting.FogStart = GRADE.StartDistance.City
 	Lighting.FogColor = Color3.fromRGB(10, 18, 32)
@@ -826,6 +826,22 @@ function Scene:onShot(id: string)
 		self:_setAir(GRADE.AtmosphereOffset.Interior, GRADE.StartDistance.Interior)
 	elseif id == "HarbourDark" or id == "StillWater" then
 		self:_setAir(GRADE.AtmosphereOffset.Harbour, GRADE.StartDistance.Harbour)
+	end
+	-- Exterior train windows glow amber only while the train is seen arriving or
+	-- dived over. Inside the carriage and from the harbour they fade out so the
+	-- panes never wash the lens.
+	local panesLit = id == "Arrival" or id == "Title"
+	for _, entry in self.trainParts do
+		if entry.part.Name == "CarWindow" then
+			if id == "Title" then
+				-- Soft amber glow behind the title, not a flat slab.
+				entry.part.Color = Color3.fromRGB(122, 88, 54)
+				entry.part.Transparency = 0.66
+			else
+				entry.part.Color = Color3.fromRGB(168, 126, 82)
+				entry.part.Transparency = if panesLit then 0.3 else 1
+			end
+		end
 	end
 	-- Still water shot only: slate blue surface, dressing on, and a lifted
 	-- ambient so the fin and the surface read against the sky. Every other shot

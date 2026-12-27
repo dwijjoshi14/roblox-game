@@ -389,7 +389,8 @@ function CutsceneCarriage.buildInterior(scene: any)
 	-- Three paper page shards that drift past the harbour window in StillWater.
 	scene.pageShards = {}
 	for index = 1, 3 do
-		local base = lc(28 + index * 2.2, 1.8 + index * 0.5, 19 + index * 3.0)
+		-- Left of the fin, never across the lens: foreground paper, not a block.
+		local base = lc(15.5 - index * 1.7, 2.7 + index * 0.45, 18 + index * 3.6)
 		local shard = newPart(
 			"PageShard" .. index,
 			Vector3.new(1.0, 1.35, 0.04),
@@ -531,10 +532,10 @@ function CutsceneCarriage.buildRain(scene: any)
 	rain.SpreadAngle = Vector2.new(4, 4)
 	rain.EmissionDirection = Enum.NormalId.Bottom
 	rain.Acceleration = Vector3.new(0, -60, 0)
-	rain.Size = NumberSequence.new(0.11)
-	rain.Transparency = NumberSequence.new(0.45)
-	rain.Color = ColorSequence.new(Color3.fromRGB(170, 200, 235))
-	rain.LightEmission = 0.35
+	rain.Size = NumberSequence.new(0.16)
+	rain.Transparency = NumberSequence.new(0.22)
+	rain.Color = ColorSequence.new(Color3.fromRGB(200, 222, 250))
+	rain.LightEmission = 0.6
 	rain.LightInfluence = 0.3
 	rain.Drag = 0
 	if CutsceneData.AssetIds.RainTexture ~= "" then

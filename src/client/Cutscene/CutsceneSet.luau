@@ -108,7 +108,7 @@ function CutsceneSet.buildViaduct(scene: any)
 		Vector3.new(700, 1.5, 14),
 		CutsceneSet.lc(-180, 39.25, 0),
 		Color3.fromRGB(34, 36, 44),
-		{ material = Enum.Material.Concrete, reflectance = 0.28, parent = scene.root }
+		{ material = Enum.Material.Concrete, reflectance = 0.12, parent = scene.root }
 	)
 	deck.CastShadow = false
 
@@ -356,8 +356,8 @@ function CutsceneSet.buildStation(scene: any)
 		)
 		local light = Instance.new("PointLight")
 		light.Color = Color3.fromRGB(255, 206, 150)
-		light.Brightness = 2.2
-		light.Range = 26
+		light.Brightness = 1.35
+		light.Range = 24
 		light.Shadows = false
 		light.Parent = bulb
 		table.insert(scene.stationLights, light)
@@ -399,7 +399,7 @@ function CutsceneSet.buildTrainExterior(scene: any)
 
 	local bodyColor = Color3.fromRGB(34, 36, 44)
 	local stripeColor = Color3.fromRGB(156, 88, 54)
-	local windowColor = Color3.fromRGB(255, 226, 178)
+	local windowColor = Color3.fromRGB(168, 126, 82)
 
 	local function add(
 		name: string,
@@ -438,7 +438,7 @@ function CutsceneSet.buildTrainExterior(scene: any)
 					windowColor,
 					Enum.Material.Neon
 				)
-				pane.Transparency = if carIndex == 1 then 0.18 else 0.35
+				pane.Transparency = if carIndex == 1 then 0.34 else 0.46
 			end
 		end
 		for _, offset in { -27, 27 } do
@@ -451,7 +451,9 @@ function CutsceneSet.buildTrainExterior(scene: any)
 
 	-- Nose of car A, at x = 40, facing +X.
 	add("Nose", Vector3.new(4.6, 8.6, 10.4), 42.2, 44.6, 0, Color3.fromRGB(28, 30, 38))
-	add("Windshield", Vector3.new(1.2, 2.6, 9.0), 44.2, 47.4, 0, Color3.fromRGB(150, 205, 255), Enum.Material.Neon)
+	local shield =
+		add("Windshield", Vector3.new(1.2, 2.6, 9.0), 44.2, 47.4, 0, Color3.fromRGB(84, 128, 170), Enum.Material.Neon)
+	shield.Transparency = 0.35
 	local head =
 		add("Headlight", Vector3.new(0.4, 1.5, 3.6), 44.7, 42.8, 0, Color3.fromRGB(255, 240, 214), Enum.Material.Neon)
 	local spot = Instance.new("SpotLight")

@@ -122,61 +122,71 @@ function CutsceneService.play(): boolean
 		rig:capture()
 		captured = true
 
-		scene:build()
-		ui = CutsceneUI.new()
-		audio = CutsceneAudio.new()
-		audio:start()
+		-- Dev photo pose (shot audits and proof frames). Off unless the attribute is set.
+		local photoMode = ReplicatedStorage:GetAttribute("CutscenePhoto") ~= nil
+		if photoMode then
+			local CutscenePhoto = require(script.Parent:WaitForChild("CutscenePhoto"))
+			scene:build()
+			CutscenePhoto.run(player, rig, scene)
+		end
 
-		-- Seat the player's own avatar while the title card is on screen.
-		scene:seatAvatar()
-		scene:closeStage()
-		rig.focusOffset = scene:focusOffset()
-		rig.avatarOffsetY = scene:avatarOffset()
+		if not photoMode then
+			scene:build()
+			ui = CutsceneUI.new()
+			audio = CutsceneAudio.new()
+			audio:start()
 
-		local startClock = os.clock()
-		for _, shot in CutsceneData.Shots do
-			scene:onShot(shot.id)
-			ui:onShot(shot.id)
-			audio:onShot(shot.id)
+			-- Seat the player's own avatar while the title card is on screen.
+			scene:seatAvatar()
+			scene:closeStage()
+			rig.focusOffset = scene:focusOffset()
+			rig.avatarOffsetY = scene:avatarOffset()
 
-			local cues = table.clone(shot.cues)
-			table.sort(cues, function(a, b)
-				return a.offset < b.offset
-			end)
-			local cueIndex = 1
-			local shotStart = os.clock()
-			local last = shotStart
+			local startClock = os.clock()
+			for _, shot in CutsceneData.Shots do
+				scene:onShot(shot.id)
+				ui:onShot(shot.id)
+				audio:onShot(shot.id)
 
-			while true do
-				local now = os.clock()
-				local shotT = now - shotStart
-				local elapsed = now - startClock
+				local cues = table.clone(shot.cues)
+				table.sort(cues, function(a, b)
+					return a.offset < b.offset
+				end)
+				local cueIndex = 1
+				local shotStart = os.clock()
+				local last = shotStart
 
-				while cueIndex <= #cues and shotT >= cues[cueIndex].offset do
-					local cue = cues[cueIndex]
-					cueIndex += 1
-					scene:onCue(cue.id)
-					ui:onCue(cue.id, audio)
-					audio:onCue(cue.id)
+				while true do
+					local now = os.clock()
+					local shotT = now - shotStart
+					local elapsed = now - startClock
+
+					while cueIndex <= #cues and shotT >= cues[cueIndex].offset do
+						local cue = cues[cueIndex]
+						cueIndex += 1
+						scene:onCue(cue.id)
+						ui:onCue(cue.id, audio)
+						audio:onCue(cue.id)
+					end
+
+					local finished = shotT >= shot.length
+					if finished then
+						shotT = shot.length
+					end
+
+					local pos, look = rig:apply(shot, shotT, elapsed)
+					local forward = (look - pos)
+					if forward.Magnitude > 0.001 then
+						forward = forward.Unit
+					end
+					scene:update(math.min(0.1, now - last), elapsed, pos, forward)
+					last = now
+
+					if finished then
+						break
+					end
+					RunService.RenderStepped:Wait()
 				end
-
-				local finished = shotT >= shot.length
-				if finished then
-					shotT = shot.length
-				end
-
-				local pos, look = rig:apply(shot, shotT, elapsed)
-				local forward = (look - pos)
-				if forward.Magnitude > 0.001 then
-					forward = forward.Unit
-				end
-				scene:update(math.min(0.1, now - last), elapsed, pos, forward)
-				last = now
-
-				if finished then
-					break
-				end
-				RunService.RenderStepped:Wait()
 			end
 		end
 	end)
