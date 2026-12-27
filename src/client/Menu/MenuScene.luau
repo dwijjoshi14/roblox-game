@@ -23,6 +23,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local AirRule = require(Shared:WaitForChild("AirRule"))
 local HubLogic = require(Shared:WaitForChild("HubLogic"))
 local MenuData = require(Shared:WaitForChild("MenuData"))
 local MenuStation = require(script.Parent:WaitForChild("MenuStation"))
@@ -63,6 +64,10 @@ MenuScene.Budget = {
 	emitters = 7,
 	beams = 14,
 }
+
+local function rgb(c: { number }): Color3
+	return Color3.fromRGB(c[1], c[2], c[3])
+end
 
 local function new(options: MenuSceneOptions?): MenuScene
 	local lowTier = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
@@ -112,6 +117,9 @@ local function new(options: MenuSceneOptions?): MenuScene
 		"EnvironmentDiffuseScale",
 		"EnvironmentSpecularScale",
 		"ExposureCompensation",
+		"FogStart",
+		"FogEnd",
+		"FogColor",
 	}
 	for _, prop in lightingProps do
 		lightingBackup[prop] = lightingAny[prop]
@@ -122,22 +130,31 @@ local function new(options: MenuSceneOptions?): MenuScene
 		lightingAny.LightingStyle = (Enum :: any).LightingStyle.Realistic
 		lightingAny.PrioritizeLightingQuality = true
 	end)
-	Lighting.Ambient = Color3.fromRGB(34, 44, 74)
-	Lighting.OutdoorAmbient = Color3.fromRGB(60, 78, 122)
-	Lighting.Brightness = 2.6
-	Lighting.ClockTime = 21.1
-	Lighting.EnvironmentDiffuseScale = 0.75
-	Lighting.EnvironmentSpecularScale = 1.0
-	Lighting.ExposureCompensation = 0.0
+	-- One air rule for every space (shared/AirRule.luau). The menu is the
+	-- reference look: cold blue base, one gold source, fog that grows with
+	-- distance, tight bloom and soft focus. A touch only phone resolves the same
+	-- space with the costly layers stepped down, so the grade holds and the
+	-- frame rate stays.
+	local air = AirRule.resolve("Menu", lowTier)
+	Lighting.Ambient = rgb(air.ambient)
+	Lighting.OutdoorAmbient = rgb(air.outdoorAmbient)
+	Lighting.Brightness = air.brightness
+	Lighting.ClockTime = air.clockTime
+	Lighting.EnvironmentDiffuseScale = air.diffuse
+	Lighting.EnvironmentSpecularScale = air.specular
+	Lighting.ExposureCompensation = air.exposure
+	Lighting.FogStart = air.fogStart
+	Lighting.FogEnd = air.fogEnd
+	Lighting.FogColor = rgb(air.fogColor)
 
 	local sky = Instance.new("Sky")
 	sky.Name = "MenuSky"
 	sky.StarCount = 3000
-	sky.CelestialBodiesShown = true
+	sky.CelestialBodiesShown = false
 	sky.SunAngularSize = 0
 	sky.MoonAngularSize = 0
-	-- Star field (sky_star_field.png) as the skybox once its id is in; the default Roblox
-	-- sky stays while Id is empty, so nothing changes before the upload.
+	-- Star field (sky_star_field.png) on all six faces of the engine sky, so the
+	-- drifting dome has a star layer behind it. Empty id keeps the default sky.
 	local starSky = MenuTextures.url("StarField")
 	if starSky ~= "" then
 		sky.SkyboxBk = starSky
@@ -150,32 +167,35 @@ local function new(options: MenuSceneOptions?): MenuScene
 	sky.Parent = Lighting
 	local atmosphere = Instance.new("Atmosphere")
 	atmosphere.Name = "MenuAtmosphere"
-	atmosphere.Density = 0.42
-	atmosphere.Offset = 0.38
-	atmosphere.Color = Color3.fromHex("#22335A")
-	atmosphere.Decay = Color3.fromHex("#4A3A7A")
-	atmosphere.Haze = 3.0
-	atmosphere.Glare = 0.25
-	atmosphere.StartDistance = 110
+	atmosphere.Density = air.density
+	atmosphere.Offset = air.offset
+	atmosphere.Color = rgb(air.airColor)
+	atmosphere.Decay = rgb(air.decay)
+	atmosphere.Haze = air.haze
+	atmosphere.Glare = air.glare
+	atmosphere.StartDistance = air.startDistance
 	atmosphere.Parent = Lighting
 	local correction = Instance.new("ColorCorrectionEffect")
 	correction.Name = "MenuGrade"
-	correction.Saturation = -0.04
-	correction.Contrast = 0.14
-	correction.Brightness = 0.0
-	correction.TintColor = Color3.fromHex("#DCE6FF")
+	correction.Saturation = air.saturation
+	correction.Contrast = air.contrast
+	correction.Brightness = 0
+	correction.TintColor = rgb(air.tint)
 	correction.Parent = Lighting
+	-- Art direction bloom: Intensity = 0.55, Size = 20, Threshold = 0.9 on desktop
+	-- (AirRule Spaces.Menu). AirRule steps the same look down on touch phones.
 	local bloom = Instance.new("BloomEffect")
 	bloom.Name = "MenuBloom"
-	bloom.Intensity = 0.55
-	bloom.Size = 20
-	bloom.Threshold = 0.9
+	bloom.Intensity = air.bloomIntensity
+	bloom.Size = air.bloomSize
+	bloom.Threshold = air.bloomThreshold
 	bloom.Parent = Lighting
 
 	-- Shallow focus: the train stays sharp, the far skyline and the near pages soften.
-	-- Skipped on touch only devices where the engine drops depth of field anyway.
+	-- AirRule turns it off for touch only phones and for any device that cannot
+	-- carry it, so the menu keeps its frame rate.
 	local dof: DepthOfFieldEffect? = nil
-	if not lowTier then
+	if air.dof then
 		local effect = Instance.new("DepthOfFieldEffect")
 		effect.Name = "MenuDof"
 		effect.FarIntensity = 0.3
@@ -195,7 +215,7 @@ local function new(options: MenuSceneOptions?): MenuScene
 	if clouds then
 		oldClouds = { Cover = clouds.Cover, Density = clouds.Density, Color = clouds.Color }
 	end
-	if not lowTier then
+	if air.clouds then
 		if clouds then
 			pcall(function()
 				clouds.Cover = 0.5
@@ -295,8 +315,16 @@ local function new(options: MenuSceneOptions?): MenuScene
 			end
 		end
 
-		-- The painted sky (nebula, stars, constellations) turns slowly around the harbour.
-		skySpin:PivotTo(Kit.at(200, 120, -300) * CFrame.Angles(0, elapsed * 0.012, 0))
+		-- The night sky (dome, dust lanes, constellation) drifts slowly around the
+		-- harbour with a small tilt wobble and a soft bob. The drift is slow on
+		-- purpose: the sky should feel alive, never spin.
+		local drift = AirRule.Sky.drift
+		local center = AirRule.Sky.center
+		local tilt = math.sin(elapsed * drift.tiltSpeed) * drift.tilt
+		local skyBob = math.sin(elapsed * drift.bobSpeed) * drift.bob
+		skySpin:PivotTo(
+			Kit.at(center[1], center[2] + skyBob, center[3]) * CFrame.Angles(tilt, elapsed * drift.yaw, tilt * 0.5)
+		)
 
 		-- Ghost echo train: 16 s loop with its own cyan glow and a soft shake.
 		local cycle = elapsed % 16

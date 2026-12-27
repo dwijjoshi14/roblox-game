@@ -6,6 +6,7 @@
 --]]
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local AirRule = require(Shared:WaitForChild("AirRule"))
 local MenuData = require(Shared:WaitForChild("MenuData"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local Kit = require(script.Parent:WaitForChild("MenuKit"))
@@ -169,105 +170,169 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 	skySpin.Parent = dressing
 	skySpin.WorldPivot = at(200, 120, -300)
 
-	-- Nebula gradient (sky_nebula_gradient.png) as a texture on a sky ball once the id is
-	-- in; the ball keeps its flat colour when the id is empty.
-	local nebulaUrl = MenuTextures.url("Nebula")
-	local function skyBallTexture(ball: Part, size: number)
-		if nebulaUrl == "" then
+	-- The sky recipe lives in shared/AirRule.luau: one deep dome, a star shell,
+	-- three nebula shells, two dark dust lanes and a seven star constellation
+	-- with one gold accent star and one gold accent line. The dome is built from
+	-- the two uploaded sky images, so it keeps its depth with no new upload.
+	local sky = AirRule.Sky
+	local function rgb(c: { number }): Color3
+		return Color3.fromRGB(c[1], c[2], c[3])
+	end
+	local faces = {
+		Enum.NormalId.Front,
+		Enum.NormalId.Back,
+		Enum.NormalId.Left,
+		Enum.NormalId.Right,
+		Enum.NormalId.Top,
+		Enum.NormalId.Bottom,
+	}
+	-- Put the uploaded sky image on all six faces of a shell. An empty id keeps
+	-- the shell's flat colour, so the sky never breaks before an upload.
+	local function shellTexture(shell: Part, slot: string, tile: number, tint: Color3)
+		local url = MenuTextures.url(slot)
+		if url == "" then
 			return
 		end
-		for _, face in
-			{
-				Enum.NormalId.Front,
-				Enum.NormalId.Back,
-				Enum.NormalId.Left,
-				Enum.NormalId.Right,
-				Enum.NormalId.Top,
-				Enum.NormalId.Bottom,
-			}
-		do
+		for _, face in faces do
 			local tex = Instance.new("Texture")
-			tex.Name = "NebulaGradient"
+			tex.Name = slot .. "Face"
 			tex.Face = face
-			tex.Texture = nebulaUrl
-			tex.StudsPerTileU = size
-			tex.StudsPerTileV = size
-			tex.Color3 = Color3.new(1, 1, 1)
-			tex.Parent = ball
+			tex.Texture = url
+			tex.StudsPerTileU = tile
+			tex.StudsPerTileV = tile
+			tex.Color3 = tint
+			tex.Transparency = 0.05
+			tex.Parent = shell
+		end
+	end
+	local function skyShell(name: string, pos: { number }, size: number, color: string, alpha: number): Part
+		local shell = part(
+			skySpin,
+			name,
+			Vector3.new(size, size, size),
+			at(pos[1], pos[2], pos[3]),
+			Color3.fromHex(color),
+			Enum.Material.Neon
+		)
+		shell.Shape = Enum.PartType.Ball
+		shell.Transparency = alpha
+		shell.CastShadow = false
+		return shell
+	end
+
+	local dome = skyShell(sky.dome.name, sky.dome.pos, sky.dome.size, sky.dome.color, sky.dome.alpha)
+	shellTexture(dome, sky.dome.texture, sky.dome.tile, rgb(sky.dome.tint))
+	local starDome = skyShell(sky.starDome.name, sky.center, sky.starDome.size, sky.starDome.color, sky.starDome.alpha)
+	shellTexture(starDome, sky.starDome.texture, sky.starDome.tile, rgb(sky.starDome.tint))
+
+	-- Nebula shells. Low end phones keep the base dome, the star shell and one
+	-- nebula shell, and drop the rest of the depth.
+	local shellCount = if lowTier then math.min(1, #sky.shells) else #sky.shells
+	for index = 1, shellCount do
+		local spec = sky.shells[index]
+		local shell = skyShell(spec.name, spec.pos, spec.size, spec.color, spec.alpha)
+		shellTexture(shell, "Nebula", spec.tile, rgb(spec.tint))
+		if index == 1 then
+			-- Soft glow sprite on the nebula core: the luminous heart of the sky.
+			-- It rides the shell, so it costs no extra part.
+			local glow = Instance.new("BillboardGui")
+			glow.Name = "NebulaGlow"
+			glow.Size = UDim2.fromScale(spec.size * 0.8, spec.size * 0.8)
+			glow.MaxDistance = 2400
+			glow.LightInfluence = 0
+			glow.AlwaysOnTop = false
+			local glowImage = Instance.new("ImageLabel")
+			glowImage.BackgroundTransparency = 1
+			glowImage.Size = UDim2.fromScale(1, 1)
+			glowImage.Image = MenuTextures.url("Nebula")
+			glowImage.ImageColor3 = Color3.fromRGB(150, 130, 235)
+			glowImage.ImageTransparency = 0.72
+			glowImage.Parent = glow
+			glow.Parent = shell
 		end
 	end
 
-	-- Bright nebula core and horizon glow: lifts the sky off pure black.
-	local skyGlowSpecs = {
-		{ pos = Vector3.new(230, 158, -400), size = 440, color = Color3.fromHex("#2E2A72"), alpha = 0.7 },
-		{ pos = Vector3.new(-40, 58, -350), size = 280, color = Color3.fromHex("#243A78"), alpha = 0.76 },
-	}
-	for _, spec in skyGlowSpecs do
-		local glowBall = part(
-			dressing,
-			"SkyGlow",
-			Vector3.new(spec.size, spec.size, spec.size),
-			at(spec.pos.X, spec.pos.Y, spec.pos.Z),
-			spec.color,
-			Enum.Material.Neon
-		)
-		glowBall.Shape = Enum.PartType.Ball
-		glowBall.Transparency = spec.alpha
-		skyBallTexture(glowBall, spec.size)
+	-- Dust lanes: dark ellipsoids that cut across the bright nebula core. They
+	-- are the layer that makes the sky read as depth, not a flat gradient.
+	if not lowTier then
+		for index, lane in sky.dustLanes do
+			local dust = part(
+				skySpin,
+				`DustLane{index}`,
+				Vector3.new(lane.size[1], lane.size[2], lane.size[3]),
+				at(lane.pos[1], lane.pos[2], lane.pos[3]) * CFrame.Angles(0, math.rad(lane.yaw), math.rad(lane.roll)),
+				Color3.fromHex("#050912"),
+				Enum.Material.Neon
+			)
+			dust.Shape = Enum.PartType.Ball
+			dust.Transparency = lane.alpha
+			dust.CastShadow = false
+		end
 	end
 
-	local nebulaSpecs = {
-		{ pos = Vector3.new(160, 132, -330), size = 340, color = Color3.fromHex("#3A2A6E") },
-		{ pos = Vector3.new(300, 92, -260), size = 260, color = Color3.fromHex("#1F3A8A") },
-	}
-	for _, spec in nebulaSpecs do
-		local ball = part(
+	-- Constellation: one invisible rig holds every star point as an attachment,
+	-- so the lines cost no parts. Seven cold stars, one gold accent star and one
+	-- gold line from it down to the last star.
+	local rig = part(
+		skySpin,
+		"SkyRig",
+		Vector3.new(1, 1, 1),
+		at(sky.center[1], sky.center[2], sky.center[3]),
+		Color3.new(0, 0, 0)
+	)
+	rig.Transparency = 1
+	rig.CanCollide = false
+	rig.CastShadow = false
+	local starPoints: { Attachment } = {}
+	local coldStar = rgb(sky.coldStar)
+	local goldStar = rgb(sky.goldStar)
+	local nodes: { any } = sky.nodes
+	local links: { any } = sky.links
+	for index, node in nodes do
+		local isGold = node.gold == true
+		local star = part(
 			skySpin,
-			"NebulaGlow",
-			Vector3.new(spec.size, spec.size, spec.size),
-			at(spec.pos.X, spec.pos.Y, spec.pos.Z),
-			spec.color,
+			if isGold then "GoldStar" else `SkyStar{index}`,
+			Vector3.new(node.size, node.size, node.size),
+			at(node.x, node.y, node.z),
+			if isGold then goldStar else coldStar,
 			Enum.Material.Neon
 		)
-		ball.Shape = Enum.PartType.Ball
-		ball.Transparency = 0.15
-		skyBallTexture(ball, spec.size)
-	end
-
-	local starColor = Color3.fromHex("#BFD8FF")
-	local function addSkyStar(x: number, y: number, z: number, size: number): Attachment
-		local star = part(skySpin, "SkyStar", Vector3.new(size, size, size), at(x, y, z), starColor, Enum.Material.Neon)
 		star.Shape = Enum.PartType.Ball
-		return attachment(star, Vector3.new(0, 0, 0))
+		star.Transparency = if isGold then 0.02 else 0.1
+		star.CastShadow = false
+		table.insert(
+			starPoints,
+			attachment(rig, Vector3.new(node.x - sky.center[1], node.y - sky.center[2], node.z - sky.center[3]))
+		)
 	end
-	local function addLink(a: Attachment, b: Attachment)
+	-- One soft gold halo behind the accent star: the story's single warm point.
+	local accentNode: any = nodes[sky.accentStar]
+	local halo = part(
+		skySpin,
+		"GoldStarHalo",
+		Vector3.new(22, 22, 22),
+		at(accentNode.x, accentNode.y, accentNode.z - 1),
+		goldStar,
+		Enum.Material.Neon
+	)
+	halo.Shape = Enum.PartType.Ball
+	halo.Transparency = 0.86
+	halo.CastShadow = false
+	for index, link in links do
+		local isGold = link.gold == true
 		local beam = Instance.new("Beam")
-		beam.Name = "ConstellationLink"
-		beam.Attachment0 = a
-		beam.Attachment1 = b
-		beam.Width0 = 0.8
-		beam.Width1 = 0.8
+		beam.Name = if isGold then "GoldLine" else `ConstellationLink{index}`
+		beam.Attachment0 = starPoints[link.a]
+		beam.Attachment1 = starPoints[link.b]
+		beam.Width0 = if isGold then 0.9 else 0.55
+		beam.Width1 = if isGold then 0.55 else 0.4
 		beam.LightEmission = 1
 		beam.LightInfluence = 0
 		beam.FaceCamera = true
-		beam.Color = ColorSequence.new(GOLD)
-		beam.Transparency = NumberSequence.new(0.25)
+		beam.Color = ColorSequence.new(if isGold then goldStar else coldStar)
+		beam.Transparency = NumberSequence.new(if isGold then sky.goldAlpha else sky.linkAlpha)
 		beam.Parent = skySpin
-	end
-	local groupA: { Attachment } = {}
-	for index = 0, 6 do
-		table.insert(groupA, addSkyStar(50 + index * 42, 118 + math.sin(index * 1.1) * 20, -300 - (index % 2) * 20, 5))
-	end
-	local groupB: { Attachment } = {}
-	for index = 0, 4 do
-		table.insert(groupB, addSkyStar(120 + index * 46, 66 + math.cos(index * 1.3) * 14, -280, 4.5))
-	end
-	for index = 1, #groupA - 1 do
-		addLink(groupA[index], groupA[index + 1])
-	end
-	addLink(groupA[4], groupA[7])
-	for index = 1, #groupB - 1 do
-		addLink(groupB[index], groupB[index + 1])
 	end
 
 	local lineSpots = {
