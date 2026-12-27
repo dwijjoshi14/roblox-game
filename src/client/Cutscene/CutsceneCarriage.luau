@@ -1,0 +1,529 @@
+--!strict
+--[[
+	CutsceneCarriage.luau
+	Interior props for the opening cutscene: the carriage interior, the watcher
+	sky lights, the tunnel dressing and streaks, rain emitters and Conductor
+	Toll. Built from Parts in code. The owner (CutsceneScene) keeps the part
+	lists, fires the cues and animates them each frame.
+--]]
+
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local CutsceneData = require(Shared:WaitForChild("CutsceneData"))
+local Palette = require(Shared:WaitForChild("Palette"))
+
+local CutsceneSet = require(script.Parent:WaitForChild("CutsceneSet"))
+
+local newPart = CutsceneSet.newPart
+local lc = CutsceneSet.lc
+local world = CutsceneSet.world
+
+local PLACE = CutsceneData.Place
+local TUNING = CutsceneData.Tuning
+local GOLD = Palette.StarGold
+local CYAN = Palette.CyanHolo
+
+local CutsceneCarriage = {}
+
+function CutsceneCarriage.buildInterior(scene: any)
+	local model = Instance.new("Model")
+	model.Name = "CarriageInterior"
+	model.Parent = scene.root
+	scene.interior = model
+
+	local floorColor = Color3.fromRGB(50, 44, 44)
+	local wallColor = Color3.fromRGB(62, 58, 58)
+	local trimColor = Color3.fromRGB(90, 72, 58)
+	local seatColor = Color3.fromRGB(48, 58, 64)
+
+	local floor = newPart(
+		"Floor",
+		Vector3.new(55, 0.4, 11.2),
+		lc(13, 39.8, 0),
+		floorColor,
+		{ parent = model, reflectance = 0.16, canCollide = true }
+	)
+	floor.CanCollide = false
+	newPart("Ceiling", Vector3.new(55, 0.4, 11.2), lc(13, 51.2, 0), Color3.fromRGB(28, 28, 33), { parent = model })
+	newPart("Roof", Vector3.new(55, 0.8, 12), lc(13, 52, 0), Color3.fromRGB(22, 23, 28), { parent = model })
+
+	-- Side walls with 4 window openings each.
+	local windowX = PLACE.Carriage.windowX
+	local windowColor = Color3.fromRGB(160, 200, 240)
+	for _, side in { -1, 1 } do
+		local z = side * 5.6
+		newPart("WallLower", Vector3.new(55, 2.4, 0.4), lc(13, 41.2, z), wallColor, { parent = model })
+		newPart("WallUpper", Vector3.new(55, 3.2, 0.4), lc(13, 49.5, z), wallColor, { parent = model })
+		newPart("WallSill", Vector3.new(55, 0.25, 0.5), lc(13, 42.5, z), trimColor, { parent = model })
+		-- Pillars between the windows: [-14,-9], [-1,3], [11,15], [23,27], [35,41]
+		local spans = { { -14, -9 }, { -1, 3 }, { 11, 15 }, { 23, 27 }, { 35, 41 } }
+		for _, span in spans do
+			local fromX, toX = span[1], span[2]
+			newPart(
+				"WallPillar",
+				Vector3.new(toX - fromX, 5.4, 0.4),
+				lc((fromX + toX) / 2, 45.2, z),
+				wallColor,
+				{ parent = model }
+			)
+		end
+		for _, wx in windowX do
+			newPart(
+				"WindowGlass",
+				Vector3.new(8, 4.2, 0.12),
+				lc(wx, 45.3, z),
+				windowColor,
+				{ material = Enum.Material.Glass, transparency = 0.62, reflectance = 0.25, parent = model }
+			)
+		end
+	end
+
+	-- End walls with a doorway each.
+	for _, endX in { PLACE.Carriage.backX, PLACE.Carriage.frontX } do
+		for _, side in { -1, 1 } do
+			newPart("EndPanel", Vector3.new(0.5, 11.2, 3.6), lc(endX, 45.6, side * 3.8), wallColor, { parent = model })
+		end
+		newPart("EndLintel", Vector3.new(0.5, 4.2, 4.0), lc(endX, 49.0, 0), wallColor, { parent = model })
+	end
+	-- Dark vestibules beyond both ends.
+	newPart("VestibuleRear", Vector3.new(6, 11, 11), lc(-17.5, 45.5, 0), Color3.fromRGB(6, 7, 10), { parent = model })
+	newPart("VestibuleFront", Vector3.new(6, 11, 11), lc(44.5, 45.5, 0), Color3.fromRGB(6, 7, 10), { parent = model })
+
+	-- Sliding doors at the rear vestibule. Open until the "DoorSeal" cue.
+	for _, side in { -1, 1 } do
+		local door = newPart(
+			"RearDoor",
+			Vector3.new(0.28, 7, 2.0),
+			lc(-14.25, 43.5, side * 2.6),
+			Color3.fromRGB(86, 90, 100),
+			{ material = Enum.Material.Metal, parent = model }
+		)
+		table.insert(scene.rearDoors, { part = door, openZ = side * 2.6, closedZ = side * 1.0 })
+	end
+	local seal = newPart(
+		"DoorSeal",
+		Vector3.new(0.32, 0.22, 4.2),
+		lc(-14.05, 47.15, 0),
+		CYAN,
+		{ material = Enum.Material.Neon, transparency = 1, parent = model }
+	)
+	scene.seal = seal
+
+	-- Seats: 4 bays, 2 seats per bay, facing +X. The hero seat is a real Seat
+	-- so the avatar can use the normal sit pose.
+	local bays = { -8, PLACE.HeroSeat.x, 16, 27 }
+	for _, bx in bays do
+		for _, side in { -1, 1 } do
+			local z = side * 3.9
+			local isHero = math.abs(bx - PLACE.HeroSeat.x) < 0.01 and side == 1
+			if isHero then
+				local seat = Instance.new("Seat")
+				seat.Name = "HeroSeat"
+				seat.Anchored = true
+				seat.CanCollide = true
+				seat.Disabled = false
+				seat.Size = Vector3.new(3.6, 0.8, 2.6)
+				seat.CFrame = lc(PLACE.HeroSeat.x, 41.1, PLACE.HeroSeat.z)
+				seat.Color = seatColor
+				seat.Material = Enum.Material.SmoothPlastic
+				seat.TopSurface = Enum.SurfaceType.Smooth
+				seat.BottomSurface = Enum.SurfaceType.Smooth
+				seat.Parent = model
+				scene.heroSeat = seat
+			else
+				newPart("SeatCushion", Vector3.new(3.6, 0.8, 2.6), lc(bx, 41.1, z), seatColor, { parent = model })
+			end
+			newPart(
+				"SeatBack",
+				Vector3.new(0.5, 3.3, 2.6),
+				lc(bx - 1.95, 43.0, z) * CFrame.Angles(0, 0, math.rad(-7)),
+				seatColor,
+				{ parent = model }
+			)
+			newPart(
+				"SeatTrim",
+				Vector3.new(3.6, 0.12, 0.16),
+				lc(bx, 41.5, z - side * 1.2),
+				trimColor,
+				{ parent = model }
+			)
+		end
+	end
+
+	-- Luggage racks above both walls. Toll stands on the harbour side rack.
+	for _, side in { -1, 1 } do
+		newPart(
+			"LuggageRack",
+			Vector3.new(54, 0.25, 1.7),
+			lc(13, 50.075, side * 4.65),
+			Color3.fromRGB(44, 46, 54),
+			{ material = Enum.Material.Metal, parent = model }
+		)
+		for _, bx in { 30, 10, -8 } do
+			newPart(
+				"RackBracket",
+				Vector3.new(0.3, 1.3, 1.5),
+				lc(bx, 49.4, side * 4.75),
+				Color3.fromRGB(38, 40, 48),
+				{ material = Enum.Material.Metal, parent = model }
+			)
+		end
+	end
+
+	-- Ceiling light rows. They die one by one in the tunnel, warm to cold.
+	local rowsX = { 34, 22, 10, -2, -12 }
+	for index, rx in rowsX do
+		local row = newPart(
+			"LightRow" .. index,
+			Vector3.new(7, 0.18, 7.5),
+			lc(rx, 50.94, 0),
+			Color3.fromRGB(255, 226, 188),
+			{ material = Enum.Material.Neon, parent = model }
+		)
+		table.insert(scene.lightRows, { part = row, on = true })
+	end
+	local warm = newPart(
+		"WarmFill",
+		Vector3.new(0.2, 0.2, 0.2),
+		lc(20, 49.4, 0),
+		Color3.fromRGB(0, 0, 0),
+		{ transparency = 1, parent = model }
+	)
+	local warmLight = Instance.new("PointLight")
+	warmLight.Color = Color3.fromRGB(255, 214, 172)
+	warmLight.Brightness = 2.4
+	warmLight.Range = 34
+	warmLight.Shadows = false
+	warmLight.Parent = warm
+	scene.warmLight = warmLight
+
+	local cold = newPart(
+		"ColdFill",
+		Vector3.new(0.2, 0.2, 0.2),
+		lc(2, 49.4, 0),
+		Color3.fromRGB(0, 0, 0),
+		{ transparency = 1, parent = model }
+	)
+	local coldLight = Instance.new("PointLight")
+	coldLight.Color = Color3.fromRGB(178, 214, 255)
+	coldLight.Brightness = 1.4
+	coldLight.Range = 34
+	coldLight.Shadows = false
+	coldLight.Parent = cold
+	scene.coldLight = coldLight
+
+	-- Two grab poles at the quiet ends of the car, clear of every camera path.
+	for _, poleX in { 36, -11 } do
+		newPart(
+			"GrabPole",
+			Vector3.new(0.16, 10.6, 0.16),
+			lc(poleX, 45.3, 1.5),
+			Color3.fromRGB(178, 150, 92),
+			{ material = Enum.Material.Metal, parent = model }
+		)
+	end
+
+	-- 3D light for the gold window seam in the middle of the car.
+	local halo = newPart(
+		"GoldHalo",
+		Vector3.new(0.5, 0.5, 0.5),
+		lc(PLACE.GoldSeam.x, PLACE.GoldSeam.y, PLACE.GoldSeam.z),
+		GOLD,
+		{ material = Enum.Material.Neon, shape = Enum.PartType.Ball, transparency = 1, parent = model }
+	)
+	local goldLight = Instance.new("PointLight")
+	goldLight.Color = GOLD
+	goldLight.Brightness = 0
+	goldLight.Range = 34
+	goldLight.Shadows = false
+	goldLight.Parent = halo
+	scene.goldHalo = halo
+	scene.goldLight = goldLight
+
+	local seam = newPart(
+		"GoldSeam",
+		Vector3.new(0.1, 3.4, 3.4),
+		lc(PLACE.GoldSeam.x, PLACE.GoldSeam.y, PLACE.GoldSeam.z),
+		GOLD,
+		{ material = Enum.Material.Neon, transparency = 1, parent = model }
+	)
+	scene.goldSeam = seam
+end
+
+function CutsceneCarriage.buildWatchers(scene: any)
+	local model = Instance.new("Model")
+	model.Name = "Watchers"
+	model.Parent = scene.root
+	local count = TUNING.WatcherLights
+	local blinkEvery = math.max(1, math.floor(count / TUNING.WatcherBlinkCount))
+	for index = 1, count do
+		local x = -88 + CutsceneSet.rand() * 232
+		local y = 58 + CutsceneSet.rand() * 104
+		local z = 120 + CutsceneSet.rand() * 110
+		local size = 1.3 + CutsceneSet.rand() * 1.9
+		local wave = 1 + math.floor(((y - 58) / 104) * 2.999)
+		local color = if CutsceneSet.rand() > 0.3 then Color3.fromRGB(255, 216, 150) else Color3.fromRGB(190, 226, 255)
+		local part = newPart(
+			"Watcher" .. index,
+			Vector3.new(size, size, size),
+			lc(x, y, z),
+			color,
+			{ material = Enum.Material.Neon, shape = Enum.PartType.Ball, transparency = 1, parent = model }
+		)
+		local blinkAt: number? = nil
+		if index % blinkEvery == 0 then
+			blinkAt = 0.9 + CutsceneSet.rand() * 5.2
+		end
+		table.insert(scene.watchers, {
+			part = part,
+			wave = math.clamp(wave, 1, 3),
+			blinkAt = blinkAt,
+			base = size,
+			litColor = color,
+			shown = false,
+			bornAt = -1,
+			blinked = false,
+		})
+	end
+	scene.watcherModel = model
+end
+
+function CutsceneCarriage.buildTunnel(scene: any)
+	local model = Instance.new("Model")
+	model.Name = "TunnelDressing"
+	model.Parent = scene.root
+	for _, side in { -1, 1 } do
+		local wall = newPart(
+			"TunnelWall",
+			Vector3.new(150, 16, 0.6),
+			lc(8, 46, side * 9.6),
+			Color3.fromRGB(5, 6, 9),
+			{ material = Enum.Material.SmoothPlastic, parent = model, transparency = 0 }
+		)
+		wall.Parent = model
+		table.insert(scene.tunnelWalls, wall)
+	end
+	for index = 1, TUNING.TunnelStreakCount do
+		local side = if index % 2 == 0 then 1 else -1
+		local base = world(-70 + index * 9, 45.4 + (index % 3) * 0.9, side * 8.4)
+		local part = newPart(
+			"TunnelStreak" .. index,
+			Vector3.new(1.8, 0.28, 0.28),
+			CFrame.new(base) * CFrame.Angles(0, 0, math.rad(-35)),
+			Color3.fromRGB(255, 190, 110),
+			{ material = Enum.Material.Neon, parent = model, transparency = 1 }
+		)
+		table.insert(
+			scene.tunnelStreaks,
+			{ part = part, base = base, offset = index * 9, speed = 95 + (index % 4) * 14 }
+		)
+	end
+	scene.tunnelModel = model
+end
+
+function CutsceneCarriage.buildRain(scene: any)
+	local rig = newPart(
+		"WeatherRig",
+		Vector3.new(0.2, 0.2, 0.2),
+		CFrame.new(world(0, 70, 0)),
+		Color3.new(0, 0, 0),
+		{ transparency = 1, parent = scene.root, canCollide = false }
+	)
+	scene.weatherRig = rig
+
+	local attachment = Instance.new("Attachment")
+	attachment.Position = Vector3.new(0, 0, 0)
+	attachment.Parent = rig
+
+	local rain = Instance.new("ParticleEmitter")
+	rain.Name = "Rain"
+	rain.Enabled = false
+	rain.Rate = TUNING.RainRate
+	rain.Lifetime = NumberRange.new(0.35, 0.55)
+	rain.Speed = NumberRange.new(110, 150)
+	rain.SpreadAngle = Vector2.new(4, 4)
+	rain.EmissionDirection = Enum.NormalId.Bottom
+	rain.Acceleration = Vector3.new(0, -60, 0)
+	rain.Size = NumberSequence.new(0.11)
+	rain.Transparency = NumberSequence.new(0.45)
+	rain.Color = ColorSequence.new(Color3.fromRGB(170, 200, 235))
+	rain.LightEmission = 0.35
+	rain.LightInfluence = 0.3
+	rain.Drag = 0
+	if CutsceneData.AssetIds.RainTexture ~= "" then
+		rain.Texture = CutsceneData.AssetIds.RainTexture
+	end
+	rain.Parent = attachment
+	scene.rain = rain
+
+	local splash = Instance.new("ParticleEmitter")
+	splash.Name = "Splash"
+	splash.Enabled = false
+	splash.Rate = 36
+	splash.Lifetime = NumberRange.new(0.2, 0.35)
+	splash.Speed = NumberRange.new(2, 5)
+	splash.SpreadAngle = Vector2.new(180, 180)
+	splash.Acceleration = Vector3.new(0, -12, 0)
+	splash.Size = NumberSequence.new(0.09)
+	splash.Transparency = NumberSequence.new(0.6)
+	splash.Color = ColorSequence.new(Color3.fromRGB(160, 190, 220))
+	splash.LightEmission = 0.2
+	splash.Parent = attachment
+	scene.rainSplash = splash
+end
+
+function CutsceneCarriage.buildToll(scene: any)
+	local model = Instance.new("Model")
+	model.Name = "Toll"
+	model.Parent = scene.root
+	scene.toll = model
+
+	local parts: { BasePart } = {}
+	local function skin(part: BasePart, transparency: number)
+		part.Transparency = transparency
+		table.insert(parts, part)
+		return part
+	end
+
+	if CutsceneData.AssetIds.TollMesh ~= "" then
+		local mesh = Instance.new("MeshPart")
+		mesh.Name = "TollMesh"
+		mesh.MeshId = CutsceneData.AssetIds.TollMesh
+		mesh.TextureID = CutsceneData.AssetIds.TollTexture
+		mesh.Size = Vector3.new(2.2, 2.9, 1.8)
+		mesh.Anchored = true
+		mesh.CanCollide = false
+		mesh.CastShadow = false
+		mesh.Transparency = 1
+		mesh.Parent = model
+		model.PrimaryPart = mesh
+		skin(mesh, 1)
+	else
+		local robeColor = Color3.fromRGB(30, 30, 38)
+		local faceColor = Color3.fromRGB(236, 224, 204)
+		local partsLocal: { { p: Part, localCf: CFrame } } = {}
+
+		local function add(
+			name: string,
+			shape: Enum.PartType,
+			size: Vector3,
+			cf: CFrame,
+			color: Color3,
+			material: Enum.Material?
+		)
+			local p = newPart(name, size, cf, color, {
+				material = material,
+				shape = shape,
+				parent = model,
+				transparency = 1,
+			})
+			if name ~= "TollRoot" then
+				table.insert(partsLocal, { p = p, localCf = cf })
+			end
+			return p
+		end
+
+		-- Pivot at the feet. Model local space: +Z toward the viewer.
+		local rootPart =
+			add("TollRoot", Enum.PartType.Block, Vector3.new(0.1, 0.1, 0.1), CFrame.new(0, 0, 0), Color3.new(0, 0, 0))
+		add("TollRobe", Enum.PartType.Block, Vector3.new(1.15, 1.0, 0.95), CFrame.new(0, 0.5, 0), robeColor)
+		add(
+			"TollCollar",
+			Enum.PartType.Block,
+			Vector3.new(0.95, 0.22, 0.8),
+			CFrame.new(0, 1.08, 0),
+			Color3.fromRGB(44, 42, 54)
+		)
+		add("TollHead", Enum.PartType.Ball, Vector3.new(0.7, 0.66, 0.68), CFrame.new(0, 1.5, 0), faceColor)
+		add("TollArmL", Enum.PartType.Block, Vector3.new(0.22, 0.7, 0.26), CFrame.new(-0.68, 0.72, 0.08), robeColor)
+		add("TollArmR", Enum.PartType.Block, Vector3.new(0.22, 0.7, 0.26), CFrame.new(0.68, 0.72, 0.08), robeColor)
+		-- Gold cap: wide brim and a tall crown with a small lamp.
+		add(
+			"TollCapBrim",
+			Enum.PartType.Cylinder,
+			Vector3.new(0.12, 1.25, 1.25),
+			CFrame.new(0, 1.9, 0) * CFrame.Angles(0, 0, math.rad(90)),
+			GOLD,
+			Enum.Material.SmoothPlastic
+		)
+		add(
+			"TollCapCrown",
+			Enum.PartType.Cylinder,
+			Vector3.new(0.46, 0.84, 0.84),
+			CFrame.new(0, 2.18, 0),
+			GOLD,
+			Enum.Material.SmoothPlastic
+		)
+		add(
+			"TollCapLamp",
+			Enum.PartType.Ball,
+			Vector3.new(0.2, 0.2, 0.2),
+			CFrame.new(0.32, 2.2, 0.34),
+			Color3.fromRGB(255, 236, 170),
+			Enum.Material.Neon
+		)
+		-- Gold eyes.
+		add(
+			"TollEyeL",
+			Enum.PartType.Ball,
+			Vector3.new(0.11, 0.11, 0.11),
+			CFrame.new(-0.16, 1.54, 0.32),
+			GOLD,
+			Enum.Material.Neon
+		)
+		add(
+			"TollEyeR",
+			Enum.PartType.Ball,
+			Vector3.new(0.11, 0.11, 0.11),
+			CFrame.new(0.16, 1.54, 0.32),
+			GOLD,
+			Enum.Material.Neon
+		)
+		-- Gold trim on the robe.
+		add("TollTrim", Enum.PartType.Block, Vector3.new(1.17, 0.1, 0.97), CFrame.new(0, 0.14, 0), GOLD)
+
+		model.PrimaryPart = rootPart
+		scene.tollLocal = partsLocal
+	end
+
+	local glow = newPart(
+		"TollGlow",
+		Vector3.new(0.2, 0.2, 0.2),
+		CFrame.new(),
+		Color3.new(0, 0, 0),
+		{ transparency = 1, parent = model }
+	)
+	local light = Instance.new("PointLight")
+	light.Color = GOLD
+	light.Brightness = 0
+	light.Range = 16
+	light.Shadows = false
+	light.Parent = glow
+	scene.tollGlowPart = glow
+	scene.tollLight = light
+
+	local attach = Instance.new("Attachment")
+	attach.Position = Vector3.new(0, 2.6, 0)
+	attach.Parent = model.PrimaryPart
+	local spark = Instance.new("ParticleEmitter")
+	spark.Name = "TollSpark"
+	spark.Enabled = false
+	spark.Rate = 0
+	spark.Lifetime = NumberRange.new(0.3, 0.7)
+	spark.Speed = NumberRange.new(1, 3)
+	spark.SpreadAngle = Vector2.new(180, 180)
+	spark.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.22),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	spark.Transparency = NumberSequence.new(0.1)
+	spark.Color = ColorSequence.new(GOLD)
+	spark.LightEmission = 1
+	spark.Parent = attach
+	scene.tollSpark = spark
+
+	scene.tollParts = parts
+	model:PivotTo(CFrame.new(world(PLACE.Toll.x, PLACE.Toll.y, PLACE.Toll.z)))
+	model:ScaleTo(0.01)
+end
+
+return CutsceneCarriage
