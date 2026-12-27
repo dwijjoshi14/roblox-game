@@ -236,6 +236,8 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		active = false,
 		trialId = "trial-one",
 		phase = "Idle",
+		paused = false,
+		canPause = false,
 		secondsLeft = TrialData.Clock.Seconds,
 		endsAt = 0,
 		health = TrialData.Health.Max,
@@ -275,7 +277,6 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 	local movePad: Frame? = nil
 	local moveKnob: Frame? = nil
 	local pauseButton: TextButton? = nil
-	local pauseOpen = false
 	local controlsBlocked = false
 	local moveTouchId: InputObject? = nil
 	local lookTouchId: InputObject? = nil
@@ -898,7 +899,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		back.ZIndex = 9
 	end
 
-	-- Touch pause card: stops local touch input while the server clock keeps running.
+	-- Touch pause card: the server holds the run; reset only the local thumb state.
 	resetTouchInput = function()
 		moveTouchId = nil
 		lookTouchId = nil
@@ -941,31 +942,21 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		end
 	end
 
+	-- Server owns pause. The button only asks; the pause card follows snapshot.paused.
 	togglePause = function()
-		if not touchMode then
+		if not touchMode or snapshot.phase ~= "Active" or snapshot.canPause ~= true then
 			return
 		end
-		if snapshot.phase ~= "Active" then
-			return
-		end
-		if controlsBlocked and not pauseOpen then
-			return
-		end
-		pauseOpen = not pauseOpen
-		kioskOpen = false
-		modalSignature = ""
+		onAction("Pause", nil)
 		resetTouchInput()
-		refresh()
 	end
 
 	local function pauseView()
 		modalTitle(Hud.Paused, CYAN)
 		modalText(Hud.PauseLine, 38, 34, Palette.Paper, 12)
 		local resume = makeButton(modalContent, "Resume", Hud.Resume, CYAN, function()
-			pauseOpen = false
-			modalSignature = ""
+			onAction("Pause", nil)
 			resetTouchInput()
-			refresh()
 		end, 44)
 		resume.AnchorPoint = Vector2.new(0.5, 1)
 		resume.Position = UDim2.new(0.5, 0, 1, -12)
@@ -980,7 +971,8 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			tostring(snapshot.patronDone),
 			snapshot.patronChosen,
 			tostring(kioskOpen),
-			tostring(pauseOpen),
+			tostring(snapshot.paused == true),
+			tostring(snapshot.canPause == true),
 			tostring(snapshot.bandage),
 			tostring(snapshot.ironBaton),
 			tostring(snapshot.signalFlare == true),
@@ -997,14 +989,15 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		end
 		modalSignature = signature
 		clearModal()
-		local showModal = kioskOpen or pauseOpen or snapshot.phase == "Clear" or snapshot.phase == "Fail"
+		local paused = touchMode and snapshot.paused == true and snapshot.canPause == true
+		local showModal = kioskOpen or paused or snapshot.phase == "Clear" or snapshot.phase == "Fail"
 		modal.Visible = showModal
 		modal.Active = showModal
 		resetDeclineVisuals()
 		if not showModal then
 			return
 		end
-		if pauseOpen then
+		if paused then
 			pauseView()
 		elseif kioskOpen then
 			kioskView()
@@ -1080,6 +1073,10 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			else CYAN
 		toast.Visible = toastLine ~= "" and os.clock() < toastUntil
 		toast.Text = toastLine
+		if touchMode and pauseButton then
+			-- Shared run: no pause button at all.
+			pauseButton.Visible = snapshot.canPause == true and snapshot.phase == "Active"
+		end
 		rebuildModal()
 		if touchMode then
 			if touchLayer then
@@ -1102,7 +1099,6 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			toast.Visible = false
 			toastLine = ""
 			kioskOpen = false
-			pauseOpen = false
 			controlsBlocked = false
 			resetTouchInput()
 			modalSignature = ""
@@ -1124,16 +1120,11 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		apply = function(_self: View, nextSnapshot: Net.TrialSnapshot)
 			local switched = (nextSnapshot.trialId or "trial-one") ~= (snapshot.trialId or "trial-one")
 			snapshot = nextSnapshot
-			if pauseOpen and nextSnapshot.phase ~= "Active" then
-				pauseOpen = false
-				modalSignature = ""
-			end
 			if switched then
 				def = TrialData.getTrial(nextSnapshot.trialId)
 				Hud = def.Hud
 				page = 1
 				kioskOpen = false
-				pauseOpen = false
 				modalSignature = ""
 				declinePlayed = false
 				panelTitle.Text = def.Window.Title
