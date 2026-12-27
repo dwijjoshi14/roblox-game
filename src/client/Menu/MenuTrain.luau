@@ -2,11 +2,12 @@
 --[[
 	MenuTrain.luau
 	Builds the stopped train at Marlow Street: rounded roof, recessed window bands
-	with brass frames and gradient glow, door seals, rivets, trims, end cap, headlight
-	SpotLight, light cone and warm motes.
+	with brass frames and gradient glow, carriage glass, door seals, rivets, trims,
+	end cap, headlight SpotLight, light cone and warm motes.
 --]]
 
 local Kit = require(script.Parent:WaitForChild("MenuKit"))
+local MenuTextures = require(script.Parent:WaitForChild("MenuTextures"))
 
 local CHARCOAL_DARK = Kit.CHARCOAL_DARK
 local TRAIN_PAINT = Kit.TRAIN_PAINT
@@ -44,8 +45,10 @@ function MenuTrain.build(folder: Instance, lowTier: boolean, textures: any): Tra
 	local beamEndPart: Part? = nil
 
 	for carIndex, cx in trainCars do
-		-- Body: lower shell, dark skirt, rounded roof barrel.
-		part(trainModel, "CarBody", Vector3.new(carLength, 3.4, carWidth), at(cx, 2.9, 0), TRAIN_PAINT)
+		-- Body: lower shell, dark skirt, rounded roof barrel. Rusty riveted steel plate
+		-- once the ids are in; flat train paint until then.
+		local carBody = part(trainModel, "CarBody", Vector3.new(carLength, 3.4, carWidth), at(cx, 2.9, 0), TRAIN_PAINT)
+		MenuTextures.applyPart(carBody, "SteelPlateAlbedo", "SteelPlateNormal", "SteelPlateRoughness")
 		part(trainModel, "CarSkirt", Vector3.new(carLength - 0.5, 0.5, carWidth + 0.06), at(cx, 1.05, 0), TRIM_DARK)
 		part(
 			trainModel,
@@ -113,6 +116,18 @@ function MenuTrain.build(folder: Instance, lowTier: boolean, textures: any): Tra
 			NumberSequenceKeypoint.new(1, 0.42),
 		})
 		gradient.Parent = glowFrame
+		-- Carriage glass sheet in front of the warm glow: smudges and rain marks read
+		-- over the light. Flat glass tint until the ids are in.
+		local windowGlass = part(
+			trainModel,
+			"WindowGlass",
+			Vector3.new(21.0, 1.06, 0.03),
+			at(cx, 3.72, 1.72),
+			Kit.GLASS_TINT,
+			Enum.Material.Glass,
+			{ Transparency = 0.28, Reflectance = 0.12 }
+		)
+		MenuTextures.applyPart(windowGlass, "CarriageGlassAlbedo", "CarriageGlassNormal", "CarriageGlassRoughness")
 		part(
 			trainModel,
 			"WindowFrameTop",
@@ -289,13 +304,13 @@ function MenuTrain.build(folder: Instance, lowTier: boolean, textures: any): Tra
 	headlightMotes.SpreadAngle = Vector2.new(22, 22)
 	headlightMotes.Acceleration = Vector3.new(0, -1.5, 0)
 	headlightMotes.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.1),
-		NumberSequenceKeypoint.new(1, 0.36),
-	})
+	NumberSequenceKeypoint.new(0, 0.1),
+	NumberSequenceKeypoint.new(1, 0.36),
+})
 	headlightMotes.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.35),
-		NumberSequenceKeypoint.new(1, 1),
-	})
+	NumberSequenceKeypoint.new(0, 0.35),
+	NumberSequenceKeypoint.new(1, 1),
+})
 	headlightMotes.Color = ColorSequence.new(BULB_WARM)
 	headlightMotes.LightEmission = 1
 	headlightMotes.LightInfluence = 0
