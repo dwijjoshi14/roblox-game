@@ -8,7 +8,7 @@
 	small text jitter). Hover or selection locks the button in gold and stops the flicker.
 
 	Input: mouse, touch (Activated), keyboard (arrows or WASD + Enter or Space) and
-gamepad (D-pad or A, B to close a panel). Touch targets are Theme.TouchTarget or bigger.
+	gamepad (D-pad or A, B to close a panel). Touch targets are Theme.TouchTarget or bigger.
 
 	Everything is built in code with UIKit and Palette. No images, no asset ids.
 --]]
