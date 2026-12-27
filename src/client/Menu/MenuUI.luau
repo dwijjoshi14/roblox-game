@@ -26,6 +26,7 @@ local Progress = require(Shared:WaitForChild("Progress"))
 local SettingsSchema = require(Shared:WaitForChild("Settings"))
 local Theme = require(Shared:WaitForChild("Theme"))
 
+local MenuFx = require(script.Parent:WaitForChild("MenuFx"))
 local UIKit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("UIKit"))
 local SoundHooks = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("SoundHooks"))
 
@@ -33,8 +34,10 @@ local GOLD = Palette.StarGold
 local CYAN = Palette.CyanHolo
 local PAPER = Palette.Paper
 local INK = Palette.Ink
-local DEEP_PANEL = Color3.fromHex("#071129")
-local DEEP_PANEL_HOT = Color3.fromHex("#0C1D45")
+local DEEP_PANEL = Color3.fromHex("#061024")
+local DEEP_PANEL_HOT = Color3.fromHex("#102756")
+local BOARD_EDGE = Color3.fromHex("#123E9A")
+local WARM_LIGHT = Color3.fromHex("#FFE2B0")
 
 export type Options = {
 	hasSave: boolean,
@@ -55,6 +58,8 @@ type ButtonRecord = {
 	stroke: UIStroke,
 	label: TextLabel,
 	ghost: TextLabel,
+	accent: Frame,
+	number: TextLabel,
 	text: string,
 	hovered: boolean,
 	activate: () -> (),
@@ -62,6 +67,8 @@ type ButtonRecord = {
 
 local function new(options: Options): MenuUI
 	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+	-- Touch only devices drop the heavy motion and keep the composition readable.
+	local lowTier = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "MenuGui"
@@ -80,8 +87,8 @@ local function new(options: Options): MenuUI
 	scrimGradient.Rotation = 0
 	scrimGradient.Color = ColorSequence.new(Color3.fromHex("#03060F"), Color3.fromHex("#03060F"))
 	scrimGradient.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.1),
-		NumberSequenceKeypoint.new(0.45, 0.55),
+		NumberSequenceKeypoint.new(0, 0.18),
+		NumberSequenceKeypoint.new(0.4, 0.62),
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	scrimGradient.Parent = scrim
@@ -112,7 +119,7 @@ local function new(options: Options): MenuUI
 	title.Size = UDim2.new(1, 0, 0, 46)
 	title.Text = MenuData.Title
 	title.FontFace = Theme.Font.Holo
-	title.TextColor3 = PAPER
+	title.TextColor3 = GOLD
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.TextScaled = true
 	title.ZIndex = 11
@@ -149,21 +156,83 @@ local function new(options: Options): MenuUI
 	spacer.Name = "Spacer"
 	spacer.BackgroundTransparency = 1
 	spacer.LayoutOrder = 4
-	spacer.Size = UDim2.new(1, 0, 0, 8)
+	spacer.Size = UDim2.new(1, 0, 0, 4)
 	spacer.Parent = column
+
+	-- The menu is a departure board, not four floating buttons: a header, a gold
+	-- hairline, numbered row codes and a footer plate that match the station board.
+	local board = Instance.new("Frame")
+	board.Name = "DepartureBoard"
+	board.LayoutOrder = 5
+	board.Size = UDim2.new(1, 0, 0, 0)
+	board.AutomaticSize = Enum.AutomaticSize.Y
+	board.BackgroundColor3 = Color3.fromHex("#050D1E")
+	board.BackgroundTransparency = if lowTier then 0.25 else 0.32
+	board.BorderSizePixel = 0
+	board.ZIndex = 11
+	board.Parent = column
+	local boardCorner = Instance.new("UICorner")
+	boardCorner.CornerRadius = UDim.new(0, 3)
+	boardCorner.Parent = board
+	local boardStroke = Instance.new("UIStroke")
+	boardStroke.Color = GOLD
+	boardStroke.Thickness = 1
+	boardStroke.Transparency = 0.35
+	boardStroke.Parent = board
+	local boardPad = Instance.new("UIPadding")
+	boardPad.PaddingTop = UDim.new(0, 8)
+	boardPad.PaddingBottom = UDim.new(0, 8)
+	boardPad.PaddingLeft = UDim.new(0, 8)
+	boardPad.PaddingRight = UDim.new(0, 8)
+	boardPad.Parent = board
+	local boardLayout = Instance.new("UIListLayout")
+	boardLayout.FillDirection = Enum.FillDirection.Vertical
+	boardLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	boardLayout.Padding = UDim.new(0, 5)
+	boardLayout.Parent = board
+
+	local boardHeader = Instance.new("Frame")
+	boardHeader.Name = "BoardHeader"
+	boardHeader.LayoutOrder = 0
+	boardHeader.Size = UDim2.new(1, 0, 0, 14)
+	boardHeader.BackgroundTransparency = 1
+	boardHeader.ZIndex = 12
+	boardHeader.Parent = board
+	local boardHeaderLabel = Instance.new("TextLabel")
+	boardHeaderLabel.Name = "HeaderText"
+	boardHeaderLabel.BackgroundTransparency = 1
+	boardHeaderLabel.Size = UDim2.fromScale(1, 1)
+	boardHeaderLabel.Text = `DEPARTURES  //  {MenuData.Menu.Sign.Name}  {MenuData.Menu.Sign.Time}`
+	boardHeaderLabel.FontFace = Theme.Font.Mono
+	boardHeaderLabel.TextSize = 10
+	boardHeaderLabel.TextColor3 = CYAN
+	boardHeaderLabel.TextTransparency = 0.25
+	boardHeaderLabel.TextXAlignment = Enum.TextXAlignment.Left
+	boardHeaderLabel.ZIndex = 12
+	boardHeaderLabel.Parent = boardHeader
+
+	local boardRule = Instance.new("Frame")
+	boardRule.Name = "BoardRule"
+	boardRule.LayoutOrder = 0
+	boardRule.Size = UDim2.new(1, 0, 0, 1)
+	boardRule.BackgroundColor3 = GOLD
+	boardRule.BackgroundTransparency = 0.25
+	boardRule.BorderSizePixel = 0
+	boardRule.ZIndex = 12
+	boardRule.Parent = board
 
 	local buttonHolder = Instance.new("Frame")
 	buttonHolder.Name = "Buttons"
 	buttonHolder.BackgroundTransparency = 1
-	buttonHolder.LayoutOrder = 5
+	buttonHolder.LayoutOrder = 0
 	buttonHolder.Size = UDim2.new(1, 0, 0, 0)
 	buttonHolder.AutomaticSize = Enum.AutomaticSize.Y
-	buttonHolder.ZIndex = 11
-	buttonHolder.Parent = column
+	buttonHolder.ZIndex = 12
+	buttonHolder.Parent = board
 	local buttonLayout = Instance.new("UIListLayout")
 	buttonLayout.FillDirection = Enum.FillDirection.Vertical
 	buttonLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	buttonLayout.Padding = UDim.new(0, 8)
+	buttonLayout.Padding = UDim.new(0, 5)
 	buttonLayout.Parent = buttonHolder
 
 	local records: { ButtonRecord } = {}
@@ -219,32 +288,57 @@ local function new(options: Options): MenuUI
 		button.Name = name
 		button.Text = ""
 		button.AutoButtonColor = false
-		-- 48 px minimum on the 801 x 413 phone size, even if the theme target is smaller.
-		button.Size = UDim2.new(1, 0, 0, math.max(Theme.TouchTarget + 2, 48))
+		button.Size = UDim2.new(1, 0, 0, Theme.TouchTarget + 4)
 		button.BackgroundColor3 = DEEP_PANEL
-		button.BackgroundTransparency = 0.2
+		button.BackgroundTransparency = if lowTier then 0.35 else 0.45
 		button.BorderSizePixel = 0
 		button.LayoutOrder = order
 		button.ZIndex = 12
 		button.Parent = buttonHolder
 
 		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0, 2)
+		corner.CornerRadius = UDim.new(0, 1)
 		corner.Parent = button
 
 		local stroke = Instance.new("UIStroke")
 		stroke.Thickness = 1
-		stroke.Color = CYAN
-		stroke.Transparency = 0.5
+		stroke.Color = BOARD_EDGE
+		stroke.Transparency = 0.35
 		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		stroke.Parent = button
+
+		-- Left accent bar and the row code: the departure board language.
+		local accent = Instance.new("Frame")
+		accent.Name = "Accent"
+		accent.AnchorPoint = Vector2.new(0, 0.5)
+		accent.Position = UDim2.new(0, 0, 0.5, 0)
+		accent.Size = UDim2.new(0, 3, 0.62, 0)
+		accent.BackgroundColor3 = CYAN
+		accent.BackgroundTransparency = 0.25
+		accent.BorderSizePixel = 0
+		accent.ZIndex = 13
+		accent.Parent = button
+
+		local number = Instance.new("TextLabel")
+		number.Name = "RowCode"
+		number.BackgroundTransparency = 1
+		number.Position = UDim2.fromOffset(10, 0)
+		number.Size = UDim2.fromOffset(26, Theme.TouchTarget + 4)
+		number.FontFace = Theme.Font.Mono
+		number.TextSize = 11
+		number.TextColor3 = CYAN
+		number.TextTransparency = 0.25
+		number.TextXAlignment = Enum.TextXAlignment.Left
+		number.Text = string.format("%02d", order)
+		number.ZIndex = 13
+		number.Parent = button
 
 		-- Ghost copy: the "other moment" the button flickers to while idle.
 		local ghost = Instance.new("TextLabel")
 		ghost.Name = "Ghost"
 		ghost.BackgroundTransparency = 1
-		ghost.Position = UDim2.fromOffset(15, 1)
-		ghost.Size = UDim2.new(1, -24, 1, 0)
+		ghost.Position = UDim2.fromOffset(40, 1)
+		ghost.Size = UDim2.new(1, -50, 1, 0)
 		ghost.FontFace = Theme.Font.Heading
 		ghost.TextSize = 18
 		ghost.TextColor3 = CYAN
@@ -258,8 +352,8 @@ local function new(options: Options): MenuUI
 		local label = Instance.new("TextLabel")
 		label.Name = "Label"
 		label.BackgroundTransparency = 1
-		label.Position = UDim2.fromOffset(14, 0)
-		label.Size = UDim2.new(1, -24, 1, 0)
+		label.Position = UDim2.fromOffset(40, 0)
+		label.Size = UDim2.new(1, -50, 1, 0)
 		label.FontFace = Theme.Font.Heading
 		label.TextSize = 18
 		label.TextColor3 = PAPER
@@ -273,6 +367,8 @@ local function new(options: Options): MenuUI
 			stroke = stroke,
 			label = label,
 			ghost = ghost,
+			accent = accent,
+			number = number,
 			text = text,
 			hovered = false,
 			activate = handler,
@@ -313,18 +409,26 @@ local function new(options: Options): MenuUI
 			local hot = index == selected or record.hovered
 			if hot then
 				record.stroke.Color = GOLD
-				record.stroke.Transparency = 0
-				record.label.TextColor3 = GOLD
-				record.label.Position = UDim2.fromOffset(14, 0)
+				record.stroke.Transparency = 0.05
+				record.label.TextColor3 = WARM_LIGHT
+				record.label.Position = UDim2.fromOffset(40, 0)
 				record.ghost.Visible = false
+				record.accent.BackgroundColor3 = GOLD
+				record.accent.BackgroundTransparency = 0
+				record.number.TextColor3 = GOLD
+				record.number.TextTransparency = 0
 				record.button.BackgroundColor3 = DEEP_PANEL_HOT
-				record.button.BackgroundTransparency = 0.08
+				record.button.BackgroundTransparency = if lowTier then 0.2 else 0.25
 			else
-				record.stroke.Color = CYAN
-				record.stroke.Transparency = 0.5
+				record.stroke.Color = BOARD_EDGE
+				record.stroke.Transparency = 0.35
 				record.label.TextColor3 = PAPER
+				record.accent.BackgroundColor3 = CYAN
+				record.accent.BackgroundTransparency = 0.35
+				record.number.TextColor3 = CYAN
+				record.number.TextTransparency = 0.25
 				record.button.BackgroundColor3 = DEEP_PANEL
-				record.button.BackgroundTransparency = 0.2
+				record.button.BackgroundTransparency = if lowTier then 0.35 else 0.45
 			end
 		end
 	end
@@ -476,7 +580,7 @@ local function new(options: Options): MenuUI
 		name = "LedgerClose",
 		text = MenuData.Ledger.Close,
 		variant = "ghost",
-		size = UDim2.fromOffset(84, 48),
+		size = UDim2.fromOffset(84, Theme.TouchTarget),
 		position = UDim2.new(1, -16, 0, 14),
 		anchorPoint = Vector2.new(1, 0),
 		onActivated = function()
@@ -545,7 +649,7 @@ local function new(options: Options): MenuUI
 		name = "SettingsClose",
 		text = "X",
 		variant = "primary",
-		size = UDim2.fromOffset(48, 48),
+		size = UDim2.fromOffset(40, 40),
 		position = UDim2.new(1, -16, 0, 14),
 		anchorPoint = Vector2.new(1, 0),
 		onActivated = function()
@@ -656,16 +760,20 @@ local function new(options: Options): MenuUI
 		local motion = UIKit.motionEnabled()
 		for index, record in records do
 			local hot = index == selected or record.hovered
-			if hot or not motion then
+			if hot or not motion or lowTier then
 				record.ghost.Visible = false
-				record.label.Position = UDim2.fromOffset(14, 0)
+				record.label.Position = UDim2.fromOffset(40, 0)
 			else
 				local phase = (elapsed * 0.85 + index * 0.29) % 1
 				local flick = phase < 0.14
 				record.ghost.Visible = flick
-				record.label.Position = if flick then UDim2.fromOffset(12 + index % 2, 0) else UDim2.fromOffset(14, 0)
+				record.label.Position = if flick then UDim2.fromOffset(38 + index % 2, 0) else UDim2.fromOffset(40, 0)
 			end
 		end
+	end)
+
+	MenuFx.reveal(gui, lowTier, function(): boolean
+		return destroyed
 	end)
 
 	local inputConnection = UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
