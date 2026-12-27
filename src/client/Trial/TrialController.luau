@@ -8,11 +8,13 @@
 --]]
 
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Net = require(Shared:WaitForChild("Net"))
 local TrialData = require(Shared:WaitForChild("TrialData"))
+local TrialLayout = require(Shared:WaitForChild("TrialLayout"))
 
 local AudioDirector = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("AudioDirector"))
 local TrialEffects = require(script.Parent:WaitForChild("TrialEffects"))
@@ -35,6 +37,10 @@ local lowHealthOn = false
 local clockOn = false
 local cameraKickOn = true
 local reduceMotionOn = false
+local touchMode = TrialLayout.isTouch(UserInputService.TouchEnabled, UserInputService.KeyboardEnabled)
+local touchMove = Vector2.zero
+local touchWasMoving = false
+local touchControlsDisabled = false
 
 local LOW_HEALTH = 30
 local FLARE_BLAST_DELAY = 0.4
@@ -105,9 +111,59 @@ local function sendAction(action: string, value: string?)
 	Net.TrialAction:FireServer(action, value)
 end
 
+local function setTouchControlsEnabled(enabled: boolean)
+	if not touchMode then
+		return
+	end
+	touchControlsDisabled = not enabled
+	local playerScripts = Players.LocalPlayer:FindFirstChild("PlayerScripts")
+	if playerScripts == nil then
+		return
+	end
+	task.spawn(function()
+		local module = playerScripts:WaitForChild("PlayerModule", 10)
+		if module == nil or not module:IsA("ModuleScript") then
+			return
+		end
+		local ok, playerModule = pcall(require, module)
+		if not ok or typeof(playerModule) ~= "table" then
+			return
+		end
+		local okControls, controls = pcall(function()
+			return playerModule:GetControls()
+		end)
+		if not okControls or controls == nil then
+			return
+		end
+		if touchControlsDisabled then
+			if typeof(controls.Disable) == "function" then
+				controls:Disable()
+			end
+		elseif typeof(controls.Enable) == "function" then
+			controls:Enable()
+		end
+	end)
+end
+
+local touchCallbacks: TrialHud.TouchCallbacks = {
+	move = function(vec: Vector2)
+		touchMove = vec
+	end,
+	look = function(delta: Vector2)
+		local camera = workspace.CurrentCamera
+		if camera == nil or camera.CameraType == Enum.CameraType.Scriptable then
+			return
+		end
+		local sensitivity = 0.0045
+		camera.CFrame = camera.CFrame
+			* CFrame.Angles(0, -delta.X * sensitivity, 0)
+			* CFrame.Angles(-delta.Y * sensitivity, 0, 0)
+	end,
+}
+
 local function ensureView(): TrialHud.View
 	if view == nil then
-		view = TrialHud.new(sendAction)
+		view = TrialHud.new(sendAction, touchCallbacks)
 	end
 	return view :: TrialHud.View
 end
@@ -120,6 +176,9 @@ local function stopSession()
 	end
 	sessionActive = false
 	sessionToken += 1
+	touchMove = Vector2.zero
+	touchWasMoving = false
+	setTouchControlsEnabled(true)
 	if view then
 		view:hide()
 	end
@@ -154,6 +213,10 @@ function TrialController.start()
 		end
 		sessionActive = true
 		sessionToken += 1
+		touchMove = Vector2.zero
+		if touchMode then
+			setTouchControlsEnabled(false)
+		end
 		local hud = ensureView()
 		if fx == nil then
 			fx = TrialEffects.new()
@@ -288,6 +351,41 @@ function TrialController.start()
 			lastFlareId = flareId
 			effects:onFlare(data)
 		end
+	end)
+
+	-- Touch movement: camera-relative Humanoid:Move from the thumbstick vector.
+	-- Runs only on touch-only devices; desktop movement stays with the default controls.
+	RunService.RenderStepped:Connect(function()
+		if not sessionActive or not touchMode then
+			return
+		end
+		local character = Players.LocalPlayer.Character
+		local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+		if humanoid == nil or humanoid.Health <= 0 then
+			return
+		end
+		if touchMove.Magnitude < 0.12 then
+			if touchWasMoving then
+				touchWasMoving = false
+				humanoid:Move(Vector3.zero, false)
+			end
+			return
+		end
+		local camera = workspace.CurrentCamera
+		local look = if camera then camera.CFrame.LookVector else Vector3.new(0, 0, -1)
+		local forward = Vector3.new(look.X, 0, look.Z)
+		if forward.Magnitude < 0.01 then
+			forward = Vector3.new(0, 0, -1)
+		else
+			forward = forward.Unit
+		end
+		local right = Vector3.new(-forward.Z, 0, forward.X)
+		local direction = right * touchMove.X + forward * touchMove.Y
+		if direction.Magnitude > 1 then
+			direction = direction.Unit
+		end
+		humanoid:Move(direction, false)
+		touchWasMoving = true
 	end)
 
 	UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
