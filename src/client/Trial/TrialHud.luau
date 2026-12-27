@@ -250,6 +250,10 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		bandage = 0,
 		ironBaton = false,
 		signalFlare = false,
+		foundBandages = 0,
+		hasHook = false,
+		spots = {},
+		reward = 0,
 		canBuyBandage = false,
 		canBuyBaton = false,
 		canBuySignalFlare = false,
@@ -482,13 +486,21 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		modalSignature = ""
 		refresh()
 	end)
-	for _, b in { strikeBtn, flareBtn, bandageBtn, kioskBtn, readBtn } do
+	-- Search one spot in the carriage: the server picks the nearest one in reach.
+	local searchBtn = makeButton(touchParent, "SearchButton", Hud.Search, CYAN, function()
+		if controlsBlocked then
+			return
+		end
+		onAction("Search", nil)
+	end)
+	for _, b in { strikeBtn, flareBtn, bandageBtn, kioskBtn, searchBtn, readBtn } do
 		b.ZIndex = 4
 	end
 	readBtn.TextSize = 11
 	flareBtn.TextSize = 12
 	bandageBtn.TextSize = 10
 	kioskBtn.TextSize = 12
+	searchBtn.TextSize = 11
 
 	-- ------------------------------------------------------------ scene dim + modal card (result, Patron Call, kiosk)
 	-- Scene dim: comes up behind the gold window when the Patron is declined.
@@ -736,8 +748,14 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 	local function clearView()
 		modalTitle(def.Clear.Title, GOLD)
 		modalText(def.Clear.Line, 34, 14, Palette.Paper)
-		local gain = TrialLogic.clearReward(snapshot.trialId, true)
-		modalText(fill(Hud.ClearGain, { gain = gain }), 50, 14, GOLD)
+		-- The server pays the reward: 150 plus 25 only when every Bearer still stands.
+		local full = TrialLogic.clearReward(snapshot.trialId, true)
+		local gain = full
+		if typeof(snapshot.reward) == "number" and snapshot.reward > 0 then
+			gain = snapshot.reward
+		end
+		local gainTemplate = if gain < full and Hud.ClearGainSolo ~= nil then Hud.ClearGainSolo else Hud.ClearGain
+		modalText(fill(gainTemplate, { gain = gain }), 50, 14, GOLD)
 		local best = snapshot.bestTime
 		if typeof(best) == "number" and best > 0 then
 			modalText(fill(Hud.BestTime, { time = TrialLogic.formatClock(best) }), 66, 14, CYAN)
@@ -899,7 +917,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		back.ZIndex = 9
 	end
 
-	-- Touch pause card: the server holds the run; reset only the local thumb state.
+	-- Touch pause card: stops local touch input while the server clock keeps running.
 	resetTouchInput = function()
 		moveTouchId = nil
 		lookTouchId = nil
@@ -974,6 +992,9 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			tostring(snapshot.paused == true),
 			tostring(snapshot.canPause == true),
 			tostring(snapshot.bandage),
+			tostring(snapshot.foundBandages or 0),
+			tostring(snapshot.hasHook == true),
+			tostring(snapshot.reward or 0),
 			tostring(snapshot.ironBaton),
 			tostring(snapshot.signalFlare == true),
 			tostring(snapshot.canBuyBandage),
@@ -1025,6 +1046,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		panel.Visible = panelOpen
 		readBtn.Text = if panelOpen then Hud.FoldWindow else Hud.ReadWindow
 		setRect(kioskBtn, layout.kioskBtn)
+		setRect(searchBtn, layout.searchBtn)
 		setRect(strikeBtn, layout.strikeBtn)
 		setRect(flareBtn, layout.flareBtn)
 		setRect(bandageBtn, layout.bandageBtn)
@@ -1064,10 +1086,12 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		flaresLabel.TextColor3 = if snapshot.flares > 0 then CYAN else SOFT
 		flareBtn.Text = fill(Hud.Flares, { flares = snapshot.flares })
 		flareBtn.TextColor3 = if snapshot.flares > 0 then CYAN else SOFT
-		bandageBtn.Text = fill(Hud.Bandage, { bandage = snapshot.bandage })
-		bandageBtn.TextColor3 = if snapshot.bandage > 0 and snapshot.health < snapshot.maxHealth
-			then Palette.Good
-			else SOFT
+		-- Total bandages: the saved Tin Bandage plus any found under the seats this run.
+		local bandageTotal = snapshot.bandage + (snapshot.foundBandages or 0)
+		bandageBtn.Text = fill(Hud.Bandage, { bandage = bandageTotal })
+		bandageBtn.TextColor3 = if bandageTotal > 0 and snapshot.health < snapshot.maxHealth then Palette.Good else SOFT
+		-- Search only exists in the train (Trial One).
+		searchBtn.Visible = (snapshot.trialId or "trial-one") ~= "trial-two"
 		timerLabel.TextColor3 = if snapshot.active and snapshot.secondsLeft <= def.Clock.WarningSeconds
 			then GOLD
 			else CYAN
@@ -1132,6 +1156,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 				panelPage.Text = pageLabel(def, page)
 				readBtn.Text = if panelOpen then Hud.FoldWindow else Hud.ReadWindow
 				kioskBtn.Text = Hud.Kiosk
+				searchBtn.Text = Hud.Search
 				if pauseButton then
 					pauseButton.Text = Hud.Pause
 				end
