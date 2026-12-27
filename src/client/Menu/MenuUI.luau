@@ -727,11 +727,21 @@ local function new(options: Options): MenuUI
 			pushSetting("ReduceMotion", value)
 		end,
 	})
+	local _, setCameraKick = UIKit.toggle({
+		parent = settingsBody,
+		label = MenuData.Settings.CameraKick,
+		value = currentSettings.CameraKick == true,
+		layoutOrder = 4,
+		onChanged = function(value: boolean)
+			currentSettings.CameraKick = value
+			pushSetting("CameraKick", value)
+		end,
+	})
 	local _, setShowHud = UIKit.toggle({
 		parent = settingsBody,
 		label = MenuData.Settings.ShowHud,
 		value = currentSettings.ShowHud == true,
-		layoutOrder = 4,
+		layoutOrder = 5,
 		onChanged = function(value: boolean)
 			currentSettings.ShowHud = value
 			pushSetting("ShowHud", value)
@@ -748,6 +758,7 @@ local function new(options: Options): MenuUI
 				setMusic(currentSettings.MusicVolume :: number)
 				setSfx(currentSettings.SfxVolume :: number)
 				setReduceMotion(currentSettings.ReduceMotion == true)
+				setCameraKick(currentSettings.CameraKick == true)
 				setShowHud(currentSettings.ShowHud == true)
 				UIKit.setReduceMotion(currentSettings.ReduceMotion == true)
 				SoundHooks.syncVolumesFrom(currentSettings)

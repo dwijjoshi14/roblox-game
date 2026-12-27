@@ -419,11 +419,24 @@ local function buildSettings(root: CanvasGroup)
 		setReduceMotion(value == true)
 	end
 
+	local _, setCameraKick = UIKit.toggle({
+		parent = scroller,
+		label = MenuText.CameraKick,
+		value = settings.CameraKick == true,
+		layoutOrder = 6,
+		onChanged = function(value: boolean)
+			applySetting("CameraKick", value, false)
+		end,
+	})
+	setters.CameraKick = function(value)
+		setCameraKick(value == true)
+	end
+
 	local _, setShowHud = UIKit.toggle({
 		parent = scroller,
 		label = MenuText.ShowHud,
 		value = settings.ShowHud == true,
-		layoutOrder = 6,
+		layoutOrder = 7,
 		onChanged = function(value: boolean)
 			applySetting("ShowHud", value, false)
 		end,
@@ -432,12 +445,12 @@ local function buildSettings(root: CanvasGroup)
 		setShowHud(value == true)
 	end
 
-	section(Ui.SectionActions, 7)
+	section(Ui.SectionActions, 8)
 	local actions = Instance.new("Frame")
 	actions.Name = "Actions"
 	actions.BackgroundTransparency = 1
 	actions.Size = UDim2.new(1, 0, 0, 48)
-	actions.LayoutOrder = 8
+	actions.LayoutOrder = 9
 	actions.ZIndex = 13
 	actions.Parent = scroller
 
