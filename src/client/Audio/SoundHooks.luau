@@ -59,6 +59,25 @@ SoundHooks.Ids = {
 	SFX_Guide_Alert_01 = "",
 	SFX_Stinger_Victory_01 = "",
 	SFX_Stinger_Defeat_01 = "",
+	-- Opening cutscene, outside act (StreetsOut, Giant, StillWater, WatcherRows, Panel).
+	-- Names match docs/sound-list.md and docs/design/sound-plan.md.
+	CUT_SFX_Power_Down = "",
+	CUT_SFX_Crack = "",
+	CUT_SFX_Street_Fire = "",
+	CUT_SFX_Watchers_Rise = "",
+	CUT_SFX_Shoot_Star = "",
+	CUT_SFX_Sky_Line = "",
+	CUT_SFX_Giant_Wake = "",
+	CUT_SFX_Giant_Rise = "",
+	CUT_SFX_Fin_Rise = "",
+	CUT_SFX_Door_Seal = "",
+	CUT_SFX_Panel_Slide = "",
+	CUT_SFX_Panel_Tear = "",
+	-- Trial One beds and extra hits (docs/design/sound-plan.md section 3).
+	AMB_Trial_Clock_Loop = "",
+	AMB_Trial_LowHealth_Loop = "",
+	SFX_Trial_Flare_Blast = "",
+	SFX_Silt_Ash = "",
 } :: { [string]: string }
 
 local groups: { [string]: SoundGroup } = {}
