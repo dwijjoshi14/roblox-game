@@ -10,6 +10,7 @@ local MenuData = require(Shared:WaitForChild("MenuData"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local Kit = require(script.Parent:WaitForChild("MenuKit"))
 local MenuTrain = require(script.Parent:WaitForChild("MenuTrain"))
+local MenuTextures = require(script.Parent:WaitForChild("MenuTextures"))
 
 local SITE = Kit.SITE
 local CHARCOAL = Kit.CHARCOAL
@@ -23,6 +24,7 @@ local TOWER = Kit.TOWER
 local TOWER_DARK = Kit.TOWER_DARK
 local WINDOW_WARM = Kit.WINDOW_WARM
 local BULB_WARM = Kit.BULB_WARM
+local LAMP_WARM = Kit.LAMP_WARM
 local GLASS_TINT = Kit.GLASS_TINT
 local GOLD = Kit.GOLD
 local PAPER = Kit.PAPER
@@ -62,7 +64,9 @@ function MenuStation.build(folder: Instance, lowTier: boolean, textures: any): S
 
 	-- ============================================================== platform
 
-	part(set, "Platform", Vector3.new(64, 2, 9), at(4, -1, -5.5), Color3.fromHex("#0D1424"))
+	-- Wet concrete pavement: falls back to the flat dark blue until the ids are in.
+	local platform = part(set, "Platform", Vector3.new(64, 2, 9), at(4, -1, -5.5), Color3.fromHex("#0D1424"))
+	MenuTextures.applyPart(platform, "ConcreteWetAlbedo", "ConcreteWetNormal", "ConcreteWetRoughness")
 	part(set, "SafetyLine", Vector3.new(64, 0.05, 0.35), at(4, 0.03, -1.2), Color3.fromHex("#8A6A1E"))
 	part(set, "Ground", Vector3.new(420, 1, 220), at(0, -0.5, -40), ASPHALT)
 	part(set, "Water", Vector3.new(420, 0.4, 150), at(0, -0.75, -120), WATER)
@@ -192,26 +196,26 @@ function MenuStation.build(folder: Instance, lowTier: boolean, textures: any): S
 		local bulb = part(
 			set,
 			"LampBulb",
-			Vector3.new(0.42, 0.42, 0.42),
+			Vector3.new(0.46, 0.46, 0.46),
 			at(lx, 6.82, -6.4),
-			BULB_WARM,
+			LAMP_WARM,
 			Enum.Material.Neon,
-			{ Shape = Enum.PartType.Ball, Transparency = 0.05 }
+			{ Shape = Enum.PartType.Ball, Transparency = 0.03 }
 		)
 		local halo = part(
 			set,
 			"LampHalo",
-			Vector3.new(1.5, 1.5, 1.5),
+			Vector3.new(1.8, 1.8, 1.8),
 			at(lx, 6.82, -6.4),
-			BULB_WARM,
+			LAMP_WARM,
 			Enum.Material.Neon,
-			{ Shape = Enum.PartType.Ball, Transparency = 0.78 }
+			{ Shape = Enum.PartType.Ball, Transparency = 0.74 }
 		)
 		local lampLight = Instance.new("PointLight")
 		lampLight.Name = "LampLight"
-		lampLight.Color = BULB_WARM
-		lampLight.Brightness = 1.6
-		lampLight.Range = 19
+		lampLight.Color = LAMP_WARM
+		lampLight.Brightness = 2.2
+		lampLight.Range = 22
 		lampLight.Shadows = false
 		lampLight.Parent = bulb
 		table.insert(lamps, { light = lampLight, bulb = bulb, halo = halo })
@@ -233,7 +237,7 @@ function MenuStation.build(folder: Instance, lowTier: boolean, textures: any): S
 				NumberSequenceKeypoint.new(0, 0.72),
 				NumberSequenceKeypoint.new(1, 1),
 			})
-			dust.Color = ColorSequence.new(BULB_WARM)
+			dust.Color = ColorSequence.new(LAMP_WARM)
 			dust.LightEmission = 1
 			dust.LightInfluence = 0
 			if textures.Glow ~= "" then
@@ -251,9 +255,9 @@ function MenuStation.build(folder: Instance, lowTier: boolean, textures: any): S
 			"LampReflection",
 			Vector3.new(0.55, 0.02, 4.4 - (index % 2) * 0.8),
 			at(lx, 0.036, -4.2),
-			BULB_WARM,
+			LAMP_WARM,
 			Enum.Material.Neon,
-			{ Transparency = 0.6 }
+			{ Transparency = 0.55 }
 		)
 	end
 
@@ -361,9 +365,13 @@ function MenuStation.build(folder: Instance, lowTier: boolean, textures: any): S
 	signTime.TextScaled = true
 	signTime.Parent = signGui
 
-	-- Route board on two posts, facing the camera.
+	-- Station tile wall behind the departure board, so the board reads against a
+	-- glazed wall instead of the night. Flat charcoal until the tile ids are in.
 	local boardX = 21
 	local boardZ = -8.2
+	local stationWall =
+		part(set, "StationWall", Vector3.new(11, 7.4, 0.5), at(boardX, 4.0, boardZ - 1.5), Color3.fromHex("#1A2030"))
+	MenuTextures.applyPart(stationWall, "StationTileAlbedo", "StationTileNormal", "StationTileRoughness")
 	for _, side in { -1.6, 1.6 } do
 		part(
 			set,
