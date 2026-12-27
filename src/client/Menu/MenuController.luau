@@ -16,6 +16,7 @@ local Net = require(Shared:WaitForChild("Net"))
 
 local MenuScene = require(script.Parent:WaitForChild("MenuScene"))
 local MenuUI = require(script.Parent:WaitForChild("MenuUI"))
+local AudioDirector = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("AudioDirector"))
 
 local MenuController = {}
 
@@ -47,6 +48,7 @@ local function close()
 		scene.destroy()
 		scene = nil
 	end
+	AudioDirector.fadeOut("MUS_Menu_Theme_01", 0.6)
 	setGameGui(true)
 end
 
@@ -91,6 +93,7 @@ function MenuController.open(snapshot: Net.FlowSnapshot, resultHandler: ((string
 	local newScene = MenuScene.new()
 	newScene.start()
 	scene = newScene
+	AudioDirector.fadeIn("MUS_Menu_Theme_01", 1.2)
 
 	ui = MenuUI.new({
 		hasSave = snapshot.hasSave == true,
