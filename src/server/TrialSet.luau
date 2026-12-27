@@ -3,10 +3,12 @@
 	TrialSet.luau (server)
 	Builds the Trial One set once, from parts: the Marlow Street platform, one
 	open carriage beside it, the kiosk at the platform end, two platform lamps,
-	one carriage light, one kiosk light and one shared ash emitter.
+	one carriage light, one kiosk light, the flare zone and burst, plus two
+	shared air emitters (drifting ash and low ground mist).
 
-	Phone first: about 26 static parts, 4 lights, 1 emitter. Silt models are
-	4 parts each and come from TrialSet.makeSilt (max 10 alive = 40 parts).
+	Phone first: 41 static parts, 7 lights, 3 emitters. Silt models are 7 parts
+	each and come from TrialSet.makeSilt (max 10 alive = 70 parts). Full arena:
+	111 parts, 7 lights, 3 emitters, inside the 120 part cap.
 
 	All positions are in studs at TrialData.Site (the origin).
 --]]
@@ -23,6 +25,10 @@ export type SiltRig = {
 	body: BasePart,
 	hem: BasePart,
 	marks: { BasePart },
+	hood: BasePart,
+	armL: BasePart,
+	armR: BasePart,
+	parts: { BasePart },
 }
 
 export type Handles = {
@@ -34,6 +40,13 @@ export type Handles = {
 	kiosk: Vector3,
 	ashPart: BasePart,
 	ashEmitter: ParticleEmitter,
+	ashHome: CFrame,
+	mistPart: BasePart,
+	mistEmitter: ParticleEmitter,
+	flareZone: BasePart,
+	flareCore: BasePart,
+	flareLight: PointLight,
+	flareSmoke: ParticleEmitter,
 	parts: number,
 	lights: number,
 	emitters: number,
@@ -230,24 +243,107 @@ function TrialSet.build(): Handles
 	-- One bench on the left.
 	newPart(folder, "Bench", Vector3.new(6, 0.7, 1.4), CFrame.new(-15, 0.35, 16), steel)
 
-	-- Shared ash burst for Silt deaths: one part, one emitter for the whole set.
-	local ashPart = newPart(folder, "AshPuff", Vector3.new(0.5, 0.5, 0.5), CFrame.new(0, 1, 0), color(22, 24, 27))
+	-- Ambient fine ash, and the shared dark-mote burst for hits and deaths.
+	-- One emitter for both jobs: it drifts at the arena centre and Emit() uses
+	-- the part's pose at the moment of the call. LightInfluence 1 means the
+	-- lamps pick the motes out; without a lamp they stay near black.
+	local ambient = TrialData.Ambient
+	local ashHome = CFrame.new(ambient.AshPoint[1], ambient.AshPoint[2], ambient.AshPoint[3])
+	local ashPart = newPart(folder, "AshPuff", Vector3.new(0.5, 0.5, 0.5), ashHome, color(22, 24, 27))
 	ashPart.Transparency = 1
 	ashPart.CanCollide = false
 	local ashEmitter = Instance.new("ParticleEmitter")
 	ashEmitter.Name = "Ash"
-	ashEmitter.Rate = 0
-	ashEmitter.Lifetime = NumberRange.new(0.45, 0.8)
-	ashEmitter.Speed = NumberRange.new(2, 5)
-	ashEmitter.SpreadAngle = Vector2.new(70, 70)
-	ashEmitter.Size = NumberSequence.new(0.45)
+	ashEmitter.Rate = ambient.AshRate
+	ashEmitter.Lifetime = NumberRange.new(ambient.AshLifetime[1], ambient.AshLifetime[2])
+	ashEmitter.Speed = NumberRange.new(ambient.AshSpeed[1], ambient.AshSpeed[2])
+	ashEmitter.SpreadAngle = Vector2.new(180, 180)
+	ashEmitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, ambient.AshSize[1]),
+		NumberSequenceKeypoint.new(1, ambient.AshSize[2]),
+	})
 	ashEmitter.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.25),
+		NumberSequenceKeypoint.new(0, 0.35),
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	ashEmitter.Color = ColorSequence.new(color(40, 44, 50))
 	ashEmitter.LightEmission = 0
+	ashEmitter.LightInfluence = 1
+	ashEmitter.Acceleration = Vector3.new(0, 0.02, 0)
 	ashEmitter.Parent = ashPart
+
+	-- Low ground mist: one emitter, kept at ankle height, under knee height.
+	local mistCFrame = CFrame.new(ambient.MistPoint[1], ambient.MistPoint[2], ambient.MistPoint[3])
+	local mistPart = newPart(folder, "GroundMist", Vector3.new(46, 0.08, 22), mistCFrame, color(90, 110, 135))
+	mistPart.Transparency = 1
+	mistPart.CanCollide = false
+	local mistEmitter = Instance.new("ParticleEmitter")
+	mistEmitter.Name = "Mist"
+	mistEmitter.Rate = ambient.MistRate
+	mistEmitter.Lifetime = NumberRange.new(ambient.MistLifetime[1], ambient.MistLifetime[2])
+	mistEmitter.Speed = NumberRange.new(ambient.MistSpeed[1], ambient.MistSpeed[2])
+	mistEmitter.SpreadAngle = Vector2.new(180, 180)
+	mistEmitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, ambient.MistSize[1]),
+		NumberSequenceKeypoint.new(1, ambient.MistSize[2]),
+	})
+	mistEmitter.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.9),
+		NumberSequenceKeypoint.new(0.5, 0.82),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	mistEmitter.Color = ColorSequence.new(color(90, 110, 135))
+	mistEmitter.LightEmission = 0
+	mistEmitter.LightInfluence = 1
+	mistEmitter.EmissionDirection = Enum.NormalId.Top
+	mistEmitter.Parent = mistPart
+
+	-- Flare: a floor circle at the stun radius, a gold burst ball with one hard
+	-- light, and one smoke emitter. All start hidden; the server moves them when
+	-- a flare goes off and TrialEffects animates the fade on the client.
+	local flareZone = newPart(
+		folder,
+		"FlareZone",
+		Vector3.new(0.06, TrialData.Flare.Radius * 2, TrialData.Flare.Radius * 2),
+		CFrame.new(0, 0.055, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		gold,
+		Enum.Material.Neon
+	)
+	flareZone.Shape = Enum.PartType.Cylinder
+	flareZone.Transparency = 1
+	flareZone.CanCollide = false
+	local flareCore = newPart(
+		folder,
+		"FlareCore",
+		Vector3.new(1.2, 1.2, 1.2),
+		CFrame.new(0, 1.3, 0),
+		color(255, 224, 150),
+		Enum.Material.Neon
+	)
+	flareCore.Shape = Enum.PartType.Ball
+	flareCore.Transparency = 1
+	flareCore.CanCollide = false
+	local flareLight = addLight(flareCore, 34, 0, color(255, 214, 130))
+	flareLight.Name = "FlareLight"
+	local flareSmoke = Instance.new("ParticleEmitter")
+	flareSmoke.Name = "FlareSmoke"
+	flareSmoke.Rate = 0
+	flareSmoke.Lifetime = NumberRange.new(1.0, 1.8)
+	flareSmoke.Speed = NumberRange.new(1.8, 3.2)
+	flareSmoke.SpreadAngle = Vector2.new(18, 18)
+	flareSmoke.EmissionDirection = Enum.NormalId.Top
+	flareSmoke.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.7),
+		NumberSequenceKeypoint.new(1, 1.6),
+	})
+	flareSmoke.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.35),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	flareSmoke.Color = ColorSequence.new(color(205, 190, 160))
+	flareSmoke.LightEmission = 0.2
+	flareSmoke.LightInfluence = 0.8
+	flareSmoke.Parent = flareCore
 
 	local parts = 0
 	local lights = 0
@@ -276,14 +372,22 @@ function TrialSet.build(): Handles
 		kiosk = kioskPos,
 		ashPart = ashPart,
 		ashEmitter = ashEmitter,
+		ashHome = ashHome,
+		mistPart = mistPart,
+		mistEmitter = mistEmitter,
+		flareZone = flareZone,
+		flareCore = flareCore,
+		flareLight = flareLight,
+		flareSmoke = flareSmoke,
 		parts = parts,
 		lights = lights,
 		emitters = emitters,
 	}
 end
 
--- Build one Silt: a low grey thing with a wet-cloth hem and two pale face marks.
--- Four parts, no lights, no emitters, no meshes.
+-- Build one Silt: a low grey thing with a wet-cloth hem, hood, two arms and two
+-- pale face marks. Seven parts, no lights, no emitters, no meshes.
+-- Body, hem and marks keep their exact old sizes and offsets.
 function TrialSet.makeSilt(parent: Instance, index: number): SiltRig
 	local look = TrialData.SiltLook
 	local model = Instance.new("Model")
@@ -319,6 +423,37 @@ function TrialSet.makeSilt(parent: Instance, index: number): SiltRig
 	hem.Material = Enum.Material.Fabric
 	hem.Reflectance = 0.32
 
+	local hood = newPart(
+		model,
+		"Hood",
+		Vector3.new(look.HoodSize[1], look.HoodSize[2], look.HoodSize[3]),
+		CFrame.new(look.HoodOffset[1], look.HoodOffset[2], look.HoodOffset[3]),
+		bodyColor
+	)
+	hood.CanCollide = false
+	hood.CanQuery = false
+	hood.Massless = true
+	hood.Material = Enum.Material.Fabric
+	hood.Reflectance = 0.18
+
+	local function makeArm(name: string, side: number): BasePart
+		local arm = newPart(
+			model,
+			name,
+			Vector3.new(look.ArmSize[1], look.ArmSize[2], look.ArmSize[3]),
+			CFrame.new(side * look.ArmOffsetX, look.ArmOffsetY, look.ArmOffsetZ),
+			hemColor
+		)
+		arm.CanCollide = false
+		arm.CanQuery = false
+		arm.Massless = true
+		arm.Material = Enum.Material.Fabric
+		arm.Reflectance = 0.24
+		return arm
+	end
+	local armL = makeArm("ArmL", -1)
+	local armR = makeArm("ArmR", 1)
+
 	local marks: { BasePart } = {}
 	for i, side in { -1, 1 } do
 		local mark = newPart(
@@ -336,7 +471,16 @@ function TrialSet.makeSilt(parent: Instance, index: number): SiltRig
 
 	model.PrimaryPart = body
 	model.Parent = parent
-	return { model = model, body = body, hem = hem, marks = marks }
+	return {
+		model = model,
+		body = body,
+		hem = hem,
+		marks = marks,
+		hood = hood,
+		armL = armL,
+		armR = armR,
+		parts = { body, hood, hem, armL, armR, marks[1], marks[2] },
+	}
 end
 
 return TrialSet

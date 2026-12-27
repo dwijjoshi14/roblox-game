@@ -74,6 +74,57 @@ TrialData.Flare = {
 	Count = 3,
 	Radius = 15,
 	StunSeconds = 3,
+	LightKick = 7.5,
+	LightFadeSeconds = 1.0,
+	BurstSeconds = 0.22,
+	ZoneFadeSeconds = 0.45,
+	SmokePuffs = 14,
+}
+
+-- Trial One arena budgets. The trial spec fails when a full wave of 10 Silt
+-- pushes the set over these numbers.
+TrialData.Budget = {
+	ArenaParts = 120,
+	ArenaLights = 12,
+	ArenaEmitters = 8,
+	SiltParts = 8,
+	SiltEmitters = 2,
+}
+
+-- Trial feel tuning: hit weight, hurt overlay, flare burst and ambient air.
+TrialData.Feedback = {
+	HitKick = 0.011,
+	MissKick = 0.0035,
+	HurtKick = 0.015,
+	FlareKick = 0.018,
+	MaxKickRadians = 0.02,
+	HitKickSeconds = 0.16,
+	MissKickSeconds = 0.12,
+	HurtKickSeconds = 0.24,
+	FlareKickSeconds = 0.32,
+	HitFreezeSeconds = 1 / 60,
+	HitFlashSeconds = 0.14,
+	HitMotes = 6,
+	KillMotes = 10,
+	HurtVignetteSeconds = 0.55,
+	HurtDesatSeconds = 0.45,
+	HurtDesatAmount = 0.65,
+	FlareGoldFlashSeconds = 0.25,
+	HitFlashColor = { 1, 0.95, 0.82 },
+	VignetteColor = { 0.82, 0.08, 0.10 },
+}
+
+TrialData.Ambient = {
+	AshPoint = { 0, 3.4, 5 },
+	AshRate = 12,
+	AshLifetime = { 3.5, 6.5 },
+	AshSpeed = { 0.35, 1.1 },
+	AshSize = { 0.07, 0.16 },
+	MistPoint = { 0, 0.16, 6 },
+	MistRate = 6,
+	MistLifetime = { 5, 8 },
+	MistSpeed = { 0.04, 0.18 },
+	MistSize = { 1.6, 2.6 },
 }
 
 -- Waves start at 0:15, 1:30 and 2:40. Solo counts are 2, 3, 3.
@@ -153,6 +204,24 @@ TrialData.SiltLook = {
 	MarkOffsetY = 0.12,
 	MarkOffsetZ = -0.78,
 	Wobble = 0.06,
+	-- Silhouette parts. Body, Hem, Mark0, Mark1 stay the same size and place;
+	-- Hood, ArmL and ArmR add the lean, sway and flinch.
+	PartCount = 7,
+	HoodSize = { 1.15, 0.86, 1.05 },
+	HoodOffset = { 0, 0.55, -0.06 },
+	ArmSize = { 0.34, 1.15, 0.44 },
+	ArmOffsetX = 1.02,
+	ArmOffsetY = -0.02,
+	ArmOffsetZ = 0.12,
+	Lean = 0.13,
+	Sway = 0.09,
+	Breath = 0.035,
+	BreathSpeed = 0.7,
+	HurtTime = 0.18,
+	FlinchAngle = 0.34,
+	DeathSeconds = 0.85,
+	DeathSink = 2.3,
+	DeathFall = 1.35,
 }
 
 -- Sound cues. Every value is an existing name from docs/sound-list.md and an
@@ -177,6 +246,8 @@ TrialData.Sounds = {
 	Victory = "SFX_Stinger_Victory_01",
 	Defeat = "SFX_Stinger_Defeat_01",
 	GuideAlert = "SFX_Guide_Alert_01",
+	FlareBlast = "SFX_Trial_Flare_Blast",
+	SiltAsh = "SFX_Silt_Ash",
 } :: { [string]: string }
 
 -- One-shot events the server sends in the state snapshot. The client maps each to a sound and a flash.
