@@ -13,6 +13,7 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Net = require(Shared:WaitForChild("Net"))
@@ -42,6 +43,11 @@ export type View = {
 	togglePanel: (self: View) -> (),
 	toggleKiosk: (self: View) -> (),
 	destroy: (self: View) -> (),
+}
+
+export type TouchCallbacks = {
+	move: (Vector2) -> (),
+	look: (Vector2) -> (),
 }
 
 local TrialHud = {}
@@ -205,7 +211,7 @@ local function pageLabel(d: any, pageIndex: number): string
 	return if page then page.label else ""
 end
 
-function TrialHud.new(onAction: (string, string?) -> ()): View
+function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCallbacks?): View
 	local localPlayer = Players.LocalPlayer
 	local playerGui = localPlayer:WaitForChild("PlayerGui")
 
@@ -260,6 +266,71 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 	local modalSignature = ""
 	local relayout: () -> ()
 	local refresh: () -> ()
+
+	-- Touch controls are built only when touch-only input is active. Desktop keeps
+	-- the same tree, sizes and callbacks as before, with no move pad or pause button.
+	local touchMode = TrialLayout.isTouch(UserInputService.TouchEnabled, UserInputService.KeyboardEnabled)
+	local touchLayer: CanvasGroup? = nil
+	local touchParent: Instance = root
+	local movePad: Frame? = nil
+	local moveKnob: Frame? = nil
+	local pauseButton: TextButton? = nil
+	local pauseOpen = false
+	local controlsBlocked = false
+	local moveTouchId: InputObject? = nil
+	local lookTouchId: InputObject? = nil
+	local lookLast = Vector2.zero
+	local movePadRect: Rect? = nil
+	local moveKnobRect: Rect? = nil
+	local resetTouchInput: () -> () = function() end
+	local togglePause: () -> () = function() end
+	if touchMode then
+		local layer = Instance.new("CanvasGroup")
+		layer.Name = "TouchLayer"
+		layer.BackgroundTransparency = 1
+		layer.Size = UDim2.fromScale(1, 1)
+		layer.ZIndex = 4
+		layer.Parent = root
+		touchLayer = layer
+		touchParent = layer
+
+		-- Left thumb: visible resting ring and a knob that follows the push.
+		local pad = Instance.new("Frame")
+		pad.Name = "MovePad"
+		pad.BackgroundColor3 = GLASS_DARK
+		pad.BackgroundTransparency = 0.35
+		pad.BorderSizePixel = 0
+		pad.ZIndex = 4
+		pad.Parent = touchParent
+		local padCorner = Instance.new("UICorner")
+		padCorner.CornerRadius = UDim.new(1, 0)
+		padCorner.Parent = pad
+		local padStroke = Instance.new("UIStroke")
+		padStroke.Color = STROKE
+		padStroke.Transparency = 0.35
+		padStroke.Thickness = 1.5
+		padStroke.Parent = pad
+		movePad = pad
+
+		local knob = Instance.new("Frame")
+		knob.Name = "MoveKnob"
+		knob.BackgroundColor3 = STROKE
+		knob.BackgroundTransparency = 0.25
+		knob.BorderSizePixel = 0
+		knob.ZIndex = 5
+		knob.Parent = pad
+		local knobCorner = Instance.new("UICorner")
+		knobCorner.CornerRadius = UDim.new(1, 0)
+		knobCorner.Parent = knob
+		moveKnob = knob
+
+		local pause = makeButton(touchParent, "PauseButton", Hud.Pause, Palette.Paper, function()
+			togglePause()
+		end)
+		pause.ZIndex = 4
+		pause.TextSize = 15
+		pauseButton = pause
+	end
 
 	-- ------------------------------------------------------------ top bar
 	local bar = glassFrame(root, "TopBar")
@@ -357,7 +428,10 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 		SoundHooks.play(TrialData.Sounds.PageTurn, 0.6)
 	end)
 
-	local readBtn = makeButton(root, "ReadButton", Hud.ReadWindow, CYAN, function()
+	local readBtn = makeButton(touchParent, "ReadButton", Hud.ReadWindow, CYAN, function()
+		if controlsBlocked then
+			return
+		end
 		if panelOpen then
 			SoundHooks.play(TrialData.Sounds.WindowClose, 0.5)
 		else
@@ -369,22 +443,40 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 	readBtn.ZIndex = 3
 
 	-- ------------------------------------------------------------ action buttons
-	local strikeBtn = makeButton(root, "StrikeButton", Hud.Baton, Palette.Paper, function()
+	local strikeBtn = makeButton(touchParent, "StrikeButton", Hud.Baton, Palette.Paper, function()
+		if controlsBlocked then
+			return
+		end
 		onAction("Swing", nil)
 	end)
 	local flareBtn = makeButton(
-		root,
+		touchParent,
 		"FlareButton",
 		fill(Hud.Flares, { flares = TrialData.Flare.Count }),
 		CYAN,
 		function()
+			if controlsBlocked then
+				return
+			end
 			onAction("Flare", nil)
 		end
 	)
-	local bandageBtn = makeButton(root, "BandageButton", fill(Hud.Bandage, { bandage = 0 }), Palette.Good, function()
-		onAction("Bandage", nil)
-	end)
-	local kioskBtn = makeButton(root, "KioskButton", Hud.Kiosk, GOLD, function()
+	local bandageBtn = makeButton(
+		touchParent,
+		"BandageButton",
+		fill(Hud.Bandage, { bandage = 0 }),
+		Palette.Good,
+		function()
+			if controlsBlocked then
+				return
+			end
+			onAction("Bandage", nil)
+		end
+	)
+	local kioskBtn = makeButton(touchParent, "KioskButton", Hud.Kiosk, GOLD, function()
+		if controlsBlocked then
+			return
+		end
 		kioskOpen = not kioskOpen
 		modalSignature = ""
 		refresh()
@@ -545,14 +637,15 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 			blurb.TextTruncate = Enum.TextTruncate.None
 			blurb.ZIndex = 9
 			local buyText = if entry.owned then Hud.Owned else fill(Hud.Buy, { price = entry.item.price })
+			local buyHeight = if touchMode then 44 else 42
 			local buy = makeButton(row, "Buy", buyText, if entry.owned then SOFT else CYAN, function()
 				if entry.owned then
 					return
 				end
 				onAction(entry.action, nil)
-			end, 42)
-			buy.Position = UDim2.new(1, -64, 0, 6)
-			buy.Size = UDim2.fromOffset(58, 42)
+			end, buyHeight)
+			buy.Position = UDim2.new(1, -64, 0, if touchMode then 4 else 6)
+			buy.Size = UDim2.fromOffset(58, buyHeight)
 			buy.ZIndex = 9
 			buy.Active = not entry.owned and entry.canBuy
 			buy.BackgroundTransparency = if entry.owned or not entry.canBuy then 0.5 else 0.12
@@ -805,6 +898,81 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 		back.ZIndex = 9
 	end
 
+	-- Touch pause card: stops local touch input while the server clock keeps running.
+	resetTouchInput = function()
+		moveTouchId = nil
+		lookTouchId = nil
+		if touchCallbacks then
+			touchCallbacks.move(Vector2.zero)
+		end
+		if moveKnob and moveKnobRect then
+			setRect(moveKnob, moveKnobRect)
+		end
+	end
+
+	local function updateTouchMove(localPos: Vector2)
+		local padRect = movePadRect
+		local knobRect = moveKnobRect
+		if padRect == nil or knobRect == nil or movePad == nil or moveKnob == nil then
+			return
+		end
+		local cx = padRect.x + padRect.w / 2
+		local cy = padRect.y + padRect.h / 2
+		local maxR = math.max(1, (padRect.w - knobRect.w) / 2)
+		local dx = localPos.X - cx
+		local dy = localPos.Y - cy
+		local len = math.sqrt(dx * dx + dy * dy)
+		if len > maxR then
+			dx = dx / len * maxR
+			dy = dy / len * maxR
+		end
+		setRect(moveKnob, {
+			x = math.floor(cx + dx - knobRect.w / 2 + 0.5),
+			y = math.floor(cy + dy - knobRect.h / 2 + 0.5),
+			w = knobRect.w,
+			h = knobRect.h,
+		})
+		local vec = Vector2.new(math.clamp(dx / maxR, -1, 1), -math.clamp(dy / maxR, -1, 1))
+		if vec.Magnitude < 0.12 then
+			vec = Vector2.zero
+		end
+		if touchCallbacks then
+			touchCallbacks.move(vec)
+		end
+	end
+
+	togglePause = function()
+		if not touchMode then
+			return
+		end
+		if snapshot.phase ~= "Active" then
+			return
+		end
+		if controlsBlocked and not pauseOpen then
+			return
+		end
+		pauseOpen = not pauseOpen
+		kioskOpen = false
+		modalSignature = ""
+		resetTouchInput()
+		refresh()
+	end
+
+	local function pauseView()
+		modalTitle(Hud.Paused, CYAN)
+		modalText(Hud.PauseLine, 38, 34, Palette.Paper, 12)
+		local resume = makeButton(modalContent, "Resume", Hud.Resume, CYAN, function()
+			pauseOpen = false
+			modalSignature = ""
+			resetTouchInput()
+			refresh()
+		end, 44)
+		resume.AnchorPoint = Vector2.new(0.5, 1)
+		resume.Position = UDim2.new(0.5, 0, 1, -12)
+		resume.Size = UDim2.fromOffset(140, 44)
+		resume.ZIndex = 9
+	end
+
 	local function rebuildModal()
 		local signature = table.concat({
 			snapshot.trialId or "trial-one",
@@ -812,6 +980,7 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 			tostring(snapshot.patronDone),
 			snapshot.patronChosen,
 			tostring(kioskOpen),
+			tostring(pauseOpen),
 			tostring(snapshot.bandage),
 			tostring(snapshot.ironBaton),
 			tostring(snapshot.signalFlare == true),
@@ -828,14 +997,16 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 		end
 		modalSignature = signature
 		clearModal()
-		local showModal = kioskOpen or snapshot.phase == "Clear" or snapshot.phase == "Fail"
+		local showModal = kioskOpen or pauseOpen or snapshot.phase == "Clear" or snapshot.phase == "Fail"
 		modal.Visible = showModal
 		modal.Active = showModal
 		resetDeclineVisuals()
 		if not showModal then
 			return
 		end
-		if kioskOpen then
+		if pauseOpen then
+			pauseView()
+		elseif kioskOpen then
 			kioskView()
 		elseif snapshot.phase == "Clear" then
 			clearView()
@@ -849,7 +1020,7 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 		local size = root.AbsoluteSize
 		local W = math.max(320, size.X)
 		local H = math.max(240, size.Y)
-		local layout = TrialLayout.compute(W, H, panelOpen)
+		local layout = TrialLayout.compute(W, H, panelOpen, touchMode)
 		setRect(bar, layout.bar)
 		setRect(timerLabel, layout.timer)
 		setRect(healthBox, layout.health)
@@ -864,12 +1035,21 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 		setRect(strikeBtn, layout.strikeBtn)
 		setRect(flareBtn, layout.flareBtn)
 		setRect(bandageBtn, layout.bandageBtn)
+		if touchMode and movePad and moveKnob then
+			setRect(movePad, layout.movePad)
+			setRect(moveKnob, layout.moveKnob)
+			movePadRect = layout.movePad
+			moveKnobRect = layout.moveKnob
+			if pauseButton then
+				setRect(pauseButton, layout.pauseBtn)
+			end
+		end
 		modalRect = layout.window
 		setRect(modal, layout.window)
 		-- Portrait: the card is 45 percent wide, so its title drops one point.
 		panelTitle.TextSize = if W < 520 then 9 else 10
 		-- Toast sits right of the scenario column under the top bar.
-		local toastRect = TrialLayout.toastRect(W, H, panelOpen)
+		local toastRect = TrialLayout.toastRect(W, H, panelOpen, touchMode)
 		setRect(toast, toastRect)
 	end
 
@@ -901,6 +1081,16 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 		toast.Visible = toastLine ~= "" and os.clock() < toastUntil
 		toast.Text = toastLine
 		rebuildModal()
+		if touchMode then
+			if touchLayer then
+				touchLayer.GroupTransparency = 1 - TrialLayout.touchControlAlpha(snapshot.phase)
+			end
+			local blockedNow = modal.Visible
+			if blockedNow and not controlsBlocked then
+				resetTouchInput()
+			end
+			controlsBlocked = blockedNow
+		end
 	end
 
 	local view: View = {
@@ -912,6 +1102,9 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 			toast.Visible = false
 			toastLine = ""
 			kioskOpen = false
+			pauseOpen = false
+			controlsBlocked = false
+			resetTouchInput()
 			modalSignature = ""
 			lastEventId = 0
 			declinePlayed = false
@@ -931,11 +1124,16 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 		apply = function(_self: View, nextSnapshot: Net.TrialSnapshot)
 			local switched = (nextSnapshot.trialId or "trial-one") ~= (snapshot.trialId or "trial-one")
 			snapshot = nextSnapshot
+			if pauseOpen and nextSnapshot.phase ~= "Active" then
+				pauseOpen = false
+				modalSignature = ""
+			end
 			if switched then
 				def = TrialData.getTrial(nextSnapshot.trialId)
 				Hud = def.Hud
 				page = 1
 				kioskOpen = false
+				pauseOpen = false
 				modalSignature = ""
 				declinePlayed = false
 				panelTitle.Text = def.Window.Title
@@ -943,6 +1141,9 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 				panelPage.Text = pageLabel(def, page)
 				readBtn.Text = if panelOpen then Hud.FoldWindow else Hud.ReadWindow
 				kioskBtn.Text = Hud.Kiosk
+				if pauseButton then
+					pauseButton.Text = Hud.Pause
+				end
 			end
 			if nextSnapshot.line ~= "" and nextSnapshot.eventId ~= lastEventId then
 				toastLine = nextSnapshot.line
@@ -970,6 +1171,82 @@ function TrialHud.new(onAction: (string, string?) -> ()): View
 			gui:Destroy()
 		end,
 	}
+
+	if touchMode then
+		local function localPoint(input: InputObject): Vector2
+			local origin = root.AbsolutePosition
+			local pos = input.Position
+			return Vector2.new(pos.X - origin.X, pos.Y - origin.Y)
+		end
+
+		-- Left thumb drive: starts inside the resting ring and follows the push.
+		-- A second finger on the right half can drag the camera at the same time;
+		-- a tap on Swing or Flare is handled by its TextButton and leaves the drag alive.
+		UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
+			if gui.Parent == nil or not gui.Enabled or gameProcessed then
+				return
+			end
+			if input.UserInputType ~= Enum.UserInputType.Touch then
+				return
+			end
+			if snapshot.phase ~= "Active" or controlsBlocked then
+				return
+			end
+			local pos = localPoint(input)
+			local padRect = movePadRect
+			if
+				padRect
+				and moveTouchId == nil
+				and pos.X >= padRect.x
+				and pos.X <= padRect.x + padRect.w
+				and pos.Y >= padRect.y
+				and pos.Y <= padRect.y + padRect.h
+			then
+				moveTouchId = input
+				updateTouchMove(pos)
+			elseif lookTouchId == nil and pos.X >= root.AbsoluteSize.X * 0.5 then
+				lookTouchId = input
+				lookLast = pos
+			end
+		end)
+
+		UserInputService.InputChanged:Connect(function(input: InputObject, _gameProcessed: boolean)
+			if gui.Parent == nil or not gui.Enabled then
+				return
+			end
+			if input.UserInputType ~= Enum.UserInputType.Touch then
+				return
+			end
+			if input == moveTouchId then
+				updateTouchMove(localPoint(input))
+			elseif input == lookTouchId then
+				if snapshot.phase ~= "Active" or controlsBlocked then
+					lookTouchId = nil
+					return
+				end
+				local pos = localPoint(input)
+				local delta = pos - lookLast
+				lookLast = pos
+				if touchCallbacks then
+					touchCallbacks.look(delta)
+				end
+			end
+		end)
+
+		UserInputService.InputEnded:Connect(function(input: InputObject)
+			if input == moveTouchId then
+				moveTouchId = nil
+				if touchCallbacks then
+					touchCallbacks.move(Vector2.zero)
+				end
+				if moveKnob and moveKnobRect then
+					setRect(moveKnob, moveKnobRect)
+				end
+			elseif input == lookTouchId then
+				lookTouchId = nil
+			end
+		end)
+	end
 
 	root:GetPropertyChangedSignal("AbsoluteSize"):Connect(relayout)
 	relayout()
