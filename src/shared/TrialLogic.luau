@@ -95,6 +95,32 @@ function TrialLogic.isClockOverFor(def: any, elapsed: number): boolean
 	return elapsed >= def.Clock.Seconds
 end
 
+-- Solo pause: only an active trial with one player in it can hold the line.
+function TrialLogic.pauseAvailable(phase: string, activePlayers: number): boolean
+	return phase == "Active" and activePlayers == 1
+end
+
+-- Elapsed clock time while paused holds at its current value.
+function TrialLogic.heldElapsed(elapsed: number, dt: number, paused: boolean): number
+	if paused then
+		return elapsed
+	end
+	return elapsed + dt
+end
+
+-- Enemy timers get no step while the trial is held.
+function TrialLogic.enemyDt(dt: number, paused: boolean): number
+	if paused then
+		return 0
+	end
+	return dt
+end
+
+-- On resume the end time is rebuilt from the held seconds so the clock never jumps.
+function TrialLogic.resumeEndsAt(serverNow: number, secondsLeft: number): number
+	return serverNow + math.max(0, secondsLeft)
+end
+
 function TrialLogic.formatClock(seconds: number): string
 	local total = math.max(0, math.ceil(seconds))
 	return `{total // 60}:{string.format("%02d", total % 60)}`

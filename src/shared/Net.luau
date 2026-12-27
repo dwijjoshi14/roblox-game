@@ -121,8 +121,12 @@ export type TrialSnapshot = {
 	active: boolean,
 	trialId: string?,
 	phase: "Idle" | "Active" | "Clear" | "Fail",
+	-- true while the server holds a solo run
+	paused: boolean?,
+	-- true only on an Active solo run; touch pause button hides otherwise
+	canPause: boolean?,
 	secondsLeft: number,
-	-- server clock time when the trial ends (0 when not Active)
+	-- server clock time when the trial ends (0 when not Active or paused)
 	endsAt: number,
 	health: number,
 	maxHealth: number,
