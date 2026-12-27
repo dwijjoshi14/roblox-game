@@ -10,9 +10,8 @@
 	owns the records, their states and the click/tap wiring.
 --]]
 
-local TweenService = game:GetService("TweenService")
-
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Ease = require(Shared:WaitForChild("Ease"))
 local Palette = require(Shared:WaitForChild("Palette"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local UIKit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("UIKit"))
@@ -260,11 +259,7 @@ local function new(): Group
 			local target = if hot then UDim2.fromScale(0.72, 1) else UDim2.fromScale(0.16, 1)
 			record.underline.BackgroundTransparency = if hot then 0.05 else 0.85
 			if motion then
-				TweenService:Create(
-					record.underline,
-					TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-					{ Size = target }
-				):Play()
+				Ease.tween(record.underline, 0.14, { Size = target }, "quad", "out")
 			else
 				record.underline.Size = target
 			end
@@ -273,9 +268,7 @@ local function new(): Group
 		record.label.Position = if primary and hot then UDim2.fromOffset(4, 0) else UDim2.fromOffset(0, 0)
 		local targetScale = if record.pressed then 0.96 elseif hot and primary then 1.02 else 1
 		if motion then
-			TweenService:Create(record.scale, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				Scale = targetScale,
-			}):Play()
+			Ease.tween(record.scale, 0.12, { Scale = targetScale }, "quad", "out")
 		else
 			record.scale.Scale = targetScale
 		end
@@ -290,9 +283,7 @@ local function new(): Group
 		local hot = record.hovered or (focusMode and selected == index)
 		local target = if down then 0.96 elseif hot and record.primary then 1.02 else 1
 		if UIKit.motionEnabled() then
-			TweenService:Create(record.scale, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				Scale = target,
-			}):Play()
+			Ease.tween(record.scale, 0.08, { Scale = target }, "quad", "out")
 		else
 			record.scale.Scale = target
 		end

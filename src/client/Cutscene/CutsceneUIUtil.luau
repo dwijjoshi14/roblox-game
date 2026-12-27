@@ -7,10 +7,9 @@
 	instant while the end state stays the same.
 --]]
 
-local TweenService = game:GetService("TweenService")
-
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local CutsceneData = require(Shared:WaitForChild("CutsceneData"))
+local Ease = require(Shared:WaitForChild("Ease"))
 local Palette = require(Shared:WaitForChild("Palette"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local UIKit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("UIKit"))
@@ -26,10 +25,9 @@ local DEEP_PANEL = Color3.fromHex("#061024")
 -- Motion-aware tween: Reduce Motion sets the same end state at once.
 local function tween(instance: Instance, duration: number, props: { [string]: any }, style: Enum.EasingStyle?): Tween
 	local seconds = if UIKit.motionEnabled() then duration else 0
-	local info = TweenInfo.new(seconds, style or Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	local t = TweenService:Create(instance, info, props)
-	t:Play()
-	return t
+	local raw = string.lower(tostring(style or Enum.EasingStyle.Quad))
+	local key = string.match(raw, "%.([%a]+)$") or "quad"
+	return Ease.tween(instance, seconds, props, key, "out")
 end
 
 local function label(parent: Instance, text: string, font: Font, size: number, color: Color3): TextLabel

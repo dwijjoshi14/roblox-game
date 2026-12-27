@@ -6,8 +6,8 @@
 --]]
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Ease = require(Shared:WaitForChild("Ease"))
 local Palette = require(Shared:WaitForChild("Palette"))
-local TweenService = game:GetService("TweenService")
 local UIKit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("UIKit"))
 
 local GOLD = Palette.StarGold
@@ -84,16 +84,8 @@ function MenuFx.reveal(gui: ScreenGui, lowTier: boolean, isDestroyed: () -> bool
 		barGradient.Parent = bar
 	end
 	local revealSeconds = if lowTier then 1.2 else 1.8
-	TweenService:Create(
-		revealScale,
-		TweenInfo.new(revealSeconds, Enum.EasingStyle.Quart, Enum.EasingDirection.InOut),
-		{ Scale = 3.6 }
-	):Play()
-	TweenService:Create(
-		revealRoot,
-		TweenInfo.new(revealSeconds, Enum.EasingStyle.Quart, Enum.EasingDirection.InOut),
-		{ GroupTransparency = 1 }
-	):Play()
+	Ease.tween(revealScale, revealSeconds, { Scale = 3.6 }, "quart", "inout")
+	Ease.tween(revealRoot, revealSeconds, { GroupTransparency = 1 }, "quart", "inout")
 	task.delay(revealSeconds + 0.15, function()
 		if not isDestroyed() and revealRoot then
 			revealRoot.Visible = false

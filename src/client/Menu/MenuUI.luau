@@ -25,10 +25,10 @@
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Ease = require(Shared:WaitForChild("Ease"))
 local HubLogic = require(Shared:WaitForChild("HubLogic"))
 local MenuData = require(Shared:WaitForChild("MenuData"))
 local Palette = require(Shared:WaitForChild("Palette"))
@@ -244,12 +244,12 @@ local function new(options: Options): MenuUI
 		quietToken += 1
 		local mine = quietToken
 		quiet.Text = message
-		TweenService:Create(quiet, TweenInfo.new(0.25), { TextTransparency = 0 }):Play()
+		Ease.tween(quiet, 0.25, { TextTransparency = 0 }, "quad", "out")
 		task.delay(4, function()
 			if destroyed or quietToken ~= mine then
 				return
 			end
-			TweenService:Create(quiet, TweenInfo.new(0.6), { TextTransparency = 1 }):Play()
+			Ease.tween(quiet, 0.6, { TextTransparency = 1 }, "quad", "out")
 		end)
 	end
 
@@ -435,11 +435,7 @@ local function new(options: Options): MenuUI
 			if destroyed then
 				return
 			end
-			TweenService:Create(
-				stage,
-				TweenInfo.new(revealSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{ GroupTransparency = 0 }
-			):Play()
+			Ease.tween(stage, revealSeconds, { GroupTransparency = 0 }, "quad", "out")
 		end)
 	end
 

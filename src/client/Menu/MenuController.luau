@@ -11,9 +11,9 @@
 --]]
 
 local Players = game:GetService("Players")
-local TweenService = game:GetService("TweenService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Ease = require(Shared:WaitForChild("Ease"))
 local Net = require(Shared:WaitForChild("Net"))
 local TextData = require(Shared:WaitForChild("TextData"))
 
@@ -85,12 +85,7 @@ local function exitThroughVeil(message: string, handler: ((string) -> ())?)
 	shade.Parent = layer
 	layer.Parent = playerGui
 	veil = layer
-	local closing = TweenService:Create(
-		shade,
-		TweenInfo.new(0.42, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
-		{ BackgroundTransparency = 0 }
-	)
-	closing:Play()
+	local closing = Ease.tween(shade, 0.42, { BackgroundTransparency = 0 }, "quad", "in")
 	closing.Completed:Wait()
 	close()
 	if handler then
@@ -98,12 +93,7 @@ local function exitThroughVeil(message: string, handler: ((string) -> ())?)
 	end
 	-- Let the next screen take its first frame under the dark before it lifts.
 	task.wait(0.12)
-	local opening = TweenService:Create(
-		shade,
-		TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ BackgroundTransparency = 1 }
-	)
-	opening:Play()
+	local opening = Ease.tween(shade, 0.7, { BackgroundTransparency = 1 }, "quad", "out")
 	opening.Completed:Wait()
 	if veil == layer then
 		veil = nil

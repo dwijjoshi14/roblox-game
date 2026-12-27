@@ -17,10 +17,10 @@
 --]]
 
 local SoundService = game:GetService("SoundService")
-local TweenService = game:GetService("TweenService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local AudioData = require(Shared:WaitForChild("AudioData"))
+local Ease = require(Shared:WaitForChild("Ease"))
 
 export type PlayOptions = {
 	Volume: number?, -- multiplier on the cue's base Volume (default 1)
@@ -254,15 +254,7 @@ function AudioDirector.fadeIn(name: string, seconds: number?, options: PlayOptio
 		if fade <= 0 then
 			existing.sound.Volume = target
 		else
-			local tween = TweenService:Create(
-				existing.sound,
-				TweenInfo.new(fade, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{
-					Volume = target,
-				}
-			)
-			existing.tween = tween
-			tween:Play()
+			existing.tween = Ease.tween(existing.sound, fade, { Volume = target }, "quad", "out")
 		end
 		return true
 	end
@@ -278,11 +270,7 @@ function AudioDirector.fadeIn(name: string, seconds: number?, options: PlayOptio
 	local handle: LoopHandle = { sound = sound, tween = nil, token = loopToken }
 	loops[name] = handle
 	if fade > 0 then
-		local tween = TweenService:Create(sound, TweenInfo.new(fade, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			Volume = target,
-		})
-		handle.tween = tween
-		tween:Play()
+		handle.tween = Ease.tween(sound, fade, { Volume = target }, "quad", "out")
 	end
 	pcall(function()
 		sound:Play()
@@ -315,11 +303,8 @@ function AudioDirector.fadeOut(name: string, seconds: number?): boolean
 		finish()
 		return true
 	end
-	local tween = TweenService:Create(sound, TweenInfo.new(fade, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-		Volume = 0,
-	})
+	local tween = Ease.tween(sound, fade, { Volume = 0 }, "quad", "in")
 	handle.tween = tween
-	tween:Play()
 	tween.Completed:Once(function()
 		if handle.token == loopToken then
 			finish()

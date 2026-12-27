@@ -19,10 +19,10 @@
 
 local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
-local TweenService = game:GetService("TweenService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Ease = require(Shared:WaitForChild("Ease"))
 local MenuData = require(Shared:WaitForChild("MenuData"))
 local Net = require(Shared:WaitForChild("Net"))
 local Palette = require(Shared:WaitForChild("Palette"))
@@ -95,12 +95,12 @@ function FlowController.showQuiet(message: string)
 	quietToken += 1
 	local mine = quietToken
 	quietLabel.Text = message
-	TweenService:Create(quietLabel, TweenInfo.new(0.25), { TextTransparency = 0 }):Play()
+	Ease.tween(quietLabel, 0.25, { TextTransparency = 0 }, "quad", "out")
 	task.delay(4.5, function()
 		if mine ~= quietToken or not quietLabel then
 			return
 		end
-		TweenService:Create(quietLabel, TweenInfo.new(0.7), { TextTransparency = 1 }):Play()
+		Ease.tween(quietLabel, 0.7, { TextTransparency = 1 }, "quad", "out")
 	end)
 end
 

@@ -12,10 +12,10 @@
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Ease = require(Shared:WaitForChild("Ease"))
 local Net = require(Shared:WaitForChild("Net"))
 local Palette = require(Shared:WaitForChild("Palette"))
 local Theme = require(Shared:WaitForChild("Theme"))
@@ -556,10 +556,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			modal.Position = targetPos
 			modal.Size = targetSize
 		else
-			TweenService:Create(modal, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				Position = targetPos,
-				Size = targetSize,
-			}):Play()
+			Ease.tween(modal, 0.6, { Position = targetPos, Size = targetSize }, "quad", "out")
 		end
 	end
 
@@ -718,7 +715,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		reward.Visible = false
 		dim.Visible = true
 		dim.BackgroundTransparency = 1
-		TweenService:Create(dim, TweenInfo.new(0.8), { BackgroundTransparency = 0.45 }):Play()
+		Ease.tween(dim, 0.8, { BackgroundTransparency = 0.45 }, "quad", "out")
 		for index, label in labels do
 			task.delay((index - 1) * 0.9, function()
 				if label.Parent ~= nil then
@@ -738,10 +735,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			reward.Visible = true
 			reward.Position = UDim2.fromOffset(12, rewardY + 10)
 			reward.TextTransparency = 1
-			TweenService:Create(reward, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-				Position = UDim2.fromOffset(12, rewardY),
-				TextTransparency = 0,
-			}):Play()
+			Ease.tween(reward, 0.35, { Position = UDim2.fromOffset(12, rewardY), TextTransparency = 0 }, "back", "out")
 		end)
 	end
 

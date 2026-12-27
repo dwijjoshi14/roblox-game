@@ -13,10 +13,10 @@
 		local button = UIKit.button({ text = "START", variant = "primary", parent = panel, onActivated = fn })
 --]]
 
-local TweenService = game:GetService("TweenService")
 local SoundService = game:GetService("SoundService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Ease = require(Shared:WaitForChild("Ease"))
 local Palette = require(Shared:WaitForChild("Palette"))
 local Theme = require(Shared:WaitForChild("Theme"))
 
@@ -84,11 +84,9 @@ function UIKit.padding(parent: Instance, all: number?, horizontal: number?, vert
 end
 
 function UIKit.tween(instance: Instance, duration: number, props: { [string]: any }, style: Enum.EasingStyle?): Tween
-	local info =
-		TweenInfo.new(if reduceMotion then 0 else duration, style or Theme.Motion.EaseOut, Enum.EasingDirection.Out)
-	local tweenInstance = TweenService:Create(instance, info, props)
-	tweenInstance:Play()
-	return tweenInstance
+	local raw = string.lower(tostring(style or Enum.EasingStyle.Quad))
+	local key = string.match(raw, "%.([%a]+)$") or "quad"
+	return Ease.tween(instance, if reduceMotion then 0 else duration, props, key, "out")
 end
 
 -- Comic drop shadow: a dark copy behind the object, offset down and right.

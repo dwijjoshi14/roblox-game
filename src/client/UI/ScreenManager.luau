@@ -13,11 +13,11 @@
 		screens:toggle("Settings")
 --]]
 
-local TweenService = game:GetService("TweenService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Ease = require(Shared:WaitForChild("Ease"))
 local Palette = require(Shared:WaitForChild("Palette"))
 local Theme = require(Shared:WaitForChild("Theme"))
 
@@ -101,11 +101,13 @@ local function refreshDim(self: ScreenManager)
 		end
 	end
 	local target = if anyModal then 0.45 else 1
-	if self.reduceMotion then
-		self.dim.BackgroundTransparency = target
-	else
-		TweenService:Create(self.dim, TweenInfo.new(Theme.Motion.Normal), { BackgroundTransparency = target }):Play()
-	end
+	Ease.tween(
+		self.dim,
+		if self.reduceMotion then 0 else Theme.Motion.Normal,
+		{ BackgroundTransparency = target },
+		"quad",
+		"out"
+	)
 	self.dim.Visible = target < 1
 end
 
@@ -125,22 +127,13 @@ function ScreenManagerClass.show(self: ScreenManager, name: string, instant: boo
 		scale = Instance.new("UIScale")
 		scale.Parent = screen.root
 	end
-	scale.Scale = if self.reduceMotion or instant then 1 else 0.96
-
-	local info = TweenInfo.new(
-		if self.reduceMotion or instant then 0 else Theme.Motion.Normal,
-		Theme.Motion.EaseOut,
-		Enum.EasingDirection.Out
-	)
-	TweenService:Create(screen.root, info, { GroupTransparency = 0 }):Play()
-	if not self.reduceMotion and not instant then
-		TweenService
-			:Create(
-				scale,
-				TweenInfo.new(Theme.Motion.Slow, Theme.Motion.EaseBack, Enum.EasingDirection.Out),
-				{ Scale = 1 }
-			)
-			:Play()
+	if self.reduceMotion or instant then
+		scale.Scale = 1
+		screen.root.GroupTransparency = 0
+	else
+		scale.Scale = 0.96
+		Ease.tween(screen.root, Theme.Motion.Normal, { GroupTransparency = 0 }, "quad", "out")
+		Ease.tween(scale, Theme.Motion.Slow, { Scale = 1 }, "back", "out")
 	end
 	if screen.modal then
 		refreshDim(self)
@@ -160,9 +153,7 @@ function ScreenManagerClass.hide(self: ScreenManager, name: string, instant: boo
 		screen.root.Visible = false
 		screen.root.GroupTransparency = 1
 	else
-		local info = TweenInfo.new(Theme.Motion.Fast, Theme.Motion.EaseOut, Enum.EasingDirection.In)
-		local tween = TweenService:Create(screen.root, info, { GroupTransparency = 1 })
-		tween:Play()
+		local tween = Ease.tween(screen.root, Theme.Motion.Fast, { GroupTransparency = 1 }, "quad", "in")
 		tween.Completed:Once(function()
 			if not screen.visible then
 				screen.root.Visible = false
