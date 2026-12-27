@@ -157,6 +157,7 @@ local function runBoot(loading: LoadingScreen.LoadingScreen): string?
 	end
 
 	Net.BootDone:FireServer()
+	print("[Open] client boot done")
 	task.wait(0.12)
 	-- fadeOut yields until the screen is gone, so nothing starts under it.
 	loading.fadeOut(0.45)

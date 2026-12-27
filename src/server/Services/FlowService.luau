@@ -149,8 +149,14 @@ function FlowService.openMenu(player: Player): boolean
 end
 
 -- The loading screen is done. Decide the route and tell the client.
+-- A live DataStore load can take longer than the client boot. Keep waiting
+-- while the player is here, so the route is always sent once the profile lands.
 local function onBootDone(player: Player)
+	print(`[Open] 1 boot done: {player.Name}`)
 	local record = DataService.waitFor(player)
+	while not record and player.Parent == Players do
+		record = DataService.waitFor(player)
+	end
 	if not record or player.Parent ~= Players then
 		return
 	end
@@ -163,6 +169,7 @@ local function onBootDone(player: Player)
 	local snapshot = flowSnapshot(player)
 	if snapshot then
 		Net.FlowState:FireClient(player, snapshot)
+		print(`[Open] 2 route sent: {player.Name} -> {route}`)
 	end
 end
 

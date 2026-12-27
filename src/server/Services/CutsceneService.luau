@@ -36,6 +36,9 @@ local CutsceneService = {}
 
 -- Per player state for this server session.
 local state: { [Player]: CutsceneState } = {}
+-- True once the client says it is listening (CutsceneReady). The profile can
+-- load after that, so the server must remember the request and answer later.
+local ready: { [Player]: boolean } = {}
 local limitReady = RateLimiter.new(4, 10)
 local limitDone = RateLimiter.new(2, 10)
 
@@ -81,6 +84,7 @@ function CutsceneService.request(player: Player): boolean
 	setState(player, "Playing")
 	freezeCharacter(player, true)
 	Net.CutsceneStart:FireClient(player)
+	print(`[Open] 5 cutscene start sent: {player.Name}`)
 	return true
 end
 
@@ -89,6 +93,7 @@ local function onDone(player: Player)
 	if state[player] ~= "Playing" then
 		return
 	end
+	print(`[Open] 6 cutscene done: {player.Name}`)
 	local record = DataService.get(player)
 	if not record then
 		return
@@ -108,6 +113,10 @@ local function onReady(player: Player)
 	if not limitReady.allow(player) then
 		return
 	end
+	ready[player] = true
+	print(`[Open] 3 cutscene ready: {player.Name}, profile loaded: {DataService.get(player) ~= nil}`)
+	-- If the profile is still loading, request() returns false here and prepare()
+	-- calls it again as soon as the profile arrives.
 	CutsceneService.request(player)
 end
 
@@ -133,6 +142,11 @@ function CutsceneService.start()
 		else
 			setState(player, "Pending")
 		end
+		print(`[Open] 4 profile ready: {player.Name}, cutscene seen: {record.data.cutsceneSeen}`)
+		-- The client may have said CutsceneReady before the profile loaded.
+		if ready[player] then
+			CutsceneService.request(player)
+		end
 	end
 
 	Players.PlayerAdded:Connect(function(player: Player)
@@ -144,6 +158,7 @@ function CutsceneService.start()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		freezeCharacter(player, false)
 		state[player] = nil
+		ready[player] = nil
 	end)
 end
 

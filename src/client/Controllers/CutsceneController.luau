@@ -20,6 +20,7 @@ local CutsceneController = {}
 
 function CutsceneController.start()
 	Net.CutsceneStart.OnClientEvent:Connect(function()
+		print("[Open] client cutscene start received")
 		if CutsceneService.isPlaying() then
 			return
 		end
