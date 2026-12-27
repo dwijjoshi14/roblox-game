@@ -92,18 +92,7 @@ Rebuilt to the reference level, and it moves. Everything is 2D Frames and TextLa
 
 ## 3. Main menu (`Menu/MenuScene.luau`, `Menu/MenuUI.luau`, `Menu/MenuController.luau`)
 
-**3D scene behind the UI** (client only, its own site at (-2000, 0, 0), far from the cutscene set):
-
-- The last train stopped at Marlow Street: two cars, lit gold windows, a warm headlight SpotLight facing the camera, a rust stripe, the wet platform with a sheen strip, a safety line, canopy and posts, a `MARLOW STREET / 21:07` sign.
-- A clock tower behind the train with a bright face, one gold PointLight, and two hands that tick backwards and snap forward for one frame every 5.5 s.
-- A ghost echo of the same train (cyan, semi-transparent) arrives from the west, pauses, leaves to the east and fades, on a 16 s loop.
-- 12 white page shards drifting and tumbling past the camera, plus 2 big near pages close to the lens (`NearPage`) that slide past the camera in front of it, one every 30 to 50 s, with a slow tumble.
-- Same motifs as the loading screen: two large far Neon balls (`NebulaGlow`, violet `#3A2A6E` and blue `#1F3A8A`), two constellations of 7 and 5 Neon stars with 11 gold `ConstellationLink` Beams (LightEmission 1, LightInfluence 0, FaceCamera true, width 0.8 studs so they read at distance), and 3 gold bracketed system lines from `MenuData.Menu.SystemLines` as world-space BillboardGuis (`SystemLine`, AlwaysOnTop, gold Roboto Mono).
-- Rain: one fast particle emitter on a rig that follows the camera. Rate 45.
-- Slow drift camera: Scriptable, about 2 studs of Lissajous movement, FOV 55.
-- Grade from `docs/design/cinematic-art-direction.md` (shared with the new cutscene): Realistic lighting style where present, ClockTime 21.1, cold blue Ambient and OutdoorAmbient, EnvironmentDiffuseScale 0.6, EnvironmentSpecularScale 1.0, Sky with StarCount 3000 and CelestialBodiesShown true (Sun and Moon angular size 0), Atmosphere (density 0.36, offset 0.35, StartDistance 120, Haze 2.4, Glare 0.15, colour `#16223C`, decay `#3A2E66`), ColorCorrection (brightness -0.02, contrast 0.18, saturation -0.08, tint `#D6E2FF`), Bloom (intensity 0.55, size 18, threshold 0.95). Gold is the only warm light (train windows and headlight, clock face, gold rule, gold buttons, system lines).
-- Everything is captured on start and restored on close: camera type, CFrame and FOV, the Lighting properties and the four effect objects.
-- Phone budget: about 100 anchored parts (about 80 before, plus 2 nebula balls, 12 stars, 3 anchors and 2 near pages), 3 lights with no shadows, 1 emitter, 1 SurfaceGui, 4 post objects, 11 Beams and 3 BillboardGuis. One RenderStepped loop.
+**3D scene behind the UI**: rebuilt to the cinematic art direction. The full scene spec (train, platform, clock tower, city layers, sky, weather, motion, grade, texture slots, phone budget and counts) is in `docs/design/menu-scene.md`.
 
 **Menu UI:**
 
@@ -171,11 +160,18 @@ The trial code is not built yet. When it lands, it calls `FlowService.autosave(p
 | `src/server/Services/CutsceneService.luau` | fires `CutsceneCompleted` in `onDone` |
 | `src/client/Menu/LoadingLayout.luau` | pure layout maths, frame plan and timing for the loading screen |
 | `src/client/Menu/LoadingScreen.luau` | loading screen |
-| `src/client/Menu/MenuScene.luau` | 3D menu scene and grade |
+| `src/client/Menu/MenuScene.luau` | menu scene: grade, clouds, one update loop, budget count |
+| `src/client/Menu/MenuKit.luau` | menu scene palette, site origin and part helpers |
+| `src/client/Menu/MenuTrain.luau` | menu train, headlight, cone and motes |
+| `src/client/Menu/MenuStation.luau` | menu platform and clock tower |
+| `src/client/Menu/MenuBackdrop.luau` | menu city, sky, fog, weather, ghost train, pages |
 | `src/client/Menu/MenuUI.luau` | menu buttons, ledger, settings, input |
 | `src/client/Menu/MenuController.luau` | menu session and the Continue call |
 | `src/client/Controllers/FlowController.luau` | loading boot, FlowState, TrialStart, quiet line |
 | `src/client/Controllers/CutsceneController.luau` | waits for the boot gate, then CutsceneReady |
+| `design/menu/make_textures.py` | generates the four committed menu textures (Pillow, offline) |
+| `assets/menu/*.png` | committed menu textures (window grid, glow, ring, rain streak) |
+| `docs/design/menu-scene.md` | menu scene spec, budget and counts |
 | `tests/progress.spec.luau` | save, flow and source checks |
 | `tests/profile.spec.luau` | lock writes, new profile fields |
 
@@ -194,7 +190,8 @@ Run `./scripts/check.sh` on the PC first. Then in Studio:
 **B. Later join (menu)**
 
 1. With API access on and the profile saved, Play again. Loading screen, then the menu over the 3D scene. No cutscene.
-2. Check the scene: train at the platform, gold windows and headlight, Marlow Street sign, clock tower with hands ticking backwards, rain, page shards, two big near pages sliding past the lens, violet and blue nebula glow, two gold constellations, three gold bracketed system lines in the sky, the ghost train arriving and leaving about every 16 s, slow camera drift.
+2. Check the scene: rounded-roof train with the brass window frames and gradient warm strips, cyan door seals, rivets, and the headlight cone catching rain; tiled platform with wet sheen, glass puddles, lamp reflections, trusses and flickering hanging lamps, benches, Marlow Street sign, route board, bin; clock tower with roman numerals, glass face, glow behind and the backwards hands with the one frame snap; three skyline layers (near blocks with lit window grids, mid towers, far ring); nebula, constellations and system lines; moving clouds and the low fog band; rain streaks, splash rings and the canopy drip; the ghost train every 16 s with its glow and a soft shake; a page drifting past the lens; slow camera drift with breathing.
+2a. Texture check: with `MenuData.Menu.Textures` empty the near buildings show Neon bars. Upload `assets/menu/*.png` in the Asset Manager, paste the ids, and the near buildings should show the full window grid, rain should become thin streaks, and splashes should become rings. If a slot is empty nothing breaks.
 3. Check the buttons: ENTER THE LINE, CONTINUE, THE LEDGER, SETTINGS. Hover each: it should lock gold and stop flickering. Idle buttons should flicker cyan now and then.
 4. Keyboard: Up/Down moves the gold lock. Enter activates. Gamepad: D-pad and A. Touch: tap.
 5. THE LEDGER: chapter, checkpoint, Marks, Gifts, unlocked chapters, last saved time. B or Esc closes it.
@@ -208,14 +205,18 @@ Run `./scripts/check.sh` on the PC first. Then in Studio:
 2. A seen player with no save (wipe the progress fields, keep `cutsceneSeen = true`): the menu shows ENTER THE LINE but no CONTINUE. ENTER THE LINE starts chapter 1 and writes the start checkpoint.
 3. Menu Continue with API access off: the quiet line says progress is not saving and the player still enters.
 4. Two players or two Studio sessions on one profile: the second should not overwrite the first. Check Output for the session lock message.
-5. Small phone emulator (smallest phone profile): loading title and bracket lines (check line 3 wraps cleanly), menu buttons, ledger and settings must all fit and every button must be easy to tap. Check the loading screen at 568 x 320 and 390 x 844 in particular: the layout maths says it fits, the render has not been seen yet. Note any clipped text or overlap with the 3D scene.
+5. Small phone emulator (smallest phone profile): loading title and bracket lines (check line 3 wraps cleanly), menu buttons, ledger and settings must all fit and every button must be easy to tap. Check the loading screen at 568 x 320 and 390 x 844 in particular: the layout maths says it fits, the render has not been seen yet. On the menu scene check frame rate in the emulator, and that watch 310 parts, 7 lights, 6 emitters (no shadows) reads well on the lowest quality setting. Note any clipped text or overlap with the 3D scene.
 6. Low graphics quality: the menu scene should stay readable; Bloom and blue haze are reduced by the engine.
 
 **To report back:** the time and device profile of any frame drop, any clipped UI on a small phone, any Output error (copy the full line), whether the loading screen ever overlapped the cutscene, and whether CONTINUE landed on the right checkpoint.
 
 ## 7. Known limits (not verified yet)
 
-- No Studio or phone run yet. The layout is checked by maths in `tests/progress.spec.luau` (0 problems at 568 x 320 and 390 x 844); the pixels were not seen in Studio or on a phone. Real Roboto Mono glyph widths may differ from the 0.62 factor, and the roman numerals and the wisp blink were not viewed.
+- No Studio or phone run yet. The loading layout is checked by maths in `tests/progress.spec.luau` (0 problems at 568 x 320 and 390 x 844); the pixels were not seen in Studio or on a phone. Real Roboto Mono glyph widths may differ from the 0.62 factor, and the roman numerals and the wisp blink were not viewed.
+- Menu scene is also unseen in Studio. The part, light and emitter counts come from the builder and the scene's own count on build, not from a running place. The tower position (68, 0, -26) is chosen from camera maths so the dial sits right of the menu column; if it reads wrong in Studio, move `kit.TOWER_X` and `kit.TOWER_Z` in `MenuKit.luau`.
+- Bevels are part based (rounded roof barrel, brass frames, trims, stepped roof) because the menu has no Blender meshes; the PC chat owns `blender/`. True bevel and PBR `SurfaceAppearance` maps need `MeshPart`s and were not added here. That is the weakest part of the look.
+- The committed images in `assets/menu/` need a manual upload in Studio before the window grid, rings, glow and rain streaks show. With the slots empty the scene falls back to Neon bars and default particle blobs.
+- Emitters cannot go below the engine minimum rate on low quality, so the rain and splash rates are lowered on touch only devices instead. `Clouds` and `DepthOfFieldEffect` are skipped there.
 - The loading screen uses a minimum 1.2 s display; on a slow join the preload and profile wait can take longer, and the progress line follows them.
 - The fade waits for fourth wall line 2 (about 4.0 s) or the 4.6 s typing limit, whichever comes first. On a very fast join the minimum display is therefore about 4.6 s plus the fade.
 - Line 3 (the reader line) shows once per loading screen, so once per join in this build. Persisting it across joins needs a server profile flag and a new remote, which is out of scope for this pass.
