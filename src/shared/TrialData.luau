@@ -223,6 +223,7 @@ TrialData.SiltLook = {
 	DeathSeconds = 0.85,
 	DeathSink = 2.3,
 	DeathFall = 1.35,
+	WindupRise = 0.32,
 }
 
 -- Sound cues. Every value is an existing name from docs/sound-list.md and an
@@ -279,5 +280,240 @@ TrialData.Lines = T.Lines
 -- HUD labels and server toast templates.
 TrialData.Hud = T.Hud
 TrialData.Service = T.Service
+
+TrialData.KioskList = { TrialData.Kiosk.Bandage, TrialData.Kiosk.IronBaton }
+
+TrialData.TrialOne = {
+	Id = "trial-one",
+	Name = "Trial One: Next Stop",
+	Title = TrialData.Title,
+	Station = TrialData.Station,
+	HasNext = true,
+	Clock = TrialData.Clock,
+	Health = TrialData.Health,
+	Baton = TrialData.Baton,
+	Silt = TrialData.Silt,
+	Loam = nil,
+	Enemies = { Silt = TrialData.Silt },
+	SiltLook = TrialData.SiltLook,
+	LoamLook = nil,
+	Flare = TrialData.Flare,
+	Waves = TrialData.Waves,
+	Purse = TrialData.Purse,
+	TeamBonus = TrialData.TeamBonus,
+	StartingPurse = TrialData.StartingPurse,
+	DeclineMarks = TrialData.DeclineMarks,
+	Kiosk = TrialData.Kiosk,
+	KioskList = TrialData.KioskList,
+	Bandage = TrialData.Bandage,
+	PatronCall = TrialData.PatronCall,
+	Patrons = TrialData.Patrons,
+	Lines = TrialData.Lines,
+	Hud = TrialData.Hud,
+	Service = TrialData.Service,
+	Window = TrialData.Window,
+	Clear = TrialData.Clear,
+	Budget = TrialData.Budget,
+}
+
+-- Trial Two: "The Long Platform". Unlocked after Trial One is cleared.
+-- One stop further down the Harbor Line. Four waves inside 4:30, Loam joins Silt.
+local T2 = TextData.TrialTwo
+
+local Loam = {
+	Health = 40,
+	Damage = 15, -- 6 harder than Silt
+	Windup = 1.0, -- longer, readable tell before the strike
+	Cooldown = 2.4,
+	Speed = 5.5, -- slower than Silt; a walking Bearer can still kite it
+	AttackRange = 3.4,
+	Cap = 10,
+	TickSeconds = 0.1,
+}
+
+local LoamLook = {
+	BodyColor = { 0.224, 0.235, 0.247 },
+	HemColor = { 0.157, 0.169, 0.176 },
+	MarkColor = { 0.851, 0.792, 0.694 },
+	ChargeColor = { 1.0, 0.694, 0.286 },
+	AshColor = { 0.086, 0.094, 0.106 },
+	BodySize = { 2.3, 1.15, 1.65 },
+	HemSize = { 2.65, 0.24, 2.05 },
+	MarkSize = { 0.22, 0.34, 0.07 },
+	MarkOffsetX = 0.42,
+	MarkOffsetY = 0.18,
+	MarkOffsetZ = -0.84,
+	Wobble = 0.045,
+	PartCount = 8,
+	HoodSize = { 1.35, 1.05, 1.15 },
+	HoodOffset = { 0, 0.72, -0.05 },
+	ArmSize = { 0.44, 1.35, 0.55 },
+	ArmOffsetX = 1.25,
+	ArmOffsetY = 0.05,
+	ArmOffsetZ = 0.12,
+	Lean = 0.1,
+	Sway = 0.06,
+	Breath = 0.045,
+	BreathSpeed = 0.5,
+	HurtTime = 0.16,
+	FlinchAngle = 0.24,
+	DeathSeconds = 0.95,
+	DeathSink = 2.5,
+	DeathFall = 1.2,
+	WindupRise = 0.55,
+	ArmRaise = 2.4,
+	BrowSize = { 1.5, 0.18, 0.28 },
+	BrowOffset = { 0, 1.02, -0.92 },
+	BrowColor = { 0.294, 0.275, 0.263 },
+	TellColor = { 1.0, 0.478, 0.157 },
+}
+
+TrialData.Loam = Loam
+TrialData.LoamLook = LoamLook
+
+local TrialTwoKiosk = {
+	Bandage = {
+		id = "bandage",
+		name = T2.Kiosk.Bandage.name,
+		price = 20,
+		blurb = T2.Kiosk.Bandage.blurb,
+	} :: KioskItem,
+	IronBaton = {
+		id = "ironBaton",
+		name = T2.Kiosk.IronBaton.name,
+		price = 60,
+		blurb = T2.Kiosk.IronBaton.blurb,
+	} :: KioskItem,
+	SignalFlare = {
+		id = "signalFlare",
+		name = T2.Kiosk.SignalFlare.name,
+		price = 80,
+		blurb = T2.Kiosk.SignalFlare.blurb,
+	} :: KioskItem,
+}
+
+local TrialTwoPatronCall = {
+	Title = T2.PatronCall.Title,
+	Sub = T2.PatronCall.Sub,
+	DeclineName = T2.PatronCall.DeclineName,
+	DeclineGift = T2.PatronCall.DeclineGift,
+	DeclineTerm = T2.PatronCall.DeclineTerm,
+	DeclineDebt = T2.PatronCall.DeclineDebt,
+	DeclineShort = T2.PatronCall.DeclineShort,
+	DeclineLine = T2.PatronCall.DeclineLine,
+	AcceptLine = T2.PatronCall.AcceptLine,
+	AcceptCard = T2.PatronCall.AcceptCard,
+	Exchange = T2.PatronCall.Exchange,
+	RewardLine = T2.PatronCall.RewardLine,
+	WatchLine = T2.PatronCall.WatchLine,
+	MarkAttribute = TrialData.PatronCall.MarkAttribute,
+	AcceptMarks = 50,
+	DeclineCost = 20,
+	FlarePledge = 1,
+}
+
+TrialData.TrialTwo = {
+	Id = "trial-two",
+	Name = "Trial Two: The Long Platform",
+	Title = T2.Title,
+	Station = T2.Station,
+	HasNext = false,
+	Clock = {
+		Seconds = 270, -- 4:30
+		WarningSeconds = 30,
+	},
+	Health = {
+		Max = 100,
+	},
+	Baton = TrialData.Baton,
+	Silt = TrialData.Silt,
+	Loam = Loam,
+	Enemies = { Silt = TrialData.Silt, Loam = Loam },
+	SiltLook = TrialData.SiltLook,
+	LoamLook = LoamLook,
+	Flare = {
+		Count = 3,
+		Radius = 15,
+		StunSeconds = 3,
+		LightKick = 7.5,
+		LightFadeSeconds = 1.0,
+		BurstSeconds = 0.22,
+		ZoneFadeSeconds = 0.45,
+		SmokePuffs = 14,
+	},
+	-- Four waves at 0:20, 1:25, 2:30 and 3:35, inside 4:30.
+	-- 15 enemies total: 9 Silt and 6 Loam. Worst alive mix is 6 Loam + 4 Silt.
+	Waves = {
+		{
+			at = 20,
+			name = "WAVE 1",
+			spawn = {
+				{ kind = "Silt", point = "CarriageFront" },
+				{ kind = "Silt", point = "PlatformLeft" },
+				{ kind = "Loam", point = "PlatformRight" },
+			},
+		},
+		{
+			at = 85,
+			name = "WAVE 2",
+			spawn = {
+				{ kind = "Silt", point = "CarriageFront" },
+				{ kind = "Silt", point = "CarriageRear" },
+				{ kind = "Silt", point = "PlatformLeft" },
+				{ kind = "Loam", point = "PlatformRight" },
+			},
+		},
+		{
+			at = 150,
+			name = "WAVE 3",
+			spawn = {
+				{ kind = "Silt", point = "CarriageFront" },
+				{ kind = "Loam", point = "PlatformRight" },
+				{ kind = "Silt", point = "CarriageRear" },
+				{ kind = "Loam", point = "PlatformLeft" },
+			},
+		},
+		{
+			at = 215,
+			name = "WAVE 4",
+			spawn = {
+				{ kind = "Silt", point = "CarriageFront" },
+				{ kind = "Loam", point = "PlatformRight" },
+				{ kind = "Silt", point = "PlatformLeft" },
+				{ kind = "Loam", point = "CarriageRear" },
+			},
+		},
+	} :: { any },
+	Purse = 200,
+	TeamBonus = 40,
+	StartingPurse = 60,
+	DeclineMarks = 0,
+	Kiosk = TrialTwoKiosk,
+	KioskList = { TrialTwoKiosk.Bandage, TrialTwoKiosk.IronBaton, TrialTwoKiosk.SignalFlare },
+	Bandage = TrialData.Bandage,
+	PatronCall = TrialTwoPatronCall,
+	Patrons = TrialData.Patrons,
+	Lines = T2.Lines,
+	Hud = T2.Hud,
+	Service = T2.Service,
+	Window = T2.Window,
+	Clear = T2.Clear,
+	Budget = {
+		ArenaParts = 41,
+		ArenaLights = 7,
+		ArenaEmitters = 3,
+		LoamParts = 8,
+		FullWaveParts = 117,
+	},
+}
+
+TrialData.Trials = {
+	["trial-one"] = TrialData.TrialOne,
+	["trial-two"] = TrialData.TrialTwo,
+}
+
+function TrialData.getTrial(trialId: string?): any
+	return TrialData.Trials[trialId or "trial-one"] or TrialData.TrialOne
+end
 
 return TrialData
