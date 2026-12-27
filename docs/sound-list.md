@@ -114,7 +114,7 @@ Voice is optional. Keep lines short. English only unless the game adds localisat
 | VO_Guide_TutorialInteract_01 | "Press the button to interact." | Tutorial step | 2-3 s | Cheerful, short | No | | Template |
 | VO_Guide_Encourage_01 | "You can do it. I am watching." | Mid-run encouragement | 1.5-2.5 s | Warm, quick | No | | Template |
 | VO_Guide_Nice_01 | "Nice work." | Praise after success | 1-1.5 s | Happy chirpy | No | | Template |
-| VO_Guide_Oops_01 | "That is okay. Try again." | After a failure | 1.5-2.5 s | Sorry, not sad | No | | Template |
+| VO_Guide_Oops_01 | "That is okay. Try again." | After a failure | 1.5-2.5 s | Kind, not sad | No | | Template |
 
 ---
 
@@ -144,6 +144,36 @@ All rows are placeholders. The code reads these IDs from `src/client/Audio/Sound
 | CUT_SFX_Window_Type | Window type tick | Typewriter into the gold window | 20-40 ms | Dry terminal tick | No | | Every 3 characters |
 | CUT_SFX_Gold_Wink | Gold wink | Toll vanishes | 0.4-0.8 s | Soft gold sparkle | No | | |
 
+## Cutscene outside act (sound plan, not yet composed)
+
+Rows for StreetsOut, Giant, StillWater, WatcherRows, StopPA and Panel. Timings and volumes are in [design/sound-plan.md](design/sound-plan.md). Every ID stays empty until a real upload is pasted.
+
+| ID | Sound | Purpose | Length | Mood/style | Loop? | Roblox asset ID (to fill) | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| CUT_SFX_Power_Down | Distant power loss | Districts go out, street lamps die | 0.5-0.9 s | Low electric fall, distant, with a soft pop | No | | One sample, pitch and volume set per use |
+| CUT_SFX_Crack | Wet stone crack | The quay breaks in StreetsOut | 0.8-1.4 s | Dry crack with low stone groans | No | | Three pulses, each longer than the last |
+| CUT_SFX_Street_Fire | Street fire catches | Fires start on the quay | 1.5-2.5 s | Soft air pull, low whoomp, crackle tail | No | | |
+| CUT_SFX_Watchers_Rise | Watcher swell | Watcher rows rise in the sky and on the water | 1.2-2 s | Airy, many small voices, cold and quiet | No | | Reused for sky rows, water rows and glints at lower volume |
+| CUT_SFX_Shoot_Star | Watching light streaks | One light crosses the sky | 0.4-0.7 s | Thin fast shimmer, falling pitch | No | | |
+| CUT_SFX_Sky_Line | Golden sky line | A bracketed sky line fades in | 0.3-0.6 s | Quiet gold shimmer tick | No | | Four lines in WatcherRows |
+| CUT_SFX_Giant_Wake | Giant wakes | Something huge moves under the bridge | 2-3 s | Deep water push and sub rumble | No | | First sound of the giant |
+| CUT_SFX_Giant_Rise | Giant stands up | The bridge and the giant strain | 2.5-4 s | Long metal and timber groan, low | No | | |
+| CUT_SFX_Fin_Rise | Fin cuts still water | The fin rises in the mirror water | 1-1.6 s | Soft water slice, no splash | No | | |
+| CUT_SFX_Door_Seal | Doors seal | Carriage doors shut and lock | 0.5-0.8 s | Pneumatic thunk, then a tight latch | No | | |
+| CUT_SFX_Panel_Slide | Page slides in | The manhwa page slides across the car | 0.8-1.2 s | Paper slide with a dry edge | No | | |
+| CUT_SFX_Panel_Tear | Page tears | The page tears and the gold window shows behind it | 0.4-0.8 s | Sharp paper tear, clean and short | No | | Signature beat before the window opens |
+
+## Trial One: Next Stop
+
+The trial code already maps these names; the rows here hold the upload IDs. Timings and volumes are in [design/sound-plan.md](design/sound-plan.md). Every ID stays empty until a real upload is pasted.
+
+| ID | Sound | Purpose | Length | Mood/style | Loop? | Roblox asset ID (to fill) | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| AMB_Trial_Clock_Loop | Backwards clock bed | Runs under the 4:00 trial timer | 4 s | Slow backwards brass tick with gear grind | Yes | | Clean seam. Composed: one of the first audio set files |
+| AMB_Trial_LowHealth_Loop | Low health bed | Health below 30 | 2-4 s | Low heartbeat thump and thin air | Yes | | Fade in over 0.3 s, out over 0.5 s |
+| SFX_Trial_Flare_Blast | Flare goes off | A flare bursts and Silt stagger | 0.6-1 s | Bright pop, short hiss and cold light swell | No | | |
+| SFX_Silt_Ash | Silt dies | Silt drops into black ash | 0.4-0.7 s | Wet cloth collapse with a dry ash puff | No | | No gore |
+
 ## How to add a sound in Roblox
 
 1. **Get audio we are allowed to use.** Three choices: original audio made with a sound tool, audio we own, or free-to-use audio from the Roblox Creator Store or the Toolbox. Check the Creator Store audio listing says it is free. Audio uploaded by other people only plays in our experience if the owner shared it with our experience, so prefer audio uploaded by the account or group that owns the game.
@@ -163,3 +193,4 @@ All rows are placeholders. The code reads these IDs from `src/client/Audio/Sound
 | Date | Change | By |
 | --- | --- | --- |
 | 2026-12-26 | Created. All rows are placeholders. No audio uploaded yet. | Buffy |
+| 2026-12-27 | Added outside act and Trial One encue rows as empty placeholders. No audio uploaded yet. | Buffy |
