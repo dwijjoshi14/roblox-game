@@ -77,6 +77,26 @@ local MenuData = {
 			"The Star Stream is above the line.",
 			"The Fourth Wall is still reading.",
 		},
+		-- Roman numerals on the clock tower dial, clockwise from the top.
+		Numerals = { "XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI" },
+		Sign = { Name = "MARLOW STREET", Time = "21:07" },
+		RouteBoard = {
+			Title = "ROUTE BOARD",
+			Rows = {
+				"HARBOR LINE  21:07",
+				"PIER NINE  ON TIME",
+				"MARLOW STREET  THIS STOP",
+			},
+		},
+		-- Texture slots for the committed files in assets/menu/ (made by
+		-- design/menu/make_textures.py). Upload them in Studio and paste the ids here.
+		-- Empty means the scene uses its part fallback. No id is invented here.
+		Textures = {
+			WindowGrid = "",
+			Glow = "",
+			Ring = "",
+			RainStreak = "",
+		},
 	},
 
 	Quiet = {
