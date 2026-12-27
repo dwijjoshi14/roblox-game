@@ -1,0 +1,342 @@
+--!strict
+--[[
+	TextData.luau
+	Every line of on-screen copy in MERIDIAN lives here. The voice rules are in
+	docs/design/writing-bible.md. MaxLine is the hard cap from rule five: no
+	line may be longer than 72 characters, including spaces and speaker labels.
+
+	Plain data only, so Lune tests load it without Roblox. Placeholders use
+	{name} and are filled by the client or server at the existing call sites.
+--]]
+
+local TextData = {}
+
+TextData.Rule = {
+	MaxLine = 72,
+}
+
+TextData.Loading = {
+	Title = "MERIDIAN",
+	Serial = "NOCTURNE",
+	Tagline = "HARBOR LINE  ·  21:07",
+	Numerals = { "XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI" },
+	-- The fourth wall panel. Two lines type in, then the reader line once only.
+	FourthWall = {
+		"The Fourth Wall has your ticket.",
+		"The Fourth Wall says: She counted the windows.",
+		"The Fourth Wall says: The reader is at the glass.",
+	},
+	Phase = {
+		Loading = "LOADING THE WORLD LINE",
+		Opening = "OPENING THE LINE",
+		Ready = "READY",
+	},
+	Lines = {
+		"She counted the windows. The train counted back.",
+		"The harbour burns gold until the debt comes due.",
+		"Marlow Street keeps its clock running backwards.",
+		"Three stayed lit. The rest were paid for.",
+		"The last train leaves at 21:07. It always has.",
+		"It went into the tunnel. It did not come out.",
+	},
+}
+
+TextData.Menu = {
+	Title = "MERIDIAN",
+	Tagline = "HARBOR LINE  ·  21:07",
+	Serial = "NOCTURNE",
+	BoardHeader = "DEPARTURES  //  {station}  {time}",
+	CloseGlyph = "X",
+	Busy = "OPENING THE LINE",
+	LineError = "The line stays shut. Try again.",
+	Buttons = {
+		Enter = "ENTER THE LINE",
+		Continue = "CONTINUE",
+		Ledger = "THE LEDGER",
+		Settings = "SETTINGS",
+	},
+	Ledger = {
+		Title = "THE LEDGER",
+		Subtitle = "WHAT THE LINE REMEMBERS",
+		Chapter = "CHAPTER",
+		Checkpoint = "CHECKPOINT",
+		Marks = "MARKS",
+		Gifts = "GIFTS",
+		Unlocked = "UNLOCKED",
+		Saved = "LAST SAVED",
+		NoGift = "No Gift yet.",
+		None = "None",
+		NotSaved = "Not yet written.",
+		Close = "CLOSE",
+	},
+	Settings = {
+		Title = "SETTINGS",
+		Subtitle = "AUDIO + DISPLAY",
+		Music = "Music volume",
+		Effects = "Effects volume",
+		ReduceMotion = "Reduce motion",
+		ShowHud = "Show HUD",
+		Done = "DONE",
+	},
+	-- Gold bracketed system lines in the menu sky.
+	SystemLines = {
+		"The Constellations are watching.",
+		"The Star Stream runs above the line.",
+		"The Fourth Wall is still reading.",
+	},
+	Sign = { Name = "MARLOW STREET", Time = "21:07" },
+	RouteBoard = {
+		Title = "ROUTE BOARD",
+		Rows = {
+			"HARBOR LINE  21:07",
+			"PIER NINE  DELAYED",
+			"MARLOW STREET  THIS STOP",
+		},
+	},
+	Quiet = {
+		SaveFailed = "Progress is not being saved. The line still moves.",
+		Saved = "Checkpoint saved. The line remembers.",
+		TrialStart = "TRIAL ONE // NEXT STOP // your seat is marked.",
+		TrialStartUnsaved = "TRIAL ONE // NEXT STOP // no pen, no record.",
+		Resumed = "Back on the line. Your last checkpoint held.",
+		Fresh = "The line starts again. It remembers you.",
+	},
+}
+
+-- Cutscene copy: title cards, phone chapter, PA, gold window, sky, panel.
+TextData.Cutscene = {
+	Title = "MERIDIAN",
+	Tagline = "HARBOR LINE  ·  21:07",
+	Station = "MARLOW STREET",
+	Clock = "21:07",
+	PA = "This Line is closed. Your name is on the list.",
+	Phone = {
+		Header = "NOCTURNE",
+		Chapter = "Chapter 1,173",
+		Lines = {
+			"She counted the windows. Three of them were gold.",
+			"Three stayed lit when the others went dark.",
+			"At 9:07 the train entered the tunnel.",
+			"It did not come out. She is still counting.",
+		},
+		Byline = "the chapter closes",
+	},
+	Window = {
+		Title = "TRIAL ONE",
+		Subtitle = "NEXT STOP",
+		Footer = "FREQUENCY 9",
+		Line1 = "Four minutes. One car. Frequency 9 is listening.",
+		Line2 = "Read it all. The gold is in the fine print.",
+	},
+	Sky = {
+		"[The Constellations are watching]",
+		"[Row upon row, they take their seats]",
+		"[The harbour holds its breath]",
+		"[The page turns. The ink is still wet.]",
+	},
+	Panel = {
+		Stamp = "NOCTURNE",
+		Caption = "CHAPTER 1,173 // THE NEXT STOP",
+		Vote = "[ ] TRIAL ONE",
+	},
+}
+
+TextData.Trial = {
+	Title = "TRIAL ONE: NEXT STOP",
+	Station = "Marlow Street",
+	Kiosk = {
+		Bandage = {
+			name = "Tin Bandage",
+			blurb = "Carried once. Tears open at a touch. Restores 30 health.",
+		},
+		IronBaton = {
+			name = "Iron Baton",
+			blurb = "Permanent. Every baton strike lands 5 harder.",
+		},
+	},
+	Window = {
+		Title = "TRIAL ONE: NEXT STOP",
+		Grade = "F",
+		Terms = "Stay standing until the train reaches Pier Nine.",
+		Clock = "4:00",
+		Purse = "150 Marks. Plus 25 if every Bearer still stands at Pier Nine.",
+		Forfeit = "Lose your feet. The dark keeps your seat.",
+		Pages = {
+			{
+				label = "PAGE 1 OF 2",
+				rows = {
+					{ label = "GRADE", value = "F" },
+					{ label = "TERMS", value = "Stay standing until the train reaches Pier Nine." },
+					{ label = "CLOCK", value = "4:00" },
+					{ label = "PURSE", value = "150 Marks. Plus 25 if every Bearer still stands." },
+					{ label = "FORFEIT", value = "Lose your feet. The dark keeps your seat." },
+				},
+			},
+			{
+				label = "PAGE 2 OF 2",
+				rows = {
+					{ label = "CLAUSE", value = "The dark thins where there is light." },
+					{ label = "FLARES", value = "Three flares wait in the rear cupboard. Light costs." },
+					{ label = "CLOCK", value = "The clock is already running." },
+				},
+			},
+		},
+	},
+	Clear = {
+		Title = "TRIAL CLEARED",
+		Line = "Next stop: Pier Nine. Keep your ticket.",
+		PurseLine = "Paid in full: 150 Marks, and 25 for every Bearer standing.",
+		FailTitle = "TRIAL FAILED",
+		FailLine = "The dark keeps your seat.",
+		FailSub = "Walk back to Marlow Street. The train will wait.",
+	},
+	PatronCall = {
+		Title = "PATRON CALL",
+		Sub = "Yours alone. No one else votes for your seat.",
+		DeclineName = "No Patron",
+		DeclineGift = "None.",
+		DeclineTerm = "A free seat.",
+		DeclineDebt = "None. You get 30 Marks now and keep full tips.",
+		DeclineShort = "A free seat. 30 Marks. No debt at your back.",
+		DeclineLine = "DECLINED. The window folds. 30 Marks are yours. Your seat is free.",
+		AcceptLine = "PATRON ACCEPTED.",
+		AcceptCard = "PATRON: {name}. Your Debt stays hidden.",
+		Exchange = {
+			Offer = "PATRON: Take my seat. I will keep you standing.",
+			Refuse = "YOU: No. I stand on my own fare.",
+			Withdraw = "PATRON: I withdraw. Keep the light I lent you.",
+		},
+		RewardLine = "+30 MARKS  //  No Patron. No debt. Your seat.",
+		WatchLine = "Marked. {name} watches.",
+	},
+	Patrons = {
+		{
+			id = "lamplighter",
+			name = "The Lamplighter of the Ninth Pier",
+			gift = "Lamp: 20 seconds. Silt near it slows and takes more damage.",
+			term = "Keep the others on their feet. A lamp needs a wick.",
+			debt = "???",
+		},
+		{
+			id = "tallyman",
+			name = "The Tallyman of the Lower Ledger",
+			gift = "Bottom Line: 15 seconds of 5 Marks per kill.",
+			term = "Count everything. Waste nothing. I always take my cut.",
+			debt = "???",
+		},
+		{
+			id = "moth",
+			name = "The Gilded Moth",
+			gift = "Encore: 10 seconds of faster swings and 5 Marks per kill.",
+			term = "Do it where everyone can see. I like a bright stage.",
+			debt = "???",
+		},
+	},
+	-- Short lines for the tactical toast strip under the HUD.
+	Lines = {
+		Arrived = "Marlow Street. 40 Marks. The doors seal behind you.",
+		Wave1 = "Wave 1. Something pale at the carriage door.",
+		Wave2 = "Wave 2. They come from both ends now.",
+		Wave3 = "Wave 3. The dark sends its last.",
+		FinalWarning = "30 seconds left. No new Silt. Stay on your feet.",
+		WaveClear = "Wave clear. The line writes it down.",
+		Clear = "Trial cleared. 150 Marks, plus 25 for the team.",
+		Fail = "Your feet gave. The dark keeps your seat.",
+		Fall = "You went over the platform edge.",
+		NoFlares = "No flares left. The dark steps closer.",
+		NoBandage = "No Tin Bandage in your pocket.",
+		FullHealth = "Health is full. Nothing to mend.",
+		Stun = "Flare out. Silt stagger for 3 seconds.",
+		BuyBandage = "Tin Bandage bought. Once this trial, restores 30 health.",
+		BuyBaton = "Iron Baton bought. Your baton now hits for 15.",
+		NotEnoughMarks = "The ledger says no. Not enough Marks.",
+		AlreadyOwned = "Already in your bag.",
+		Decline = "Patron declined. 30 Marks stay in your hand.",
+		Accept = "Patron accepted. The Mark is set.",
+		Retry = "Back on the platform. The clock resets.",
+		-- Proposed low health warning. Not wired today: the HP bar only turns red.
+		LowHealth = "One more hit. The dark is at your back.",
+	},
+	-- HUD labels and templates read by TrialHud.
+	Hud = {
+		Hp = "HP {value}",
+		Wave = "WAVE {wave}/{total}",
+		Marks = "MARKS {marks}",
+		Flares = "FLARE {flares}",
+		Bandage = "BANDAGE {bandage}",
+		KioskTitle = "KIOSK // MARLOW STREET",
+		KioskRow = "{name}  {price} Marks",
+		Buy = "BUY {price}",
+		Owned = "OWNED",
+		Back = "BACK",
+		Baton = "BATON",
+		Kiosk = "KIOSK",
+		Accept = "ACCEPT",
+		Decline = "DECLINE",
+		RideAgain = "RIDE AGAIN",
+		ReadWindow = "READ WINDOW",
+		FoldWindow = "FOLD WINDOW",
+		PatronHeading = "PATRON CALL  //  {sub}",
+		PatronTerms = "{term}\nGift: {gift}  Debt: {debt}",
+		DeclineCardName = "{name}  +{marks} Marks",
+		DeclineCardLine = "{term} {short}",
+		ClearGain = "+{gain} MARKS  (150 purse + 25 team bonus)",
+	},
+	-- Server toast templates read by TrialService.
+	Service = {
+		ClearToast = "Trial cleared. +{reward} Marks.",
+		BandageUsed = "Tin Bandage used. +{healed} health.",
+		BuySaveSuffix = " (Save failed.)",
+	},
+}
+
+-- HUD, guide, settings and save prompts read by UIController.
+TextData.Ui = {
+	ServerChip = "SERVER v{version}",
+	DataLoading = "DATA: --",
+	PingNone = "PING --",
+	PingMs = "PING {ms}ms",
+	PhaseIdle = "IDLE",
+	TimerZero = "0:00",
+	Round = "ROUND {round}",
+	SettingsButton = "SETTINGS  [P]",
+	GuideOnline = "GUIDE-01 // ONLINE",
+	GuideWarming = "Systems warming up. Stand by.",
+	GuideReady = "Link stable. Server v{version} ready.",
+	GuideSessionOnly = "Saved for this session only.",
+	GuideSaved = "Setting saved.",
+	GuideSaveFailed = "Could not save that setting. Try again.",
+	GuideLoadFailed = "Could not load your profile. Try rejoin.",
+	GuideNoApi = "Progress will not save this session. Enable API access in Studio.",
+	DataMemory = "DATA: MEMORY ONLY",
+	DataSaved = "DATA: SAVED",
+	SessionStart = "Session started. Server v{version}. Awaiting rules.",
+	SettingsTitle = "SETTINGS",
+	SettingsSubtitle = "AUDIO + DISPLAY",
+	SectionAudio = "AUDIO",
+	SectionDisplay = "DISPLAY",
+	SectionActions = "ACTIONS",
+	ResetDefaults = "RESET DEFAULTS",
+	DefaultsRestored = "Defaults restored",
+	Done = "DONE",
+	CloseGlyph = "X",
+}
+
+-- Save labels shown in the Ledger panel. Kept stable for existing saves.
+TextData.Progress = {
+	Chapter1 = "Trial One: Next Stop",
+	Chapter2 = "Pier Nine",
+	Station1 = "Marlow Street",
+	Station2 = "Pier Nine",
+	UnknownChapter = "Unknown chapter",
+	NotStarted = "Not started",
+	SavedStop = "Saved stop",
+	BeatAfterCutscene = "Trial One: Next Stop",
+	BeatWave1 = "Trial One: Wave 1",
+	BeatWave2 = "Trial One: Wave 2",
+	BeatWave3 = "Trial One: Wave 3",
+	BeatTrialClear = "Trial One cleared",
+	BeatHubEnter = "Pier Nine hub",
+}
+
+return TextData
