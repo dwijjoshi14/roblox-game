@@ -8,7 +8,7 @@
 	small text jitter). Hover or selection locks the button in gold and stops the flicker.
 
 	Input: mouse, touch (Activated), keyboard (arrows or WASD + Enter or Space) and
-	gamepad (D-pad or A, B to close a panel). Touch targets are Theme.TouchTarget or bigger.
+gamepad (D-pad or A, B to close a panel). Touch targets are Theme.TouchTarget or bigger.
 
 	Everything is built in code with UIKit and Palette. No images, no asset ids.
 --]]
@@ -20,11 +20,21 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local MenuData = require(Shared:WaitForChild("MenuData"))
+local TextData = require(Shared:WaitForChild("TextData"))
 local Net = require(Shared:WaitForChild("Net"))
 local Palette = require(Shared:WaitForChild("Palette"))
 local Progress = require(Shared:WaitForChild("Progress"))
 local SettingsSchema = require(Shared:WaitForChild("Settings"))
 local Theme = require(Shared:WaitForChild("Theme"))
+
+local function fill(template: string, values: { [string]: string | number }): string
+	return (
+		string.gsub(template, "{(%w+)}", function(key: string): string
+			local value = values[key]
+			return if value ~= nil then tostring(value) else "{" .. key .. "}"
+		end)
+	)
+end
 
 local MenuFx = require(script.Parent:WaitForChild("MenuFx"))
 local UIKit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("UIKit"))
@@ -202,7 +212,10 @@ local function new(options: Options): MenuUI
 	boardHeaderLabel.Name = "HeaderText"
 	boardHeaderLabel.BackgroundTransparency = 1
 	boardHeaderLabel.Size = UDim2.fromScale(1, 1)
-	boardHeaderLabel.Text = `DEPARTURES  //  {MenuData.Menu.Sign.Name}  {MenuData.Menu.Sign.Time}`
+	boardHeaderLabel.Text = fill(MenuData.Menu.BoardHeader, {
+		station = MenuData.Menu.Sign.Name,
+		time = MenuData.Menu.Sign.Time,
+	})
 	boardHeaderLabel.FontFace = Theme.Font.Mono
 	boardHeaderLabel.TextSize = 10
 	boardHeaderLabel.TextColor3 = CYAN
@@ -647,7 +660,7 @@ local function new(options: Options): MenuUI
 	local settingsClose = UIKit.button({
 		parent = settingsPanel,
 		name = "SettingsClose",
-		text = "X",
+		text = TextData.Menu.CloseGlyph,
 		variant = "primary",
 		size = UDim2.fromOffset(40, 40),
 		position = UDim2.new(1, -16, 0, 14),
