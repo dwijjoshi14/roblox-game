@@ -92,15 +92,15 @@ Note: the paper moth shot is over-bright (the moth's own glow washes out the cre
   started (`[Open] client cutscene play returned: true`).
 - Studio Edit console still shows the 8 `rbxassethash://... Request must have a PlaceId set` lines
   for a local open (Studio artifact, not game code).
-- No `Failed to load ... Material` PBR warnings appeared in Studio Play after the `MenuTextures`
-  preload fix. Not re-checked with a fresh live join log.
+- I did not read the Studio Play output log for `Failed to load ... Material` PBR warnings this pass,
+  and did not collect a fresh live join log. The PBR preload fix is not verified by a log yet.
 
 ## Still wrong / to check
 
 1. Trial One still kills a standing or badly moving player at wave 1; a human needs to play it to
    capture the wave 3 banner, clear card, hub and Trial Two.
-2. PBR preload retry is verified only in Studio Play (no warnings); a fresh live join log with the
-   debug output was not collected.
+2. PBR preload retry has no log proof yet: a fresh live join log (or Studio Play output) with the
+   `MenuTextures` lines was not collected.
 3. Phone pass for the new build still to do (add a 568x320 custom device in Studio Manage devices).
 
 # First pass (05:08 UTC publish, commit 905e32b)
