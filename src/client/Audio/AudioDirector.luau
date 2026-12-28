@@ -49,7 +49,6 @@ local logged: { [string]: boolean } = {}
 local musicVolume = 1
 local duckFactor = 1
 local duckToken = 0
-local loopToken = 0
 
 local function groupFor(kind: Channel): SoundGroup
 	local existing = groups[kind]
@@ -70,7 +69,7 @@ local function groupFor(kind: Channel): SoundGroup
 end
 
 local function channelFor(name: string): Channel
-	if name == "CUT_Music_Open" or string.sub(name, 1, 4) == "MUS_" then
+	if string.sub(name, 1, 9) == "CUT_Music" or string.sub(name, 1, 4) == "MUS_" then
 		return "Music"
 	end
 	return "Sfx"
@@ -249,8 +248,7 @@ function AudioDirector.fadeIn(name: string, seconds: number?, options: PlayOptio
 			existing.tween:Cancel()
 			existing.tween = nil
 		end
-		loopToken += 1
-		existing.token = loopToken
+		existing.token += 1
 		if fade <= 0 then
 			existing.sound.Volume = target
 		else
@@ -261,13 +259,13 @@ function AudioDirector.fadeIn(name: string, seconds: number?, options: PlayOptio
 	local sound = Instance.new("Sound")
 	sound.Name = name
 	sound.SoundId = url
-	sound.Looped = true
+	-- Beds repeat (Looped = true); the score bed (CUT_Music_Open, CUT_Music_Window) is a one shot.
+	sound.Looped = cue.Looped
 	sound.Volume = if fade <= 0 then target else 0
 	sound.PlaybackSpeed = pickPitch(cue, options)
 	sound.SoundGroup = groupFor(channelFor(name))
 	sound.Parent = SoundService
-	loopToken += 1
-	local handle: LoopHandle = { sound = sound, tween = nil, token = loopToken }
+	local handle: LoopHandle = { sound = sound, tween = nil, token = 0 }
 	loops[name] = handle
 	if fade > 0 then
 		handle.tween = Ease.tween(sound, fade, { Volume = target }, "quad", "out")
@@ -285,8 +283,8 @@ function AudioDirector.fadeOut(name: string, seconds: number?): boolean
 		return false
 	end
 	loops[name] = nil
-	loopToken += 1
-	handle.token = loopToken
+	handle.token += 1
+	local mine = handle.token
 	if handle.tween then
 		handle.tween:Cancel()
 		handle.tween = nil
@@ -306,7 +304,7 @@ function AudioDirector.fadeOut(name: string, seconds: number?): boolean
 	local tween = Ease.tween(sound, fade, { Volume = 0 }, "quad", "in")
 	handle.tween = tween
 	tween.Completed:Once(function()
-		if handle.token == loopToken then
+		if handle.token == mine then
 			finish()
 		end
 	end)
@@ -348,7 +346,6 @@ function AudioDirector.stopAll(): ()
 		end
 		oneShots[sound] = nil
 	end
-	loopToken += 1
 	duckToken += 1
 	duckFactor = 1
 	applyMusicVolume()

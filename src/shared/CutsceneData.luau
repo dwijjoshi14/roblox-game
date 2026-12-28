@@ -190,10 +190,11 @@ local TextData = if script ~= nil then require(script.Parent:WaitForChild("TextD
 -- Every line lives in TextData.Cutscene. This keeps the existing Texts shape.
 CutsceneData.Texts = TextData.Cutscene
 
--- Sound cue names. All of them are empty placeholders in SoundHooks.Ids until a
--- real audio upload is pasted there. No real asset IDs are invented anywhere.
+-- Sound cue names. Each one is a key in shared/AudioData.luau, which holds the
+-- asset ids. No asset id is written here.
 CutsceneData.Sounds = {
 	MusicOpen = "CUT_Music_Open",
+	MusicWindow = "CUT_Music_Window",
 	RainLoop = "CUT_Amb_Rain_Loop",
 	TrainLoop = "CUT_Amb_Train_Loop",
 	TunnelRush = "CUT_SFX_Tunnel_Rush",

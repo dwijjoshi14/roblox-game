@@ -44,6 +44,7 @@ local lastFlareId = 0
 local lowHealthOn = false
 local clockOn = false
 local tunnelOn = false
+local sealOn = false
 local cameraKickOn = true
 local reduceMotionOn = false
 local touchMode = TrialLayout.isTouch(UserInputService.TouchEnabled, UserInputService.KeyboardEnabled)
@@ -51,7 +52,7 @@ local touchMove = Vector2.zero
 local touchWasMoving = false
 local touchControlsDisabled = false
 
-local LOW_HEALTH = 30
+local LOW_HEALTH = 35
 local FLARE_BLAST_DELAY = 0.4
 
 local EVENT_SOUNDS: { [string]: string } = {
@@ -130,10 +131,12 @@ local function setTunnelBeds(on: boolean)
 		tunnelOn = true
 		AudioDirector.fadeIn("CUT_SFX_Tunnel_Rush", 0.5)
 		AudioDirector.fadeIn("CUT_Amb_Train_Loop", 0.5)
+		AudioDirector.fadeIn("CUT_Amb_Rain_Loop", 0.5)
 	elseif not on and tunnelOn then
 		tunnelOn = false
 		AudioDirector.fadeOut("CUT_SFX_Tunnel_Rush", 0.3)
 		AudioDirector.fadeOut("CUT_Amb_Train_Loop", 0.3)
+		AudioDirector.fadeOut("CUT_Amb_Rain_Loop", 0.3)
 	end
 end
 
@@ -232,6 +235,7 @@ local function stopSession()
 		AudioDirector.fadeOut("AMB_Trial_LowHealth_Loop", 0.2)
 	end
 	tunnelOn = false
+	sealOn = false
 	AudioDirector.stopAll()
 	lastEventId = 0
 	lastFlareId = 0
@@ -389,7 +393,14 @@ function TrialController.start()
 			(hands :: TrialHands.Hands):setLoadout(data)
 		end
 
-		-- Beds: the clock runs while the trial is active; low health fades in under 30
+		-- The carriage door seals at the start of each trial run (also on retry).
+		if not data.active then
+			sealOn = false
+		elseif not sealOn then
+			sealOn = true
+			AudioDirector.play("CUT_SFX_Door_Seal")
+		end
+		-- Beds: the clock runs while the trial is active; low health fades in under 35
 		-- and out again on heal, clear or fail.
 		if data.active and not clockOn then
 			clockOn = true

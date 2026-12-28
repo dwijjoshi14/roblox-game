@@ -1029,7 +1029,7 @@ return function(check: (string, boolean) -> ())
 	local soundList = fs.readFile("docs/sound-list.md")
 	for cue, soundName in TrialData.Sounds do
 		local entry = AudioData.Cues[soundName]
-		check(`cue {cue} has an empty AudioData id`, entry ~= nil and entry.Id == "")
+		check(`cue {cue} has an AudioData id`, entry ~= nil and string.match(entry.Id, "^%d*$") ~= nil)
 		check(`cue {cue} name is in docs/sound-list.md`, string.find(soundList, soundName, 1, true) ~= nil)
 	end
 	check("no audio ids in AudioData", string.find(audioDataSource, "rbxassetid://", 1, true) == nil)

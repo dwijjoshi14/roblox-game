@@ -5,9 +5,9 @@
 	name comes from src/shared/AudioData.luau; while an Id is empty the call is
 	skipped quietly. No asset id is written here.
 
-	Beds (loops) fade in and out:
-	  CUT_Music_Open, CUT_Amb_Rain_Loop, CUT_Amb_Train_Loop,
-	  CUT_SFX_Tunnel_Rush, CUT_SFX_Gold_Window_Hum
+	Score and beds fade in and out:
+	  CUT_Music_Open (Title to WindowOpens), CUT_Music_Window (WindowOpens to Release),
+	  CUT_Amb_Rain_Loop, CUT_Amb_Train_Loop, CUT_SFX_Tunnel_Rush, CUT_SFX_Gold_Window_Hum
 	One-shots and voices are played once by name.
 --]]
 
@@ -37,7 +37,13 @@ end
 
 -- Shot changes: beds that run under whole shots.
 function Audio:onShot(id: string)
-	if id == "City" then
+	if id == "WindowOpens" then
+		-- Score bed hands over to the score tail, which runs to the Release shot.
+		AudioDirector.fadeOut(SOUNDS.MusicOpen, 0.3)
+		AudioDirector.fadeIn(SOUNDS.MusicWindow, 0.4)
+	elseif id == "Release" then
+		AudioDirector.fadeOut(SOUNDS.MusicWindow, 0.6)
+	elseif id == "City" then
 		AudioDirector.fadeIn(SOUNDS.RainLoop, 0.6)
 	elseif id == "Arrival" then
 		AudioDirector.fadeIn(SOUNDS.TrainLoop, 0.8)
@@ -144,6 +150,7 @@ function Audio:onCue(id: string)
 		AudioDirector.play(SOUNDS.WindowClose)
 	elseif id == "FadeOut" then
 		AudioDirector.fadeOut(SOUNDS.MusicOpen, 0.6)
+		AudioDirector.fadeOut(SOUNDS.MusicWindow, 0.6)
 	end
 end
 

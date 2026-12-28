@@ -240,12 +240,12 @@ check("Toll line 1", T.Window.Line1 == "Four minutes. One car. Frequency 9 is li
 check("Toll line 2", T.Window.Line2 == "Read it all. The gold is in the fine print.")
 check("window title", T.Window.Title == "TRIAL ONE")
 
--- 9. Every sound cue has an empty-Id entry in the one audio table, AudioData.
+-- 9. Every sound cue names an entry in the one audio table, AudioData.
 local cueCount = 0
 for key, cueName in CutsceneData.Sounds do
 	cueCount += 1
 	local cue = AudioData.Cues[cueName]
-	check(`sound cue {key} exists in AudioData with an empty id`, cue ~= nil and cue.Id == "")
+	check(`sound cue {key} exists in AudioData`, cue ~= nil and string.match(cue.Id, "^%d*$") ~= nil)
 end
 check("sound cue count", cueCount >= 15)
 

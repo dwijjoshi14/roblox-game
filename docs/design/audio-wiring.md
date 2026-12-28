@@ -7,10 +7,48 @@ them: `src/client/Audio/AudioDirector.luau`. No script holds an `rbxassetid://` 
 
 ## How a missing id behaves
 
-Every cue has `Id = ""` until the mp3 is uploaded. `AudioDirector.play`, `play3D`, `fadeIn`
+A cue has `Id = ""` until its mp3 is uploaded. `AudioDirector.play`, `play3D`, `fadeIn`
 and `fadeOut` check the id first. When it is empty the call returns false at once, nothing
 is created, and one warning is logged for that cue name (`[AudioDirector] no audio id for …`).
 The same cue never logs again in that session. No error is thrown, so the game runs silent.
+
+## Wired ids (uploaded 2026-12-28, 23 mp3 files)
+
+Source files: `C:\Users\dwijj\Documents\meridian-audio\`; ids: `asset-ids.md` there.
+Volumes are the cue `Volume` values in `AudioData` (dB from the sound plan).
+
+| Cue (AudioData key) | File | Id | Looped | Volume |
+| --- | --- | --- | --- | --- |
+| `CUT_Music_Open` | meridian_theme.mp3 | 117750375199372 | no | 0.40 |
+| `CUT_Music_Window` | meridian_window.mp3 | 97343996530510 | no | 0.40 |
+| `CUT_Amb_Rain_Loop` | rain_on_train.mp3 | 92313950092826 | yes | 0.20 |
+| `CUT_Amb_Train_Loop` | train_rumble.mp3 | 98116012307729 | yes | 0.25 |
+| `AMB_Trial_Clock_Loop` | clock_tick.mp3 | 86546852701214 | yes | 0.08 |
+| `AMB_Trial_LowHealth_Loop` | low_health_loop.mp3 | 113532711925971 | yes | 0.16 |
+| `CUT_SFX_PA_Chime` | pa_chime.mp3 | 107552034194845 | no | 0.28 |
+| `CUT_SFX_Gold_Window_Open` | gold_window_boom.mp3 | 94062092339874 | no | 0.56 |
+| `CUT_SFX_Giant_Rise` | giant_rise.mp3 | 101813858995389 | no | 0.35 |
+| `CUT_SFX_Fin_Rise` | fin_rise.mp3 | 101194593360609 | no | 0.25 |
+| `CUT_SFX_Panel_Tear` | panel_tear.mp3 | 138029570181886 | no | 0.40 |
+| `CUT_SFX_Watchers_Rise` | watchers_rise.mp3 | 136693338116747 | no | 0.13 |
+| `CUT_SFX_Panel_Slide` | panel_slide.mp3 | 84852905583235 | no | 0.25 |
+| `CUT_SFX_Door_Seal` | door_seal.mp3 | 79182826136781 | no | 0.32 |
+| `CUT_SFX_Power_Down` | power_down.mp3 | 82378711064466 | no | 0.18 |
+| `CUT_SFX_Crack` | crack.mp3 | 123733201769741 | no | 0.25 |
+| `CUT_SFX_Street_Fire` | street_fire.mp3 | 139487082562952 | no | 0.28 |
+| `CUT_SFX_Shoot_Star` | shooting_star.mp3 | 103322569421218 | no | 0.16 |
+| `CUT_SFX_Sky_Line` | sky_line_blip.mp3 | 114016783098984 | no | 0.18 |
+| `CUT_SFX_Giant_Wake` | giant_wake.mp3 | 110073450554083 | no | 0.40 |
+| `SFX_Trial_Flare_Blast` | flare_blast.mp3 | 135264180140232 | no | 0.50 |
+| `SFX_Silt_Ash` | silt_ash.mp3 | 118257000829431 | no | 0.50 |
+| `SFX_Swing_01` | swing.mp3 | 95640847714045 | no | 0.25 |
+
+Hooks added for these files: the score tail `CUT_Music_Window` fades in on the WindowOpens
+shot and out on the Release shot (`CutsceneAudio:onShot`); hub ambience rain and rumble in
+`MenuController.open` and out in `close`; the trial rain bed and the door seal at each trial
+start in `TrialController`; the low health loop plays while trial health is under 35.
+`CUT_Music_Open` and `CUT_Music_Window` are one shot score beds (`Looped = false`), so
+`AudioDirector.fadeIn` now follows the cue `Looped` flag.
 
 ## What Dwij's PC chat pastes where
 

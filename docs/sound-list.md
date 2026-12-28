@@ -124,7 +124,8 @@ All rows are placeholders. The code reads these IDs from `src/client/Audio/Sound
 
 | ID | Sound | Purpose | Length | Mood/style | Loop? | Roblox asset ID (to fill) | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| CUT_Music_Open | Opening theme | Title and harbour flyover | 60-80 s | Dark, rain, low strings | Yes | | |
+| CUT_Music_Open | Opening theme | Title and harbour flyover | 60-80 s | Dark, rain, low strings | Yes | 117750375199372 | meridian_theme.mp3 |
+| CUT_Music_Window | Score tail | Cutscene WindowOpens to Release | 15-22 s | Dark, low strings, closing phrase | No | 97343996530510 | meridian_window.mp3. Added 2026-12-28 for the score tail |
 | CUT_Amb_Rain_Loop | Harbour rain | Rain over Brinewick | 20-40 s | Heavy night rain | Yes | | Clean seam |
 | CUT_Amb_Train_Loop | Train interior | Carriage hum | 15-30 s | Low electric hum and rail | Yes | | |
 | CUT_SFX_Tunnel_Rush | Tunnel rush | Passing tunnel lights | 8-12 s | Wind and rail | Yes | | |
@@ -170,7 +171,7 @@ The trial code already maps these names; the rows here hold the upload IDs. Timi
 | ID | Sound | Purpose | Length | Mood/style | Loop? | Roblox asset ID (to fill) | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | AMB_Trial_Clock_Loop | Backwards clock bed | Runs under the trial timer (2:00 in the train) | 4 s | Slow backwards brass tick with gear grind | Yes | | Clean seam. Composed: one of the first audio set files |
-| AMB_Trial_LowHealth_Loop | Low health bed | Health below 30 | 2-4 s | Low heartbeat thump and thin air | Yes | | Fade in over 0.3 s, out over 0.5 s |
+| AMB_Trial_LowHealth_Loop | Low health bed | Health below 35 | 2-4 s | Low heartbeat thump and thin air | Yes | | Fade in over 0.3 s, out over 0.5 s |
 | SFX_Trial_Flare_Blast | Flare goes off | A flare bursts and Silt stagger | 0.6-1 s | Bright pop, short hiss and cold light swell | No | | |
 | SFX_Silt_Ash | Silt dies | Silt drops into black ash | 0.4-0.7 s | Wet cloth collapse with a dry ash puff | No | | No gore |
 | SFX_Moth_Wings | Moth wings | A Moth wave starts: a dry flutter in the car vents | 0.5-1 s | Thin papery wing flutter, close, no music | No | | Played at each wave call in the tunnel train |

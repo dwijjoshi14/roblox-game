@@ -54,6 +54,8 @@ local function close()
 		scene = nil
 	end
 	AudioDirector.fadeOut("MUS_Menu_Theme_01", 0.6)
+	AudioDirector.fadeOut("CUT_Amb_Rain_Loop", 0.6)
+	AudioDirector.fadeOut("CUT_Amb_Train_Loop", 0.6)
 	setGameGui(true)
 end
 
@@ -151,6 +153,9 @@ function MenuController.open(snapshot: Net.FlowSnapshot, resultHandler: ((string
 	newScene.start()
 	scene = newScene
 	AudioDirector.fadeIn("MUS_Menu_Theme_01", 1.2)
+	-- Hub ambience: rain on the roof and the carriage rumble, low under the music.
+	AudioDirector.fadeIn("CUT_Amb_Rain_Loop", 1.0)
+	AudioDirector.fadeIn("CUT_Amb_Train_Loop", 1.0)
 
 	ui = MenuUI.new({
 		hasSave = snapshot.hasSave == true,

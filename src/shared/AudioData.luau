@@ -3,10 +3,10 @@
 	AudioData.luau
 	The single audio table for the whole game. One entry per cue, by its real name.
 
-	Every Id is empty until Dwij's PC chat uploads the file and pastes the numeric
-	asset id, with or without the usual asset url prefix, into the Id field of that cue. AudioDirector
-	skips an empty Id quietly and logs it once, so the game runs silent with no
-	errors.
+	Every Id holds the numeric Roblox audio asset id. The 23 ids uploaded on 2026-12-28
+	(see C:\Users\dwijj\Documents\meridian-audio\asset-ids.md) sit on their cues here;
+	cues with no uploaded file keep Id = "". AudioDirector skips an empty Id quietly
+	and logs it once, so an unwired cue is silent with no errors.
 
 	Fields:
 	  File        the file to upload (assets/audio/ when composed)
@@ -141,8 +141,18 @@ AudioData.Cues = {
 
 	-- ============================================================ opening cutscene beds and score
 	CUT_Music_Open = {
-		File = "CUT_Music_Open.ogg",
-		Id = "",
+		File = "meridian_theme.mp3",
+		Id = "117750375199372",
+		Looped = false,
+		Volume = 0.40,
+		PitchMin = 1,
+		PitchMax = 1,
+		MaxDistance = 0,
+		Duck = false,
+	},
+	CUT_Music_Window = {
+		File = "meridian_window.mp3",
+		Id = "97343996530510",
 		Looped = false,
 		Volume = 0.40,
 		PitchMin = 1,
@@ -151,8 +161,8 @@ AudioData.Cues = {
 		Duck = false,
 	},
 	CUT_Amb_Rain_Loop = {
-		File = "CUT_Amb_Rain_Loop.ogg",
-		Id = "",
+		File = "rain_on_train.mp3",
+		Id = "92313950092826",
 		Looped = true,
 		Volume = 0.20,
 		PitchMin = 1,
@@ -161,8 +171,8 @@ AudioData.Cues = {
 		Duck = false,
 	},
 	CUT_Amb_Train_Loop = {
-		File = "CUT_Amb_Train_Loop.ogg",
-		Id = "",
+		File = "train_rumble.mp3",
+		Id = "98116012307729",
 		Looped = true,
 		Volume = 0.25,
 		PitchMin = 1,
@@ -243,8 +253,8 @@ AudioData.Cues = {
 		Duck = false,
 	},
 	CUT_SFX_PA_Chime = {
-		File = "CUT_SFX_PA_Chime.wav",
-		Id = "",
+		File = "pa_chime.mp3",
+		Id = "107552034194845",
 		Looped = false,
 		Volume = 0.28,
 		PitchMin = 1,
@@ -263,8 +273,8 @@ AudioData.Cues = {
 		Duck = true,
 	},
 	CUT_SFX_Gold_Window_Open = {
-		File = "CUT_SFX_Gold_Window_Open.wav",
-		Id = "",
+		File = "gold_window_boom.mp3",
+		Id = "94062092339874",
 		Looped = false,
 		Volume = 0.56,
 		PitchMin = 1,
@@ -333,8 +343,8 @@ AudioData.Cues = {
 		Duck = false,
 	},
 	CUT_SFX_Power_Down = {
-		File = "CUT_SFX_Power_Down.wav",
-		Id = "",
+		File = "power_down.mp3",
+		Id = "82378711064466",
 		Looped = false,
 		Volume = 0.18,
 		PitchMin = 0.96,
@@ -343,8 +353,8 @@ AudioData.Cues = {
 		Duck = false,
 	},
 	CUT_SFX_Crack = {
-		File = "CUT_SFX_Crack.wav",
-		Id = "",
+		File = "crack.mp3",
+		Id = "123733201769741",
 		Looped = false,
 		Volume = 0.25,
 		PitchMin = 0.94,
@@ -353,8 +363,8 @@ AudioData.Cues = {
 		Duck = false,
 	},
 	CUT_SFX_Street_Fire = {
-		File = "CUT_SFX_Street_Fire.wav",
-		Id = "",
+		File = "street_fire.mp3",
+		Id = "139487082562952",
 		Looped = false,
 		Volume = 0.28,
 		PitchMin = 1,
@@ -363,8 +373,8 @@ AudioData.Cues = {
 		Duck = false,
 	},
 	CUT_SFX_Watchers_Rise = {
-		File = "CUT_SFX_Watchers_Rise.wav",
-		Id = "",
+		File = "watchers_rise.mp3",
+		Id = "136693338116747",
 		Looped = false,
 		Volume = 0.13,
 		PitchMin = 0.96,
@@ -373,8 +383,8 @@ AudioData.Cues = {
 		Duck = false,
 	},
 	CUT_SFX_Shoot_Star = {
-		File = "CUT_SFX_Shoot_Star.wav",
-		Id = "",
+		File = "shooting_star.mp3",
+		Id = "103322569421218",
 		Looped = false,
 		Volume = 0.16,
 		PitchMin = 0.97,
@@ -383,8 +393,8 @@ AudioData.Cues = {
 		Duck = false,
 	},
 	CUT_SFX_Sky_Line = {
-		File = "CUT_SFX_Sky_Line.wav",
-		Id = "",
+		File = "sky_line_blip.mp3",
+		Id = "114016783098984",
 		Looped = false,
 		Volume = 0.18,
 		PitchMin = 1,
@@ -393,8 +403,8 @@ AudioData.Cues = {
 		Duck = false,
 	},
 	CUT_SFX_Giant_Wake = {
-		File = "CUT_SFX_Giant_Wake.wav",
-		Id = "",
+		File = "giant_wake.mp3",
+		Id = "110073450554083",
 		Looped = false,
 		Volume = 0.40,
 		PitchMin = 1,
@@ -403,8 +413,8 @@ AudioData.Cues = {
 		Duck = false,
 	},
 	CUT_SFX_Giant_Rise = {
-		File = "CUT_SFX_Giant_Rise.wav",
-		Id = "",
+		File = "giant_rise.mp3",
+		Id = "101813858995389",
 		Looped = false,
 		Volume = 0.35,
 		PitchMin = 0.90,
@@ -413,8 +423,8 @@ AudioData.Cues = {
 		Duck = false,
 	},
 	CUT_SFX_Fin_Rise = {
-		File = "CUT_SFX_Fin_Rise.wav",
-		Id = "",
+		File = "fin_rise.mp3",
+		Id = "101194593360609",
 		Looped = false,
 		Volume = 0.25,
 		PitchMin = 1,
@@ -423,8 +433,8 @@ AudioData.Cues = {
 		Duck = false,
 	},
 	CUT_SFX_Door_Seal = {
-		File = "CUT_SFX_Door_Seal.wav",
-		Id = "",
+		File = "door_seal.mp3",
+		Id = "79182826136781",
 		Looped = false,
 		Volume = 0.32,
 		PitchMin = 1,
@@ -433,8 +443,8 @@ AudioData.Cues = {
 		Duck = false,
 	},
 	CUT_SFX_Panel_Slide = {
-		File = "CUT_SFX_Panel_Slide.wav",
-		Id = "",
+		File = "panel_slide.mp3",
+		Id = "84852905583235",
 		Looped = false,
 		Volume = 0.25,
 		PitchMin = 1,
@@ -443,8 +453,8 @@ AudioData.Cues = {
 		Duck = false,
 	},
 	CUT_SFX_Panel_Tear = {
-		File = "CUT_SFX_Panel_Tear.wav",
-		Id = "",
+		File = "panel_tear.mp3",
+		Id = "138029570181886",
 		Looped = false,
 		Volume = 0.40,
 		PitchMin = 1,
@@ -545,8 +555,8 @@ AudioData.Cues = {
 		Duck = false,
 	},
 	SFX_Swing_01 = {
-		File = "SFX_Swing_01.wav",
-		Id = "",
+		File = "swing.mp3",
+		Id = "95640847714045",
 		Looped = false,
 		Volume = 0.25,
 		PitchMin = 0.94,
@@ -625,8 +635,8 @@ AudioData.Cues = {
 		Duck = false,
 	},
 	AMB_Trial_Clock_Loop = {
-		File = "AMB_Trial_Clock_Loop.ogg",
-		Id = "",
+		File = "clock_tick.mp3",
+		Id = "86546852701214",
 		Looped = true,
 		Volume = 0.08,
 		PitchMin = 1,
@@ -635,8 +645,8 @@ AudioData.Cues = {
 		Duck = false,
 	},
 	AMB_Trial_LowHealth_Loop = {
-		File = "AMB_Trial_LowHealth_Loop.ogg",
-		Id = "",
+		File = "low_health_loop.mp3",
+		Id = "113532711925971",
 		Looped = true,
 		Volume = 0.16,
 		PitchMin = 1,
@@ -645,8 +655,8 @@ AudioData.Cues = {
 		Duck = false,
 	},
 	SFX_Trial_Flare_Blast = {
-		File = "SFX_Trial_Flare_Blast.wav",
-		Id = "",
+		File = "flare_blast.mp3",
+		Id = "135264180140232",
 		Looped = false,
 		Volume = 0.50,
 		PitchMin = 1,
@@ -655,8 +665,8 @@ AudioData.Cues = {
 		Duck = false,
 	},
 	SFX_Silt_Ash = {
-		File = "SFX_Silt_Ash.wav",
-		Id = "",
+		File = "silt_ash.mp3",
+		Id = "118257000829431",
 		Looped = false,
 		Volume = 0.50,
 		PitchMin = 0.95,
