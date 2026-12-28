@@ -528,9 +528,10 @@ local shots: { Shot } = {
 			bg = "dark carriage interior",
 		},
 		cues = {
+			-- The recorded PA line runs 3.61 s, so it starts 0.7 s into the shot.
+			{ offset = 0.7, id = "PALine" },
 			{ offset = 0.8, id = "DoorSeal" },
 			{ offset = 1.2, id = "PAChime" },
-			{ offset = 1.7, id = "PALine" },
 			{ offset = 4.6, id = "PAGone" },
 		},
 	},
@@ -559,6 +560,8 @@ local shots: { Shot } = {
 			{ offset = 0.05, id = "PanelIn" },
 			{ offset = 0.4, id = "PanelHold" },
 			{ offset = 1.0, id = "PanelSeam" },
+			-- 0.1 s before the window panes start to fold open at WindowOpen.
+			{ offset = 1.2, id = "GlassSlideOpen" },
 			{ offset = 1.3, id = "WindowOpen" },
 			{ offset = 1.75, id = "PanelTear" },
 			{ offset = 3.9, id = "WindowHeader" },
@@ -583,9 +586,11 @@ local shots: { Shot } = {
 			bg = "docked gold window and carriage ceiling",
 		},
 		cues = {
+			-- The recorded Toll lines run 3.76 s and 3.61 s. Line 1 opens with the
+			-- Toll reveal, line 2 follows after a 0.15 s gap and ends inside the shot.
 			{ offset = 0.4, id = "TollAppear" },
-			{ offset = 1.4, id = "TollLine1" },
-			{ offset = 4.2, id = "TollLine2" },
+			{ offset = 0.4, id = "TollLine1" },
+			{ offset = 4.35, id = "TollLine2" },
 			{ offset = 6.4, id = "TollTip" },
 			{ offset = 7.2, id = "TollGone" },
 		},
@@ -609,6 +614,8 @@ local shots: { Shot } = {
 		},
 		avatar = true,
 		cues = {
+			-- 0.1 s before the window panes fold shut at WindowClose (the boom).
+			{ offset = 0.2, id = "GlassSlideClose" },
 			{ offset = 0.3, id = "WindowClose" },
 			{ offset = 2.8, id = "FadeOut" },
 		},

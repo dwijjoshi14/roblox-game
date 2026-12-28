@@ -41,6 +41,9 @@ function Audio:onShot(id: string)
 		-- Score bed hands over to the score tail, which runs to the Release shot.
 		AudioDirector.fadeOut(SOUNDS.MusicOpen, 0.3)
 		AudioDirector.fadeIn(SOUNDS.MusicWindow, 0.4)
+		-- Gold window hum starts 1.0 s before the seam glow (PanelSeam) and holds
+		-- while the window is open, under the score, with a 0.4 s fade in.
+		AudioDirector.fadeIn(SOUNDS.WindowHum, 0.4)
 	elseif id == "Release" then
 		AudioDirector.fadeOut(SOUNDS.MusicWindow, 0.6)
 	elseif id == "City" then
@@ -132,9 +135,11 @@ function Audio:onCue(id: string)
 		AudioDirector.play("CUT_SFX_Panel_Slide")
 	elseif id == "PanelTear" then
 		AudioDirector.play("CUT_SFX_Panel_Tear")
+	elseif id == "GlassSlideOpen" or id == "GlassSlideClose" then
+		-- Heavy glass pane sliding in its frame: 0.1 s before the panes move.
+		AudioDirector.play(SOUNDS.Glass)
 	elseif id == "WindowOpen" then
 		AudioDirector.play(SOUNDS.WindowOpen)
-		AudioDirector.fadeIn(SOUNDS.WindowHum, 0.3)
 	elseif id == "WindowHeader" then
 		AudioDirector.play(SOUNDS.WindowType)
 	elseif id == "TollAppear" then
@@ -146,7 +151,8 @@ function Audio:onCue(id: string)
 	elseif id == "TollGone" then
 		AudioDirector.play(SOUNDS.Wink)
 	elseif id == "WindowClose" then
-		AudioDirector.fadeOut(SOUNDS.WindowHum, 0.3)
+		-- 1.0 s fade out of the hum; gold_window_boom stays underneath the glass slide.
+		AudioDirector.fadeOut(SOUNDS.WindowHum, 1.0)
 		AudioDirector.play(SOUNDS.WindowClose)
 	elseif id == "FadeOut" then
 		AudioDirector.fadeOut(SOUNDS.MusicOpen, 0.6)

@@ -4,8 +4,8 @@
 		lune run tests/audio.spec.luau
 
 	Checks that AudioData loads without Roblox, that every cue Id is a number or
-	empty, that the uploaded mp3 ids (23 in batch 1, 26 in batch 2) sit on their
-	cues, that every cue has an upload file name, a valid volume, pitch range and
+	empty, that every uploaded mp3 id (23 in batch 1, 26 in batch 2, 6 in batch 3) sits on
+	its cue, that every cue has an upload file name, a valid volume, pitch range and
 	duck flag, and that no raw rbxassetid:// literal is written into the table.
 --]]
 
@@ -59,7 +59,7 @@ for _, name in wired do
 	check(`wired cue {name} is in AudioData`, AudioData.Cues[name] ~= nil)
 end
 
--- The uploaded mp3 files (batch 1 and batch 2, 2026-12-28) sit on these cues, and only these.
+-- Every cue id comes from an uploaded mp3 file (batch 1, 2 and 3, 2026-12-28).
 local uploaded: { [string]: string } = {
 	UI_Click = "138710065999510",
 	UI_Hover = "92107475849865",
@@ -76,13 +76,19 @@ local uploaded: { [string]: string } = {
 	CUT_Amb_Rain_Loop = "92313950092826",
 	CUT_Amb_Train_Loop = "98116012307729",
 	CUT_SFX_Tunnel_Rush = "119313644191369",
+	CUT_SFX_Gold_Window_Hum = "104807740138600",
 	CUT_SFX_Train_Arrive = "100849866617021",
 	CUT_SFX_Brake_Hiss = "139652353065089",
 	CUT_SFX_Dive = "98519435250655",
+	CUT_SFX_Glass_Slide = "91726382774839",
 	CUT_SFX_Lights_Out = "82378711064466",
 	CUT_SFX_PA_Chime = "107552034194845",
+	CUT_VO_PA_Line = "140239454875906",
 	CUT_SFX_Gold_Window_Open = "94062092339874",
 	CUT_SFX_Gold_Window_Close = "94062092339874",
+	CUT_SFX_Toll_Appear = "81591323978649",
+	CUT_VO_Toll_Line1 = "73847036230874",
+	CUT_VO_Toll_Line2 = "114879876634507",
 	CUT_SFX_Window_Type = "96311550524296",
 	CUT_SFX_Gold_Wink = "99823332959141",
 	CUT_SFX_Power_Down = "82378711064466",
@@ -124,14 +130,7 @@ for name, id in uploaded do
 	local cue = AudioData.Cues[name]
 	check(`uploaded id on {name}`, cue ~= nil and cue.Id == id)
 end
-local stillEmpty = {
-	CUT_SFX_Glass_Slide = true,
-	CUT_SFX_Gold_Window_Hum = true,
-	CUT_VO_PA_Line = true,
-	CUT_SFX_Toll_Appear = true,
-	CUT_VO_Toll_Line1 = true,
-	CUT_VO_Toll_Line2 = true,
-}
+local stillEmpty: { [string]: boolean } = {}
 for name, cue in AudioData.Cues do
 	if cue.Id ~= "" then
 		check(`{name} id is one of the uploaded files`, uploaded[name] == cue.Id)
@@ -154,6 +153,31 @@ check("SFX_Moth_Wings loops", (AudioData.Cues.SFX_Moth_Wings :: any).Looped == t
 local menuTheme = AudioData.Cues.MUS_Menu_Theme_01 :: any
 check("menu theme loops", menuTheme.Looped == true)
 check("menu theme sits under the hub ambience", menuTheme.Volume > 0 and menuTheme.Volume < 0.2)
+
+-- Batch 3: the voices keep the score up (no duck), the hum loops under the score, the
+-- glass slide and Toll appear sit at the spoke volumes from AUDIO3.md.
+for _, name in { "CUT_VO_PA_Line", "CUT_VO_Toll_Line1", "CUT_VO_Toll_Line2" } do
+	local cue = AudioData.Cues[name] :: any
+	check(`{name} does not duck the score`, cue.Duck == false and cue.Looped == false)
+end
+check("PA voice volume", (AudioData.Cues.CUT_VO_PA_Line :: any).Volume == 0.55)
+check(
+	"Toll voice volumes",
+	(AudioData.Cues.CUT_VO_Toll_Line1 :: any).Volume == 0.65
+		and (AudioData.Cues.CUT_VO_Toll_Line2 :: any).Volume == 0.65
+)
+local hum = AudioData.Cues.CUT_SFX_Gold_Window_Hum :: any
+check("gold window hum loops at 0.22", hum.Looped == true and hum.Volume == 0.22 and hum.Duck == false)
+check(
+	"Toll appear volume",
+	(AudioData.Cues.CUT_SFX_Toll_Appear :: any).Volume == 0.45
+		and (AudioData.Cues.CUT_SFX_Toll_Appear :: any).Looped == false
+)
+check(
+	"glass slide volume",
+	(AudioData.Cues.CUT_SFX_Glass_Slide :: any).Volume == 0.30
+		and (AudioData.Cues.CUT_SFX_Glass_Slide :: any).Looped == false
+)
 
 -- Every cue needs a 3D distance if it is played on a part.
 check("3D flare blast has a max distance", (AudioData.Cues.SFX_Trial_Flare_Blast :: any).MaxDistance > 0)

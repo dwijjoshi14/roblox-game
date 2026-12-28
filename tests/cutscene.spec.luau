@@ -240,6 +240,53 @@ check("Toll line 1", T.Window.Line1 == "Four minutes. One car. Frequency 9 is li
 check("Toll line 2", T.Window.Line2 == "Read it all. The gold is in the fine print.")
 check("window title", T.Window.Title == "TRIAL ONE")
 
+-- 8b. Recorded voice lengths set the cue starts (AUDIO3.md). Shot timings stay put.
+local function cueOffset(shotId: string, cueId: string): number?
+	local shot = CutsceneData.shotById(shotId)
+	if shot == nil then
+		return nil
+	end
+	for _, cue in shot.cues do
+		if cue.id == cueId then
+			return cue.offset
+		end
+	end
+	return nil
+end
+local stopPA = CutsceneData.shotById("StopPA")
+local toll = CutsceneData.shotById("Toll")
+local paOffset = cueOffset("StopPA", "PALine")
+check("PA line starts 0.7 s into StopPA", paOffset == 0.7 and stopPA ~= nil and 0.7 + 3.61 <= stopPA.length)
+check("Toll appear lands on the Toll reveal", cueOffset("Toll", "TollAppear") == 0.4)
+check("Toll line 1 starts 0.4 s into Toll", cueOffset("Toll", "TollLine1") == 0.4)
+check("Toll line 2 starts 4.35 s into Toll", cueOffset("Toll", "TollLine2") == 4.35)
+check(
+	"Toll lines fit inside the Toll shot with a gap",
+	toll ~= nil and 0.4 + 3.76 <= 4.35 and 4.35 + 3.61 <= toll.length
+)
+check(
+	"glass slide 0.1 s before the panes open",
+	cueOffset("WindowOpens", "GlassSlideOpen") == 1.2 and cueOffset("WindowOpens", "WindowOpen") == 1.3
+)
+check(
+	"glass slide 0.1 s before the panes close",
+	cueOffset("Release", "GlassSlideClose") == 0.2 and cueOffset("Release", "WindowClose") == 0.3
+)
+check("cutscene length unchanged", CutsceneData.Total == 93.4)
+local audioSource8 = fs.readFile("src/client/Cutscene/CutsceneAudio.luau")
+check(
+	"gold window hum fades in on the WindowOpens shot start",
+	string.find(audioSource8, "AudioDirector.fadeIn(SOUNDS.WindowHum, 0.4)", 1, true) ~= nil
+)
+check(
+	"gold window hum fades out over 1.0 s on close",
+	string.find(audioSource8, "AudioDirector.fadeOut(SOUNDS.WindowHum, 1.0)", 1, true) ~= nil
+)
+check(
+	"glass slide cues play the glass sound",
+	string.find(audioSource8, 'id == "GlassSlideOpen" or id == "GlassSlideClose"', 1, true) ~= nil
+)
+
 -- 9. Every sound cue names an entry in the one audio table, AudioData.
 local cueCount = 0
 for key, cueName in CutsceneData.Sounds do

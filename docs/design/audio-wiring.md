@@ -146,6 +146,30 @@ Hooks added for these files:
   `CUT_SFX_Window_Type`, `CUT_SFX_Gold_Wink`, `CUT_SFX_Lights_Out` (now `power_down.mp3`)
   play from the cutscene audio cues that already existed. `Guide_Blip` is `guide_blip.mp3`.
 
+
+## Wired ids, batch 3 (uploaded 2026-12-28, 6 mp3 files, the last empty keys)
+
+Source files: `C:\Users\dwijj\Documents\meridian-audio3\`; ids: `asset-ids.md` there.
+All 6 are Audio, Active and Moderation Approved. With this batch every cue in `AudioData.Cues` has an id.
+
+| Cue (AudioData key) | File | Id | Looped | Volume |
+| --- | --- | --- | --- | --- |
+| `CUT_VO_PA_Line` | CUT_VO_PA_Line.mp3 | 140239454875906 | no | 0.55 |
+| `CUT_VO_Toll_Line1` | CUT_VO_Toll_Line1.mp3 | 73847036230874 | no | 0.65 |
+| `CUT_VO_Toll_Line2` | CUT_VO_Toll_Line2.mp3 | 114879876634507 | no | 0.65 |
+| `CUT_SFX_Gold_Window_Hum` | CUT_SFX_Gold_Window_Hum.mp3 | 104807740138600 | yes | 0.22 |
+| `CUT_SFX_Toll_Appear` | CUT_SFX_Toll_Appear.mp3 | 81591323978649 | no | 0.45 |
+| `CUT_SFX_Glass_Slide` | CUT_SFX_Glass_Slide.mp3 | 91726382774839 | no | 0.30 |
+
+Timing wired in `CutsceneData` (shot lengths unchanged, total stays 93.4 s):
+- StopPA: `PALine` 0.7 s into the shot (65.7 s), voice ends about 69.3 s.
+- Toll: `TollAppear` and `TollLine1` 0.4 s in (81.2 s), `TollLine2` 4.35 s in (85.15 s), ends about 88.8 s.
+- `GlassSlideOpen` 1.2 s into WindowOpens (72.4 s), 0.1 s before `WindowOpen`; `GlassSlideClose` 0.2 s
+  into Release (89.4 s), 0.1 s before `WindowClose`. `GlassCross` (23.4 s) keeps its glass play.
+- `CUT_VO_*` cues have `Duck = false`, so the score stays at 0.40 or above under the voices.
+- `CUT_SFX_Gold_Window_Hum` fades in (0.4 s) at the WindowOpens shot start (71.2 s, 1.0 s before the
+  seam glow at `PanelSeam`) and fades out (1.0 s) on `WindowClose` (89.5 s). `gold_window_boom` still plays on close.
+
 ## What Dwij's PC chat pastes where
 
 1. Upload the file named in the File column (from `assets/audio/` when it exists) to the
