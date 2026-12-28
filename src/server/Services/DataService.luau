@@ -29,6 +29,8 @@ local Net = require(Shared:WaitForChild("Net"))
 local Progress = require(Shared:WaitForChild("Progress"))
 local SettingsSchema = require(Shared:WaitForChild("Settings"))
 local SessionLock = require(script.Parent.Parent:WaitForChild("SessionLock"))
+local DevShared = require(Shared:WaitForChild("DevHook"))
+local DevHook = require(script.Parent.Parent:WaitForChild("DevHook"))
 
 export type ProfileData = {
 	version: number,
@@ -333,6 +335,27 @@ function DataService.start()
 		task.wait(3)
 	end)
 end
+
+-- Studio test hook: give this session Marks and cleared flags in memory only.
+-- Needs the dev flag on and a local save (memory fallback or the Studio store).
+-- The record becomes memory-only, so nothing can be written after a grant.
+function DataService._devGrant(player: Player, grant: any): (boolean, string)
+	local record = records[player]
+	if not DevShared.canEditSave(record, DevHook.env()) then
+		return false, "dev hook is off or the save is not local"
+	end
+	local rec = record :: Record
+	rec.data.progress = DevShared.grantProgress(rec.data.progress, grant, os.time())
+	rec.data.hasSave = Progress.isMeaningful(rec.data.progress)
+	rec.data.cutsceneSeen = true
+	rec.fallback = true
+	rec.dirty = false
+	return true, "granted in memory only"
+end
+
+DevHook.register("grant", function(player: Player, grant: any): (boolean, string)
+	return DataService._devGrant(player, grant)
+end)
 
 -- Exposed for tests and for /docs/toolchain.md smoke checks.
 function DataService._isFallback(player: Player): boolean

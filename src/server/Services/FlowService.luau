@@ -36,6 +36,7 @@ local TextData = require(Shared:WaitForChild("TextData"))
 local RateLimiter = require(script.Parent.Parent:WaitForChild("RateLimiter"))
 local FlowSignals = require(script.Parent.Parent:WaitForChild("FlowSignals"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
+local DevHook = require(script.Parent.Parent:WaitForChild("DevHook"))
 
 export type FlowState = "Booting" | "Cutscene" | "Menu" | "Playing" | "Hub"
 type ContinueMode = "Continue" | "Enter"
@@ -314,5 +315,13 @@ end
 function FlowService.getState(player: Player): FlowState?
 	return state[player]
 end
+
+DevHook.register("menu", function(player: Player, _arg: any): (boolean, string)
+	local ok = FlowService.openMenu(player)
+	return ok, if ok then "menu open" else "no profile"
+end)
+DevHook.register("state", function(player: Player, _arg: any): (boolean, string)
+	return true, tostring(FlowService.getState(player))
+end)
 
 return FlowService

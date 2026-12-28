@@ -1,8 +1,92 @@
 # MERIDIAN Studio pass, 2026-12-28
 
-Two passes. The first pass (05:08 UTC publish) found the menu footer, terms card, HUD knob and PBR
-bugs. The second pass fixes them, republishes and captures Studio Play shots. The phone pass (568x320)
-and several gameplay shots are still missing; the reasons are below.
+Three passes. The first pass (05:08 UTC) found the menu footer, terms card, HUD knob and PBR bugs.
+The second pass fixed them (05:41 and 06:00 UTC publishes). This third pass adds a Studio-only test
+hook, two look fixes, the remaining gameplay shots (v22), log evidence for the PBR fix, and a republish
+at 06:35 UTC. The 568x320 phone pass (v23) is still not done; the reason is below.
+
+# Third pass
+
+## Studio-only test hook
+
+| Item | What it does |
+| --- | --- |
+| `src/shared/DevHook.luau` | Pure rules (Lune-tested). `DevHook.enabled(env)` is true only when `env.isStudio == true` and the flag value is exactly `true`. `DevHook.canEditSave(record, env)` is true only when the flag is on AND the save is local (memory fallback or the Studio store). `grantProgress` (copies only; `Progress.recordClear`/`recordTrialTwoClear` with reward 0, then `HubEnter` beat; no balance number changes), `waveJump(def, wave)` and `clearJump(clock, waveCount)` plans. |
+| `src/server/DevHook.luau` | Reads the one flag: `RunService:IsStudio()` AND the attribute `MeridianDevHook` on the Server script. The attribute is never written into the published place; Studio Play sets it at run time. Builds a Studio-only `BindableFunction` named `MeridianDev` in ServerScriptService (not built on a live server) that dispatches to registered commands; every command also checks the flag. |
+| `DataService._devGrant` (command `grant`) | Refuses unless `canEditSave`. Applies `grantProgress` (`marks`, `clearTrialOne`, `clearTrialTwo`, `hub`), sets `cutsceneSeen = true`, then forces `fallback = true` and `dirty = false` so the session can never write a save after a grant. |
+| `TrialService._devJumpWave` (command `wave`) | Studio only. Moves the active room clock to `Waves[n].at`, skips earlier waves, clears enemies, refills health, lets the next tick start wave n with its normal banner and effects. |
+| `TrialService._devClear` (command `clear`) | Studio only. Runs the room clock to `Clock.Seconds` and stops new waves so the next tick writes the normal clear card. |
+| `FlowService` (commands `menu`, `state`) | Opens the menu with the current snapshot; reports the flow state. |
+
+How it was driven in Studio Play (Server command bar): `local b = game.ServerScriptService.MeridianDev; b:Invoke("flag", nil, true)`, then `b:Invoke("grant", player, { marks = 500, clearTrialOne = true, hub = true })`, `b:Invoke("wave", player, 3)`, `b:Invoke("clear", player, nil)`, `b:Invoke("menu", player, nil)`.
+
+Tests (`tests/devhook.spec.luau`, added to `scripts/check.sh`):
+- Flag is false with no env, false with `isStudio = false` even when the attribute is `true`, false with the attribute missing, `"true"` or `1`; true only with `isStudio = true` and attribute `true`.
+- A real DataStore record (fallback false, no Studio store) is refused in Studio and on a live server; `grantProgress` leaves its input untouched and pays no reward Marks.
+- Wave plan: wave 3 starts at the wave 3 time, wave 3 is the close call, bad waves rejected; clear plan ends the clock and stops waves.
+
+## Look fixes (`src/server/TrialTrain.luau`)
+
+- Paper moth: part colour darkened (`226,204,158` -> `176,150,104`), SurfaceGui `LightInfluence` raised `0.35` -> `0.78` so the lamp does not wash it out, crease ink darkened (`142,116,72` -> `74,52,26`), crease alphas raised (`0.35/0.40` -> `0.12/0.20`), creases slightly wider. The fold and creases now read in `v22_carriage_paper_moth.jpg`.
+- Window drops: glass `SurfaceGui` pixels-per-stud `24` -> `32` and `LightInfluence` `0.25` -> `0.85` (the tunnel is dark, so the drops were being dimmed out); 9 drops -> 25 drops spread over the lower pane, wider (`0.14-0.34` studs) and higher contrast, plus 5 long runs; all are frames in the same SurfaceGui, no new parts or textures. They show as pale marks on the glass in `v22_carriage_windows_gasket_drops.jpg`. They read as blocky rectangles rather than round droplets.
+
+No balance numbers, wave list, timing or art direction changed.
+
+## Build, checks and publish
+
+| Item | Value |
+| --- | --- |
+| `bash scripts/check.sh` | exit 0, `ALL CHECKS PASSED` (includes new dev hook step) |
+| `rojo build -o build/Place.rbxlx` | 1,109,875 bytes, 2026-12-28 06:12 UTC |
+| Publish (dev flag off) | place 72188282576032, universe 10795591317 |
+| Publish time (Open Cloud `updateTime`) | **2026-12-28T06:35:06.745Z** |
+| Live join after publish | 06:35:37 UTC: `[Open] client boot done` then `[Open] client flow state route: Menu`; menu shown (`v22_live_menu_after_publish.jpg`: gold MERIDIAN, MARLOW STREET 21:07, footer "NO BEST TIME • NOT YET CLEARED • MARKS 40", gold CONTINUE and ENTER THE LINE / THE LEDGER / SETTINGS all inside the screen) |
+| Dev hook in live | Not built: `MeridianDev` exists only when `RunService:IsStudio()`. Live client log has no `MeridianDev`, `DevHook` or grant lines. The flag attribute is not in the published place. |
+
+## Log evidence for the PBR warnings (Step 5)
+
+- Live client log `%LOCALAPPDATA%\Roblox\logs\0.751.0.7511605_20261228T055826Z_Player_6429D_last.log` (21468 lines, covers the 05:58 join on the 05:41 build and the 06:35 join on the 06:35 build): grep for `failed to load`, `rbxassethash`, `MeridianMenuSet`, `.Material` -> **0 lines**. (The first-pass log from 05:10 UTC had the 3 `Failed to load Workspace.MeridianMenuSet...` lines.)
+- Studio log `%LOCALAPPDATA%\Roblox\logs\0.751.0.7511605_20261227T161353Z_Studio_B9B10_last.log` (covers all Studio Play sessions today, 7 server starts): `Failed to load` -> **0 lines** in the whole file. `rbxassethash` -> 8 lines, all at 05:04 UTC from the local-file open (`Request must have a PlaceId set`), **0 lines after 06:00 UTC**.
+- So no PBR material warnings were logged in Studio Play or on the live joins after the `MenuTextures` preload fix.
+
+## New Studio Play shots (`v22_*`, local `build/Place.rbxlx`)
+
+All in `C:\Users\dwijj\Pictures\RobloxPlaytestScreens` (1455x942 client captures, JPG q90). Made with the dev hook in Studio Play.
+
+| File | What it shows |
+| --- | --- |
+| `v22_hub_wide.jpg` | Pier Nine hub with a save: MERIDIAN wordmark, NOCTURNE line, MARLOW STREET 21:07 station, footer "NO BEST TIME • 1 CLEAR • MARKS 500", gold CONTINUE, ENTER THE LINE / THE LEDGER / SETTINGS. |
+| `v22_hub_station_art.jpg` | Same hub scene without UI: station canopy, lamps, clock tower and pages. |
+| `v22_hub_route_board.jpg` | Route board on the station wall: "ROUTE BOARD / HARBOR LINE 21:07 / PIER NINE DELAYED / MARLOW STREET THIS STOP". |
+| `v22_hub_trials_board.jpg` | Wall board "TRIALS // DESTINATIONS": TRIAL ONE: NEXT STOP, TRIAL TWO: THE LONG PLATFORM, PIER NINE // HARBOR LINE. |
+| `v22_hub_kiosk_shutter.jpg` | Hub kiosk: "THE KIOSK" sign, gold rule, shutter and hatch, wall notices. |
+| `v22_trial_one_wave3_close_call_banner.jpg` | Trial One wave 3 (jumped with the hook): gold "CLOSE CALL" banner and "Wave 3. The lamps gutter. A heavy step at the door." under the top bar, carriage interior and ceiling lamps. |
+| `v22_trial_one_wave3_lamp_gutter.jpg` | Wave 3 a moment later: lamps dimmed by the gutter, banner still up. |
+| `v22_trial_one_clear_card.jpg` | Trial One clear card: "TRIAL CLEARED / Next stop: Pier Nine. Keep your ticket. / +175 MARKS (150 purse + 25 team bonus) / BEST TIME 2:00 / PATRON CALL" with the three Patron cards (ACCEPT), STAY UNNAMED and RETURN TO MARLOW STREET. |
+| `v22_carriage_paper_moth.jpg` | Paper moth close-up after the tone fix: beige paper with dark centre and wing creases readable, no white-out. |
+| `v22_carriage_windows_gasket_drops.jpg` | Window band after the drops fix: dark gasket, brass bead and pale drop marks and runs on the glass. |
+| `v22_trial_two_platform_art.jpg` | Trial Two long platform without UI: shed roof and beams, ceiling lamps, bay walls and tracks. |
+| `v22_trial_two_platform_wide.jpg` | Trial Two platform from the other end with the player avatar. |
+| `v22_trial_two_wave1_banner.jpg` | Trial Two wave 1: gold "WAVE 1. Cut at the door. Something heavier behind that." banner under the top bar with the platform and HUD. |
+| `v22_trial_two_wave1_enemy.jpg` | Trial Two wave 1 with the Loam enemy on the platform. |
+| `v22_trial_two_fail_card.jpg` | Trial Two fail card: "TRIAL FAILED / The count closes over you. / Walk back to the platform. The line will wait." with RETRY and RETURN TO THE PLATFORM. |
+| `v22_trial_two_patron_offer_card.jpg` | Trial Two clear card with the Patron offer: "TRIAL CLEARED / The Long Platform holds. The count is read. / +240 MARKS (200 purse + 40 team bonus) / BEST TIME 4:30 / PATRON CALL", Patron cards with ACCEPT, STAY UNNAMED, RETURN TO THE PLATFORM. |
+| `v22_trial_two_kiosk_sign.jpg` | Trial Two kiosk sign: glowing "HARBOR LINE / KIOSK". |
+| `v22_trial_two_bay_wall_board.jpg` | Trial Two bay wall board: "HARBOR LINE / THE LONG PLATFORM" on the dark bay wall. |
+| `v22_live_menu_after_publish.jpg` | Live join of the 06:35 publish: menu with the whole footer and buttons inside the screen. |
+
+## Phone pass (568x320) - NOT DONE
+
+No `v23_phone_*` frames. Tried to add the profile through Studio (Test tab -> device list -> Manage devices -> Mobile -> Custom "+"): created "Phone 568x320" (W 568, H 320); the entry showed in the Manage devices list, but the Play device list never offered it, the rendered viewport stayed 970x628 once Play started, and the custom entry was gone from the Custom section after the dialog closed. Touch input was not emulated either. So these are unverified on this build: footer and Start button at 568x320, banner vs top bar, result card with a full Patron card and the Next sealed line above the buttons, move knob on screen, text sharpness on plate/notice/ticket, frame time with a full wave. What the layout tests cover at 568x320: Trial terms card fits and clears the read button, and the HUD knob is clamped in the pad (`tests/trial/one_core.luau`); the menu footer layout tests cover 568x320 (`tests/menu.spec.luau`).
+
+## Still wrong / to check
+
+1. **Trial One carriage set is not removed when Trial Two starts.** `TrialOneSet` stays in workspace and overlaps the Trial Two platform (both near the origin). In this Studio session the default Trial Two camera sat inside the old carriage; I destroyed `TrialOneSet` on the client for the Trial Two shots. The normal player path (Trial One clear, return to hub, Continue to Trial Two) may show the same overlap; check it in a real playthrough.
+2. **Trial HUD stays visible after returning to the menu from a trial.** Firing ReturnToPlatform from the script left `TrialGui` enabled and drawing over the hub menu; I moved it out of PlayerGui for the hub shots. Check whether pressing RETURN TO MARLOW STREET normally hides it.
+3. Visual bug check in hostile flow: when I invoked Continue directly (menu open), the server started Trial Two while the menu UI stayed in front; only the normal button click closes the menu. Not a player path, noted only.
+4. Window drops read as pale rectangles, not round droplets; count and contrast are fixed, shape is simple.
+5. Phone pass and touch checks still to do (see above). A practical way: add the 568x320 device and confirm it is applied before Play, or test on a real phone.
+6. The PBR preload is proven by absent log lines, not by reading Material texture pixels; the first pass's live log had the 3 errors, the logs since have none.
 
 # Second pass
 

@@ -43,6 +43,8 @@ local RateLimiter = require(script.Parent.Parent:WaitForChild("RateLimiter"))
 local FlowSignals = require(script.Parent.Parent:WaitForChild("FlowSignals"))
 local TrialSet = require(script.Parent.Parent:WaitForChild("TrialSet"))
 local TrialTrain = require(script.Parent.Parent:WaitForChild("TrialTrain"))
+local DevShared = require(Shared:WaitForChild("DevHook"))
+local DevHook = require(script.Parent.Parent:WaitForChild("DevHook"))
 
 type EnemyState = "Walk" | "Windup"
 
@@ -1944,6 +1946,76 @@ function TrialService.start()
 		end
 	end)
 end
+
+-- Studio test hook: move the active room clock to a planned wave position.
+local function applyWavePlan(room: Room, plan: DevShared.WavePlan)
+	clearEnemies(room)
+	for i = 1, #room.def.Waves do
+		room.pending[i] = {}
+		room.spawned[i] = 0
+		room.waveCleared[i] = i <= plan.skipWaves
+	end
+	room.elapsed = plan.elapsed
+	room.nextWave = plan.nextWave
+	room.wave = plan.skipWaves
+	room.finalWarned = false
+	room.allStanding = true
+end
+
+-- Studio only: jump straight to a chosen wave of the active trial. The next tick
+-- starts that wave with its normal banner and effects. No balance number changes.
+function TrialService._devJumpWave(player: Player, wave: number): (boolean, string)
+	if not DevHook.enabled() then
+		return false, "dev hook is off"
+	end
+	local trial = trials[player]
+	if trial == nil or trial.phase ~= "Active" or trial.room == nil then
+		return false, "no active trial"
+	end
+	local room = trial.room
+	if room.phase ~= "Active" then
+		return false, "room is not active"
+	end
+	local plan = DevShared.waveJump(room.def.Waves, wave)
+	if plan == nil then
+		return false, "no such wave"
+	end
+	applyWavePlan(room, plan)
+	for _, member in memberList(room) do
+		member.health = member.def.Health.Max
+		mirrorHealth(member.player, member.health)
+		member.dirty = true
+	end
+	return true, `wave {wave} next tick`
+end
+
+-- Studio only: run the clock to its end so the next tick writes the clear card.
+function TrialService._devClear(player: Player): (boolean, string)
+	if not DevHook.enabled() then
+		return false, "dev hook is off"
+	end
+	local trial = trials[player]
+	if trial == nil or trial.phase ~= "Active" or trial.room == nil then
+		return false, "no active trial"
+	end
+	local room = trial.room
+	if room.phase ~= "Active" then
+		return false, "room is not active"
+	end
+	local plan = DevShared.clearJump(room.def.Clock.Seconds, #room.def.Waves)
+	if plan == nil then
+		return false, "no clock"
+	end
+	applyWavePlan(room, plan)
+	return true, "clear next tick"
+end
+
+DevHook.register("wave", function(player: Player, wave: any): (boolean, string)
+	return TrialService._devJumpWave(player, if typeof(wave) == "number" then wave else 0)
+end)
+DevHook.register("clear", function(player: Player, _arg: any): (boolean, string)
+	return TrialService._devClear(player)
+end)
 
 -- Read-only helpers for tests and the playtest checklist.
 function TrialService.getHandles(): TrialTrain.Handles?

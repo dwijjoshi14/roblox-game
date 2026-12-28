@@ -326,13 +326,13 @@ function TrialTrain.build(): Handles
 
 		-- Glass edge with its frame: rubber gasket, brass bead and condensation
 		-- drops low on the pane, drawn on the aisle face so it costs no parts.
-		local glassPps = 24
+		local glassPps = 32
 		local glassGui = addSurface(
 			pane,
 			`GlassFrame{tag}`,
 			if side < 0 then Enum.NormalId.Back else Enum.NormalId.Front,
 			glassPps,
-			0.25
+			0.85
 		)
 		local function glassRect(name: string, x: number, y: number, w: number, h: number, bg: Color3, alpha: number)
 			return addFrame(
@@ -352,19 +352,48 @@ function TrialTrain.build(): Handles
 		glassRect("GasketEndA", 0, 0, 0.12, 2.6, rubber, 0.05)
 		glassRect("GasketEndB", 45.88, 0, 0.12, 2.6, rubber, 0.05)
 		glassRect("BrassBead", 0.12, 2.37, 45.76, 0.07, brass, 0.08)
+		-- Condensation drops and runs, spread over the lower pane so they read at
+		-- arm's length. Each is one frame in this SurfaceGui: no extra parts.
+		local dropInk = color(224, 240, 255)
 		local drops = {
-			{ 1.8, 0.16, 0.1 },
-			{ 5.6, 0.1, 0.16 },
-			{ 9.4, 0.24, 0.08 },
-			{ 14.9, 0.12, 0.13 },
-			{ 21.6, 0.2, 0.07 },
-			{ 27.2, 0.1, 0.17 },
-			{ 32.8, 0.26, 0.09 },
-			{ 37.4, 0.12, 0.14 },
-			{ 42.1, 0.2, 0.1 },
+			{ 1.2, 0.22, 0.14, 0.22 },
+			{ 2.9, 0.16, 0.3, 0.9 },
+			{ 4.4, 0.3, 0.12, 0.35 },
+			{ 6.1, 0.2, 0.18, 1.35 },
+			{ 8.0, 0.14, 0.36, 0.55 },
+			{ 9.4, 0.34, 0.16, 0.28 },
+			{ 11.2, 0.18, 0.22, 1.05 },
+			{ 13.0, 0.26, 0.12, 0.48 },
+			{ 15.1, 0.16, 0.42, 0.75 },
+			{ 16.9, 0.32, 0.2, 1.55 },
+			{ 18.6, 0.2, 0.14, 0.32 },
+			{ 20.4, 0.24, 0.28, 0.95 },
+			{ 22.3, 0.14, 0.18, 1.45 },
+			{ 24.1, 0.3, 0.12, 0.4 },
+			{ 25.8, 0.18, 0.34, 1.15 },
+			{ 27.5, 0.26, 0.16, 0.6 },
+			{ 29.4, 0.16, 0.24, 1.7 },
+			{ 31.2, 0.34, 0.14, 0.3 },
+			{ 33.0, 0.2, 0.4, 0.85 },
+			{ 35.1, 0.28, 0.18, 1.25 },
+			{ 36.9, 0.16, 0.28, 0.5 },
+			{ 38.8, 0.3, 0.12, 1.6 },
+			{ 40.6, 0.18, 0.32, 0.95 },
+			{ 42.2, 0.26, 0.16, 0.38 },
+			{ 44.2, 0.34, 0.2, 1.15 },
 		}
 		for i, drop in drops do
-			glassRect(`Drop{i}`, drop[1], 2.36 - drop[3], drop[2], drop[3], color(190, 218, 244), 0.42)
+			glassRect(`Drop{i}`, drop[1], 2.6 - drop[4] - drop[3], drop[2], drop[3], dropInk, 0.22)
+		end
+		local runs = {
+			{ 2.0, 0.55 },
+			{ 10.3, 0.7 },
+			{ 19.6, 0.6 },
+			{ 30.2, 0.7 },
+			{ 41.3, 0.55 },
+		}
+		for i, run in runs do
+			glassRect(`Run{i}`, run[1], 2.6 - run[2] - 0.8, 0.07, 0.8, dropInk, 0.55)
 		end
 	end
 
@@ -645,20 +674,22 @@ function TrialTrain.build(): Handles
 		"PaperMoth",
 		Vector3.new(0.52, 0.03, 0.36),
 		CFrame.new(-4.4, 0.516, -4.5) * CFrame.Angles(0, math.rad(28), 0),
-		color(226, 204, 158),
+		color(176, 150, 104),
 		Enum.Material.SmoothPlastic
 	)
 	moth.CanCollide = false
 	moth.CastShadow = false
-	local mothGui = addSurface(moth, "PaperCreases", Enum.NormalId.Top, 256, 0.35)
-	local crease = color(142, 116, 72)
+	-- The paper takes most of the light, not the lamp: a deep ink and stronger
+	-- creases keep the fold readable instead of washing out to white.
+	local mothGui = addSurface(moth, "PaperCreases", Enum.NormalId.Top, 256, 0.78)
+	local crease = color(74, 52, 26)
 	local creaseBody =
-		addFrame(mothGui, "CreaseBody", UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.035, 0.74), crease, 0.35)
+		addFrame(mothGui, "CreaseBody", UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.04, 0.78), crease, 0.12)
 	creaseBody.AnchorPoint = Vector2.new(0.5, 0.5)
-	local creaseL = addFrame(mothGui, "CreaseL", UDim2.fromScale(0.3, 0.5), UDim2.fromScale(0.42, 0.04), crease, 0.4)
+	local creaseL = addFrame(mothGui, "CreaseL", UDim2.fromScale(0.28, 0.5), UDim2.fromScale(0.46, 0.05), crease, 0.2)
 	creaseL.AnchorPoint = Vector2.new(0.5, 0.5)
 	creaseL.Rotation = 26
-	local creaseR = addFrame(mothGui, "CreaseR", UDim2.fromScale(0.7, 0.5), UDim2.fromScale(0.42, 0.04), crease, 0.4)
+	local creaseR = addFrame(mothGui, "CreaseR", UDim2.fromScale(0.72, 0.5), UDim2.fromScale(0.46, 0.05), crease, 0.2)
 	creaseR.AnchorPoint = Vector2.new(0.5, 0.5)
 	creaseR.Rotation = -26
 

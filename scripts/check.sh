@@ -28,6 +28,7 @@ step "progress flow tests (lune)" lune run tests/progress.spec.luau
 step "trial one tests (lune)" lune run tests/trial.spec.luau
 step "balance simulation (lune)" lune run tests/balance.spec.luau
 step "hub memory tests (lune)" lune run tests/hub.spec.luau
+step "dev hook tests (lune)" lune run tests/devhook.spec.luau
 step "copy table tests (lune)" lune run tests/text.spec.luau
 step "air and sky tests (lune)" lune run tests/air.spec.luau
 step "menu and loading tests (lune)" lune run tests/menu.spec.luau

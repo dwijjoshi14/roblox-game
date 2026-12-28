@@ -1,0 +1,123 @@
+--!strict
+--[[
+	Headless checks for the Studio-only dev hook (src/shared/DevHook.luau).
+	Runs with Lune:
+		lune run tests/devhook.spec.luau
+
+	Proves two things:
+	  1. The flag is false outside Studio (no env, or isStudio false), even when the
+	     attribute says true. It is true only in Studio with the attribute exactly true.
+	  2. No dev path can change a real player's save: a DataStore record (fallback false,
+	     no Studio store) is refused, and grantProgress works on copies only.
+--]]
+
+local DevHook = require("../src/shared/DevHook")
+local Progress = require("../src/shared/Progress")
+local TrialData = require("../src/shared/TrialData")
+
+local failures = 0
+
+local function check(name: string, condition: boolean)
+	if not condition then
+		failures += 1
+		print(`FAIL {name}`)
+	end
+end
+
+-- ------------------------------------------------------------ the flag
+check("flag off with no env", DevHook.enabled(nil) == false)
+check(
+	"flag off on a live server even when the attribute is true",
+	DevHook.enabled({ isStudio = false, flag = true }) == false
+)
+check("flag off in Studio with no attribute", DevHook.enabled({ isStudio = true, flag = nil }) == false)
+check(
+	"flag off in Studio with a non-true attribute (string)",
+	DevHook.enabled({ isStudio = true, flag = "true" }) == false
+)
+check("flag off in Studio with a non-true attribute (number)", DevHook.enabled({ isStudio = true, flag = 1 }) == false)
+check("flag on only in Studio with the attribute true", DevHook.enabled({ isStudio = true, flag = true }) == true)
+check("flag attribute name is the one the server reads", DevHook.FLAG_ATTRIBUTE == "MeridianDevHook")
+
+-- ------------------------------------------------------------ a real player save is never edited
+local studioEnv = { isStudio = true, flag = true, studioStore = false }
+local studioStoreEnv = { isStudio = true, flag = true, studioStore = true }
+local liveEnv = { isStudio = false, flag = true, studioStore = false }
+local liveStoreEnv = { isStudio = false, flag = true, studioStore = true }
+
+local realRecord = {
+	fallback = false,
+	dirty = true,
+	locked = true,
+	sessionId = "live-session",
+	data = { progress = Progress.empty(), hasSave = false },
+}
+check("real DataStore save refused in Studio (no Studio store)", DevHook.canEditSave(realRecord, studioEnv) == false)
+check("real DataStore save refused on a live server", DevHook.canEditSave(realRecord, liveEnv) == false)
+check(
+	"real DataStore save refused on live even with studioStore set",
+	DevHook.canEditSave(realRecord, liveStoreEnv) == false
+)
+check("no record refused", DevHook.canEditSave(nil, studioStoreEnv) == false)
+check(
+	"memory session allowed in Studio with flag",
+	DevHook.canEditSave({ fallback = true, dirty = false }, studioEnv) == true
+)
+check("Studio-store save allowed in Studio with flag", DevHook.canEditSave(realRecord, studioStoreEnv) == true)
+check(
+	"flag off refuses a memory session too",
+	DevHook.canEditSave({ fallback = true }, { isStudio = true, flag = false }) == false
+)
+
+-- ------------------------------------------------------------ grant works on copies only
+local empty = Progress.empty()
+local granted =
+	DevHook.grantProgress(empty, { marks = 420, clearTrialOne = true, clearTrialTwo = true, hub = true }, 1000)
+check(
+	"grant leaves its input untouched",
+	empty.marks == 0 and empty.trialOneCleared == false and empty.checkpoint == ""
+)
+check("grant sets Marks", granted.marks == 420)
+check("grant sets the Trial One clear flag", granted.trialOneCleared == true)
+check("grant unlocks Trial Two", Progress.isTrialTwoUnlocked(granted) == true)
+check("grant writes the hub checkpoint", granted.checkpoint == "chapter2.hub")
+check("grant records a Trial Two clear", granted.trialTwoClearCount == 1)
+check("grant pays no reward Marks", DevHook.grantProgress(Progress.empty(), { clearTrialOne = true }, 1000).marks == 0)
+check("grant with nil grant is a plain clean copy", DevHook.grantProgress(empty, nil, 1000).trialOneCleared == false)
+local realCopy = { data = { progress = Progress.empty() } }
+DevHook.grantProgress(realCopy.data.progress, { marks = 420, clearTrialOne = true }, 1000)
+check(
+	"a grant on a real save's progress does not touch it",
+	realCopy.data.progress.marks == 0 and realCopy.data.progress.trialOneCleared == false
+)
+
+-- ------------------------------------------------------------ wave and clear plans
+local wavesOne = TrialData.TrialOne.Waves
+local plan3 = DevHook.waveJump(wavesOne, 3)
+check(
+	"wave 3 plan starts at the wave 3 time",
+	plan3 ~= nil and plan3.elapsed == wavesOne[3].at and plan3.nextWave == 3 and plan3.skipWaves == 2
+)
+check("wave 3 is the close call wave", wavesOne[3].closeCall == true)
+check(
+	"wave jump rejects bad waves",
+	DevHook.waveJump(wavesOne, 0) == nil
+		and DevHook.waveJump(wavesOne, #wavesOne + 1) == nil
+		and DevHook.waveJump(wavesOne, 2.5) == nil
+		and DevHook.waveJump(nil, 1) == nil
+)
+local clearPlan = DevHook.clearJump(TrialData.TrialOne.Clock.Seconds, #wavesOne)
+check(
+	"clear plan runs the clock to the end and stops new waves",
+	clearPlan ~= nil
+		and clearPlan.elapsed == TrialData.TrialOne.Clock.Seconds
+		and clearPlan.nextWave == #wavesOne + 1
+		and clearPlan.skipWaves == #wavesOne
+)
+check("clear jump rejects a bad clock", DevHook.clearJump(0, 4) == nil and DevHook.clearJump(nil, 4) == nil)
+
+if failures == 0 then
+	print("devhook.spec: all checks passed")
+else
+	error(`devhook.spec: {failures} check(s) failed`)
+end

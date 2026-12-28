@@ -168,11 +168,14 @@ local function newHarness(options: HarnessOptions): any
 	rawset(textDataModule, "Name", "TextData")
 	local netModuleInstance = newInstance("ModuleScript")
 	rawset(netModuleInstance, "Name", "Net")
+	local devHookModule = newInstance("ModuleScript")
+	rawset(devHookModule, "Name", "DevHook")
 	shared:AddChild(configModule)
 	shared:AddChild(settingsModule)
 	shared:AddChild(progressModule)
 	shared:AddChild(textDataModule)
 	shared:AddChild(netModuleInstance)
+	shared:AddChild(devHookModule)
 
 	local modules: { [any]: any } = {}
 	local function requireFake(target: any): any
@@ -286,6 +289,10 @@ local function newHarness(options: HarnessOptions): any
 		script = { Parent = shared },
 		require = requireFake,
 	})
+	modules[devHookModule] = loadModule("src/shared/DevHook.luau", "DevHook", {
+		script = { Parent = shared },
+		require = requireFake,
+	})
 
 	local net = loadModule("src/shared/Net.luau", "Net", {
 		script = { Parent = shared },
@@ -307,6 +314,9 @@ local function newHarness(options: HarnessOptions): any
 	local sessionLockModule = newInstance("ModuleScript")
 	rawset(sessionLockModule, "Name", "SessionLock")
 	serverScript:AddChild(sessionLockModule)
+	local serverDevHookModule = newInstance("ModuleScript")
+	rawset(serverDevHookModule, "Name", "DevHook")
+	serverScript:AddChild(serverDevHookModule)
 	local dataServiceModule = newInstance("ModuleScript")
 	rawset(dataServiceModule, "Name", "DataService")
 	local remoteServiceModule = newInstance("ModuleScript")
@@ -315,6 +325,10 @@ local function newHarness(options: HarnessOptions): any
 	servicesFolder:AddChild(remoteServiceModule)
 
 	modules[sessionLockModule] = loadModule("src/server/SessionLock.luau", "SessionLock", {
+		require = requireFake,
+	})
+	modules[serverDevHookModule] = loadModule("src/server/DevHook.luau", "DevHook", {
+		script = serverDevHookModule,
 		require = requireFake,
 	})
 	local dataService = loadModule("src/server/Services/DataService.luau", "DataService", {
