@@ -327,10 +327,26 @@ local function new(options: Options): MenuUI
 
 		-- Footer panel and buttons.
 		local columnWidth = math.clamp(width - 40, 240, 420)
-		local bottomPad = if isCompact then 28 else math.max(48, math.floor(height * 0.08))
 		local gap = if isCompact then 6 else 10
+		local primaryHeight = if isCompact then 46 else 54
+		-- The panel is anchored by its bottom edge, so it must carry its real
+		-- height: a zero-height panel starts at the bottom pad and the list
+		-- layout stacks the buttons below the screen edge. Count the rows the
+		-- layout will place (hidden rows take no space and no gap).
+		local headerHeight = 14
+		local stripHeight = if saveStrip.Visible then 18 else 0
+		local rowCount = 3 + (if stripHeight > 0 then 1 else 0)
+		local footerHeight = headerHeight + stripHeight + primaryHeight + Theme.TouchTarget + gap * (rowCount - 1)
+		-- Clear gap under the secondary row. gui.AbsoluteSize is already the
+		-- device safe area (ScreenInsets.DeviceSafeInsets), so the pad is the
+		-- only inset left to respect. Small screens keep at least 8 px under the
+		-- panel even when the footer is taller than the free space.
+		local bottomPad = if isCompact then 32 else math.max(48, math.floor(height * 0.08))
+		if footerHeight + bottomPad + 8 > height then
+			bottomPad = math.max(8, math.floor(height - footerHeight - 8))
+		end
 		panelLayout.Padding = UDim.new(0, gap)
-		panel.Size = UDim2.fromOffset(columnWidth, 0)
+		panel.Size = UDim2.fromOffset(columnWidth, footerHeight)
 		panel.Position = UDim2.new(0.5, 0, 1, -bottomPad)
 		boardHeader.TextSize = if isCompact then 9 else 10
 		saveLayout.Padding = UDim.new(0, if isCompact then 6 else 8)
@@ -341,7 +357,6 @@ local function new(options: Options): MenuUI
 		end
 		secondaryLayout.Padding = UDim.new(0, if isCompact then 6 else 8)
 
-		local primaryHeight = if isCompact then 46 else 54
 		local primaryTextSize = if isCompact then 17 else 19
 		local secondaryTextSize = if isCompact then 11 elseif isPhone then 12 else 13
 		primaryRecord.button.Size = UDim2.new(1, 0, 0, primaryHeight)

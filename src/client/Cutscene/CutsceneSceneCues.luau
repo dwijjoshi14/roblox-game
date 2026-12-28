@@ -629,11 +629,33 @@ function Scene:onCue(id: string)
 	end
 end
 
+-- The handlers above are methods on this module's Scene table, but CutsceneScene
+-- calls onShot and onCue with the real cutscene scene as self. That instance only
+-- carries the methods of CutsceneScene and CutsceneSceneBase, so the cue helpers
+-- (_setRowOff, _allLightsOut, _districtOff, _watcherWave, _tollShow, _tollHide,
+-- _setWideDoF, _lampOut, _setTunnelWalls) were missing at runtime: the opening
+-- cutscene stopped on its first shot with "attempt to call missing method
+-- '_setTunnelWalls' of table". Copy the cue helpers onto the scene the first time
+-- it asks for a shot or a cue.
+local function bind(scene: any)
+	if scene.__cueHelpersBound == true then
+		return
+	end
+	scene.__cueHelpersBound = true
+	for key, value in Scene do
+		if typeof(value) == "function" and scene[key] == nil then
+			scene[key] = value
+		end
+	end
+end
+
 return {
 	onShot = function(scene: any, id: string): ()
+		bind(scene)
 		Scene.onShot(scene, id)
 	end,
 	onCue = function(scene: any, id: string): ()
+		bind(scene)
 		Scene.onCue(scene, id)
 	end,
 }

@@ -10,8 +10,12 @@
 	Paste the ids into MenuData.Menu.Materials; no code change is needed.
 --]]
 
+local ContentProvider = game:GetService("ContentProvider")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local MenuData = require(Shared:WaitForChild("MenuData"))
+
+local PBR_TRIES = 3
+local PBR_WAIT = 0.7
 
 export type Slot = { Id: string, Color: string }
 export type ImageOptions = {
@@ -189,6 +193,93 @@ function MenuTextures.applyPart(
 		return nil
 	end
 	return copy
+end
+
+-- The surface appearance of the baked template that holds the same albedo id.
+local function templateFor(sa: SurfaceAppearance): SurfaceAppearance?
+	local wanted = sa.ColorMap
+	if wanted == "" then
+		return nil
+	end
+	local assets: any = game:GetService("ReplicatedStorage"):FindFirstChild("Assets")
+	if assets == nil then
+		return nil
+	end
+	for _, item in assets:GetDescendants() do
+		if item:IsA("SurfaceAppearance") and item.ColorMap == wanted then
+			return item
+		end
+	end
+	return nil
+end
+
+local function preloadOne(sa: SurfaceAppearance): boolean
+	local ok = true
+	pcall(function()
+		ContentProvider:PreloadAsync({ sa }, function(_contentId: string, status: Enum.AssetFetchStatus)
+			if status ~= Enum.AssetFetchStatus.Success then
+				ok = false
+			end
+		end)
+	end)
+	return ok
+end
+
+-- Make sure the baked PBR maps are really fetched. On a live join a map request
+-- can fail once (for example a CDN timeout). Roblox then drops the textures for
+-- the session and reports "Failed to load ... Material. PBR textures may not be
+-- visible in game" when the menu set is torn down for the trial. Preload every
+-- baked SurfaceAppearance and retry a failed one by swapping in a fresh clone
+-- from the template; a new instance starts a new fetch because a live client
+-- cannot write the map properties. Returns the number of map sets that needed
+-- a retry.
+function MenuTextures.ensureLoaded(root: Instance, tries: number?): number
+	local limit = math.max(1, tries or PBR_TRIES)
+	local retried = 0
+	local list: { SurfaceAppearance } = {}
+	for _, d in root:GetDescendants() do
+		if d:IsA("SurfaceAppearance") then
+			table.insert(list, d)
+		end
+	end
+	for _, item in list do
+		local sa = item
+		if preloadOne(sa) then
+			continue
+		end
+		retried += 1
+		local loaded = false
+		for _ = 1, limit do
+			if sa.Parent == nil or root.Parent == nil then
+				break
+			end
+			local source = templateFor(sa)
+			if source ~= nil then
+				local okClone, copy: any = pcall(function()
+					return source:Clone()
+				end)
+				if okClone and copy ~= nil and copy:IsA("SurfaceAppearance") then
+					copy.Name = sa.Name
+					local okParent = pcall(function()
+						copy.Parent = sa.Parent
+					end)
+					if okParent then
+						sa:Destroy()
+						sa = copy
+					end
+				end
+			end
+			task.wait(PBR_WAIT)
+			if preloadOne(sa) then
+				loaded = true
+				break
+			end
+		end
+		if not loaded and sa.Parent ~= nil then
+			warn(`[MenuTextures] PBR maps for {sa:GetFullName()} still failed after {limit} retries`)
+		end
+	end
+	return retried
 end
 
 return MenuTextures

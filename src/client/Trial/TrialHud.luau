@@ -211,6 +211,18 @@ local function pageLabel(d: any, pageIndex: number): string
 	return if page then page.label else ""
 end
 
+-- The longest page of the scenario card, so the card is tall enough for every page.
+local function longestPageText(d: any): string
+	local longest = ""
+	for index = 1, #d.Window.Pages do
+		local text = pageText(d, index)
+		if #text > #longest then
+			longest = text
+		end
+	end
+	return longest
+end
+
 function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCallbacks?): View
 	local localPlayer = Players.LocalPlayer
 	local playerGui = localPlayer:WaitForChild("PlayerGui")
@@ -288,6 +300,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 	local movePadRect: Rect? = nil
 	local moveKnobRect: Rect? = nil
 	local resetTouchInput: () -> () = function() end
+	local setKnobLocal: (number, number) -> () = function(_x: number, _y: number) end
 	local togglePause: () -> () = function() end
 	if touchMode then
 		local layer = Instance.new("CanvasGroup")
@@ -328,6 +341,20 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		knobCorner.CornerRadius = UDim.new(1, 0)
 		knobCorner.Parent = knob
 		moveKnob = knob
+
+		-- The knob is a child of the pad, so its position is pad-local pixels.
+		-- Clamp it inside the pad whatever the pad size, so it can never sit
+		-- off screen or leave the ring.
+		setKnobLocal = function(x: number, y: number)
+			local padRect = movePadRect
+			local knobRect = moveKnobRect
+			if padRect == nil or knobRect == nil or movePad == nil or moveKnob == nil then
+				return
+			end
+			local kx = math.clamp(x, 0, math.max(0, padRect.w - knobRect.w))
+			local ky = math.clamp(y, 0, math.max(0, padRect.h - knobRect.h))
+			moveKnob.Position = UDim2.fromOffset(math.floor(kx + 0.5), math.floor(ky + 0.5))
+		end
 
 		local pause = makeButton(touchParent, "PauseButton", Hud.Pause, Palette.Paper, function()
 			togglePause()
@@ -922,8 +949,11 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		if touchCallbacks then
 			touchCallbacks.move(Vector2.zero)
 		end
-		if moveKnob and moveKnobRect then
-			setRect(moveKnob, moveKnobRect)
+		if movePadRect and moveKnobRect then
+			setKnobLocal(
+				math.floor((movePadRect.w - moveKnobRect.w) / 2),
+				math.floor((movePadRect.h - moveKnobRect.h) / 2)
+			)
 		end
 	end
 
@@ -933,23 +963,14 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		if padRect == nil or knobRect == nil or movePad == nil or moveKnob == nil then
 			return
 		end
-		local cx = padRect.x + padRect.w / 2
-		local cy = padRect.y + padRect.h / 2
-		local maxR = math.max(1, (padRect.w - knobRect.w) / 2)
-		local dx = localPos.X - cx
-		local dy = localPos.Y - cy
-		local len = math.sqrt(dx * dx + dy * dy)
-		if len > maxR then
-			dx = dx / len * maxR
-			dy = dy / len * maxR
-		end
-		setRect(moveKnob, {
-			x = math.floor(cx + dx - knobRect.w / 2 + 0.5),
-			y = math.floor(cy + dy - knobRect.h / 2 + 0.5),
-			w = knobRect.w,
-			h = knobRect.h,
-		})
-		local vec = Vector2.new(math.clamp(dx / maxR, -1, 1), -math.clamp(dy / maxR, -1, 1))
+		-- localPos is relative to the HUD root. The knob sits inside the pad, so
+		-- measure from the pad centre and clamp the travel to the pad's free room.
+		local restX = math.max(0, (padRect.w - knobRect.w) / 2)
+		local restY = math.max(0, (padRect.h - knobRect.h) / 2)
+		local dx = math.clamp(localPos.X - padRect.x - padRect.w / 2, -restX, restX)
+		local dy = math.clamp(localPos.Y - padRect.y - padRect.h / 2, -restY, restY)
+		setKnobLocal(restX + dx, restY + dy)
+		local vec = Vector2.new(if restX > 0 then dx / restX else 0, if restY > 0 then -dy / restY else 0)
 		if vec.Magnitude < 0.12 then
 			vec = Vector2.zero
 		end
@@ -1032,7 +1053,11 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		local size = root.AbsoluteSize
 		local W = math.max(320, size.X)
 		local H = math.max(240, size.Y)
-		local layout = TrialLayout.compute(W, H, panelOpen, touchMode)
+		local layout = TrialLayout.compute(W, H, panelOpen, touchMode, {
+			title = def.Window.Title,
+			page = pageLabel(def, 1),
+			body = longestPageText(def),
+		})
 		setRect(bar, layout.bar)
 		setRect(timerLabel, layout.timer)
 		setRect(healthBox, layout.health)
@@ -1043,6 +1068,21 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		setRect(panel, layout.panel)
 		panel.Visible = panelOpen
 		readBtn.Text = if panelOpen then Hud.FoldWindow else Hud.ReadWindow
+		-- Header: the title and the page label share one row when they fit;
+		-- otherwise the page label drops under the title, right aligned. The
+		-- body starts below the gold rule either way.
+		panelTitle.TextSize = if W < 520 then 9 else 10
+		if layout.panelTwoLine then
+			panelTitle.Size = UDim2.new(1, -16, 0, 14)
+			panelPage.Position = UDim2.new(1, -(8 + layout.panelPageW), 0, 17)
+		else
+			panelTitle.Size = UDim2.new(1, -(16 + layout.panelPageW + 6), 0, 14)
+			panelPage.Position = UDim2.new(1, -(8 + layout.panelPageW), 0, 5)
+		end
+		panelPage.Size = UDim2.fromOffset(layout.panelPageW, 14)
+		goldRule.Position = UDim2.fromOffset(8, layout.panelBodyTop - 4)
+		panelBody.Position = UDim2.fromOffset(8, layout.panelBodyTop)
+		panelBody.Size = UDim2.new(1, -16, 1, -(layout.panelBodyTop + 4))
 		setRect(kioskBtn, layout.kioskBtn)
 		setRect(searchBtn, layout.searchBtn)
 		setRect(strikeBtn, layout.strikeBtn)
@@ -1050,17 +1090,19 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		setRect(bandageBtn, layout.bandageBtn)
 		if touchMode and movePad and moveKnob then
 			setRect(movePad, layout.movePad)
-			setRect(moveKnob, layout.moveKnob)
 			movePadRect = layout.movePad
 			moveKnobRect = layout.moveKnob
+			moveKnob.Size = UDim2.fromOffset(layout.moveKnob.w, layout.moveKnob.h)
+			setKnobLocal(
+				math.floor((layout.movePad.w - layout.moveKnob.w) / 2),
+				math.floor((layout.movePad.h - layout.moveKnob.h) / 2)
+			)
 			if pauseButton then
 				setRect(pauseButton, layout.pauseBtn)
 			end
 		end
 		modalRect = layout.window
 		setRect(modal, layout.window)
-		-- Portrait: the card is 45 percent wide, so its title drops one point.
-		panelTitle.TextSize = if W < 520 then 9 else 10
 		-- Toast sits right of the scenario column under the top bar.
 		local toastRect = TrialLayout.toastRect(W, H, panelOpen, touchMode)
 		setRect(toast, toastRect)
@@ -1152,6 +1194,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 				panelTitle.Text = def.Window.Title
 				panelBody.Text = pageText(def, page)
 				panelPage.Text = pageLabel(def, page)
+				relayout()
 				readBtn.Text = if panelOpen then Hud.FoldWindow else Hud.ReadWindow
 				kioskBtn.Text = Hud.Kiosk
 				searchBtn.Text = Hud.Search
@@ -1253,8 +1296,11 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 				if touchCallbacks then
 					touchCallbacks.move(Vector2.zero)
 				end
-				if moveKnob and moveKnobRect then
-					setRect(moveKnob, moveKnobRect)
+				if movePadRect and moveKnobRect then
+					setKnobLocal(
+						math.floor((movePadRect.w - moveKnobRect.w) / 2),
+						math.floor((movePadRect.h - moveKnobRect.h) / 2)
+					)
 				end
 			elseif input == lookTouchId then
 				lookTouchId = nil

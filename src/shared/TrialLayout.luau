@@ -35,6 +35,18 @@ export type Layout = {
 	movePad: Rect,
 	moveKnob: Rect,
 	pauseBtn: Rect,
+	-- Scenario card header metrics: the title and page label sizes used to fit
+	-- the header inside the card, and whether the page label sits on a second row.
+	panelTwoLine: boolean,
+	panelTitleW: number,
+	panelPageW: number,
+	panelBodyTop: number,
+}
+
+export type PanelContent = {
+	title: string,
+	page: string,
+	body: string,
 }
 
 local TrialLayout = {}
@@ -48,6 +60,19 @@ local TOUCH_BOTTOM = 10
 local PAUSE_SIZE = 48
 local MOVE_MIN = 88
 local KNOB_MIN = 44
+
+-- Scenario card text metrics. Factors come from the live client (Michroma
+-- title, Roboto Mono page label and body) with a small margin.
+local PANEL_PAD = 8
+local PANEL_GAP = 8 -- clear gap between the READ button and the card
+local HEADER_GAP = 6
+local PAGE_SIZE = 9
+local TITLE_TRACK = 0.72
+local PAGE_TRACK = 0.64
+local BODY_TRACK = 0.63
+local BODY_LINE = 11
+local PANEL_BOTTOM_PAD = 4
+local TWO_LINE_EXTRA = 10
 
 -- Visible opacity of the gameplay touch controls while the clear or fail card is up.
 TrialLayout.TouchFade = 0.25
@@ -98,6 +123,94 @@ local function topBar(bar: Rect): { timer: Rect, health: Rect, wave: Rect, marks
 	return { timer = timer, health = health, wave = wave, marks = marks, flares = flares }
 end
 
+local function textWidth(text: string, size: number, factor: number): number
+	return math.ceil(#text * size * factor)
+end
+
+-- Number of lines a monospaced body text wraps to inside maxW pixels.
+function TrialLayout.wrapCount(text: string, maxW: number, charW: number): number
+	local limit = math.max(1, math.floor(maxW / math.max(1, charW)))
+	local lines = 0
+	for _, para in string.split(text, "\n") do
+		local used = 0
+		for _, word in string.split(para, " ") do
+			if word ~= "" then
+				local wlen = #word
+				if used == 0 then
+					used = wlen
+				elseif used + 1 + wlen <= limit then
+					used += 1 + wlen
+				else
+					lines += 1
+					used = wlen
+				end
+				while used > limit do
+					lines += 1
+					used -= limit
+				end
+			end
+		end
+		lines += 1
+	end
+	return math.max(1, lines)
+end
+
+type PanelShape = {
+	w: number,
+	h: number,
+	titleW: number,
+	pageW: number,
+	twoLine: boolean,
+	bodyTop: number,
+}
+
+-- Size the scenario card from its own text. The card must never be narrower
+-- than its header row (title, then the page label) or shorter than its wrapped
+-- body; when the 45 percent column cannot hold both header labels the page
+-- label drops onto a second row under the title. maxH keeps the card clear of
+-- the bottom controls.
+local function shapePanel(
+	width: number,
+	baseW: number,
+	maxW: number,
+	baseH: number,
+	maxH: number,
+	content: PanelContent?
+): PanelShape
+	local titleSize = if width < 520 then 9 else 10
+	local title = if content then content.title else ""
+	local page = if content then content.page else ""
+	local titleW = textWidth(title, titleSize, TITLE_TRACK)
+	local pageW = if page ~= "" then textWidth(page, PAGE_SIZE, PAGE_TRACK) + 2 else 0
+	local innerPad = PANEL_PAD * 2
+	local oneRow = innerPad + titleW + HEADER_GAP + pageW
+	local twoLine = false
+	local panelW = baseW
+	if content then
+		if oneRow <= maxW then
+			panelW = math.max(baseW, oneRow)
+		else
+			twoLine = true
+			panelW = math.min(maxW, math.max(baseW, titleW + innerPad))
+		end
+	end
+	local bodyTop = 25 + (if twoLine then TWO_LINE_EXTRA else 0)
+	local desiredH = baseH + (if twoLine then TWO_LINE_EXTRA else 0)
+	if content and content.body ~= "" then
+		local lines = TrialLayout.wrapCount(content.body, panelW - innerPad, 10 * BODY_TRACK)
+		desiredH = math.max(desiredH, bodyTop + lines * BODY_LINE + PANEL_BOTTOM_PAD)
+	end
+	local panelH = math.max(1, math.min(desiredH, math.max(1, maxH)))
+	return {
+		w = panelW,
+		h = panelH,
+		titleW = titleW,
+		pageW = pageW,
+		twoLine = twoLine,
+		bodyTop = bodyTop,
+	}
+end
+
 local function modalRect(width: number, height: number): Rect
 	-- Result / Patron window: centred modal card. The card grows to 320 tall so
 	-- the Patron list shows full offers on a phone instead of a thin strip.
@@ -106,7 +219,7 @@ local function modalRect(width: number, height: number): Rect
 	return rect(math.floor((width - winW) / 2), math.floor((height - winH) / 2), winW, winH)
 end
 
-local function computeDesktop(width: number, height: number, panelOpen: boolean): Layout
+local function computeDesktop(width: number, height: number, panelOpen: boolean, content: PanelContent?): Layout
 	local bar = rect(INSET, INSET, width - INSET * 2, BAR_H)
 	local top = topBar(bar)
 
@@ -115,10 +228,9 @@ local function computeDesktop(width: number, height: number, panelOpen: boolean)
 	-- and body keep their space next to the fight.
 	local narrow = width < 520
 	local readBtn = rect(INSET, bar.y + bar.h + INSET, 118, READ_H)
-	local panelW = if narrow then math.floor(width * 0.45) - INSET - 1 else math.min(214, math.floor(width * 0.42))
-	local panel = if panelOpen
-		then rect(INSET, readBtn.y + READ_H + GDIM + 1, panelW, 118)
-		else rect(INSET, readBtn.y, 118, READ_H)
+	local baseW = if narrow then math.floor(width * 0.45) - INSET - 1 else math.min(214, math.floor(width * 0.42))
+	local maxW = math.max(baseW, math.floor(width * 0.45) - INSET - 1)
+	local panelY = readBtn.y + READ_H + PANEL_GAP
 
 	-- Bottom action row: kiosk and search left, baton/flare/bandage right.
 	local btnY = height - INSET - BTN_H
@@ -134,6 +246,9 @@ local function computeDesktop(width: number, height: number, panelOpen: boolean)
 	local strikeBtn = rect(clusterX, btnY, strikeW, BTN_H)
 	local flareBtn = rect(clusterX + strikeW + GDIM, btnY, flareW, BTN_H)
 	local bandageBtn = rect(clusterX + strikeW + GDIM + flareW + GDIM, btnY, bandageW, BTN_H)
+
+	local shape = shapePanel(width, baseW, maxW, 118, btnY - panelY - 2, content)
+	local panel = if panelOpen then rect(INSET, panelY, shape.w, shape.h) else rect(INSET, readBtn.y, 118, READ_H)
 
 	return {
 		touch = false,
@@ -154,10 +269,14 @@ local function computeDesktop(width: number, height: number, panelOpen: boolean)
 		movePad = zero(),
 		moveKnob = zero(),
 		pauseBtn = zero(),
+		panelTwoLine = shape.twoLine,
+		panelTitleW = shape.titleW,
+		panelPageW = shape.pageW,
+		panelBodyTop = shape.bodyTop,
 	}
 end
 
-local function computeTouch(width: number, height: number, panelOpen: boolean): Layout
+local function computeTouch(width: number, height: number, panelOpen: boolean, content: PanelContent?): Layout
 	-- Pause sits in the top-right safe corner, beside the top bar, never over it.
 	local pauseBtn = rect(width - INSET - PAUSE_SIZE, INSET, PAUSE_SIZE, PAUSE_SIZE)
 	local bar = rect(INSET, INSET, width - INSET * 2 - PAUSE_SIZE - GDIM, BAR_H)
@@ -168,11 +287,9 @@ local function computeTouch(width: number, height: number, panelOpen: boolean): 
 	local kioskBtn = rect(readBtn.x + readBtn.w + GDIM, readBtn.y, 84, READ_H)
 	local searchBtn = rect(kioskBtn.x + kioskBtn.w + GDIM, readBtn.y, 68, READ_H)
 	local narrow = width < 520
-	local panelW = if narrow then math.floor(width * 0.45) - INSET - 1 else math.min(214, math.floor(width * 0.42))
-	local panelH = math.clamp(math.floor(height * 0.27), 64, 108)
-	local panel = if panelOpen
-		then rect(INSET, readBtn.y + READ_H + GDIM + 1, panelW, panelH)
-		else rect(INSET, readBtn.y, readBtn.w, READ_H)
+	local baseW = if narrow then math.floor(width * 0.45) - INSET - 1 else math.min(214, math.floor(width * 0.42))
+	local maxW = math.max(baseW, math.floor(width * 0.45) - INSET - 1)
+	local panelY = readBtn.y + READ_H + PANEL_GAP
 
 	-- Left thumb: resting move ring in the lower-left corner, with a clear knob.
 	local moveSize = math.clamp(math.floor(math.min(width, height) * 0.32), MOVE_MIN, 124)
@@ -184,6 +301,11 @@ local function computeTouch(width: number, height: number, panelOpen: boolean): 
 		knobSize,
 		knobSize
 	)
+
+	-- The card grows to fit its text, but never reaches the move pad.
+	local baseH = math.clamp(math.floor(height * 0.27), 64, 108)
+	local shape = shapePanel(width, baseW, maxW, baseH, movePad.y - panelY - 2, content)
+	local panel = if panelOpen then rect(INSET, panelY, shape.w, shape.h) else rect(INSET, readBtn.y, readBtn.w, READ_H)
 
 	-- Right thumb: large swing button lower right, smaller flare above it.
 	local swingSize = math.clamp(math.floor(math.min(width, height) * 0.24), 80, 100)
@@ -216,19 +338,24 @@ local function computeTouch(width: number, height: number, panelOpen: boolean): 
 		movePad = movePad,
 		moveKnob = moveKnob,
 		pauseBtn = pauseBtn,
+		panelTwoLine = shape.twoLine,
+		panelTitleW = shape.titleW,
+		panelPageW = shape.pageW,
+		panelBodyTop = shape.bodyTop,
 	}
 end
 
 -- Compute the HUD rectangles for a safe area of W x H pixels.
 -- panelOpen shows the scenario card under the READ button; closed leaves the fight clear.
 -- touch true opens the touch layout; desktop keeps the original compute result.
-function TrialLayout.compute(W: number, H: number, panelOpen: boolean, touch: boolean?): Layout
+-- content (optional) holds the card text, so the card is sized to fit it.
+function TrialLayout.compute(W: number, H: number, panelOpen: boolean, touch: boolean?, content: PanelContent?): Layout
 	local width = math.max(320, math.floor(W))
 	local height = math.max(240, math.floor(H))
 	if touch == true then
-		return computeTouch(width, height, panelOpen)
+		return computeTouch(width, height, panelOpen, content)
 	end
-	return computeDesktop(width, height, panelOpen)
+	return computeDesktop(width, height, panelOpen, content)
 end
 
 local function overlaps(a: Rect, b: Rect): boolean

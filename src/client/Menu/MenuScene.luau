@@ -521,6 +521,16 @@ local function new(options: MenuSceneOptions?): MenuScene
 		end
 	end
 
+	-- PBR maps: fetch the baked SurfaceAppearances now and retry a failed map
+	-- set, so Platform, StationWall, KioskShutter and the train shell load the
+	-- same on every session and the maps are in hand before the trial teardown.
+	task.spawn(function()
+		local retried = MenuTextures.ensureLoaded(folder)
+		if retried > 0 and folder.Parent ~= nil then
+			warn(`[MenuTextures] retried {retried} baked PBR map set(s) on the menu`)
+		end
+	end)
+
 	local scene: MenuScene
 	scene = {
 		stats = stats,

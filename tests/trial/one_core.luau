@@ -771,6 +771,50 @@ return function(check: (string, boolean) -> ())
 	local nextSealedBottom = phone.window.y + phone.window.h - 58
 	check("phone sealed line clears the Patron list", nextSealedBottom - 14 >= phone.window.y + 98 + phoneListHeight)
 
+	-- Scenario card: fits its own title, page label and body at every size and
+	-- keeps a clear gap under the READ button.
+	local cardBody = ""
+	for _, row in trialOneDef.Window.Pages[1].rows do
+		local line = `{row.label}  {row.value}`
+		cardBody = if cardBody == "" then line else cardBody .. "\n" .. line
+	end
+	local cardContent = {
+		title = trialOneDef.Window.Title,
+		page = trialOneDef.Window.Pages[1].label,
+		body = cardBody,
+	}
+	local cardScreens = {
+		{ W = 568, H = 320 },
+		{ W = 568, H = 276 },
+		{ W = 390, H = 844 },
+		{ W = 844, H = 390 },
+		{ W = 1280, H = 720 },
+		{ W = 1920, H = 1200 },
+	}
+	for _, screen in cardScreens do
+		for _, touch in { false, true } do
+			local layout = TrialLayout.compute(screen.W, screen.H, true, touch, cardContent)
+			local innerW = layout.panel.w - 16
+			local headerFits = if layout.panelTwoLine
+				then layout.panelTitleW <= innerW and layout.panelPageW <= innerW
+				else layout.panelTitleW + 6 + layout.panelPageW <= innerW
+			local clearOfRead = layout.panel.y >= layout.readBtn.y + layout.readBtn.h + 8
+			local inColumn = layout.panel.w <= screen.W * 0.45
+			local problems = TrialLayout.validate(layout, screen.W, screen.H)
+			local ok = headerFits and clearOfRead and inColumn and #problems == 0
+			check(`card {screen.W}x{screen.H} touch={touch} header fits, clear of the button`, ok)
+			if not ok then
+				print(
+					`  twoLine={layout.panelTwoLine} title={layout.panelTitleW} page={layout.panelPageW} inner={innerW} panel={layout.panel.w}x{layout.panel.h} problems={table.concat(
+						problems,
+						"; "
+					)}`
+				)
+			end
+		end
+	end
+	check("card wrap count matches the live body", TrialLayout.wrapCount(cardBody, 214 - 16, 10 * 0.63) >= 6)
+
 	-- ------------------------------------------------------------ sound cues: existing names only
 
 	local audioDataSource = fs.readFile("src/shared/AudioData.luau")
