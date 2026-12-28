@@ -771,6 +771,103 @@ return function(check: (string, boolean) -> ())
 	local nextSealedBottom = phone.window.y + phone.window.h - 58
 	check("phone sealed line clears the Patron list", nextSealedBottom - 14 >= phone.window.y + 98 + phoneListHeight)
 
+	-- Clear-card buttons against the viewport edge, in the safe area the HUD is
+	-- given (749 x 388 is the iPhone 13 Pro landscape viewport; the HUD root below
+	-- the 58 px top bar is 749 x 330, so both are checked). The card buttons sit
+	-- 10 px above the window bottom: StepThrough 88 x 44 at left 12, ReturnToPlatform
+	-- 160 x 44 at right 12 (Retry 76 and Back 176 on the fail card use the same row).
+	for _, screen in { { W = 749, H = 388 }, { W = 749, H = 330 }, { W = 568, H = 320 } } do
+		for _, touch in { false, true } do
+			local layout = TrialLayout.compute(screen.W, screen.H, true, touch)
+			local win = layout.window
+			local buttonTop = win.y + win.h - 10 - 44
+			local buttonBottom = win.y + win.h - 10
+			local listH = win.h - 98 - 80
+			local sealedBottom = win.y + win.h - 58
+			check(
+				`clear card {screen.W}x{screen.H} touch={touch} window inside viewport`,
+				win.x >= 8 and win.y >= 8 and win.x + win.w <= screen.W - 8 and win.y + win.h <= screen.H - 8
+			)
+			check(
+				`clear card {screen.W}x{screen.H} touch={touch} buttons inside viewport with margin`,
+				screen.H - buttonBottom >= 8
+					and win.x + 12 >= 8
+					and win.x + win.w - 12 <= screen.W - 8
+					and buttonTop > win.y + 98
+			)
+			check(
+				`clear card {screen.W}x{screen.H} touch={touch} sealed line and list inside window`,
+				win.y + 98 + listH <= sealedBottom - 14 and sealedBottom <= buttonTop and win.y + 98 >= win.y
+			)
+			-- DECLINE is the last row of the Patron scroller (three 70 px offers, then a
+			-- 58 px DECLINE card, canvas 268). It is reachable by scrolling the list
+			-- inside the card, never clipped by the screen: the list viewport is
+			-- inside the window and tall enough for one full offer and the DECLINE card.
+			check(
+				`clear card {screen.W}x{screen.H} touch={touch} DECLINE reachable inside scroller`,
+				listH >= 66 and listH >= 58 and win.h >= 280 and win.y + 98 + listH <= win.y + win.h
+			)
+		end
+	end
+
+	-- Wave banner (toast) against the fold-window card: the card widens to fit its
+	-- title, page label and body, so the toast must be placed from that same
+	-- content or it starts under the card (seen at 749 x 330 in Trial Two: card
+	-- ended at x 296, toast started at x 225).
+	local function contentFor(d: any)
+		local body = ""
+		for _, pageDef in d.Window.Pages do
+			local text = ""
+			for _, row in pageDef.rows do
+				local line = `{row.label}  {row.value}`
+				text = if text == "" then line else text .. "\n" .. line
+			end
+			if #text > #body then
+				body = text
+			end
+		end
+		return { title = d.Window.Title, page = d.Window.Pages[1].label, body = body }
+	end
+	local toastScreens = {
+		{ W = 749, H = 330 },
+		{ W = 749, H = 388 },
+		{ W = 844, H = 390 },
+		{ W = 568, H = 320 },
+		{ W = 568, H = 276 },
+		{ W = 390, H = 844 },
+		{ W = 1280, H = 720 },
+	}
+	for _, def in { trialOneDef, TrialData.TrialTwo } do
+		local content = contentFor(def)
+		for _, screen in toastScreens do
+			for _, touch in { false, true } do
+				for _, open in { true, false } do
+					local layout = TrialLayout.compute(screen.W, screen.H, open, touch, content)
+					local toast = TrialLayout.toastRect(screen.W, screen.H, open, touch, content)
+					check(
+						`toast {screen.W}x{screen.H} touch={touch} open={open} fits`,
+						toast.x >= 0
+							and toast.x + toast.w <= screen.W
+							and toast.y + toast.h <= screen.H
+							and toast.w >= 80
+					)
+					check(
+						`toast {screen.W}x{screen.H} touch={touch} open={open} clears the card`,
+						not TrialLayout.overlaps(toast, layout.panel)
+							and not TrialLayout.overlaps(toast, layout.readBtn)
+					)
+					-- Landscape keeps the full width right of the card (plus the 5 px gap).
+					if open and (layout.touch or screen.W >= 520) then
+						check(
+							`toast {screen.W}x{screen.H} touch={touch} starts right of card`,
+							toast.x >= layout.panel.x + layout.panel.w + 5
+						)
+					end
+				end
+			end
+		end
+	end
+
 	-- Scenario card: fits its own title, page label and body at every size and
 	-- keeps a clear gap under the READ button.
 	local cardBody = ""

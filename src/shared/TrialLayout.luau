@@ -474,8 +474,10 @@ end
 -- Rect of the toast strip, under the top bar and right of the scenario column.
 -- On a portrait screen the card is nearly full width, so the toast goes in the
 -- free band right of the READ button instead (landscape keeps it beside the card).
-function TrialLayout.toastRect(W: number, H: number, panelOpen: boolean, touch: boolean?): Rect
-	local layout = TrialLayout.compute(W, H, panelOpen, touch)
+-- Pass the same panel content the HUD shows: the card widens to fit its title,
+-- page label and body, and the toast must start right of the real card edge.
+function TrialLayout.toastRect(W: number, H: number, panelOpen: boolean, touch: boolean?, content: PanelContent?): Rect
+	local layout = TrialLayout.compute(W, H, panelOpen, touch, content)
 	local width = math.max(320, math.floor(W))
 	if layout.touch then
 		local y = layout.readBtn.y + layout.readBtn.h + GDIM + 1

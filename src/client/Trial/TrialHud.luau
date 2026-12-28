@@ -1053,11 +1053,12 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		local size = root.AbsoluteSize
 		local W = math.max(320, size.X)
 		local H = math.max(240, size.Y)
-		local layout = TrialLayout.compute(W, H, panelOpen, touchMode, {
+		local panelContent = {
 			title = def.Window.Title,
 			page = pageLabel(def, 1),
 			body = longestPageText(def),
-		})
+		}
+		local layout = TrialLayout.compute(W, H, panelOpen, touchMode, panelContent)
 		setRect(bar, layout.bar)
 		setRect(timerLabel, layout.timer)
 		setRect(healthBox, layout.health)
@@ -1104,7 +1105,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		modalRect = layout.window
 		setRect(modal, layout.window)
 		-- Toast sits right of the scenario column under the top bar.
-		local toastRect = TrialLayout.toastRect(W, H, panelOpen, touchMode)
+		local toastRect = TrialLayout.toastRect(W, H, panelOpen, touchMode, panelContent)
 		setRect(toast, toastRect)
 	end
 

@@ -1,5 +1,135 @@
 # MERIDIAN Studio pass, 2026-12-28
 
+# Fifth pass
+
+Follow-up to the fourth pass (commit 623e57f, publish 07:12:51 UTC). This pass measures the two
+phone-size questions from the fourth pass instead of leaving them open, fixes the wave banner overlap
+that the measurement found, and adds layout tests for the clear card at 749 x 388 and 568 x 320.
+Published at **2026-12-28T07:44:16.793Z**, commit on `main` (see git log).
+
+## 1. The "Studio draws GUIs 58 px lower" claim: measured, not a drawing offset
+
+Probe in Studio Play, Edit device set to iPhone 13 Pro landscape (probe ScreenGuis only, created and
+destroyed from the console, not game code).
+
+- `camera.ViewportSize = 749, 388`; `GuiService:GetGuiInset() = Vector2(0, 58)` (second return `0, 0`);
+  `TouchEnabled = true`, `KeyboardEnabled = true`, `MouseEnabled = true`.
+- `screen_capture` Client returns 908 x 419, which is the 844 x 390 device scaled by 1.0758
+  (749 + 2 x 47.5 margin = 844). The capture maps to the render area as
+  `capture_x = 51 + 1.0758 * screen_x`, `capture_y = 1 + 1.0758 * screen_y`.
+- ScreenGui A: `IgnoreGuiInset = true`, `ScreenInsets = DeviceSafeInsets`, AbsoluteSize 749 x 388.
+  A 40 x 40 frame at Position (0,0) reports `AbsolutePosition = (0, -58)` and draws at the top row of
+  the render area (capture y 0..40). The bottom frame, AnchorPoint (0,1) at Position (1,0), reports
+  absolute y 290..330 and draws at screen y 348..388, the bottom of the 388 render area.
+- ScreenGui B: `IgnoreGuiInset = false`, `ScreenInsets = CoreUISafeInsets`, AbsoluteSize 749 x 330.
+  Same frames: top-left reports absolute (60, 0) and draws at screen y 58 (capture y 64); bottom reports
+  absolute y 290..330 and draws at screen y 348..388.
+
+| Frame | Reported AbsolutePosition | Drawn at screen | Difference |
+| --- | --- | --- | --- |
+| A top-left, IgnoreGuiInset true | (0, -58) | (0, 0) | +58 y |
+| A bottom-left | (0, 290) | (0, 348) | +58 y |
+| B top-left, CoreUISafeInsets | (60, 0) | (60, 58) | +58 y |
+| B bottom-left | (60, 290) | (60, 348) | +58 y |
+
+Conclusion: the engine draws exactly where it says. `drawn = AbsolutePosition + GetGuiInset()` for a
+ScreenGui that does not ignore the inset; a ScreenGui with `IgnoreGuiInset = true` has its
+AbsolutePosition in screen pixels already (`y = -58` for a frame at the top). The 58 px is the Roblox
+top-bar inset, the same element a phone shows. The fourth pass "+58" came from comparing an
+AbsolutePosition (measured below the top bar) with screen pixels (measured from the top of the display).
+It is not an extra Studio shift, and a real phone applies the same rule, so no HUD can be drawn 58 px
+below the safe area the layout uses. The trial HUD runs in `root.AbsoluteSize = 749 x 330` on this
+device (safe area = 388 minus the 58 px top bar), so its layout already sits in the visible area.
+Not measured on a physical phone.
+
+## 2. Clear card at 749 wide: nothing is cut, no layout numbers changed
+
+Live numbers from the clear card in Studio Play at 749 x 330 (absolute = below the top bar; screen y
+= absolute + 58):
+
+| Element | Absolute rect | Screen y |
+| --- | --- | --- |
+| Card (`Modal`) | (214, 8) 320 x 314 | 66..380 (8 px above 388) |
+| Title / Next stop line | 16..36 / 42..56 | 74..94 / 100..114 |
+| Marks line / Best time | 58..72 / 74..88 | 116..130 / 132..146 |
+| Patron Call heading | 90..104 | 148..162 |
+| Patron list (`Patrons` scroller) | (226, 106) 296 x 136 | 164..300 |
+| Next sealed line | 250..264 | 308..322 |
+| STEP THROUGH / RETURN TO MARLOW STREET | (226, 268) 88 x 44 / (362, 268) 160 x 44 | 326..370 (18 px margin) |
+| DECLINE (last row of the list) | (458, 190) 54 x 44 at list end, inside 106..242 | 248..292 |
+
+The fourth pass read DECLINE at absolute y 322..366 and took it for a screen-edge cut. That is the
+unclipped position of a row inside the Patron scroller (the list viewport is absolute y 106..242). The
+card scrolls the Patron list itself, the same way at desktop size: three 70 px offers plus the 58 px
+DECLINE card (268 px canvas) inside a 136 px viewport. Two offers show at rest; a mouse wheel over
+the list (real wheel input, posY 0 -> 132) brings the third offer and DECLINE fully inside the card
+(`v25_phone_04_clear_card_decline.jpg`). The fixed card buttons, the Marks and best time lines and the
+Next sealed line are all inside the card and inside the screen at 749 x 388. Layout numbers unchanged.
+
+New layout tests in `tests/trial/one_core.luau` (touch and desktop, `TrialLayout.compute`):
+
+| Screen | Window | Button row (StepThrough / ReturnToPlatform) | Margin below buttons | Patron list height |
+| --- | --- | --- | --- | --- |
+| 749 x 388 | (214, 34) 320 x 320 | y 300..344 | 44 px | 142 px |
+| 749 x 330 (safe area below the 58 px top bar) | (214, 8) 320 x 314 | y 268..312 | 18 px | 136 px |
+| 568 x 320 | (124, 8) 320 x 304 | y 258..302 | 18 px | 126 px |
+
+Asserted for each: card inside the viewport with at least 8 px margin; button row inside the
+viewport with at least 8 px margin and 12 px from each card edge; Patron list bottom above the sealed
+line, sealed line above the buttons; list viewport inside the card and tall enough (>= 66 px) for a
+full offer and the 58 px DECLINE card, so DECLINE is reachable by scrolling inside the card.
+
+## 3. Wave banner over the fold-window card: real bug, fixed
+
+Finding: `TrialLayout.toastRect(W, H, panelOpen, touch)` recomputed `TrialLayout.compute(W, H,
+panelOpen, touch)` with no panel content. The card takes a base width (211 px) in that calculation,
+but the HUD's own layout passes the card's title, page label and body, and Trial Two's card widens to
+290 px. Measured in Studio Play, Trial Two start, 749 x 330: card absolute (6, 94) 290 x 117 (right
+edge 296), toast absolute (225, 92) 518 x 28 (left edge 225). 71 px of the strip and the start of the
+text sat under the card, which left "t the door. Something heavier behind them." visible.
+
+Fix: `toastRect` takes an optional fifth argument `content` and passes it to `compute`;
+`TrialHud.relayout` builds its panel content once and passes the same table to both calls. Measured
+after the fix at 749 x 330: Trial Two card (6, 94) 290 x 117, toast (301, 92) 442 x 28 (5 px right of
+the card, 6 px inset from the right edge); Trial One card (6, 94) 232 x 117, toast (243, 92) 500 x 28.
+The wave 1 line fits on one line in the 442 px strip.
+
+Tests added: Trial One and Trial Two content, 7 screens (749 x 330, 749 x 388, 844 x 390, 568 x 320,
+568 x 276, 390 x 844, 1280 x 720), touch and desktop, card open and closed: toast inside the screen
+and at least 80 px wide, no overlap with the card or the READ button, and with the card open it starts
+at least 5 px right of the card (touch layout, and desktop from 520 px up).
+
+## 4. Frames (`v25_phone_*`, Studio Play, iPhone 13 Pro landscape, 908 x 419 capture)
+
+| Frame | What it shows |
+| --- | --- |
+| `v25_phone_01_menu.jpg` | hub menu at boot (unchanged) |
+| `v25_phone_02_trial_one_hud.jpg` | Trial One HUD, start banner `The tunnel. 40 Marks. The doors hold shut.` in the toast at absolute (243, 92) 500 x 28, 5 px right of the 232 px card |
+| `v25_phone_03_clear_card.jpg` | TRIAL CLEARED card at rest: next stop, +175 Marks, best time, Patron Call heading, the first two Patron offers, Next sealed line, STEP THROUGH and RETURN TO MARLOW STREET |
+| `v25_phone_04_clear_card_decline.jpg` | same card after mouse-wheel scroll to the list end: third offer (The Gilded Moth) and `No Patron +30 Marks` with DECLINE, inside the card, sealed line and buttons still in place |
+| `v25_phone_05_trial_two_wave_banner.jpg` | Trial Two wave 1 banner `Wave 1. Silt at the door. Something heavier behind them.` at absolute (301, 92) 442 x 28, fully right of the Trial Two card (290 px), full text on one line |
+
+Studio-only overlays seen in the frames, not changed: the save-failure notice `Progress is not being
+saved. The line still moves.` (`FlowService`, `SaveFailed`) shows across the button row for a few
+seconds when the clear save fails in Studio (frame 03); it appears only when a save fails. `DECLINE`
+wraps inside its 54 px button (`DECLIN` / `E`). Neither is caused by this pass.
+
+## 5. Checks, publish, live join, dev hook
+
+- `bash scripts/check.sh`: ALL CHECKS PASSED (stylua, selene, sourcemap, luau-lsp types, every lune spec
+  including the new trial layout checks, place build, performance budget).
+- Publish from Studio (Alt+P, update existing experience, MERIDIAN, overwrite): Open Cloud
+  `GET /cloud/v2/universes/10795591317/places/72188282576032` returns
+  `updateTime = 2026-12-28T07:44:16.793Z`.
+- Dev hook attribute off in the published build: in Studio Play before any console call, the hook
+  answered `false dev hook is off`; the flag had to be set in memory for the test run. Live client
+  log has no `MeridianDev` / `DevHook` lines.
+- Live join of `roblox://placeId=72188282576032` at 07:45:20Z: client log `[Open] client boot done`,
+  `client flow state route: Menu`; hub menu on screen with CONTINUE; 0 `Failed to load`, 0
+  `rbxassethash` errors in the last 200k characters of the log.
+- Touch input still cannot be emulated in Studio: the touch HUD (MovePad, MoveKnob, pause button) is
+  built at this device size, but every click and the list scroll in this pass were mouse input.
+
 # Fourth pass
 
 Follow-up to the third pass (commit 9b51488, publish 06:35 UTC). This pass fixes two state leaks,
