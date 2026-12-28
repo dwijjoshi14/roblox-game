@@ -239,6 +239,18 @@ local function stopSession()
 	currentTrialId = ""
 end
 
+-- The route went back to the hub or the menu. Stop the session and destroy the
+-- trial HUD so nothing from the trial can stay on screen over the menu. Safe to
+-- call at any time, also when no trial is running.
+function TrialController.dismiss()
+	stopSession()
+	if view then
+		view:destroy()
+		view = nil
+	end
+	lastPhase = ""
+end
+
 function TrialController.start()
 	if started then
 		return

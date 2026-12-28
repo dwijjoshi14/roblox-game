@@ -164,6 +164,17 @@ local function platformSet(): TrialSet.Handles
 	return platformHandles :: TrialSet.Handles
 end
 
+-- Trial Two runs on the long platform. The Trial One carriage set is removed from
+-- the world so it never sits beside the platform. The cache is cleared so a later
+-- Trial One run builds the carriage again.
+local function removeTrainSet()
+	trainHandles = nil
+	local existing = workspace:FindFirstChild("TrialOneSet")
+	if existing then
+		existing:Destroy()
+	end
+end
+
 -- Each trial has its own set folder: the train for Trial One, the platform for Trial Two.
 local function setFor(trialId: string): any
 	if trialId == "trial-two" then
@@ -761,6 +772,9 @@ local function startTrial(player: Player, trialId: string, retry: boolean)
 		old.closed = true
 		clearSilt(old)
 		trials[player] = nil
+	end
+	if trialId == "trial-two" then
+		removeTrainSet()
 	end
 	if trialId == "trial-one" then
 		-- First run: 40 Marks once, so a bandage is buyable before wave 1.

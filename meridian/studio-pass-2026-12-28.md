@@ -1,9 +1,133 @@
 # MERIDIAN Studio pass, 2026-12-28
 
-Three passes. The first pass (05:08 UTC) found the menu footer, terms card, HUD knob and PBR bugs.
-The second pass fixed them (05:41 and 06:00 UTC publishes). This third pass adds a Studio-only test
-hook, two look fixes, the remaining gameplay shots (v22), log evidence for the PBR fix, and a republish
-at 06:35 UTC. The 568x320 phone pass (v23) is still not done; the reason is below.
+# Fourth pass
+
+Follow-up to the third pass (commit 9b51488, publish 06:35 UTC). This pass fixes two state leaks,
+changes the window drops to round beads, proves both fixes in one continuous playthrough, and runs the
+first phone pass on a real small landscape emulated viewport. Published at **2026-12-28T07:12:51.246Z**.
+
+## 1. Trial One carriage removed when Trial Two starts (`src/server/Services/TrialService.luau`)
+
+Added `removeTrainSet()` beside the set helpers. It drops the cached `trainHandles` and destroys
+`Workspace.TrialOneSet` (the whole folder: parts, lights, emitters, SurfaceGuis). `startTrial` calls it
+when `trialId == "trial-two"`, before the room is built. A later Trial One run calls `trainSet()` and
+builds the carriage again. Server log proof from the proof run: at Trial Two start
+`TrialOneSet=absent TrialTwoSet=present(75)`; the client workspace showed the same (`one=absent two=present`).
+
+## 2. Trial HUD removed on the route back to the hub / menu (`TrialController.luau`, `FlowController.luau`)
+
+- `TrialController.dismiss()`: stops the session (same teardown as the closed-state path) and then
+  destroys the trial HUD (`TrialHud.View.destroy`, which already existed) and clears `view`. Safe to
+  call at any time.
+- `FlowController`: on a `FlowState` message with `route == "Menu"` it calls `TrialController.dismiss()`
+  before the menu is opened. This does not depend on the order of the trial and flow messages, and it
+  does not special-case scripts. The normal RETURN buttons land on the same route: server
+  `returnToPlatform` sends the closed snapshot, then `FlowService.openMenu` sends `route = Menu`.
+- Result in the proof run: after RETURN TO MARLOW STREET (Trial One) and after RETURN TO THE PLATFORM
+  (Trial Two) the client reported `flow=Menu trialGui=absent`. Before starting a trial the next HUD is
+  created fresh (`trialGui=disabled` until the first snapshot).
+
+## 3. Window rain as round beads (`src/server/TrialTrain.luau`)
+
+Same 25 drops and 5 runs, same SurfaceGui, no new parts (the budget line for the carriage set is unchanged).
+Each drop is now an ellipse (a Frame with a half-radius `UICorner`), slightly taller than wide, with a
+small bright glint bead on its upper left; each run is a tall capsule with a bead at its head. Colours
+stay in the existing pale-blue ink range.
+
+| Frame | What it shows |
+| --- | --- |
+| `v24_window_01_run_wide.png` | along the carriage, window band both sides |
+| `v24_window_02_drops_mid.png` | mid distance: round drops with glints over the dark pane |
+| `v24_window_06_band_wide.png` | the window band from the aisle: round beads, one run with a head bead, brass bead below |
+| `v24_window_10_band_mid.png` | closer: two round drops and one run, clearly not rectangles |
+
+## 4. One continuous proof playthrough (`v24_flow_*`)
+
+One Studio Play session on the local build (commit 9b51488 + this pass). The dev hook was used at boot
+for the save (marks 40, hub checkpoint, in memory only) and twice to move the clock to the end of Trial
+One; every other step was a real mouse click on the normal button found by its on-screen position.
+The trial HUD was not hidden by a script in any frame. End of the run: Trial Two stood idle until the
+fail card came on its own.
+
+| Frame | Step | Frame | Step |
+| --- | --- | --- | --- |
+| `v24_flow_01_menu_start.png` | boot route Menu (cutscene skipped through the dev save) | `v24_flow_05_trial_two_long_platform.png` | CONTINUE from the hub, Trial Two start, normal camera |
+| `v24_flow_02_trial_one_start.png` | CONTINUE, Trial One active | `v24_flow_05b_trial_two_long_platform_wide.png` | same session: CONTINUE again about 5 s later, debug camera, no HUD hiding |
+| `v24_flow_03_trial_one_clear_card.png` | dev clock to the end, TRIAL CLEARED card | `v24_flow_06_trial_two_fail_card.png` | idle run, TRIAL FAILED card |
+| `v24_flow_04_hub_menu_after_trial_one.png` | RETURN TO MARLOW STREET: hub menu | `v24_flow_07_hub_menu_after_trial_two.png` | RETURN TO THE PLATFORM: hub menu |
+
+- Long platform with no carriage: `v24_flow_05_trial_two_long_platform.png` (default camera at start),
+  `v24_flow_05b_trial_two_long_platform_wide.png` (whole platform, bay wall board and kiosk, no
+  carriage), and the background of the fail card `v24_flow_06_trial_two_fail_card.png`. None shows a carriage.
+- Hub menu with no trial HUD: `v24_flow_04_hub_menu_after_trial_one.png` and
+  `v24_flow_07_hub_menu_after_trial_two.png`; the client reported `trialGui=absent` at both.
+- Server workspace at Trial Two start: `TrialOneSet=absent TrialTwoSet=present`.
+
+## 5. Phone pass (first one on any build) - `v24_phone_*`
+
+Route: Studio device emulator, built-in phone **iPhone 13 Pro** landscape (844x390 device; the list
+offers iPhone 13 Pro, iPhone 14 and others). The viewport really changed: `camera.ViewportSize` printed
+**749x388** (`MenuGui.AbsoluteSize 749x388`), `screen_capture` returned 908x419. In Play the device
+reported `TouchEnabled = true`; the trial HUD came up in touch mode: `MovePad (6,215, 105x105)`,
+`MoveKnob (36,245, 44x44)`, `PauseButton`, and touch action buttons. Input was a mouse: **touch
+gestures were not emulated** (no finger drag on the knob or the camera).
+
+| Frame | What it shows |
+| --- | --- |
+| `v24_phone_01_menu.png` | menu at 749x388: MERIDIAN, footer "NO BEST TIME / NOT YET CLEARED / MARKS 40", CONTINUE and ENTER THE LINE / THE LEDGER / SETTINGS all fully on screen (button rects checked inside 749x388) |
+| `v24_phone_02_trial_one_hud.png` | Trial One, touch HUD: MovePad + knob, Pause, KIOSK / SEARCH / FOLD WINDOW, FLARE 3 / BATON / BANDAGE 0, fold-window panel, top bar; every button rect inside the screen |
+| `v24_phone_03_trial_one_fail_card.png` | TRIAL FAILED card, RETRY and RETURN TO MARLOW STREET inside |
+| `v24_phone_04_trial_one_clear_card.png` | TRIAL CLEARED card: "Next stop: Pier Nine. Keep your ticket.", "+175 MARKS", "BEST TIME 2:00", PATRON CALL list with ACCEPT / DECLINE / STEP THROUGH / RETURN (all rects inside), two Patron cards in view |
+| `v24_phone_05_hub_menu_after_clear.png` | hub menu after RETURN TO MARLOW STREET, no trial HUD |
+| `v24_phone_06_trial_two_start_hud.png` | Trial Two start in touch mode (no carriage; workspace `one=absent two=present`) |
+| `v24_phone_07_trial_two_wave_banner.png` | wave banner line under the top bar at 749x388 |
+| `v24_phone_08_trial_two_fail_card.png` | TRIAL FAILED card on the long platform, RETRY and RETURN TO THE PLATFORM inside |
+| `v24_phone_09_notice.png` | carriage notice close-up |
+| `v24_phone_10_ticket.png` | ticket close-up |
+
+Checks at 749x388:
+- Menu footer and Start button: fully on screen (`v24_phone_01_menu.png`).
+- Wave banner vs top bar: the banner line sits below the top bar (`v24_phone_07_trial_two_wave_banner.png`),
+  but at 749 wide its left part is covered by the fold-window panel title row: only "t the door.
+  Something heavier behind them." is visible. That is a phone-width overlap to fix or accept.
+- Clear and fail cards, Patron offer, Next sealed line: the clear card shows "Next stop: Pier Nine. Keep
+  your ticket." and the Patron list. At this height the list is taller than the card: two of the three
+  Patron rows are visible without scrolling; the third (No Patron) is below the fold, and the DECLINE
+  button sits on the bottom screen edge: GUI rects say 322..366 inside 388, the frame shows it cut off
+  (`v24_phone_04_trial_one_clear_card.png`). The fail cards fit (`v24_phone_03`, `v24_phone_08`).
+- Move knob and action buttons: on screen (`v24_phone_02_trial_one_hud.png`), rects inside the viewport.
+- Text sharp and readable: HUD labels, terms panel, card text, notice and ticket text read at 749x388.
+  The notice and ticket frames (`v24_phone_09`, `v24_phone_10`) were taken while the fail card was up,
+  so the card covers their middle; the text is readable in the visible parts.
+- Touch input: not emulated. Unverified: knob drag movement, camera drag, real finger taps, pause via
+  the touch pause button, frame time and real-device safe areas / notch. The emulated screen also draws
+  GUIs about 58 px lower than the engine's own AbsolutePosition reports (same offset as the desktop
+  Play view), which is why the DECLINE row is cut off in the frame; on a real phone this offset may not
+  exist. Check the clear card and the banner on a real phone before changing layout numbers.
+
+## 6. Checks, build and publish
+
+| Item | Value |
+| --- | --- |
+| `bash scripts/check.sh` | exit 0, `ALL CHECKS PASSED` (after the code changes) |
+| `rojo build -o build/Place.rbxlx` | 1,111,759 bytes, 2026-12-28 06:43 UTC (inside check.sh) |
+| Publish (dev hook attribute left off) | place 72188282576032, `updateTime` **2026-12-28T07:12:51.246Z** |
+| Live join after publish | 07:13:38 UTC: `[Open] client boot done`, `[Open] client flow state route: Menu`; menu on screen with footer and buttons; no `MeridianDev` / `DevHook` lines; 0 `Failed to load` / `rbxassethash` lines in the live log |
+
+Note: the Studio window now shows a Lighting Technology Migration dialog when the local file is opened
+(Compatibility to Voxel). The place file on disk is unchanged; the publish came from the Studio session
+that ran the proof playthrough.
+
+## Still open / unverified
+
+1. Phone-width overlaps above: wave banner under the fold-window title at 749 wide; clear-card DECLINE at
+   the bottom edge. Both were seen only in Studio device emulation, where GUI drawing sits 58 px lower
+   than AbsolutePosition. Check on a real phone before changing the layout.
+2. No touch gestures were tested (knob drag, camera drag, pause button, real finger taps).
+3. The notice and ticket phone frames have the fail card over their middle.
+4. Trial Two fail came from an idle player; the trial's own waves and clock produced it, no dev input.
+
+# Third pass
 
 # Third pass
 

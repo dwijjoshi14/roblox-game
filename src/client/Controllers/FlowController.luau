@@ -30,6 +30,7 @@ local Theme = require(Shared:WaitForChild("Theme"))
 
 local LoadingScreen = require(script.Parent.Parent:WaitForChild("Menu"):WaitForChild("LoadingScreen"))
 local MenuController = require(script.Parent.Parent:WaitForChild("Menu"):WaitForChild("MenuController"))
+local TrialController = require(script.Parent.Parent:WaitForChild("Trial"):WaitForChild("TrialController"))
 
 local FlowController = {}
 
@@ -187,6 +188,9 @@ function FlowController.start()
 		snapshot = state
 		warn(`[Open] client flow state route: {tostring(state.route)}`)
 		if state.route == "Menu" then
+			-- Back at the hub or the menu: the trial HUD is hidden and destroyed first,
+			-- whatever order the trial and flow messages arrived in.
+			TrialController.dismiss()
 			-- The menu never opens under the loading screen: wait for the boot gate.
 			FlowController.waitForBoot()
 			MenuController.open(state, function(message: string)

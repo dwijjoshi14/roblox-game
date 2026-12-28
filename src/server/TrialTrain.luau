@@ -382,8 +382,23 @@ function TrialTrain.build(): Handles
 			{ 42.2, 0.26, 0.16, 0.38 },
 			{ 44.2, 0.34, 0.2, 1.15 },
 		}
+		-- A round bead: the frame gets a half-radius UICorner, so it draws as a
+		-- circle (or a capsule for the tall runs) instead of a rectangle.
+		local function glassBead(name: string, x: number, y: number, w: number, h: number, bg: Color3, alpha: number)
+			local frame = glassRect(name, x, y, w, h, bg, alpha)
+			local corner = Instance.new("UICorner")
+			corner.CornerRadius = UDim.new(0.5, 0)
+			corner.Parent = frame
+			return frame
+		end
+		local glintInk = color(246, 250, 255)
 		for i, drop in drops do
-			glassRect(`Drop{i}`, drop[1], 2.6 - drop[4] - drop[3], drop[2], drop[3], dropInk, 0.22)
+			local w = drop[2]
+			local h = w * 1.15
+			local top = 2.6 - drop[4] - h
+			glassBead(`Drop{i}`, drop[1], top, w, h, dropInk, 0.2)
+			-- Small bright glint on the upper left of each bead.
+			glassBead(`Glint{i}`, drop[1] + w * 0.18, top + h * 0.16, w * 0.34, h * 0.3, glintInk, 0.08)
 		end
 		local runs = {
 			{ 2.0, 0.55 },
@@ -393,7 +408,10 @@ function TrialTrain.build(): Handles
 			{ 41.3, 0.55 },
 		}
 		for i, run in runs do
-			glassRect(`Run{i}`, run[1], 2.6 - run[2] - 0.8, 0.07, 0.8, dropInk, 0.55)
+			local runTop = 2.6 - run[2] - 0.8
+			glassBead(`Run{i}`, run[1], runTop, 0.09, 0.8, dropInk, 0.3)
+			-- Bead at the head of each run where the water gathers.
+			glassBead(`RunHead{i}`, run[1] - 0.03, runTop + 0.08, 0.15, 0.15, dropInk, 0.18)
 		end
 	end
 
