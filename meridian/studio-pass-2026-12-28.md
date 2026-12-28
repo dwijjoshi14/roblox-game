@@ -1,5 +1,119 @@
 # MERIDIAN Studio pass, 2026-12-28
 
+# Sixth pass
+
+Follow-up to the fifth pass (commit 81dc860, publish 07:44:16 UTC). This pass fixes the two phone
+defects the fifth pass left alone: `DECLINE` wrapping inside its button, and the save-failure notice
+drawing across the clear-card button row. Art direction, palette, card layout and every balance number
+are unchanged. Published at **2026-12-28T08:49:07.213Z**, commit on `main` (see git log).
+
+## 1. `DECLINE` on one line: both Patron buttons 54 -> 64 px wide, no label shrink, no word change
+
+Measured in Studio Play, iPhone 13 Pro landscape (Michroma 12 labels, `TextBounds`): `ACCEPT` 53.0 px,
+`DECLINE` 55.0 px. The 54 px button wrapped `DECLINE` as `DECLIN` / `E`. Both words now fit in a
+64 px wide, 44 px tall button with 4 px to spare each side, so no label shrink and no shorter word
+were needed. ACCEPT and DECLINE keep one width, one height, one right inset (6 px from the card's
+right edge) and one vertical centre in their row (offer card 66 px: button y 11; No Patron card
+58 px: button y 7). The Patron text column is 212 px (was 222): the longest name (`The Tallyman of
+the Lower Ledger`, 161 px at Michroma 10) stays on one line, and the longest term takes 3 wrapped
+lines in the 46 px term box (it took 2 at 222 px). Layout (`src/shared/TrialLayout.luau`):
+`TrialLayout.PatronButton = { width = 64, height = 44, inset = 6, gap = 4, labelW = 55, labelPad = 4 }`,
+`TrialLayout.patronRow(cardW)`; `TrialHud.luau` builds the clear-card Patron rows from it.
+
+## 2. Save-failure notice in its own band inside the card, above the button row
+
+`TrialLayout.cardRows(window)` gives the clear-card rows measured from the card: Patron list bottom
+`h - 92`, sealed line `h - 88 .. h - 74`, notice band `h - 70 .. h - 56` (14 px), buttons
+`h - 54 .. h - 10` (unchanged). Camera, Patron rows and button row did not move; the Patron list and
+the sealed line moved up 12 px so the notice has its own band. The kiosk scroller also ends at
+`h - 72`. The quiet line (`FlowController.luau`) moved from the trial HUD to `FlowGui/Safe`, so it
+is on the same safe-area pixel space as the HUD, and is placed by
+`TrialLayout.noticeRect(W, H, touch, cardOpen, textW)`. `TrialHud` sets the player attribute
+`TrialCardOpen` (modal visible) in refresh, hide and destroy; `FlowController` reads it plus
+`TrialLayout.isTouch`, re-places every 0.15 s for 5.4 s while the line shows, and uses size 12
+(RobotoMono Medium) instead of 13: the save-failure text is 288 px at 12 (304 at 13), inside the
+296 px card band. Other quiet lines at 12: 254, 254, 214 px. With no card open the line sits clear of
+the controls: touch landscape centred at `bandageBtn.y - 22`, touch portrait above the lowest of the
+move pad and action buttons, desktop right of the scenario column above the action row (or centred
+when it does not fit).
+
+Live numbers from Studio Play, clear card open, notice on screen (`trans = 0.00`):
+
+| Screen | Card | Patron list | Sealed line | Notice | Buttons | DECLINE |
+| --- | --- | --- | --- | --- | --- | --- |
+| 749 x 388 device, root 749 x 330 | (214, 8) 320 x 314 | (226, 106) 296 x 124, posY 144 | abs y 234..248 | (226, 252) 296 x 14, text 288 x 12 | abs y 268..312: STEP THROUGH (226, 268) 88 x 44, RETURN TO MARLOW STREET (362, 268) 160 x 44 | abs (448, 179) 64 x 44, TextBounds 55 x 12, list ends at abs y 230 |
+| 568 x 320 root (viewport 568 x 378, inset 0, 58) | (124, 8) 320 x 304 | (136, 106) 296 x 114, posY 154 | abs y 234..248 | (136, 242) 296 x 14, text 288 x 12 | abs y 258..302: STEP THROUGH (136, 258) 88 x 44, RETURN TO MARLOW STREET (272, 258) 160 x 44 | abs (358, 169) 64 x 44, TextBounds 55 x 12, list ends at abs y 220 |
+
+ACCEPT `TextBounds` 53 x 12, same 64 x 44 button at (448, 17/87/157) on 749 and (358, 17/87/157) on 568.
+Notice gap: 4 px below the sealed line, 2 px above the buttons, 12 px from each card edge; buttons
+end 10 px above the card bottom on both screens.
+
+## 3. How the 568 x 320 screen was run
+
+Studio has no 568 x 320 preset. A custom device was added in Studio: device dropdown -> Manage devices
+-> Mobile -> Custom "+", Name `Small phone 568x320`, Platform iOS, W 569, H 399, 160 PPI, then
+**Apply** (the dialog opens with its Apply button below the bottom of a 1200 px screen; drag the
+dialog title bar up to reach it. Closing the dialog with X cancels the new device). The entry then
+appears in the device dropdown under Custom. Studio reports `ViewportSize = 568 x 378` with
+`GetGuiInset = (0, 58)` for it (the emulator takes 1 px width and 20 px status strip off the entered
+size), so the safe area the HUD lays out in is exactly 568 x 320. During Play, `TrialGui` root
+`AbsoluteSize = 568 x 320`; the clear card is (124, 8) 320 x 304. Mouse input: the wheel took two
+bursts (one at 0.25 s gap) to reach the list end at posY 154.
+
+## 4. Frames (`v26_phone_*`, Studio Play)
+
+| Frame | Size | What it shows |
+| --- | --- | --- |
+| `v26_phone_01_749x388_clear_card_notice_decline.jpg` | 908 x 419 capture, iPhone 13 Pro landscape (viewport 749 x 388) | clear card, Patron list at its end with `No Patron +30 Marks` / DECLINE on one line in its 64 x 44 button, save-failure notice `Progress is not being saved. The line still moves.` in the band above the buttons, STEP THROUGH and RETURN TO MARLOW STREET below it |
+| `v26_phone_02_749x330_clear_card_notice_decline.jpg` | 806 x 355, crop of 01 to the safe area (749 x 330 at 1.0758) | same card in root 749 x 330: notice (226, 252), buttons 268..312 |
+| `v26_phone_03_568x320_clear_card_notice_decline.jpg` | 568 x 320, crop of the 587 x 411 capture to the safe area, 1:1 px | same card at root 568 x 320: card (124, 8) 320 x 304, list at posY 154 with ACCEPT / DECLINE visible, notice at (136, 242), buttons at 258..302 |
+
+The notice was not scripted: in Studio the clear save fails on the server (`SaveFailed`), so the quiet
+line shows for 4.5 s from the moment CONTINUE starts the trial. The driver clicked CONTINUE with
+mouse input, called `MeridianDev:Invoke("clear", pl, nil)` (dev flag set in memory only), wheel-scrolled
+the Patron list to its end, and took the capture at 3.4 s (749) and 4.1 s (568) after CONTINUE, with
+the line fully opaque (`TextTransparency 0.00`).
+
+## 5. Tests (`tests/trial/one_core.luau`)
+
+- `Patron row {W}x{H} touch={t} DECLINE fits on one line`: button 64 x 44 (height >= 44), ACCEPT and
+  DECLINE share column and right edge, button.w >= labelW + 2 * labelPad (55 + 8), and no button
+  overlaps its text column.
+- `Patron row ... text column keeps names and terms`: text column (212 px at card width 304/320)
+  holds the longest name on one line and the longest term wrapped inside its box.
+- `clear card ... list, sealed line, notice band and buttons in order`: list bottom, sealed line
+  `h - 88 .. h - 74`, notice `h - 70 .. h - 56`, button top `h - 54`, 4 px and 2 px gaps.
+- `notice card ... sits in the card band above the buttons`: notice rect = card band, 14 px tall,
+  >= 288 px wide (`SaveFailed` at mono 12), inside the card 12 px margins, below the sealed line,
+  above button top, and button bottom <= screen height - 8 (buttons stay on the card).
+- `notice card ... covers no button, sealed line or list`: no overlap with STEP THROUGH, RETURN TO
+  MARLOW STREET, sealed line or list rect (a notice across the button row fails here).
+- `notice no card ... clear of controls and inside screen`: with no card, no overlap with the HUD
+  controls and inside the screen.
+
+All card checks run touch and desktop: Patron row checks over 8 screens (749 x 388, 749 x 330,
+568 x 320, 568 x 276, 390 x 844, 844 x 390, 1280 x 720, 1920 x 1200); notice card checks over the
+7 toast screens (749 x 330, 749 x 388, 844 x 390, 568 x 320, 568 x 276, 390 x 844, 1280 x 720); the
+no-card notice check runs in that same loop.
+
+## 6. Checks, publish, live join
+
+- `bash scripts/check.sh`: ALL CHECKS PASSED (stylua, selene, sourcemap, luau-lsp types, every lune
+  spec, place build, performance budget), exit 0, after the last code change.
+- Published from Studio (Alt+P, update existing experience, MERIDIAN, overwrite, grant permissions):
+  Open Cloud `GET /cloud/v2/universes/10795591317/places/72188282576032` returns
+  `updateTime = 2026-12-28T08:49:07.213Z`.
+- Live join `roblox://placeId=72188282576032` at 08:49:53 UTC: client log `[Open] client boot done`,
+  `client flow state route: Menu`; 0 `MeridianDev` / `DevHook` lines, 0 `Failed to load` /
+  `rbxassethash` lines.
+- Not verified: touch input (move pad, drag scroll, taps) still cannot be emulated in Studio, so all
+  clicks and the list scroll were mouse input. The 568 x 320 entry is a custom Studio device on this
+  PC (569 x 399 -> viewport 568 x 378, safe area 568 x 320), not a physical phone. The Patron row
+  columns at 568 were run in touch layout (TouchEnabled true on the device), the desktop layout is
+  covered by the tests only.
+- Note: the first Play attempts in this pass had a blank device view and clicks did not register;
+  closing and reopening the place cleared it.
+
 # Fifth pass
 
 Follow-up to the fourth pass (commit 623e57f, publish 07:12:51 UTC). This pass measures the two

@@ -496,4 +496,70 @@ function TrialLayout.toastRect(W: number, H: number, panelOpen: boolean, touch: 
 	return rect(left, y, math.max(80, right - left), 28)
 end
 
+-- ------------------------------------------------------------ clear card rows and quiet notice
+
+-- Button column for the Patron rows on the clear card. ACCEPT and DECLINE share one
+-- width and one right edge, centred in their row. The label is Michroma 12: Studio
+-- TextBounds gives "DECLINE" 55 px and "ACCEPT" 53 px, so a 64 px button keeps the
+-- word on one line with 4 px to spare each side (54 px wrapped DECLINE).
+TrialLayout.PatronButton = {
+	width = 64,
+	height = 44,
+	inset = 6, -- from the card's right edge
+	gap = 4, -- between the text column and the button
+	labelW = 55, -- widest button word ("DECLINE") at Michroma 12, measured in Studio
+	labelPad = 4, -- minimum space each side of the widest word
+}
+
+-- Patron row inside a Patron card of width cardW: label pad 6 on the left, then the
+-- text column, a gap, the button, and inset to the card's right edge.
+function TrialLayout.patronRow(cardW: number)
+	local b = TrialLayout.PatronButton
+	return {
+		button = rect(cardW - b.inset - b.width, 0, b.width, b.height),
+		textW = cardW - 6 - b.gap - b.width - b.inset,
+	}
+end
+
+-- Clear-card rows, measured from the card: Patron list ends at h - 92, the sealed
+-- line sits at h - 88 .. h - 74, the quiet notice band at h - 70 .. h - 56, and the
+-- button row at h - 54 .. h - 10.
+function TrialLayout.cardRows(window: Rect)
+	local b = TrialLayout.PatronButton
+	return {
+		listBottom = window.y + window.h - 92,
+		sealed = rect(window.x + 12, window.y + window.h - 88, window.w - 24, 14),
+		notice = rect(window.x + 12, window.y + window.h - 70, window.w - 24, 14),
+		buttonTop = window.y + window.h - 54,
+		buttonBottom = window.y + window.h - 10,
+		buttonH = b.height,
+	}
+end
+
+-- Quiet notice (FlowGui): a save-failure or welcome-back line, shown for a few
+-- seconds. With a trial card open it goes in the card band above the button row,
+-- clear of the buttons, the sealed line and the Patron list. With no card it sits
+-- clear of the controls: above the thumb controls on touch (portrait: above the
+-- flare), or on desktop right of the scenario column above the action row.
+-- textW is the text's pixel width at its size (no padding).
+function TrialLayout.noticeRect(W: number, H: number, touch: boolean?, cardOpen: boolean?, textW: number?): Rect
+	local width = math.max(320, math.floor(W))
+	local height = math.max(240, math.floor(H))
+	local layout = TrialLayout.compute(width, height, true, touch)
+	local w = math.max(60, math.ceil(textW or 288))
+	if cardOpen then
+		return TrialLayout.cardRows(layout.window).notice
+	end
+	if layout.touch then
+		local portrait = height > width
+		local bottom = if portrait
+			then math.min(layout.flareBtn.y, layout.movePad.y, layout.bandageBtn.y, layout.strikeBtn.y) - 4
+			else layout.bandageBtn.y - 8
+		return rect(math.floor((width - w) / 2), bottom - 14, w, 14)
+	end
+	local left = layout.panel.x + layout.panel.w + GDIM
+	local x = if left + w <= width - INSET then left else math.floor((width - w) / 2)
+	return rect(x, layout.kioskBtn.y - 4 - 14, w, 14)
+end
+
 return TrialLayout

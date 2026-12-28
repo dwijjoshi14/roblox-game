@@ -761,15 +761,16 @@ return function(check: (string, boolean) -> ())
 			and phone.window.y >= 0
 			and phone.window.y + phone.window.h <= 320
 	)
-	-- Clear card: the Patron list keeps room for at least one full 66 px offer
-	-- above the sealed line and buttons (list spans y 98 to h - 80 in the card).
-	local phoneListHeight = phone.window.h - 98 - 80
+	-- Clear card rows (TrialLayout.cardRows): Patron list ends at h - 92, the sealed
+	-- line sits at h - 88 .. h - 74, the quiet notice band at h - 70 .. h - 56, and
+	-- the button row at h - 54 .. h - 10. The list keeps room for one full 66 px offer.
+	local phoneListHeight = phone.window.h - 98 - 92
 	check(
 		"phone Patron list shows a full offer",
 		phone.window.h >= 280 and phoneListHeight >= 66 and phone.window.h <= 320
 	)
-	local nextSealedBottom = phone.window.y + phone.window.h - 58
-	check("phone sealed line clears the Patron list", nextSealedBottom - 14 >= phone.window.y + 98 + phoneListHeight)
+	local nextSealed = TrialLayout.cardRows(phone.window).sealed
+	check("phone sealed line clears the Patron list", nextSealed.y >= phone.window.y + 98 + phoneListHeight)
 
 	-- Clear-card buttons against the viewport edge, in the safe area the HUD is
 	-- given (749 x 388 is the iPhone 13 Pro landscape viewport; the HUD root below
@@ -780,10 +781,10 @@ return function(check: (string, boolean) -> ())
 		for _, touch in { false, true } do
 			local layout = TrialLayout.compute(screen.W, screen.H, true, touch)
 			local win = layout.window
-			local buttonTop = win.y + win.h - 10 - 44
-			local buttonBottom = win.y + win.h - 10
-			local listH = win.h - 98 - 80
-			local sealedBottom = win.y + win.h - 58
+			local rows = TrialLayout.cardRows(win)
+			local buttonTop = rows.buttonTop
+			local buttonBottom = rows.buttonBottom
+			local listH = win.h - 98 - 92
 			check(
 				`clear card {screen.W}x{screen.H} touch={touch} window inside viewport`,
 				win.x >= 8 and win.y >= 8 and win.x + win.w <= screen.W - 8 and win.y + win.h <= screen.H - 8
@@ -796,8 +797,13 @@ return function(check: (string, boolean) -> ())
 					and buttonTop > win.y + 98
 			)
 			check(
-				`clear card {screen.W}x{screen.H} touch={touch} sealed line and list inside window`,
-				win.y + 98 + listH <= sealedBottom - 14 and sealedBottom <= buttonTop and win.y + 98 >= win.y
+				`clear card {screen.W}x{screen.H} touch={touch} list, sealed line, notice band and buttons in order`,
+				win.y + 98 + listH == rows.listBottom
+					and rows.listBottom <= rows.sealed.y
+					and rows.sealed.y + rows.sealed.h + 4 == rows.notice.y
+					and rows.notice.y + rows.notice.h + 2 == buttonTop
+					and rows.sealed.y + rows.sealed.h == win.y + win.h - 74
+					and win.y + 98 >= win.y
 			)
 			-- DECLINE is the last row of the Patron scroller (three 70 px offers, then a
 			-- 58 px DECLINE card, canvas 268). It is reachable by scrolling the list
@@ -865,6 +871,111 @@ return function(check: (string, boolean) -> ())
 					end
 				end
 			end
+		end
+	end
+
+	-- Patron row on the clear card: ACCEPT and DECLINE share one button column
+	-- (TrialLayout.PatronButton; TrialHud uses it for both), so the two line up and
+	-- DECLINE stays on one line. Studio TextBounds at Michroma 12: DECLINE 55 px,
+	-- ACCEPT 53 px. A 54 px button wrapped DECLINE (v25 frame 04: DECLIN / E).
+	local rowScreens = {
+		{ W = 749, H = 388 },
+		{ W = 749, H = 330 },
+		{ W = 568, H = 320 },
+		{ W = 568, H = 276 },
+		{ W = 390, H = 844 },
+		{ W = 844, H = 390 },
+		{ W = 1280, H = 720 },
+		{ W = 1920, H = 1200 },
+	}
+	local pb = TrialLayout.PatronButton
+	for _, screen in rowScreens do
+		for _, touch in { false, true } do
+			local layout = TrialLayout.compute(screen.W, screen.H, true, touch, contentFor(TrialData.TrialTwo))
+			local cardW = layout.window.w - 28
+			local row = TrialLayout.patronRow(cardW)
+			check(
+				`Patron row {screen.W}x{screen.H} touch={touch} DECLINE fits on one line`,
+				row.button.w >= pb.labelW + 2 * pb.labelPad
+					and row.button.h >= 44
+					and pb.height == row.button.h
+					and row.button.x >= 6
+					and row.button.x + row.button.w <= cardW - pb.inset
+			)
+			-- Text column: longest Patron name 161 px (Michroma 10); longest term wraps
+			-- to 3 lines, 35 px, inside the 46 px term box at 212 px.
+			check(
+				`Patron row {screen.W}x{screen.H} touch={touch} text column keeps names and terms`,
+				row.textW >= 212 and layout.window.w >= 320
+			)
+		end
+	end
+
+	-- Quiet notice "Progress is not being saved. The line still moves." at mono 12 is
+	-- 288 px wide (Studio TextBounds). With a clear card open it sits in the card
+	-- band above the button row; with no card it must clear the HUD controls.
+	local saveNoticeW = 288
+	for _, screen in toastScreens do
+		for _, touch in { false, true } do
+			local layout = TrialLayout.compute(screen.W, screen.H, true, touch, contentFor(TrialData.TrialTwo))
+			local win = layout.window
+			local rows = TrialLayout.cardRows(win)
+			local notice = TrialLayout.noticeRect(screen.W, screen.H, touch, true, saveNoticeW)
+			local step = { x = win.x + 12, y = rows.buttonTop, w = 88, h = 44 }
+			local back = { x = win.x + win.w - 12 - 160, y = rows.buttonTop, w = 160, h = 44 }
+			local listRect = { x = win.x + 12, y = win.y + 98, w = win.w - 24, h = win.h - 190 }
+			check(
+				`notice card {screen.W}x{screen.H} touch={touch} sits in the card band above the buttons`,
+				notice.x == rows.notice.x
+					and notice.y == rows.notice.y
+					and notice.w == rows.notice.w
+					and notice.h == 14
+					and notice.x >= win.x + 12
+					and notice.x + notice.w <= win.x + win.w - 12
+					and notice.w >= saveNoticeW
+					and rows.sealed.y + rows.sealed.h <= notice.y
+					and notice.y + notice.h <= rows.buttonTop
+					and rows.buttonBottom <= screen.H - 8
+			)
+			check(
+				`notice card {screen.W}x{screen.H} touch={touch} covers no button, sealed line or list`,
+				not TrialLayout.overlaps(notice, step)
+					and not TrialLayout.overlaps(notice, back)
+					and not TrialLayout.overlaps(notice, rows.sealed)
+					and not TrialLayout.overlaps(notice, listRect)
+			)
+			local plain = TrialLayout.noticeRect(screen.W, screen.H, touch, false, saveNoticeW)
+			local toast = TrialLayout.toastRect(screen.W, screen.H, true, touch, contentFor(TrialData.TrialTwo))
+			local controls = {
+				layout.bar,
+				layout.readBtn,
+				layout.kioskBtn,
+				layout.searchBtn,
+				layout.strikeBtn,
+				layout.flareBtn,
+				layout.bandageBtn,
+				layout.movePad,
+				layout.pauseBtn,
+				layout.panel,
+				toast,
+			}
+			local hit = false
+			for _, c in controls do
+				if TrialLayout.overlaps(plain, c) then
+					hit = true
+					print(
+						`  notice {screen.W}x{screen.H} touch={touch} hits rect {c.x},{c.y} {c.w}x{c.h}; notice {plain.x},{plain.y} {plain.w}x{plain.h}`
+					)
+				end
+			end
+			check(
+				`notice no card {screen.W}x{screen.H} touch={touch} clear of controls and inside screen`,
+				not hit
+					and plain.x >= 0
+					and plain.x + plain.w <= screen.W
+					and plain.y >= 0
+					and plain.y + plain.h <= screen.H
+			)
 		end
 	end
 

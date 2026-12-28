@@ -19,6 +19,8 @@
 
 local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
+local TextService = game:GetService("TextService")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
@@ -27,6 +29,7 @@ local MenuData = require(Shared:WaitForChild("MenuData"))
 local Net = require(Shared:WaitForChild("Net"))
 local Palette = require(Shared:WaitForChild("Palette"))
 local Theme = require(Shared:WaitForChild("Theme"))
+local TrialLayout = require(Shared:WaitForChild("TrialLayout"))
 
 local LoadingScreen = require(script.Parent.Parent:WaitForChild("Menu"):WaitForChild("LoadingScreen"))
 local MenuController = require(script.Parent.Parent:WaitForChild("Menu"):WaitForChild("MenuController"))
@@ -40,7 +43,9 @@ local booted = false
 local bootEvent = Instance.new("BindableEvent")
 local snapshot: Net.FlowSnapshot? = nil
 local quietLabel: TextLabel? = nil
+local quietSafe: Frame? = nil
 local quietToken = 0
+local QUIET_SIZE = 12
 
 function FlowController.isBooted(): boolean
 	return booted
@@ -67,21 +72,51 @@ local function ensureQuietLine()
 	gui.Name = "FlowGui"
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 60
+	-- Full safe-area frame so the line sits in the same pixel space as the HUD.
+	local safe = Instance.new("Frame")
+	safe.Name = "Safe"
+	safe.BackgroundTransparency = 1
+	safe.BorderSizePixel = 0
+	safe.Size = UDim2.fromScale(1, 1)
+	safe.Parent = gui
 	local label = Instance.new("TextLabel")
 	label.Name = "Quiet"
 	label.BackgroundTransparency = 1
-	label.AnchorPoint = Vector2.new(0.5, 1)
-	label.Position = UDim2.fromScale(0.5, 0.93)
-	label.Size = UDim2.new(0.86, 0, 0, 18)
+	label.AnchorPoint = Vector2.zero
+	label.Position = UDim2.fromOffset(0, 0)
+	label.Size = UDim2.fromOffset(288, 14)
 	label.FontFace = Theme.Font.Mono
-	label.TextSize = 13
+	label.TextSize = QUIET_SIZE
 	label.TextColor3 = Palette.Paper
 	label.TextTransparency = 1
 	label.TextXAlignment = Enum.TextXAlignment.Center
+	label.TextYAlignment = Enum.TextYAlignment.Center
+	label.TextWrapped = false
 	label.Text = ""
-	label.Parent = gui
+	label.Parent = safe
 	gui.Parent = playerGui
+	quietSafe = safe
 	quietLabel = label
+end
+
+-- Place the quiet line where it covers no button: in the trial card band above its
+-- buttons, or clear of the top and bottom controls when no card shows. The trial HUD
+-- sets the TrialCardOpen attribute; the line follows it while it is on screen.
+local function placeQuiet(message: string)
+	local label = quietLabel
+	local safe = quietSafe
+	if not label or not safe then
+		return
+	end
+	local size = safe.AbsoluteSize
+	local W = math.max(320, size.X)
+	local H = math.max(240, size.Y)
+	local textW = TextService:GetTextSize(message, QUIET_SIZE, Enum.Font.RobotoMono, Vector2.new(10000, 100)).X
+	local touch = TrialLayout.isTouch(UserInputService.TouchEnabled, UserInputService.KeyboardEnabled)
+	local cardOpen = Players.LocalPlayer:GetAttribute("TrialCardOpen") == true
+	local r = TrialLayout.noticeRect(W, H, touch, cardOpen, textW)
+	label.Position = UDim2.fromOffset(r.x, r.y)
+	label.Size = UDim2.fromOffset(r.w, r.h)
 end
 
 -- One quiet line for the player. Never a modal, never a click.
@@ -96,7 +131,15 @@ function FlowController.showQuiet(message: string)
 	quietToken += 1
 	local mine = quietToken
 	quietLabel.Text = message
+	placeQuiet(message)
 	Ease.tween(quietLabel, 0.25, { TextTransparency = 0 }, "quad", "out")
+	task.spawn(function()
+		local started = os.clock()
+		while mine == quietToken and quietLabel and quietLabel.Parent and os.clock() - started < 5.4 do
+			placeQuiet(message)
+			task.wait(0.15)
+		end
+	end)
 	task.delay(4.5, function()
 		if mine ~= quietToken or not quietLabel then
 			return

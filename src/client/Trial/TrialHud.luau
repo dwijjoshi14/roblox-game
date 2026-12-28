@@ -621,7 +621,8 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		scroller.BackgroundTransparency = 1
 		scroller.BorderSizePixel = 0
 		scroller.Position = UDim2.fromOffset(12, 50)
-		scroller.Size = UDim2.new(1, -24, 1, -50 - 58)
+		-- Ends above the quiet notice band (card bottom - 72), clear of the Back button.
+		scroller.Size = UDim2.new(1, -24, 1, -50 - 72)
 		scroller.CanvasSize = UDim2.new(0, 0, 0, 0)
 		scroller.AutomaticCanvasSize = Enum.AutomaticSize.Y
 		scroller.ScrollBarThickness = 3
@@ -807,7 +808,9 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			scroller.BackgroundTransparency = 1
 			scroller.BorderSizePixel = 0
 			scroller.Position = UDim2.fromOffset(12, 98)
-			scroller.Size = UDim2.new(1, -24, 1, -98 - 80)
+			-- List ends at card bottom - 92: above the sealed line (-88..-74), the quiet
+			-- notice band (-70..-56) and the button row (-54..-10).
+			scroller.Size = UDim2.new(1, -24, 1, -98 - 92)
 			scroller.CanvasSize = UDim2.new(0, 0, 0, 0)
 			scroller.AutomaticCanvasSize = Enum.AutomaticSize.Y
 			scroller.ScrollBarThickness = 3
@@ -815,6 +818,12 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			scroller.ZIndex = 8
 			scroller.Parent = modalContent
 
+			-- Patron row: ACCEPT and DECLINE share one button column (TrialLayout.PatronButton),
+			-- centred in their card, so the two line up and DECLINE stays on one line.
+			local winW = if modalRect then modalRect.w else 320
+			local row = TrialLayout.patronRow(winW - 28)
+			local acceptY = math.floor((66 - row.button.h) / 2)
+			local declineY = math.floor((58 - row.button.h) / 2)
 			local y = 0
 			for _, patron in def.Patrons do
 				local card = Instance.new("Frame")
@@ -827,7 +836,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 				card.Parent = scroller
 				local name = makeLabel(card, "Name", patron.name, Theme.Font.Holo, 10, GOLD)
 				name.Position = UDim2.fromOffset(6, 3)
-				name.Size = UDim2.new(1, -70, 0, 14)
+				name.Size = UDim2.new(0, row.textW, 0, 14)
 				name.ZIndex = 9
 				local term = makeLabel(
 					card,
@@ -838,7 +847,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 					SOFT
 				)
 				term.Position = UDim2.fromOffset(6, 17)
-				term.Size = UDim2.new(1, -70, 0, 46)
+				term.Size = UDim2.new(0, row.textW, 0, 46)
 				term.TextWrapped = true
 				term.TextYAlignment = Enum.TextYAlignment.Top
 				term.TextTruncate = Enum.TextTruncate.None
@@ -846,8 +855,8 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 				local accept = makeButton(card, "Accept", Hud.Accept, CYAN, function()
 					onAction("AcceptPatron", patron.id)
 				end, 44)
-				accept.Position = UDim2.new(1, -60, 0, 4)
-				accept.Size = UDim2.fromOffset(54, 44)
+				accept.Position = UDim2.new(1, -(TrialLayout.PatronButton.inset + row.button.w), 0, acceptY)
+				accept.Size = UDim2.fromOffset(row.button.w, row.button.h)
 				accept.ZIndex = 9
 				y += 70
 			end
@@ -877,12 +886,12 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 				Palette.Paper
 			)
 			declineName.Position = UDim2.fromOffset(6, 3)
-			declineName.Size = UDim2.new(1, -70, 0, 14)
+			declineName.Size = UDim2.new(0, row.textW, 0, 14)
 			declineName.ZIndex = 9
 			local declineTerm =
 				makeLabel(declineCard, "Term", fill(Hud.DeclineCardLine, declineValues), Theme.Font.Mono, 9, SOFT)
 			declineTerm.Position = UDim2.fromOffset(6, 17)
-			declineTerm.Size = UDim2.new(1, -70, 0, 38)
+			declineTerm.Size = UDim2.new(0, row.textW, 0, 38)
 			declineTerm.TextWrapped = true
 			declineTerm.TextYAlignment = Enum.TextYAlignment.Top
 			declineTerm.TextTruncate = Enum.TextTruncate.None
@@ -890,8 +899,8 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			local decline = makeButton(declineCard, "Decline", Hud.Decline, GOLD, function()
 				onAction("Decline", nil)
 			end, 44)
-			decline.Position = UDim2.new(1, -60, 0, 6)
-			decline.Size = UDim2.fromOffset(54, 44)
+			decline.Position = UDim2.new(1, -(TrialLayout.PatronButton.inset + row.button.w), 0, declineY)
+			decline.Size = UDim2.fromOffset(row.button.w, row.button.h)
 			decline.ZIndex = 9
 		end
 
@@ -899,7 +908,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		-- Patron list every spare pixel.
 		local sealed = modalText(def.Clear.NextSealed, 0, 14, SOFT, 10)
 		sealed.AnchorPoint = Vector2.new(0, 1)
-		sealed.Position = UDim2.new(0, 12, 1, -58)
+		sealed.Position = UDim2.new(0, 12, 1, -74)
 		local back = makeButton(modalContent, "ReturnToPlatform", Hud.Return, CYAN, function()
 			onAction("ReturnToPlatform", nil)
 		end, 44)
@@ -1033,6 +1042,8 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		local showModal = kioskOpen or paused or snapshot.phase == "Clear" or snapshot.phase == "Fail"
 		modal.Visible = showModal
 		modal.Active = showModal
+		-- FlowController reads this to keep the quiet notice off the card buttons.
+		localPlayer:SetAttribute("TrialCardOpen", showModal)
 		resetDeclineVisuals()
 		if not showModal then
 			return
@@ -1172,6 +1183,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			clearModal()
 			modal.Visible = false
 			modal.Active = false
+			localPlayer:SetAttribute("TrialCardOpen", false)
 			resetDeclineVisuals()
 		end,
 		say = function(_self: View, line: string)
@@ -1226,6 +1238,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			refresh()
 		end,
 		destroy = function(_self: View)
+			localPlayer:SetAttribute("TrialCardOpen", false)
 			gui:Destroy()
 		end,
 	}
