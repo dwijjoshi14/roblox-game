@@ -111,7 +111,8 @@ local function makeButton(
 	text: string,
 	accent: Color3,
 	onClick: () -> (),
-	height: number?
+	height: number?,
+	sound: string?
 ): TextButton
 	local button = Instance.new("TextButton")
 	button.Name = name
@@ -138,7 +139,7 @@ local function makeButton(
 		button.Size = UDim2.new(1, 0, 0, height)
 	end
 	button.Activated:Connect(function()
-		SoundHooks.play(TrialData.Sounds.Click, 0.5)
+		SoundHooks.play(sound or TrialData.Sounds.Click, 0.5)
 		onClick()
 	end)
 	return button
@@ -693,7 +694,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			kioskOpen = false
 			modalSignature = ""
 			refresh()
-		end, 44)
+		end, 44, TrialData.Sounds.Back)
 		back.AnchorPoint = Vector2.new(1, 1)
 		back.Position = UDim2.new(1, -12, 1, -10)
 		back.Size = UDim2.fromOffset(84, 44)
@@ -1040,6 +1041,10 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		clearModal()
 		local paused = touchMode and snapshot.paused == true and snapshot.canPause == true
 		local showModal = kioskOpen or paused or snapshot.phase == "Clear" or snapshot.phase == "Fail"
+		if showModal and not modal.Visible and not kioskOpen and not paused then
+			-- A result card (clear or fail) opens: the system message appears.
+			SoundHooks.play(TrialData.Sounds.Message, 0.6)
+		end
 		modal.Visible = showModal
 		modal.Active = showModal
 		-- FlowController reads this to keep the quiet notice off the card buttons.
@@ -1192,6 +1197,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 				toastUntil = os.clock() + 4.2
 				toast.Text = line
 				toast.Visible = true
+				SoundHooks.play(TrialData.Sounds.Toast, 0.6)
 			end
 		end,
 		apply = function(_self: View, nextSnapshot: Net.TrialSnapshot)
@@ -1235,6 +1241,10 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			kioskOpen = not kioskOpen
 			modalSignature = ""
 			SoundHooks.play(TrialData.Sounds.Click, 0.5)
+			if kioskOpen then
+				-- Kiosk lid: the metal lever clunk as the stall opens.
+				SoundHooks.play(TrialData.Sounds.Interact, 0.6)
+			end
 			refresh()
 		end,
 		destroy = function(_self: View)

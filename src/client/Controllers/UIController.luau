@@ -536,6 +536,12 @@ function UIController.start()
 	UIKit.setClickHook(function()
 		SoundHooks.play("UI_Click", 0.6)
 	end)
+	UIKit.setHoverHook(function()
+		SoundHooks.play("UI_Hover", 0.6)
+	end)
+	UIKit.setToastHook(function()
+		SoundHooks.play("SFX_UI_Toast_01", 0.7)
+	end)
 	UIKit.setReduceMotion(settings.ReduceMotion == true)
 
 	screens:add({

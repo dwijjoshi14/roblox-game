@@ -170,7 +170,9 @@ local function new(options: Options): Panels
 		size = UDim2.fromOffset(84, Theme.TouchTarget),
 		position = UDim2.new(1, -16, 0, 14),
 		anchorPoint = Vector2.new(1, 0),
+		silent = true,
 		onActivated = function()
+			SoundHooks.play("UI_Back", 0.6)
 			options.onClose()
 		end,
 	})
@@ -239,7 +241,9 @@ local function new(options: Options): Panels
 		size = UDim2.fromOffset(40, 40),
 		position = UDim2.new(1, -16, 0, 14),
 		anchorPoint = Vector2.new(1, 0),
+		silent = true,
 		onActivated = function()
+			SoundHooks.play("UI_Back", 0.6)
 			options.onClose()
 		end,
 	})

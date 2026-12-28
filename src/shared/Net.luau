@@ -135,6 +135,8 @@ export type TrialSnapshot = {
 	marks: number,
 	flares: number,
 	siltAlive: number,
+	-- Gilded Moths alive in the wave; the client loops the moth wings sound while above zero.
+	mothAlive: number?,
 	bandage: number,
 	ironBaton: boolean,
 	signalFlare: boolean?,

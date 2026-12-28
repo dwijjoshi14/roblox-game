@@ -4,9 +4,9 @@
 		lune run tests/audio.spec.luau
 
 	Checks that AudioData loads without Roblox, that every cue Id is a number or
-	empty, that the 23 uploaded mp3 ids sit on their cues, that every cue has an
-	upload file name, a valid volume, pitch range and duck flag, and that no raw
-	rbxassetid:// literal is written into the table.
+	empty, that the uploaded mp3 ids (23 in batch 1, 26 in batch 2) sit on their
+	cues, that every cue has an upload file name, a valid volume, pitch range and
+	duck flag, and that no raw rbxassetid:// literal is written into the table.
 --]]
 
 local fs = require("@lune/fs")
@@ -59,39 +59,84 @@ for _, name in wired do
 	check(`wired cue {name} is in AudioData`, AudioData.Cues[name] ~= nil)
 end
 
--- The 23 uploaded mp3 files (2026-12-28) sit on these cues, and only these.
+-- The uploaded mp3 files (batch 1 and batch 2, 2026-12-28) sit on these cues, and only these.
 local uploaded: { [string]: string } = {
+	UI_Click = "138710065999510",
+	UI_Hover = "92107475849865",
+	UI_Back = "130389456705582",
+	System_Message = "134857833987136",
+	Guide_Blip = "99823332959141",
+	MUS_Menu_Theme_01 = "96428153467573",
+	SFX_Loading_Dial_Snap = "110154146404961",
+	SFX_Loading_Gold_Pulse = "110396703136706",
+	SFX_Loading_Page_Burst = "99644245957094",
+	SFX_Shutter_Wipe = "128403758186582",
 	CUT_Music_Open = "117750375199372",
 	CUT_Music_Window = "97343996530510",
 	CUT_Amb_Rain_Loop = "92313950092826",
 	CUT_Amb_Train_Loop = "98116012307729",
-	AMB_Trial_Clock_Loop = "86546852701214",
-	AMB_Trial_LowHealth_Loop = "113532711925971",
+	CUT_SFX_Tunnel_Rush = "119313644191369",
+	CUT_SFX_Train_Arrive = "100849866617021",
+	CUT_SFX_Brake_Hiss = "139652353065089",
+	CUT_SFX_Dive = "98519435250655",
+	CUT_SFX_Lights_Out = "82378711064466",
 	CUT_SFX_PA_Chime = "107552034194845",
 	CUT_SFX_Gold_Window_Open = "94062092339874",
-	CUT_SFX_Giant_Rise = "101813858995389",
-	CUT_SFX_Fin_Rise = "101194593360609",
-	CUT_SFX_Panel_Tear = "138029570181886",
-	CUT_SFX_Watchers_Rise = "136693338116747",
-	CUT_SFX_Panel_Slide = "84852905583235",
-	CUT_SFX_Door_Seal = "79182826136781",
+	CUT_SFX_Gold_Window_Close = "94062092339874",
+	CUT_SFX_Window_Type = "96311550524296",
+	CUT_SFX_Gold_Wink = "99823332959141",
 	CUT_SFX_Power_Down = "82378711064466",
 	CUT_SFX_Crack = "123733201769741",
 	CUT_SFX_Street_Fire = "139487082562952",
+	CUT_SFX_Watchers_Rise = "136693338116747",
 	CUT_SFX_Shoot_Star = "103322569421218",
 	CUT_SFX_Sky_Line = "114016783098984",
 	CUT_SFX_Giant_Wake = "110073450554083",
+	CUT_SFX_Giant_Rise = "101813858995389",
+	CUT_SFX_Fin_Rise = "101194593360609",
+	CUT_SFX_Door_Seal = "79182826136781",
+	CUT_SFX_Panel_Slide = "84852905583235",
+	CUT_SFX_Panel_Tear = "138029570181886",
+	SFX_Sys_MessageAppear_01 = "134857833987136",
+	SFX_Sys_TypewriterTick_01 = "96311550524296",
+	SFX_Sys_Warning_01 = "81840710008924",
+	SFX_Sys_ScenarioStart_01 = "81170939595862",
+	SFX_Sys_Reward_01 = "126793123862168",
+	SFX_UI_Confirm_01 = "70660416946746",
+	SFX_UI_Error_01 = "136056491605627",
+	SFX_UI_Toast_01 = "79196139832898",
+	SFX_Interact_01 = "73708186557616",
+	SFX_Swing_01 = "95640847714045",
+	SFX_Hit_Light_01 = "95023120248455",
+	SFX_Hit_Heavy_01 = "88393296530277",
+	SFX_Pickup_01 = "126793123862168",
+	SFX_Fail_01 = "101552644291690",
+	SFX_Guide_Alert_01 = "99823332959141",
+	SFX_Stinger_Victory_01 = "81170939595862",
+	SFX_Stinger_Defeat_01 = "101552644291690",
+	AMB_Trial_Clock_Loop = "86546852701214",
+	AMB_Trial_LowHealth_Loop = "113532711925971",
 	SFX_Trial_Flare_Blast = "135264180140232",
 	SFX_Silt_Ash = "118257000829431",
-	SFX_Swing_01 = "95640847714045",
+	SFX_Moth_Wings = "107846615294313",
 }
 for name, id in uploaded do
 	local cue = AudioData.Cues[name]
 	check(`uploaded id on {name}`, cue ~= nil and cue.Id == id)
 end
+local stillEmpty = {
+	CUT_SFX_Glass_Slide = true,
+	CUT_SFX_Gold_Window_Hum = true,
+	CUT_VO_PA_Line = true,
+	CUT_SFX_Toll_Appear = true,
+	CUT_VO_Toll_Line1 = true,
+	CUT_VO_Toll_Line2 = true,
+}
 for name, cue in AudioData.Cues do
 	if cue.Id ~= "" then
-		check(`{name} id is one of the 23 uploaded files`, uploaded[name] == cue.Id)
+		check(`{name} id is one of the uploaded files`, uploaded[name] == cue.Id)
+	else
+		check(`empty cue {name} is a known unwired cue`, stillEmpty[name] == true)
 	end
 end
 -- The four ambience loops loop and sit low; the two score beds are one shots.
@@ -104,6 +149,11 @@ for _, name in { "CUT_Music_Open", "CUT_Music_Window" } do
 	local cue = AudioData.Cues[name]
 	check(`{name} is a one shot score bed`, cue.Looped == false and cue.Volume > 0.25)
 end
+-- The moth wings loop and the menu theme loop; the menu theme sits under the hub ambience.
+check("SFX_Moth_Wings loops", (AudioData.Cues.SFX_Moth_Wings :: any).Looped == true)
+local menuTheme = AudioData.Cues.MUS_Menu_Theme_01 :: any
+check("menu theme loops", menuTheme.Looped == true)
+check("menu theme sits under the hub ambience", menuTheme.Volume > 0 and menuTheme.Volume < 0.2)
 
 -- Every cue needs a 3D distance if it is played on a part.
 check("3D flare blast has a max distance", (AudioData.Cues.SFX_Trial_Flare_Blast :: any).MaxDistance > 0)

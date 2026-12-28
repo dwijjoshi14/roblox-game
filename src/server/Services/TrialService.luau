@@ -392,6 +392,12 @@ local function send(player: Player, trial: Trial, force: boolean)
 	end
 	local isTwo = trial.trialId == "trial-two"
 	local spots: { [string]: boolean } = table.clone(room.spots)
+	local mothsAlive = 0
+	for _, enemy in room.enemies do
+		if enemy.kind == "Moth" then
+			mothsAlive += 1
+		end
+	end
 	local snapshot: Net.TrialSnapshot = {
 		active = trial.phase == "Active",
 		trialId = trial.trialId,
@@ -407,6 +413,7 @@ local function send(player: Player, trial: Trial, force: boolean)
 		marks = progress.marks,
 		flares = trial.flares,
 		siltAlive = #room.enemies,
+		mothAlive = mothsAlive,
 		bandage = bag.bandage,
 		ironBaton = bag.ironBaton,
 		signalFlare = bag.signalFlare == true,

@@ -1031,9 +1031,13 @@ return function(check: (string, boolean) -> ())
 	check(
 		"controller maps close call, search and wave sounds",
 		string.find(clientController, "[TrialData.Events.CloseCall] = TrialData.Sounds.Warning", 1, true) ~= nil
-			and string.find(clientController, "[TrialData.Events.Search] = TrialData.Sounds.Pickup", 1, true) ~= nil
-			and string.find(clientController, "[TrialData.Events.Wave] = TrialData.Sounds.MothWings", 1, true)
-				~= nil
+			and string.find(clientController, "[TrialData.Events.Search] = TrialData.Sounds.Interact", 1, true) ~= nil
+			and string.find(clientController, "[TrialData.Events.Wave] = TrialData.Sounds.Warning", 1, true) ~= nil
+	)
+	check(
+		"controller loops moth wings while moths are alive",
+		string.find(clientController, "data.mothAlive", 1, true) ~= nil
+			and string.find(clientController, "AudioDirector.fadeIn(TrialData.Sounds.MothWings", 1, true) ~= nil
 	)
 	check(
 		"controller binds E to Search",

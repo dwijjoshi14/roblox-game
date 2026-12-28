@@ -50,6 +50,102 @@ start in `TrialController`; the low health loop plays while trial health is unde
 `CUT_Music_Open` and `CUT_Music_Window` are one shot score beds (`Looped = false`), so
 `AudioDirector.fadeIn` now follows the cue `Looped` flag.
 
+
+## Wired ids, batch 2 (uploaded 2026-12-28, 26 mp3 files)
+
+Source files: `C:\Users\dwijj\Documents\meridian-audio2\`; ids: `asset-ids.md` there.
+Volumes are the cue `Volume` values in `AudioData`. `CUT_SFX_Gold_Window_Close` reuses the
+`gold_window_boom.mp3` id from batch 1.
+
+| Cue (AudioData key) | File | Id | Looped | Volume |
+| --- | --- | --- | --- | --- |
+| `CUT_SFX_Brake_Hiss` | brake_hiss.mp3 | 139652353065089 | no | 0.28 |
+| `CUT_SFX_Dive` | cut_dive.mp3 | 98519435250655 | no | 0.40 |
+| `Guide_Blip`, `CUT_SFX_Gold_Wink`, `SFX_Guide_Alert_01` | guide_blip.mp3 | 99823332959141 | no | 0.22 |
+| `SFX_Hit_Heavy_01` | hit_heavy.mp3 | 88393296530277 | no | 0.56 |
+| `SFX_Hit_Light_01` | hit_light.mp3 | 95023120248455 | no | 0.40 |
+| `SFX_Interact_01` | interact.mp3 | 73708186557616 | no | 0.28 |
+| `SFX_Loading_Dial_Snap` | loading_dial_snap.mp3 | 110154146404961 | no | 0.35 |
+| `SFX_Loading_Gold_Pulse` | loading_gold_pulse.mp3 | 110396703136706 | no | 0.45 |
+| `SFX_Loading_Page_Burst` | loading_page_burst.mp3 | 99644245957094 | no | 0.35 |
+| `MUS_Menu_Theme_01` | menu_theme.mp3 | 96428153467573 | yes | 0.12 |
+| `SFX_Moth_Wings` | moth_wings.mp3 | 107846615294313 | yes | 0.30 |
+| `System_Message`, `SFX_Sys_MessageAppear_01` | panel_appear.mp3 | 134857833987136 | no | 0.32 |
+| `SFX_Sys_Reward_01`, `SFX_Pickup_01` | pickup.mp3 | 126793123862168 | no | 0.45 |
+| `SFX_Shutter_Wipe` | shutter_wipe.mp3 | 128403758186582 | no | 0.35 |
+| `SFX_Fail_01`, `SFX_Stinger_Defeat_01` | stinger_defeat.mp3 | 101552644291690 | no | 0.50 |
+| `SFX_Sys_ScenarioStart_01`, `SFX_Stinger_Victory_01` | stinger_victory.mp3 | 81170939595862 | no | 0.45 |
+| `SFX_Sys_Warning_01` | sys_warning.mp3 | 81840710008924 | no | 0.35 |
+| `CUT_SFX_Train_Arrive` | train_arrive.mp3 | 100849866617021 | no | 0.40 |
+| `CUT_SFX_Tunnel_Rush` | tunnel_rush.mp3 | 119313644191369 | yes | 0.28 |
+| `CUT_SFX_Window_Type`, `SFX_Sys_TypewriterTick_01` | typewriter_tick.mp3 | 96311550524296 | no | 0.13 |
+| `UI_Back` | ui_back.mp3 | 130389456705582 | no | 0.25 |
+| `UI_Click` | ui_click.mp3 | 138710065999510 | no | 0.30 |
+| `SFX_UI_Confirm_01` | ui_confirm.mp3 | 70660416946746 | no | 0.35 |
+| `SFX_UI_Error_01` | ui_error.mp3 | 136056491605627 | no | 0.32 |
+| `UI_Hover` | ui_hover.mp3 | 92107475849865 | no | 0.15 |
+| `SFX_UI_Toast_01` | ui_toast.mp3 | 79196139832898 | no | 0.25 |
+
+Hooks added for these files: the score tail `CUT_Music_Window` fades in on the WindowOpens
+shot and out on the Release shot (`CutsceneAudio:onShot`); hub ambience rain and rumble in
+`MenuController.open` and out in `close`; the trial rain bed and the door seal at each trial
+start in `TrialController`; the low health loop plays while trial health is under 35.
+`CUT_Music_Open` and `CUT_Music_Window` are one shot score beds (`Looped = false`), so
+`AudioDirector.fadeIn` now follows the cue `Looped` flag.
+
+
+## Wired ids, batch 2 (uploaded 2026-12-28, 26 mp3 files)
+
+Source files: `C:\Users\dwijj\Documents\meridian-audio2\`; ids: `asset-ids.md` there.
+Volumes are the cue `Volume` values in `AudioData`. `CUT_SFX_Gold_Window_Close` reuses the
+`gold_window_boom.mp3` id from batch 1.
+
+| Cue (AudioData key) | File | Id | Looped | Volume |
+| --- | --- | --- | --- | --- |
+| `UI_Click` | ui_click.mp3 | 138710065999510 | no | 0.30 |
+| `UI_Back` | ui_back.mp3 | 130389456705582 | no | 0.25 |
+| `SFX_Sys_ScenarioStart_01`, `SFX_Stinger_Victory_01` | stinger_victory.mp3 | 81170939595862 | no | 0.45 |
+| `CUT_SFX_Train_Arrive` | train_arrive.mp3 | 100849866617021 | no | 0.40 |
+| `SFX_Sys_Warning_01` | sys_warning.mp3 | 81840710008924 | no | 0.35 |
+| `SFX_Fail_01`, `SFX_Stinger_Defeat_01` | stinger_defeat.mp3 | 101552644291690 | no | 0.50 |
+| `SFX_Shutter_Wipe` | shutter_wipe.mp3 | 128403758186582 | no | 0.35 |
+| `SFX_Sys_Reward_01`, `SFX_Pickup_01` | pickup.mp3 | 126793123862168 | no | 0.45 |
+| `MUS_Menu_Theme_01` | menu_theme.mp3 | 96428153467573 | yes | 0.12 |
+| `SFX_Moth_Wings` | moth_wings.mp3 | 107846615294313 | yes | 0.30 |
+| `System_Message`, `SFX_Sys_MessageAppear_01` | panel_appear.mp3 | 134857833987136 | no | 0.32 |
+| `SFX_Loading_Page_Burst` | loading_page_burst.mp3 | 99644245957094 | no | 0.35 |
+| `SFX_Loading_Dial_Snap` | loading_dial_snap.mp3 | 110154146404961 | no | 0.35 |
+| `SFX_Loading_Gold_Pulse` | loading_gold_pulse.mp3 | 110396703136706 | no | 0.45 |
+| `SFX_Hit_Heavy_01` | hit_heavy.mp3 | 88393296530277 | no | 0.56 |
+| `SFX_Interact_01` | interact.mp3 | 73708186557616 | no | 0.28 |
+| `SFX_Hit_Light_01` | hit_light.mp3 | 95023120248455 | no | 0.40 |
+| `CUT_SFX_Dive` | cut_dive.mp3 | 98519435250655 | no | 0.40 |
+| `Guide_Blip`, `CUT_SFX_Gold_Wink`, `SFX_Guide_Alert_01` | guide_blip.mp3 | 99823332959141 | no | 0.22 |
+| `CUT_SFX_Brake_Hiss` | brake_hiss.mp3 | 139652353065089 | no | 0.28 |
+| `CUT_SFX_Window_Type`, `SFX_Sys_TypewriterTick_01` | typewriter_tick.mp3 | 96311550524296 | no | 0.13 |
+| `SFX_UI_Confirm_01` | ui_confirm.mp3 | 70660416946746 | no | 0.35 |
+| `SFX_UI_Error_01` | ui_error.mp3 | 136056491605627 | no | 0.32 |
+| `SFX_UI_Toast_01` | ui_toast.mp3 | 79196139832898 | no | 0.25 |
+
+Hooks added for these files:
+- `UIKit.setHoverHook` and `UIKit.setToastHook` (set in `UIController.start`): `UI_Hover` on
+  every UIKit button enter, `SFX_UI_Toast_01` on every `UIKit.toast`, plus the trial HUD `say`.
+- `UI_Hover` on the hub menu cards (`MenuButtons`). `UI_Back` on the hub LEDGER and SETTINGS
+  close buttons (`MenuPanels`, the shared button goes `silent` there) and the kiosk Back button.
+- `SFX_UI_Confirm_01`, `SFX_UI_Error_01`, `SFX_UI_Toast_01`, `UI_Back` added to
+  `TrialData.Sounds`; the kiosk open plays `SFX_Interact_01`, a result card opening plays
+  `SFX_Sys_MessageAppear_01`.
+- Trial events: `Search` plays `SFX_Interact_01` (search spot), `Buy` plays `SFX_Pickup_01`,
+  `Wave` plays `SFX_Sys_Warning_01`. Low health start also plays `SFX_Sys_Warning_01`.
+- `SFX_Moth_Wings` loop: the trial snapshot carries `mothAlive` (count of live Gilded Moths);
+  `TrialController` fades the loop in at 0.4 s while above zero and out at 0.5 s when it drops
+  to zero or the trial ends.
+- `MUS_Menu_Theme_01`: loops at volume 0.12 under the hub rain (0.20) and rumble (0.25), from
+  `MenuController.open` until `close`.
+- `CUT_SFX_Tunnel_Rush`, `CUT_SFX_Train_Arrive`, `CUT_SFX_Brake_Hiss`, `CUT_SFX_Dive`,
+  `CUT_SFX_Window_Type`, `CUT_SFX_Gold_Wink`, `CUT_SFX_Lights_Out` (now `power_down.mp3`)
+  play from the cutscene audio cues that already existed. `Guide_Blip` is `guide_blip.mp3`.
+
 ## What Dwij's PC chat pastes where
 
 1. Upload the file named in the File column (from `assets/audio/` when it exists) to the
@@ -61,7 +157,7 @@ start in `TrialController`; the low health loop plays while trial health is unde
 4. Nothing goes into `CutsceneData`, `CutsceneSet`, `TrialData`, `TrialController` or any
    other script.
 
-## Cues wired now
+## Cue hook plan (batch 1 file names; batch 2 files replace the ids where listed above)
 
 | Cue (AudioData key) | Hook in the game | File to upload |
 | --- | --- | --- |

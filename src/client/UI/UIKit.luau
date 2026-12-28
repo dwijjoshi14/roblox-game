@@ -38,16 +38,32 @@ function UIKit.motionEnabled(): boolean
 	return not reduceMotion
 end
 
--- Optional UI click hook. Does nothing until a sound asset is added in SoundHooks.
+-- Optional UI sound hooks (click, hover, toast). SoundHooks sets them; no sound plays until then.
 local clickHook: (() -> ())? = nil
+local hoverHook: (() -> ())? = nil
+local toastHook: (() -> ())? = nil
 
 function UIKit.setClickHook(hook: (() -> ())?)
 	clickHook = hook
 end
 
+function UIKit.setHoverHook(hook: (() -> ())?)
+	hoverHook = hook
+end
+
+function UIKit.setToastHook(hook: (() -> ())?)
+	toastHook = hook
+end
+
 local function click()
 	if clickHook then
 		clickHook()
+	end
+end
+
+local function hovered()
+	if hoverHook then
+		hoverHook()
 	end
 end
 
@@ -225,6 +241,8 @@ export type ButtonProps = {
 	onActivated: (() -> ())?,
 	layoutOrder: number?,
 	name: string?,
+	-- true when the caller plays its own sound (for example UI_Back) instead of the click.
+	silent: boolean?,
 }
 
 -- Button variants: primary (red, white text), secondary (paper, ink text, blue rule),
@@ -271,13 +289,16 @@ function UIKit.button(props: ButtonProps): TextButton
 	end
 
 	button.MouseEnter:Connect(function()
+		hovered()
 		hover(true)
 	end)
 	button.MouseLeave:Connect(function()
 		hover(false)
 	end)
 	button.Activated:Connect(function()
-		click()
+		if not props.silent then
+			click()
+		end
 		UIKit.tween(scale, 0.08, { Scale = 0.96 })
 		task.delay(0.09, function()
 			UIKit.tween(scale, Theme.Motion.Fast, { Scale = 1 })
@@ -717,6 +738,9 @@ function UIKit.toast(parent: Instance, text: string, color: Color3?): TextLabel
 	UIKit.stroke(toast, Theme.Stroke.Bold, color or Palette.Red)
 	UIKit.padding(toast, nil, 14, nil)
 	toast.Parent = parent
+	if toastHook then
+		toastHook()
+	end
 
 	toast.Position = UDim2.new(0.5, 0, 0, 56)
 	UIKit.tween(toast, Theme.Motion.Normal, { Position = UDim2.new(0.5, 0, 0, 72) }, Theme.Motion.EaseBack)

@@ -199,6 +199,7 @@ local function new(): Group
 		local index = #records
 		button.MouseEnter:Connect(function()
 			record.hovered = true
+			SoundHooks.play("UI_Hover", 0.5)
 			applyRecord(index)
 		end)
 		button.MouseLeave:Connect(function()

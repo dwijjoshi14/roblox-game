@@ -45,6 +45,7 @@ local lowHealthOn = false
 local clockOn = false
 local tunnelOn = false
 local sealOn = false
+local mothOn = false
 local cameraKickOn = true
 local reduceMotionOn = false
 local touchMode = TrialLayout.isTouch(UserInputService.TouchEnabled, UserInputService.KeyboardEnabled)
@@ -57,9 +58,9 @@ local FLARE_BLAST_DELAY = 0.4
 
 local EVENT_SOUNDS: { [string]: string } = {
 	[TrialData.Events.Start] = TrialData.Sounds.RunStart,
-	[TrialData.Events.Wave] = TrialData.Sounds.MothWings,
+	[TrialData.Events.Wave] = TrialData.Sounds.Warning,
 	[TrialData.Events.CloseCall] = TrialData.Sounds.Warning,
-	[TrialData.Events.Search] = TrialData.Sounds.Pickup,
+	[TrialData.Events.Search] = TrialData.Sounds.Interact,
 	[TrialData.Events.FinalWarning] = TrialData.Sounds.GuideAlert,
 	[TrialData.Events.Hit] = TrialData.Sounds.Hit,
 	[TrialData.Events.Kill] = TrialData.Sounds.Heavy,
@@ -236,6 +237,7 @@ local function stopSession()
 	end
 	tunnelOn = false
 	sealOn = false
+	mothOn = false
 	AudioDirector.stopAll()
 	lastEventId = 0
 	lastFlareId = 0
@@ -415,9 +417,19 @@ function TrialController.start()
 		if lowNow and not lowHealthOn then
 			lowHealthOn = true
 			AudioDirector.fadeIn("AMB_Trial_LowHealth_Loop", 0.3)
+			AudioDirector.play(TrialData.Sounds.Warning)
 		elseif not lowNow and lowHealthOn then
 			lowHealthOn = false
 			AudioDirector.fadeOut("AMB_Trial_LowHealth_Loop", 0.5)
+		end
+		-- Moth wings loop while any Gilded Moth is alive in this trial run.
+		local mothsNow = data.active and (data.mothAlive or 0) > 0
+		if mothsNow and not mothOn then
+			mothOn = true
+			AudioDirector.fadeIn(TrialData.Sounds.MothWings, 0.4)
+		elseif not mothsNow and mothOn then
+			mothOn = false
+			AudioDirector.fadeOut(TrialData.Sounds.MothWings, 0.5)
 		end
 
 		-- Play each cue once when the server event id moves on.
