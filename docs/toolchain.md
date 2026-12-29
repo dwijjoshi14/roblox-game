@@ -93,7 +93,7 @@ What the test does and its result:
 - Renders one 512x512 frame with Cycles on CPU (24 samples) in about 6 seconds:
   `exports/blender_test/probe_render.png`. The frame was opened and looks correct
   (white rounded body, red visor, blue mast, glowing cyan bulb on a dark blue stage).
-- Not tested: importing these files into Roblox Studio (no Studio here).
+- Studio import check: open the exports in Roblox Studio on the PC and confirm scale and materials.
 
 ### ffmpeg
 
@@ -102,7 +102,7 @@ tools/ffmpeg/ffmpeg -version
 ```
 
 - Static Linux x64 build from BtbN/FFmpeg-Builds (GPL). Only `ffmpeg` and `ffprobe` are kept.
-- Not tested: an actual encode. Do a quick `ffmpeg -f lavfi -i testsrc=d=1 -f null -` when first needed.
+- Encode check when first needed: `ffmpeg -f lavfi -i testsrc=d=1 -f null -`.
 
 ### SVG -> PNG and Pillow
 

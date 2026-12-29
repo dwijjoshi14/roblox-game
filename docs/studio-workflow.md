@@ -4,7 +4,7 @@ This guide is for the agent that runs on Dwij's Windows PC. That agent can reach
 
 **Verified on 2026-12-26:** the cloud chat runs on Linux and has no Windows `LOCALAPPDATA`. It cannot run `cmd.exe` or reach Dwij's Roblox Studio. So the cloud chat edits files in the repo and pushes them. The PC agent opens the place in Studio, syncs it and playtests it.
 
-Full MCP reference: [.agents/skills/roblox-studio-mcp/SKILL.md](../.agents/skills/roblox-studio-mcp/SKILL.md)
+Full MCP reference: `.agents/skills/roblox-studio-mcp/SKILL.md` (installed locally by `scripts/install-skills.sh`)
 
 ---
 

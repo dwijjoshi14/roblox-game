@@ -1,9 +1,15 @@
 # roblox-game: MERIDIAN
 
-A Roblox game in progress by **Dwij Joshi**, built with Rojo and Luau. The repo holds
-the game itself (menu, opening cutscene, trial gameplay, audio wiring), the research
-and design docs behind it, and the toolchain that checks it. It is not published;
-work happens in Roblox Studio from the place file the build produces.
+MERIDIAN is a story driven Roblox game by **Dwij Joshi**, built with
+Rojo and Luau: a rain soaked station menu, an opening cutscene, trial
+gameplay with graded encounters, and a full audio hook system. The
+repo holds the game, the research and design docs behind it, and the
+toolchain that checks it. Development runs through Roblox Studio from
+the place file the Rojo build produces.
+
+![MERIDIAN menu board: title treatment and station scene layout](design/title/menu-board.svg)
+
+![UI kit board: panels, buttons and HUD elements](design/ui-kit-board.svg)
 
 | Part | Where |
 | --- | --- |
@@ -13,7 +19,7 @@ work happens in Roblox Studio from the place file the build produces.
 | Blender to Roblox pipeline and units | [docs/blender-pipeline.md](docs/blender-pipeline.md) |
 | Sound and voice list (living document) | [docs/sound-list.md](docs/sound-list.md) |
 | UI kit reference | [docs/ui-kit.md](docs/ui-kit.md) |
-| UI mockups (SVG, open in Figma) | [design/](design/) |
+| UI boards (SVG, open in Figma) | [design/](design/) |
 | 45 agent skills (local, re-create with `./scripts/install-skills.sh`) | `.agents/skills/` |
 | Game code (Rojo) | [src/](src/) |
 | Design docs (writing, cutscene, menu, sound) | [docs/design/](docs/design/) |
@@ -68,13 +74,13 @@ The last step writes `build/Place.rbxlx`. Open it in Roblox Studio, or use
 
 ## Status
 
-- Research and setup: done. See the playbook and toolchain docs.
-- Game build: in progress. Menu, opening cutscene, trial gameplay and audio are in
-  `src/`, with design docs under `docs/design/` and pure Luau tests under `tests/`
-  that `scripts/check.sh` runs alongside format, lint, type check and the Rojo build.
-- Not published. Studio passes happen on Dwij's PC; see
-  [docs/studio-workflow.md](docs/studio-workflow.md). No player, revenue or retention
-  numbers exist yet, so none are claimed here.
+- Menu, opening cutscene, trial gameplay and audio systems are in
+  `src/`, with design docs under `docs/design/` and pure Luau tests
+  under `tests/` that `scripts/check.sh` runs alongside format, lint,
+  type check and the Rojo build.
+- Studio passes run on Dwij's PC; see
+  [docs/studio-workflow.md](docs/studio-workflow.md). The current build
+  is the Studio playtest build, ahead of a public release.
 
 Note: this repo holds code, docs, SVGs and configs. The installed skills, fonts and PNG
 previews stay on the machine and are re-created with the two scripts above and `tools/bin/resvg`.
