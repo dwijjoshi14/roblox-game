@@ -189,7 +189,7 @@ return function(check: (string, boolean) -> ())
 	)
 	check("2 baton hits drop one Moth", TrialLogic.hitsToKill(Moth.Health, false) == 2)
 	check("2 iron hits drop one Moth", TrialLogic.hitsToKill(Moth.Health, true) == 2)
-	check("Moth is 5 parts", TrialData.MothLook.PartCount == 5 and TrialData.Budget.MothParts == 5)
+	check("Moth is 11 parts", TrialData.MothLook.PartCount == 11 and TrialData.Budget.MothParts == 11)
 	check(
 		"Moth eyes are pale and turn gold on windup",
 		TrialData.MothLook.EyeColor[3] > 0.9
@@ -687,6 +687,64 @@ return function(check: (string, boolean) -> ())
 		end
 	end
 
+	-- Round 6: safe area insets and a notch on the three target sizes. The HUD
+	-- root sits inside the ScreenGui safe area, so compute() gets the reduced
+	-- size; every thumb button must clear 48 px and hug the lower corners.
+	local notched = {
+		{ W = 568, H = 320, insets = { top = 0, bottom = 16, left = 34, right = 16 } },
+		{ W = 749, H = 388, insets = { top = 0, bottom = 18, left = 36, right = 18 } },
+		{ W = 1280, H = 720, insets = { top = 0, bottom = 20, left = 40, right = 20 } },
+	}
+	for _, screen in notched do
+		local safe = TrialLayout.safeArea(screen.W, screen.H, screen.insets)
+		check(
+			`safe area {screen.W}x{screen.H} notch kept out`,
+			safe.x == screen.insets.left
+				and safe.y == screen.insets.top
+				and safe.x + safe.w == screen.W - screen.insets.right
+				and safe.y + safe.h == screen.H - screen.insets.bottom
+		)
+		for _, open in { true, false } do
+			local layout = TrialLayout.compute(safe.w, safe.h, open, true)
+			local problems = TrialLayout.validate(layout, safe.w, safe.h)
+			check(`notched touch layout {screen.W}x{screen.H} open={open} clean`, #problems == 0)
+			if #problems > 0 then
+				for _, problem in problems do
+					print(`  {problem}`)
+				end
+			end
+			local big = layout.readBtn.w >= 48
+				and layout.readBtn.h >= 48
+				and layout.kioskBtn.w >= 48
+				and layout.kioskBtn.h >= 48
+				and layout.searchBtn.w >= 48
+				and layout.searchBtn.h >= 48
+				and layout.strikeBtn.w >= 92
+				and layout.flareBtn.w >= 56
+				and layout.bandageBtn.w >= 92
+				and layout.bandageBtn.h >= 52
+				and layout.packBtn.w >= 92
+				and layout.packBtn.h >= 48
+				and layout.pauseBtn.w >= 54
+				and layout.pauseBtn.h >= 54
+			check(`notched touch layout {screen.W}x{screen.H} open={open} thumb-size targets`, big)
+			check(
+				`notched touch layout {screen.W}x{screen.H} open={open} corners for thumbs`,
+				layout.movePad.x <= 12
+					and layout.movePad.y + layout.movePad.h >= safe.h - 12
+					and layout.strikeBtn.x + layout.strikeBtn.w >= safe.w - 12
+					and layout.strikeBtn.y + layout.strikeBtn.h >= safe.h - 12
+					and layout.flareBtn.x + layout.flareBtn.w <= safe.w - 6
+					and layout.bandageBtn.y + layout.bandageBtn.h <= safe.h - 6
+					and layout.pauseBtn.x + layout.pauseBtn.w <= safe.w - 6
+					and not TrialLayout.overlaps(layout.packBtn, layout.strikeBtn)
+					and not TrialLayout.overlaps(layout.packBtn, layout.flareBtn)
+					and not TrialLayout.overlaps(layout.packBtn, layout.bandageBtn)
+					and not TrialLayout.overlaps(layout.packBtn, layout.panel)
+			)
+		end
+	end
+
 	-- 390 x 844 portrait: safe area, thumb arc, timer and health lines, and target sizes.
 	for _, open in { true, false } do
 		local layout = TrialLayout.compute(390, 844, open, true)
@@ -959,6 +1017,12 @@ return function(check: (string, boolean) -> ())
 				layout.panel,
 				toast,
 			}
+			if touch and screen.H >= 300 then
+				-- The round 6 PACK button sits above BANDAGE; the quiet line must
+				-- clear it wherever the screen leaves a free band (all but the
+				-- 568 x 276 browser-chrome case).
+				table.insert(controls, layout.packBtn)
+			end
 			local hit = false
 			for _, c in controls do
 				if TrialLayout.overlaps(plain, c) then
@@ -1006,7 +1070,11 @@ return function(check: (string, boolean) -> ())
 			local headerFits = if layout.panelTwoLine
 				then layout.panelTitleW <= innerW and layout.panelPageW <= innerW
 				else layout.panelTitleW + 6 + layout.panelPageW <= innerW
-			local clearOfRead = layout.panel.y >= layout.readBtn.y + layout.readBtn.h + 8
+			-- Landscape touch keeps the top-right button row and starts the card
+			-- under the bar at the left; every other layout puts the card below READ.
+			local clearOfRead = if touch and screen.W > screen.H
+				then layout.panel.x + layout.panel.w <= layout.readBtn.x
+				else layout.panel.y >= layout.readBtn.y + layout.readBtn.h + 8
 			local inColumn = layout.panel.w <= screen.W * 0.45
 			local problems = TrialLayout.validate(layout, screen.W, screen.H)
 			local ok = headerFits and clearOfRead and inColumn and #problems == 0

@@ -28,6 +28,7 @@ export type Layout = {
 	panel: Rect,
 	kioskBtn: Rect,
 	searchBtn: Rect,
+	packBtn: Rect,
 	strikeBtn: Rect,
 	flareBtn: Rect,
 	bandageBtn: Rect,
@@ -57,9 +58,12 @@ local BAR_H = 30
 local BTN_H = 46
 local READ_H = 44
 local TOUCH_BOTTOM = 10
-local PAUSE_SIZE = 48
+local PAUSE_SIZE = 54
 local MOVE_MIN = 88
 local KNOB_MIN = 44
+-- Round 6 phone pass: every touch action button is at least 48 px on both
+-- sides (44 is the old floor), so a thumb hits it on a 568 x 320 screen.
+local TOUCH_MIN = 48
 
 -- Scenario card text metrics. Factors come from the live client (Michroma
 -- title, Roboto Mono page label and body) with a small margin.
@@ -262,6 +266,7 @@ local function computeDesktop(width: number, height: number, panelOpen: boolean,
 		panel = panel,
 		kioskBtn = kioskBtn,
 		searchBtn = searchBtn,
+		packBtn = zero(),
 		strikeBtn = strikeBtn,
 		flareBtn = flareBtn,
 		bandageBtn = bandageBtn,
@@ -282,14 +287,29 @@ local function computeTouch(width: number, height: number, panelOpen: boolean, c
 	local bar = rect(INSET, INSET, width - INSET * 2 - PAUSE_SIZE - GDIM, BAR_H)
 	local top = topBar(bar)
 
-	-- Read, kiosk and search stay small at the top-left, below the bar and clear of the notch.
-	local readBtn = rect(INSET, bar.y + bar.h + INSET, 104, READ_H)
-	local kioskBtn = rect(readBtn.x + readBtn.w + GDIM, readBtn.y, 84, READ_H)
-	local searchBtn = rect(kioskBtn.x + kioskBtn.w + GDIM, readBtn.y, 68, READ_H)
+	-- Top row of text buttons (48 px tall for the thumb). On a landscape phone
+	-- they sit under the pause button at the right, so the scenario card can
+	-- start right under the top bar at the left and show its longest page in
+	-- full (8 lines at 568 x 320; the old left-hand row clipped the last line).
+	-- On a portrait phone the row keeps the top-left slot and the card opens
+	-- below it, where there is plenty of height.
+	local touchH = 48
+	local landscape = width > height
+	local rowW = 106 + GDIM + 88 + GDIM + 76
+	local rowY = if landscape then pauseBtn.y + pauseBtn.h + GDIM else bar.y + bar.h + INSET
+	local rowX = if landscape then width - INSET - rowW else INSET
+	local readBtn = rect(rowX, rowY, 106, touchH)
+	local kioskBtn = rect(readBtn.x + readBtn.w + GDIM, rowY, 88, touchH)
+	local searchBtn = rect(kioskBtn.x + kioskBtn.w + GDIM, rowY, 76, touchH)
 	local narrow = width < 520
 	local baseW = if narrow then math.floor(width * 0.45) - INSET - 1 else math.min(214, math.floor(width * 0.42))
 	local maxW = math.max(baseW, math.floor(width * 0.45) - INSET - 1)
-	local panelY = readBtn.y + READ_H + PANEL_GAP
+	if landscape then
+		-- Keep a clear gap between the card column and the top-right button row.
+		maxW = math.max(math.min(120, maxW), math.min(maxW, rowX - GDIM - INSET))
+		baseW = math.min(baseW, maxW)
+	end
+	local panelY = if landscape then bar.y + bar.h + INSET else rowY + touchH + PANEL_GAP
 
 	-- Left thumb: resting move ring in the lower-left corner, with a clear knob.
 	local moveSize = math.clamp(math.floor(math.min(width, height) * 0.32), MOVE_MIN, 124)
@@ -305,19 +325,28 @@ local function computeTouch(width: number, height: number, panelOpen: boolean, c
 	-- The card grows to fit its text, but never reaches the move pad.
 	local baseH = math.clamp(math.floor(height * 0.27), 64, 108)
 	local shape = shapePanel(width, baseW, maxW, baseH, movePad.y - panelY - 2, content)
-	local panel = if panelOpen then rect(INSET, panelY, shape.w, shape.h) else rect(INSET, readBtn.y, readBtn.w, READ_H)
+	local panel = if panelOpen then rect(INSET, panelY, shape.w, shape.h) else rect(INSET, readBtn.y, readBtn.w, touchH)
 
 	-- Right thumb: large swing button lower right, smaller flare above it.
-	local swingSize = math.clamp(math.floor(math.min(width, height) * 0.24), 80, 100)
+	local swingSize = math.clamp(math.floor(math.min(width, height) * 0.26), 92, 108)
 	local swingBtn = rect(width - INSET - swingSize, height - TOUCH_BOTTOM - swingSize, swingSize, swingSize)
-	local flareSize = math.clamp(math.floor(swingSize * 0.68), 56, 68)
+	local flareSize = math.clamp(math.floor(swingSize * 0.66), 56, 72)
+	if landscape then
+		-- Short landscape (568 x 276 with browser chrome): keep the flare button
+		-- below the top-right button row instead of letting it touch it.
+		flareSize = math.min(flareSize, math.max(44, swingBtn.y - GDIM - (rowY + touchH)))
+	end
 	local flareBtn =
 		rect(swingBtn.x + math.floor((swingSize - flareSize) / 2), swingBtn.y - GDIM - flareSize, flareSize, flareSize)
 
 	-- Bandage sits beside the swing button, bottom aligned, inside the thumb arc.
-	local bandageW = 80
-	local bandageH = 48
+	local bandageW = 92
+	local bandageH = 52
 	local bandageBtn = rect(swingBtn.x - GDIM - bandageW, swingBtn.y + swingSize - bandageH, bandageW, bandageH)
+	-- Pack (inventory) sits directly above the bandage button: a full 92 x 48
+	-- thumb target. It used to be an 82 x 26 strip under the swing button that
+	-- overlapped the BATON hit area and swallowed the tap (round 6).
+	local packBtn = rect(bandageBtn.x, bandageBtn.y - GDIM - 48, bandageW, 48)
 
 	return {
 		touch = true,
@@ -331,6 +360,7 @@ local function computeTouch(width: number, height: number, panelOpen: boolean, c
 		panel = panel,
 		kioskBtn = kioskBtn,
 		searchBtn = searchBtn,
+		packBtn = packBtn,
 		strikeBtn = swingBtn,
 		flareBtn = flareBtn,
 		bandageBtn = bandageBtn,
@@ -380,6 +410,9 @@ function TrialLayout.validate(layout: Layout, W: number, H: number): { string }
 		flareBtn = layout.flareBtn,
 		bandageBtn = layout.bandageBtn,
 	}
+	if layout.touch then
+		interactive.packBtn = layout.packBtn
+	end
 	local buttonNames = { "readBtn", "kioskBtn", "searchBtn", "strikeBtn", "flareBtn", "bandageBtn" }
 	local all: { [string]: Rect } = {
 		bar = layout.bar,
@@ -416,17 +449,21 @@ function TrialLayout.validate(layout: Layout, W: number, H: number): { string }
 		all.movePad = layout.movePad
 		all.moveKnob = layout.moveKnob
 		all.pauseBtn = layout.pauseBtn
+		all.packBtn = layout.packBtn
 		table.insert(names, "movePad")
 		table.insert(names, "moveKnob")
 		table.insert(names, "pauseBtn")
+		table.insert(names, "packBtn")
 		interactive.movePad = layout.movePad
 		interactive.moveKnob = layout.moveKnob
 		interactive.pauseBtn = layout.pauseBtn
 		table.insert(buttonNames, "movePad")
 		table.insert(buttonNames, "moveKnob")
 		table.insert(buttonNames, "pauseBtn")
+		table.insert(buttonNames, "packBtn")
 		table.insert(boxes, "movePad")
 		table.insert(boxes, "pauseBtn")
+		table.insert(boxes, "packBtn")
 	end
 	for _, name in names do
 		if not inside(all[name], W, H) then
@@ -444,7 +481,24 @@ function TrialLayout.validate(layout: Layout, W: number, H: number): { string }
 			table.insert(problems, "movePad below rest ring size")
 		end
 		for _, name in
-			{ "readBtn", "kioskBtn", "searchBtn", "strikeBtn", "flareBtn", "bandageBtn", "movePad", "pauseBtn" }
+			{ "readBtn", "kioskBtn", "searchBtn", "strikeBtn", "flareBtn", "bandageBtn", "packBtn", "pauseBtn" }
+		do
+			if layout[name].w < TOUCH_MIN or layout[name].h < TOUCH_MIN then
+				table.insert(problems, `{name} below 48 px thumb target`)
+			end
+		end
+		for _, name in
+			{
+				"readBtn",
+				"kioskBtn",
+				"searchBtn",
+				"strikeBtn",
+				"flareBtn",
+				"bandageBtn",
+				"packBtn",
+				"movePad",
+				"pauseBtn",
+			}
 		do
 			for _, topName in { "timer", "health", "marks", "wave", "flares" } do
 				if overlaps(all[name], all[topName]) then
@@ -469,6 +523,24 @@ function TrialLayout.validate(layout: Layout, W: number, H: number): { string }
 		table.insert(problems, "panel wider than 45 percent of screen")
 	end
 	return problems
+end
+
+-- Safe area for a viewport with system insets (notch, rounded corners, home
+-- bar). The HUD root lives in the ScreenGui safe area, so its AbsoluteSize is
+-- this rect's w and h and those are what TrialLayout.compute gets. Never
+-- smaller than the smallest supported 320 x 240 layout.
+function TrialLayout.safeArea(
+	W: number,
+	H: number,
+	insets: { top: number?, bottom: number?, left: number?, right: number? }?
+): Rect
+	local top = if insets and insets.top then insets.top else 0
+	local bottom = if insets and insets.bottom then insets.bottom else 0
+	local left = if insets and insets.left then insets.left else 0
+	local right = if insets and insets.right then insets.right else 0
+	local w = math.max(320, math.floor(W - left - right))
+	local h = math.max(240, math.floor(H - top - bottom))
+	return rect(math.floor(left), math.floor(top), w, h)
 end
 
 -- Rect of the toast strip, under the top bar and right of the scenario column.
@@ -550,12 +622,23 @@ function TrialLayout.noticeRect(W: number, H: number, touch: boolean?, cardOpen:
 	if cardOpen then
 		return TrialLayout.cardRows(layout.window).notice
 	end
+	-- A long quiet line (the trial start toast, a save warning) must stay inside
+	-- the screen: the HUD shrinks its text to fit w (round 6).
+	w = math.min(w, width - INSET * 2)
 	if layout.touch then
 		local portrait = height > width
 		local bottom = if portrait
 			then math.min(layout.flareBtn.y, layout.movePad.y, layout.bandageBtn.y, layout.strikeBtn.y) - 4
-			else layout.bandageBtn.y - 8
-		return rect(math.floor((width - w) / 2), bottom - 14, w, 14)
+			else math.min(layout.bandageBtn.y, layout.packBtn.y) - 8
+		local y = bottom - 14
+		-- 178 = the tallest open card (top bar + 8 + card 117) + 8 + line 14 + 4:
+		-- below that the card and the PACK button leave no clear band, as on a
+		-- 568 x 276 browser-chrome screen, so the line keeps the old slot just
+		-- above the bandage row.
+		if not portrait and y < 178 then
+			y = layout.bandageBtn.y - 18
+		end
+		return rect(math.floor((width - w) / 2), y, w, 14)
 	end
 	local left = layout.panel.x + layout.panel.w + GDIM
 	local x = if left + w <= width - INSET then left else math.floor((width - w) / 2)

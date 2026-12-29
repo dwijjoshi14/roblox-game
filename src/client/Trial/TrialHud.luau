@@ -593,7 +593,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		refresh()
 	end)
 	packBtn.ZIndex = 4
-	packBtn.TextSize = 11
+	packBtn.TextSize = 12
 	packBtn.Visible = false
 
 	-- ------------------------------------------------------------ scene dim + modal card (result, Patron Call, kiosk)
@@ -1175,7 +1175,13 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		local invW = math.min(300, W - 24)
 		local invH = 158
 		local invX = W - invW - 12
-		local invY = if touchMode then math.max(56, H - invH - 96) else 56
+		local invY = 56
+		if touchMode then
+			-- Touch: the pack panel sits directly above the PACK button and ends
+			-- clear of it, so CLOSE PACK is never under the panel (round 6).
+			invH = math.clamp(layout.packBtn.y - 53, 120, 158)
+			invY = math.max(6, layout.packBtn.y - 5 - invH)
+		end
 		setRect(invPanel, { x = invX, y = invY, w = invW, h = invH })
 		setRect(invUse, { x = invW - 84, y = invH - 28, w = 76, h = 22 })
 		invBody.Size = UDim2.new(0, invW - 16, 1, -58)
@@ -1184,7 +1190,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		-- covers them: not KIOSK and SEARCH at the left, not the quiet line.
 		setRect(hintLabel, { x = 148, y = H - 88, w = math.max(80, W - 300), h = 16 })
 		if touchMode then
-			setRect(packBtn, { x = W - 92, y = H - 40, w = 82, h = 26 })
+			setRect(packBtn, layout.packBtn)
 		end
 		if touchMode and movePad and moveKnob then
 			setRect(movePad, layout.movePad)

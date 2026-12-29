@@ -51,6 +51,8 @@ local attachment = Kit.attachment
 
 export type WingLamp = { light: PointLight, bulb: Part, base: number }
 
+export type WingTrolley = { body: Part, cab: Part, lamp: Part, home: Vector3 }
+
 export type WingHandles = {
 	platformLamp: WingLamp?,
 	eastLamp: WingLamp?,
@@ -58,6 +60,10 @@ export type WingHandles = {
 	tunnelLight: PointLight,
 	emberStrip: Part,
 	signalLens: Part,
+	trolley: WingTrolley?,
+	steam: ParticleEmitter?,
+	steamRate: number,
+	vend: Part?,
 	shafts: { Beam },
 	parts: number,
 	lights: number,
@@ -178,6 +184,36 @@ function MenuStationWing.build(set: Instance, lowTier: boolean, textures: any, h
 	part(wing, "TunnelRoof", Vector3.new(12, 0.4, 5.8), at(102.4, 6.1, 4.2), bore)
 	part(wing, "TunnelSideA", Vector3.new(12, 6, 0.3), at(102.4, 3, 1.35), bore)
 	part(wing, "TunnelSideB", Vector3.new(12, 6, 0.3), at(102.4, 3, 7.05), bore)
+
+	-- Slow works trolley on the east track. It creeps out of the tunnel mouth,
+	-- pauses under the wing lamp and slips back into the dark. Three parts and
+	-- no light: the front strip is neon, so it costs no light budget.
+	local trolleyHome = Vector3.new(93, 0.64, 4.2)
+	local trolleyBody = part(
+		wing,
+		"TrolleyBody",
+		Vector3.new(2.8, 0.7, 1.5),
+		at(trolleyHome.X, trolleyHome.Y, trolleyHome.Z),
+		Color3.fromHex("#1A1F2C"),
+		Enum.Material.Metal
+	)
+	local trolleyCab = part(
+		wing,
+		"TrolleyCab",
+		Vector3.new(1.0, 0.8, 1.3),
+		at(trolleyHome.X + 0.7, trolleyHome.Y + 0.72, trolleyHome.Z),
+		Color3.fromHex("#12161F"),
+		Enum.Material.Metal
+	)
+	local trolleyLamp = part(
+		wing,
+		"TrolleyLamp",
+		Vector3.new(0.1, 0.2, 0.8),
+		at(trolleyHome.X - 1.42, trolleyHome.Y + 0.1, trolleyHome.Z),
+		GOLD,
+		Enum.Material.Neon,
+		{ Transparency = 0.15, CanCollide = false }
+	)
 
 	-- Embers drifting at the tunnel mouth: one amber strip, one amber light, one emitter.
 	local emberStrip = part(
@@ -476,7 +512,7 @@ function MenuStationWing.build(set: Instance, lowTier: boolean, textures: any, h
 
 	-- Vending kiosk beside the ticket window: dark body, lit front, gold cap.
 	part(wing, "VendKioskBody", Vector3.new(1.9, 2.3, 1.0), at(55.5, 1.15, -9.4), CHARCOAL_DARK)
-	part(
+	local vendFront = part(
 		wing,
 		"VendKioskFront",
 		Vector3.new(1.5, 1.2, 0.06),
@@ -703,6 +739,10 @@ function MenuStationWing.build(set: Instance, lowTier: boolean, textures: any, h
 		tunnelLight = tunnelLight,
 		emberStrip = emberStrip,
 		signalLens = signalLens,
+		trolley = { body = trolleyBody, cab = trolleyCab, lamp = trolleyLamp, home = trolleyHome },
+		steam = steam,
+		steamRate = steam.Rate,
+		vend = vendFront,
 		shafts = shafts,
 		parts = parts,
 		lights = lights,

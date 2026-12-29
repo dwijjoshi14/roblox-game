@@ -112,6 +112,8 @@ function TrialEnemyAnim.new(): EnemyAnim
 			if part ~= nil and part.Parent ~= nil then
 				if name == "Hem" then
 					part.Size = Vector3.new(look.HemSize[1], look.HemSize[2], look.HemSize[3])
+				elseif name == "Body" and look.BodySize ~= nil then
+					part.Size = Vector3.new(look.BodySize[1], look.BodySize[2], look.BodySize[3])
 				elseif name == "Mark1" or name == "Mark2" then
 					part.Color = colorOf(look.MarkColor)
 				elseif name == "Brow" and look.BrowColor ~= nil then
@@ -260,19 +262,52 @@ function TrialEnemyAnim.new(): EnemyAnim
 		local root = clean
 			* CFrame.new(0, rise + breath + step, pushBack - lunge)
 			* CFrame.Angles(lean, 0, sway + hurt * 0.14 * twitch)
+		-- Hit squash: the body flattens and widens for a moment, then springs back.
+		local squash = (look.Squash or 0) * hurt
 		local body = parts.Body
 		if body ~= nil then
+			body.Size = Vector3.new(
+				look.BodySize[1] * (1 + squash * 0.55),
+				look.BodySize[2] * (1 - squash),
+				look.BodySize[3] * (1 + squash * 0.4)
+			)
 			body.CFrame = root * CFrame.new(0, idlePulse * 0.025, 0)
 		end
+		-- Hood and dark visor move as one piece so the eyes stay in the hood.
+		local hoodPos = Vector3.new(
+			look.HoodOffset[1] + idlePulse * twitch * 0.1,
+			look.HoodOffset[2] + breath * 1.1 - hurt * 0.06,
+			look.HoodOffset[3] - pushBack * 0.35
+		)
+		local hoodTilt = CFrame.Angles(-hurt * 0.24 + idlePulse * twitch * 0.3, 0, -sway * 0.5)
 		local hood = parts.Hood
 		if hood ~= nil then
-			hood.CFrame = root
+			hood.CFrame = root * CFrame.new(hoodPos) * hoodTilt
+		end
+		local visor = parts.Visor
+		if visor ~= nil and look.VisorOffset ~= nil then
+			visor.CFrame = root
 				* CFrame.new(
-					look.HoodOffset[1] + idlePulse * twitch * 0.1,
-					look.HoodOffset[2] + breath * 1.1 - hurt * 0.06,
-					look.HoodOffset[3] - pushBack * 0.35
+					hoodPos.X + look.VisorOffset[1],
+					hoodPos.Y + look.VisorOffset[2],
+					hoodPos.Z + look.VisorOffset[3]
 				)
-				* CFrame.Angles(-hurt * 0.24 + idlePulse * twitch * 0.3, 0, -sway * 0.5)
+				* hoodTilt
+		end
+		-- Shoulder mantle leans with the arm swing and lifts on the windup.
+		local shoulderY = look.ShoulderOffsetY + breath * 0.6 + hurt * 0.05 + charge * 0.1
+		local shoulderTilt = look.ShoulderTilt or 0.4
+		local shoulderL = parts.ShoulderL
+		if shoulderL ~= nil and look.ShoulderOffsetX ~= nil then
+			shoulderL.CFrame = root
+				* CFrame.new(-look.ShoulderOffsetX, shoulderY, look.ShoulderOffsetZ)
+				* CFrame.Angles(-charge * 0.12, 0, shoulderTilt + sway * 0.4 + hurt * 0.3)
+		end
+		local shoulderR = parts.ShoulderR
+		if shoulderR ~= nil and look.ShoulderOffsetX ~= nil then
+			shoulderR.CFrame = root
+				* CFrame.new(look.ShoulderOffsetX, shoulderY, look.ShoulderOffsetZ)
+				* CFrame.Angles(-charge * 0.12, 0, -shoulderTilt - sway * 0.4 - hurt * 0.3)
 		end
 		local armRaise = charge * (if track.kind == "Loam" then (look.ArmRaise or 2.2) * 0.8 else 1.15)
 		local slash = if track.strikeT >= 0
@@ -292,6 +327,34 @@ function TrialEnemyAnim.new(): EnemyAnim
 				* CFrame.new(look.ArmOffsetX, armY, look.ArmOffsetZ - lunge * 0.2)
 				* CFrame.Angles(-slash, 0, armSwing + armRaise)
 		end
+		-- Loam's fists ride at the end of the arms and lead the slam.
+		if look.FistOffsetY ~= nil then
+			local fistY = armY + look.FistOffsetY + slash * 0.12
+			local fistZ = look.ArmOffsetZ + (look.FistOffsetZ or 0) - lunge * 0.2 - slash * 0.18
+			local fistL = parts.FistL
+			if fistL ~= nil then
+				fistL.CFrame = root
+					* CFrame.new(-look.ArmOffsetX, fistY, fistZ)
+					* CFrame.Angles(-slash * 1.15, 0, -armSwing - armRaise)
+			end
+			local fistR = parts.FistR
+			if fistR ~= nil then
+				fistR.CFrame = root
+					* CFrame.new(look.ArmOffsetX, fistY, fistZ)
+					* CFrame.Angles(-slash * 1.15, 0, armSwing + armRaise)
+			end
+		end
+		-- Back slab breathes with the body and hunches on the windup.
+		local hump = parts.Hump
+		if hump ~= nil and look.HumpOffset ~= nil then
+			hump.CFrame = root
+				* CFrame.new(
+					look.HumpOffset[1],
+					look.HumpOffset[2] + breath * 0.7 - hurt * 0.05,
+					look.HumpOffset[3] - pushBack * 0.25
+				)
+				* CFrame.Angles(0.08 - charge * 0.12 + hurt * 0.1, 0, 0)
+		end
 		local brow = parts.Brow
 		if brow ~= nil and look.BrowOffset ~= nil then
 			brow.CFrame = root
@@ -308,6 +371,25 @@ function TrialEnemyAnim.new(): EnemyAnim
 						look.MarkOffsetY + breath * 0.9 - hurt * 0.02,
 						look.MarkOffsetZ - hurt * 0.05 - lunge * 0.12
 					)
+			end
+		end
+		-- Legs: alternate lift and swing while walking; they brace on a hit.
+		if look.LegSize ~= nil and look.LegOffsetX ~= nil then
+			local walk = math.clamp(track.moveSpeed / 4, 0, 1)
+			local stride = (look.Stride or 0.12) * walk
+			local stridePhase = track.bob * 2.2
+			for index, side in { -1, 1 } do
+				local leg = parts[if index == 1 then "LegL" else "LegR"]
+				if leg ~= nil then
+					local swing = math.sin(stridePhase + (if index == 1 then 0 else math.pi))
+					leg.CFrame = root
+						* CFrame.new(
+							side * look.LegOffsetX,
+							look.LegOffsetY + stride * math.max(0, swing) + breath * 0.2 - hurt * 0.02,
+							look.LegOffsetZ + swing * stride * 0.8
+						)
+						* CFrame.Angles(swing * 0.35 * walk - hurt * 0.18, 0, 0)
+				end
 			end
 		end
 		local hem = parts.Hem
@@ -352,27 +434,91 @@ function TrialEnemyAnim.new(): EnemyAnim
 		if body ~= nil then
 			body.CFrame = root
 		end
-		local flap = math.sin(track.bob * look.WingFlap) * (0.55 + math.clamp(track.moveSpeed * 0.02, 0, 0.3))
-			+ charge * 0.45
-			+ (if track.strikeT >= 0 then Ease.outQuad(strike) * 0.35 else 0)
-		local wingL = parts.WingL
-		if wingL ~= nil then
-			wingL.CFrame = root
-				* CFrame.new(-look.WingOffsetX - charge * 0.18 - lunge * 0.12, look.WingOffsetY, look.WingOffsetZ)
-				* CFrame.Angles(0, 0, flap + hurt * 0.25)
+		-- Abdomen trails behind and bobs a beat late.
+		local abdomen = parts.Abdomen
+		if abdomen ~= nil and look.AbdomenOffset ~= nil then
+			abdomen.CFrame = root
+				* CFrame.new(
+					look.AbdomenOffset[1],
+					look.AbdomenOffset[2] + math.sin(track.bob * 0.9 + 0.5) * 0.06,
+					look.AbdomenOffset[3] + hurt * 0.1 - lunge * 0.08
+				)
+				* CFrame.Angles(math.sin(track.bob * 0.8 + 0.4) * 0.12 + hurt * 0.25, 0, 0)
 		end
-		local wingR = parts.WingR
-		if wingR ~= nil then
-			wingR.CFrame = root
-				* CFrame.new(look.WingOffsetX + charge * 0.18 - lunge * 0.12, look.WingOffsetY, look.WingOffsetZ)
-				* CFrame.Angles(0, 0, -flap - hurt * 0.25)
+		-- Head and the two glowing eyes ride together.
+		local headPos = Vector3.new(
+			look.HeadOffset[1],
+			look.HeadOffset[2] + math.sin(track.bob * 1.1) * 0.03 - hurt * 0.04,
+			look.HeadOffset[3] - hurt * 0.06 - lunge * 0.1
+		)
+		local headTilt = CFrame.Angles(charge * 0.15 - hurt * 0.2, 0, 0)
+		local head = parts.Head
+		if head ~= nil then
+			head.CFrame = root * CFrame.new(headPos) * headTilt
 		end
 		for index = 1, 2 do
 			local eye = parts[`Eye{index}`]
 			if eye ~= nil then
 				local side = if index == 1 then -1 else 1
-				eye.CFrame = root * CFrame.new(side * look.EyeOffsetX, look.EyeOffsetY, look.EyeOffsetZ - hurt * 0.05)
+				eye.CFrame = root
+					* CFrame.new(
+						headPos.X + side * look.EyeOffsetX,
+						headPos.Y + look.EyeOffsetY,
+						headPos.Z + look.EyeOffsetZ
+					)
+					* headTilt
 			end
+		end
+		-- Wings: two pairs, the lower pair flaps with a lag so the wing looks layered.
+		local flapPower = 0.55 + math.clamp(track.moveSpeed * 0.02, 0, 0.3)
+		local flap = math.sin(track.bob * look.WingFlap) * flapPower
+			+ charge * 0.45
+			+ (if track.strikeT >= 0 then Ease.outQuad(strike) * 0.35 else 0)
+		local tilt = look.WingTilt or 0.2
+		local lift = tilt + flap
+		local sweep = 0.14 + charge * 0.12
+		local wingL = parts.WingL
+		if wingL ~= nil then
+			wingL.CFrame = root
+				* CFrame.new(-look.WingOffsetX - charge * 0.18 - lunge * 0.12, look.WingOffsetY, look.WingOffsetZ)
+				* CFrame.Angles(0, sweep, lift + hurt * 0.25)
+		end
+		local wingR = parts.WingR
+		if wingR ~= nil then
+			wingR.CFrame = root
+				* CFrame.new(look.WingOffsetX + charge * 0.18 - lunge * 0.12, look.WingOffsetY, look.WingOffsetZ)
+				* CFrame.Angles(0, -sweep, -lift - hurt * 0.25)
+		end
+		local lagFlap = math.sin(track.bob * look.WingFlap - 0.7) * flapPower * 0.8
+			+ charge * 0.25
+			+ (if track.strikeT >= 0 then Ease.outQuad(strike) * 0.2 else 0)
+		local lift2 = tilt * 0.5 + lagFlap
+		local wing2L = parts.WingL2
+		if wing2L ~= nil and look.Wing2OffsetX ~= nil then
+			wing2L.CFrame = root
+				* CFrame.new(-look.Wing2OffsetX - charge * 0.1, look.Wing2OffsetY, look.Wing2OffsetZ + lunge * 0.05)
+				* CFrame.Angles(0, 0.3 + hurt * 0.2, lift2 + hurt * 0.2)
+		end
+		local wing2R = parts.WingR2
+		if wing2R ~= nil and look.Wing2OffsetX ~= nil then
+			wing2R.CFrame = root
+				* CFrame.new(look.Wing2OffsetX + charge * 0.1, look.Wing2OffsetY, look.Wing2OffsetZ + lunge * 0.05)
+				* CFrame.Angles(0, -0.3 - hurt * 0.2, -lift2 - hurt * 0.2)
+		end
+		-- Antennae twitch ahead of the body and lay back on the windup and a hit.
+		local antKick = math.sin(track.bob * 1.3 + track.seed) * 0.22 + charge * 0.45 + hurt * 0.4
+		local antTilt = look.AntennaTilt or 0.3
+		local antennaL = parts.AntennaL
+		if antennaL ~= nil and look.AntennaOffsetX ~= nil then
+			antennaL.CFrame = root
+				* CFrame.new(-look.AntennaOffsetX, look.AntennaOffsetY, look.AntennaOffsetZ)
+				* CFrame.Angles(antTilt - antKick, 0, 0.3 + antKick * 0.4)
+		end
+		local antennaR = parts.AntennaR
+		if antennaR ~= nil and look.AntennaOffsetX ~= nil then
+			antennaR.CFrame = root
+				* CFrame.new(look.AntennaOffsetX, look.AntennaOffsetY, look.AntennaOffsetZ)
+				* CFrame.Angles(antTilt - antKick, 0, -0.3 - antKick * 0.4)
 		end
 	end
 

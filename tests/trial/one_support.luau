@@ -317,7 +317,7 @@ return function(check: (string, boolean) -> ())
 	check("arena static parts match handles", arenaStats.parts == handles.parts)
 	check("arena lights match handles", arenaStats.lights == handles.lights)
 	check("arena emitters match handles", arenaStats.emitters == handles.emitters)
-	check("full wave stays under 120 parts", fullParts <= TrialData.Budget.ArenaParts)
+	check("full wave stays under the trial part cap", fullParts <= TrialData.Budget.ArenaParts)
 	check("full wave stays under light ceiling", fullLights <= TrialData.Budget.ArenaLights)
 	check("full wave stays under emitter ceiling", fullEmitters <= TrialData.Budget.ArenaEmitters)
 	check(
@@ -337,7 +337,19 @@ return function(check: (string, boolean) -> ())
 		check("Silt keeps body hitbox", rig.body.Size.X == 1.9 and rig.body.Size.Y == 0.85 and rig.body.Size.Z == 1.5)
 		check("Silt keeps hem hitbox", rig.hem.Size.X == 2.2 and rig.hem.Size.Y == 0.18 and rig.hem.Size.Z == 1.9)
 	end
-	check("Silt part count is 7", maxSiltParts == 7)
+	check("Silt part count is 12", maxSiltParts == 12)
+	check(
+		"Silt carries visor, shoulders and legs",
+		maxRigs[1].visor ~= nil
+			and maxRigs[1].shoulderL ~= nil
+			and maxRigs[1].shoulderR ~= nil
+			and maxRigs[1].legL ~= nil
+			and maxRigs[1].legR ~= nil
+	)
+	check(
+		"Silt marks are neon and the hem is wet mud",
+		maxRigs[1].marks[1].Material.Name == "Neon" and maxRigs[1].hem.Material.Name == "Mud"
+	)
 	check(
 		"Silt body has silhouette parts",
 		maxRigs[1].hood ~= nil and maxRigs[1].armL ~= nil and maxRigs[1].armR ~= nil
@@ -353,11 +365,15 @@ return function(check: (string, boolean) -> ())
 	local loamStats = countStats(loamFolder)
 	local loamPartsEach = #loamRigs[1].parts
 	local loamModelStats = countStats(loamRigs[1].model)
-	local loamWorstParts = arenaStats.parts + loamStats.parts + 4 * 7
+	local loamWorstParts = arenaStats.parts + loamStats.parts + 4 * TrialData.SiltLook.PartCount
 	print(`trial two full wave: parts={loamWorstParts} lights={fullLights} emitters={fullEmitters}`)
 	check(
-		"Loam has 8 parts, no lights and no emitters",
-		loamPartsEach == 8 and loamModelStats.parts == 8 and loamStats.lights == 0 and loamStats.emitters == 0
+		"Loam has 16 parts, no lights and no emitters",
+		loamPartsEach == 16 and loamModelStats.parts == 16 and loamStats.lights == 0 and loamStats.emitters == 0
+	)
+	check(
+		"Loam carries fists and a back slab",
+		loamRigs[1].fistL ~= nil and loamRigs[1].fistR ~= nil and loamRigs[1].hump ~= nil
 	)
 	check("Loam owns a brow tell part", loamRigs[1].brow ~= nil and loamRigs[1].brow.Name == "Brow")
 	check(
@@ -365,8 +381,10 @@ return function(check: (string, boolean) -> ())
 		loamRigs[1].body.Size.X > maxRigs[1].body.Size.X and loamRigs[1].body.Size.Y > maxRigs[1].body.Size.Y
 	)
 	check(
-		"Trial Two worst full wave stays near 119 parts",
-		loamWorstParts == T2.Budget.FullWaveParts and loamWorstParts == 119 and loamWorstParts <= 123
+		"Trial Two worst full wave (6 Loam + 4 Silt) is 187 parts",
+		loamWorstParts == T2.Budget.FullWaveParts
+			and loamWorstParts == 187
+			and loamWorstParts <= TrialData.Budget.ArenaParts
 	)
 
 	-- Trial Two finish: kiosk sign and bay name board lettering drawn on existing parts.
@@ -524,7 +542,10 @@ return function(check: (string, boolean) -> ())
 	check("TrialEffects draws hit flash", string.find(effectsSource, "Highlight", 1, true) ~= nil)
 	check("TrialEffects draws hurt vignette", string.find(effectsSource, "Vignette", 1, true) ~= nil)
 	check("TrialEffects desaturates briefly", string.find(effectsSource, "ColorCorrectionEffect", 1, true) ~= nil)
-	check("TrialEffects binds camera kick", string.find(effectsSource, "BindToRenderStep", 1, true) ~= nil)
+	check(
+		"TrialEffects binds camera kick through the camera rig",
+		string.find(effectsSource, "TrialCamera.add(onRender)", 1, true) ~= nil
+	)
 	check(
 		"TrialEffects animates the flare",
 		string.find(effectsSource, "FlareZone", 1, true) ~= nil
@@ -627,7 +648,7 @@ return function(check: (string, boolean) -> ())
 	check("platform folder is TrialTwoSet", TrialSetModule.build().folder.Name == "TrialTwoSet")
 	-- Grand carriage: 56 first-build parts plus 54 structure, gear and bogie parts
 	-- and 2 end lamps with one light each.
-	check("train static parts are 112", trainStats.parts == 112 and train.parts == 112)
+	check("train static parts are 102", trainStats.parts == 102 and train.parts == 102)
 	check("train lights are 6", trainStats.lights == 6 and train.lights == 6)
 	check("train emitters are 3", trainStats.emitters == 3 and train.emitters == 3)
 	check(
@@ -797,7 +818,19 @@ return function(check: (string, boolean) -> ())
 	local mothStats = stats(mothFolder)
 	local mothOne = moths[1]
 	local mothModelStats = stats(mothOne.model)
-	check("Moth is 5 parts", #mothOne.parts == 5 and mothModelStats.parts == 5 and TrialData.MothLook.PartCount == 5)
+	check(
+		"Moth is 11 parts",
+		#mothOne.parts == 11 and mothModelStats.parts == 11 and TrialData.MothLook.PartCount == 11
+	)
+	check(
+		"Moth carries abdomen, head, antennae and a second wing pair",
+		mothOne.abdomen ~= nil
+			and mothOne.head ~= nil
+			and mothOne.antennaL ~= nil
+			and mothOne.antennaR ~= nil
+			and mothOne.wing2L ~= nil
+			and mothOne.wing2R ~= nil
+	)
 	check("Moth model is named Moth<i>", mothOne.model.Name == "Moth0")
 	check(
 		"Moth has two wings and two glowing eyes",
@@ -816,8 +849,8 @@ return function(check: (string, boolean) -> ())
 	local worstTrain = trainStats.parts + stats(trainLoamFolder).parts
 	print(`trial train full wave: parts={worstTrain} lights={trainStats.lights} emitters={trainStats.emitters}`)
 	check(
-		"train full wave (8 Loam) uses the 190 part cap",
-		worstTrain == 176 and worstTrain <= TrialData.Budget.ArenaParts
+		"train full wave (8 Loam) is 230 parts under the 240 part cap",
+		worstTrain == 230 and worstTrain <= TrialData.Budget.ArenaParts
 	)
 	-- Close-up detail: six new parts (two armrests, two rack rails, a lost ticket
 	-- and a paper moth) paid for by merging six glass panes into two, plus the
@@ -1052,7 +1085,7 @@ return function(check: (string, boolean) -> ())
 	)
 	check(
 		"TrialRide slides tunnel pieces and pulses the eyes",
-		string.find(rideSource, "BindToRenderStep(RENDER_NAME, Enum.RenderPriority.Camera.Value + 2", 1, true) ~= nil
+		string.find(rideSource, "TrialCamera.add(onRender)", 1, true) ~= nil
 			and string.find(rideSource, "TunnelLamp", 1, true) ~= nil
 			and string.find(rideSource, "TunnelRib", 1, true) ~= nil
 			and string.find(rideSource, "TunnelCable", 1, true) ~= nil

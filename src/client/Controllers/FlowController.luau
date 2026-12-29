@@ -117,6 +117,9 @@ local function placeQuiet(message: string)
 	local r = TrialLayout.noticeRect(W, H, touch, cardOpen, textW)
 	label.Position = UDim2.fromOffset(r.x, r.y)
 	label.Size = UDim2.fromOffset(r.w, r.h)
+	-- Long line on a narrow screen: shrink the text so the whole line stays
+	-- inside its rect instead of spilling over the card and the buttons (round 6).
+	label.TextSize = if textW > r.w then math.clamp(math.floor(QUIET_SIZE * r.w / textW), 8, QUIET_SIZE) else QUIET_SIZE
 end
 
 -- One quiet line for the player. Never a modal, never a click.

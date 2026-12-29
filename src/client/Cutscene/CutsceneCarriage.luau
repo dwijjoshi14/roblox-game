@@ -308,11 +308,11 @@ function CutsceneCarriage.buildInterior(scene: any)
 	for index, rx in rowsX do
 		local row = newPart(
 			"LightRow" .. index,
-			Vector3.new(7, 0.18, 7.5),
+			Vector3.new(7, 0.16, 2.4),
 			lc(rx, 50.94, 0),
-			-- Cool white, below clip: full white neon panels blew out to a white
-			-- blob under the new Realistic grade.
-			Color3.fromRGB(204, 214, 230),
+			-- Narrow cool-white bars, below clip: wide neon panels blew out to a
+			-- flat white slab under the Realistic grade and hid the ceiling.
+			Color3.fromRGB(186, 198, 218),
 			{ material = Enum.Material.Neon, parent = model }
 		)
 		table.insert(scene.lightRows, { part = row, on = true })

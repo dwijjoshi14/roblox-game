@@ -18,13 +18,13 @@
 	and the sway rides on top. Never decides a game number.
 --]]
 
-local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Anim = require(Shared:WaitForChild("Anim"))
 local Ease = require(Shared:WaitForChild("Ease"))
 local MaterialLibrary = require(Shared:WaitForChild("MaterialLibrary"))
 local DeviceTier = require(Shared:WaitForChild("DeviceTier"))
 local TrialData = require(Shared:WaitForChild("TrialData"))
+local TrialCamera = require(script.Parent:WaitForChild("TrialCamera"))
 local TrainScale = TrialData.TrainScale
 
 export type Ride = {
@@ -36,7 +36,6 @@ export type Ride = {
 
 local TrialRide = {}
 
-local RENDER_NAME = "TrialRideCamera"
 -- Tunnel slide: one wrap spans the visible car, fast enough to read as a train.
 local SPAN = 48
 local SPEED = 24
@@ -455,19 +454,23 @@ function TrialRide.new(): Ride
 		buildAtmosphere(folder, groups)
 	end
 
-	local function onRender(dt: number)
+	local unbindCamera: (() -> ())? = nil
+
+	-- Frame offset provider for TrialCamera: the slow rocking body, for this
+	-- frame only. Reduce Motion turns the rock off and leaves the rest.
+	local function onRender(dt: number): CFrame
 		if not active then
-			return
+			return CFrame.identity
 		end
 		elapsed += dt
 		local camera = workspace.CurrentCamera
-		-- Slow rocking body. Reduce Motion turns this block off and leaves the rest.
+		local sway = CFrame.identity
 		if swayEnabled and camera ~= nil and camera.CameraType ~= Enum.CameraType.Scriptable then
 			local rock = TRAIN.Rock
 			local angle = elapsed * (math.pi * 2 / rock.Period)
 			local roll = math.sin(angle) * rock.Roll + math.sin(angle * 1.7 + 0.6) * rock.Roll * 0.35
 			local bob = math.sin(angle * 2 + 0.4) * rock.Bob
-			camera.CFrame = camera.CFrame * CFrame.new(0, bob, 0) * CFrame.Angles(0, 0, roll)
+			sway = CFrame.new(0, bob, 0) * CFrame.Angles(0, 0, roll)
 		end
 		-- Carriage lamps swing a little, always on.
 		for _, entry in lampRig do
@@ -521,6 +524,7 @@ function TrialRide.new(): Ride
 				entry.light.Brightness = entry.base * (1 - entry.depth + entry.depth * wave)
 			end
 		end
+		return sway
 	end
 
 	local ride: Ride
@@ -536,14 +540,17 @@ function TrialRide.new(): Ride
 			active = true
 			if not bound then
 				bound = true
-				RunService:BindToRenderStep(RENDER_NAME, Enum.RenderPriority.Camera.Value + 2, onRender)
+				unbindCamera = TrialCamera.add(onRender)
 			end
 		end,
 		stop = function(_self: Ride)
 			active = false
 			if bound then
 				bound = false
-				RunService:UnbindFromRenderStep(RENDER_NAME)
+				if unbindCamera then
+					unbindCamera()
+					unbindCamera = nil
+				end
 			end
 			restore()
 		end,

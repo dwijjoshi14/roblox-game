@@ -108,18 +108,22 @@ TrialData.Flare = {
 	SmokePuffs = 14,
 }
 
--- Trial One arena budgets. The trial room spec fails when 8 waves worth of
--- enemies (worst case 8 Loam = 64 parts) plus the train set pass these numbers.
+-- Trial budgets. The trial room spec fails when a worst-case wave of enemies
+-- plus the trial set passes these numbers.
 TrialData.Budget = {
-	-- Raised from 120 to 190 for the grand carriage (56 first-build parts plus
-	-- 54 structure, gear and bogie parts, plus 8 Loam = 176). The per-scene
-	-- phone ceiling stays 450 parts, checked in tests/performance.spec.luau.
-	ArenaParts = 190,
+	-- Round 6: the enemy rigs were rebuilt with real silhouettes (Silt 12 parts,
+	-- Loam 16, Moth 11). The train set paid 10 parts towards it (bogie wheels
+	-- 8 -> 4, ceiling arches 9 -> 5, rack brackets 6 -> 4), so the train static
+	-- set is 102 parts and the worst case 8 Loam is 102 + 128 = 230 parts. The
+	-- per-scene phone ceiling stays 450 parts plus 12 lights and 8 emitters,
+	-- checked in tests/performance.spec.luau.
+	ArenaParts = 240,
 	ArenaLights = 12,
 	ArenaEmitters = 8,
-	SiltParts = 8,
+	SiltParts = 12,
 	SiltEmitters = 2,
-	MothParts = 5,
+	MothParts = 11,
+	LoamParts = 16,
 }
 
 -- Trial feel tuning: hit weight, hurt overlay, flare burst and ambient air.
@@ -335,15 +339,31 @@ TrialData.SiltLook = {
 	MarkOffsetY = 0.12,
 	MarkOffsetZ = -0.78,
 	Wobble = 0.06,
-	-- Silhouette parts. Body, Hem, Mark0, Mark1 stay the same size and place;
-	-- Hood, ArmL and ArmR add the lean, sway and flinch.
-	PartCount = 7,
+	-- Silhouette parts (round 6, 12 parts). Body, Hem, Mark0, Mark1 stay the same
+	-- size and place; Hood, Visor, ShoulderL/R, ArmL/R and LegL/R build the
+	-- hunched drift figure with long hanging arms, a dark inner hood and two
+	-- stumpy stepping legs.
+	PartCount = 12,
 	HoodSize = { 1.15, 0.86, 1.05 },
 	HoodOffset = { 0, 0.55, -0.06 },
-	ArmSize = { 0.34, 1.15, 0.44 },
-	ArmOffsetX = 1.02,
-	ArmOffsetY = -0.02,
+	VisorSize = { 0.74, 0.3, 0.14 },
+	VisorOffset = { 0, 0.5, -0.56 },
+	VisorColor = { 0.055, 0.063, 0.078 },
+	ShoulderSize = { 0.62, 0.52, 0.95 },
+	ShoulderOffsetX = 0.72,
+	ShoulderOffsetY = 0.5,
+	ShoulderOffsetZ = 0.02,
+	ShoulderTilt = 0.4,
+	ArmSize = { 0.36, 1.3, 0.46 },
+	ArmOffsetX = 1.0,
+	ArmOffsetY = -0.08,
 	ArmOffsetZ = 0.12,
+	LegSize = { 0.46, 0.38, 0.6 },
+	LegOffsetX = 0.5,
+	LegOffsetY = -0.68,
+	LegOffsetZ = 0.12,
+	Stride = 0.16,
+	Squash = 0.24,
 	Lean = 0.13,
 	Sway = 0.09,
 	Breath = 0.035,
@@ -418,22 +438,40 @@ TrialData.Service = T.Service
 
 TrialData.KioskList = { TrialData.Kiosk.Bandage, TrialData.Kiosk.IronBaton }
 
--- Moth look: dark body, pale dry wings and two glowing eyes. 5 parts each,
--- no lights, no emitters, no meshes.
+-- Moth look (round 6, 11 parts): fuzzy thorax and abdomen, a small head with
+-- two glowing eyes, two pairs of pale dry wings (upper and lower), two thin
+-- antennae. No lights, no emitters, no meshes.
 TrialData.MothLook = {
 	BodyColor = { 0.161, 0.173, 0.204 },
+	AbdomenColor = { 0.259, 0.216, 0.165 },
+	HeadColor = { 0.129, 0.141, 0.176 },
+	AntennaColor = { 0.843, 0.71, 0.451 },
 	WingColor = { 0.659, 0.698, 0.722 },
 	EyeColor = { 0.863, 0.941, 1.0 },
 	ChargeColor = { 1.0, 0.784, 0.341 },
 	BodySize = { 0.95, 0.5, 1.05 },
-	WingSize = { 1.15, 0.1, 0.85 },
-	WingOffsetX = 0.62,
-	WingOffsetY = 0.1,
-	WingOffsetZ = 0.05,
+	AbdomenSize = { 0.5, 0.4, 0.85 },
+	AbdomenOffset = { 0, -0.04, 0.72 },
+	HeadSize = { 0.52, 0.42, 0.46 },
+	HeadOffset = { 0, 0.1, -0.5 },
+	AntennaSize = { 0.07, 0.07, 0.62 },
+	AntennaOffsetX = 0.16,
+	AntennaOffsetY = 0.3,
+	AntennaOffsetZ = -0.78,
+	AntennaTilt = 0.35,
+	WingSize = { 1.25, 0.09, 0.95 },
+	WingOffsetX = 0.64,
+	WingOffsetY = 0.14,
+	WingOffsetZ = -0.05,
+	WingTilt = 0.22,
+	Wing2Size = { 0.86, 0.08, 0.62 },
+	Wing2OffsetX = 0.52,
+	Wing2OffsetY = 0.12,
+	Wing2OffsetZ = 0.42,
 	EyeSize = { 0.16, 0.16, 0.1 },
-	EyeOffsetX = 0.22,
-	EyeOffsetY = 0.1,
-	EyeOffsetZ = -0.52,
+	EyeOffsetX = 0.2,
+	EyeOffsetY = 0.12,
+	EyeOffsetZ = -0.76,
 	Hover = 1.45,
 	Wobble = 0.14,
 	WingFlap = 34,
@@ -447,7 +485,7 @@ TrialData.MothLook = {
 	DeathSink = 1.7,
 	DeathFall = 1.1,
 	WindupRise = 0.25,
-	PartCount = 5,
+	PartCount = 11,
 }
 
 -- Loam arrives at the close call in Trial One and is the heavy enemy of Trial Two.
@@ -475,13 +513,36 @@ local LoamLook = {
 	MarkOffsetY = 0.18,
 	MarkOffsetZ = -0.84,
 	Wobble = 0.045,
-	PartCount = 8,
+	-- Round 6, 16 parts: the heavy clay golem. Broad shoulders, a dark visor
+	-- under the hood, a hunched back slab, long arms ending in heavy fists and
+	-- two thick legs that plant and lift as it walks.
+	PartCount = 16,
 	HoodSize = { 1.35, 1.05, 1.15 },
 	HoodOffset = { 0, 0.72, -0.05 },
-	ArmSize = { 0.44, 1.35, 0.55 },
-	ArmOffsetX = 1.25,
+	VisorSize = { 0.9, 0.34, 0.16 },
+	VisorOffset = { 0, 0.62, -0.62 },
+	VisorColor = { 0.047, 0.051, 0.063 },
+	ShoulderSize = { 0.8, 0.62, 1.1 },
+	ShoulderOffsetX = 0.88,
+	ShoulderOffsetY = 0.66,
+	ShoulderOffsetZ = 0.02,
+	ShoulderTilt = 0.42,
+	ArmSize = { 0.48, 1.35, 0.58 },
+	ArmOffsetX = 1.22,
 	ArmOffsetY = 0.05,
 	ArmOffsetZ = 0.12,
+	FistSize = { 0.64, 0.58, 0.68 },
+	FistOffsetY = -0.86,
+	FistOffsetZ = -0.04,
+	LegSize = { 0.6, 0.46, 0.72 },
+	LegOffsetX = 0.62,
+	LegOffsetY = -0.86,
+	LegOffsetZ = 0.12,
+	HumpSize = { 1.5, 0.9, 0.85 },
+	HumpOffset = { 0, 0.72, 0.62 },
+	HumpColor = { 0.2, 0.208, 0.22 },
+	Stride = 0.14,
+	Squash = 0.18,
 	Lean = 0.1,
 	Sway = 0.06,
 	Breath = 0.045,
@@ -675,8 +736,8 @@ TrialData.TrialTwo = {
 		ArenaParts = 41,
 		ArenaLights = 7,
 		ArenaEmitters = 3,
-		LoamParts = 8,
-		FullWaveParts = 119,
+		LoamParts = 16,
+		FullWaveParts = 187,
 	},
 }
 

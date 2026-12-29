@@ -22,17 +22,16 @@
 
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Net = require(Shared:WaitForChild("Net"))
 local TrialData = require(Shared:WaitForChild("TrialData"))
 local TrialFeedback = require(Shared:WaitForChild("TrialFeedback"))
 local TrialLogic = require(Shared:WaitForChild("TrialLogic"))
+local TrialCamera = require(script.Parent:WaitForChild("TrialCamera"))
 
 local FB = TrialData.Feedback
 
-local RENDER_NAME = "TrialFeedbackCamera"
 local LOW_HEALTH_RATIO = 0.3
 local DUST_POOL_SIZE = 6
 local DUST_STEP_STUDS = 2.2
@@ -766,26 +765,27 @@ function TrialEffects.new(): Effects
 		waveBanner.Visible = true
 	end
 
-	local function onRender(dt: number)
+	local unbindCamera: (() -> ())? = nil
+
+	-- Frame offset provider for TrialCamera: the hit and flare kick. It returns
+	-- the offset for this frame only; TrialCamera takes it back out before the
+	-- default camera runs, so the tilt can never stick (round 5 retry bug).
+	local function onRender(dt: number): CFrame
 		if not active then
-			return
+			return CFrame.identity
 		end
 		elapsedFx += dt
 		if waveBanner.Visible and (clockPhase ~= "Active" or os.clock() >= waveBannerUntil) then
 			waveBanner.Visible = false
 		end
 		local sample = TrialFeedback.step(state, dt, cameraKickEnabled)
-		local camera = workspace.CurrentCamera
-		if camera and camera.CameraType ~= Enum.CameraType.Scriptable then
-			local offset = if cameraKickEnabled
-				then CFrame.new(sample.kickX, sample.kickY, 0) * CFrame.Angles(
-					sample.kickPitch,
-					sample.kickYaw,
-					sample.kickRoll
-				)
-				else CFrame.identity
-			camera.CFrame = camera.CFrame * offset
-		end
+		local offset = if cameraKickEnabled
+			then CFrame.new(sample.kickX, sample.kickY, 0) * CFrame.Angles(
+				sample.kickPitch,
+				sample.kickYaw,
+				sample.kickRoll
+			)
+			else CFrame.identity
 		updateOverlay(sample)
 		updateLamps()
 		updateWarmLamps()
@@ -793,6 +793,7 @@ function TrialEffects.new(): Effects
 		updateDamage(dt)
 		updateStunRings(dt)
 		updateLowHealth()
+		return offset
 	end
 
 	local effects: Effects
@@ -884,14 +885,17 @@ function TrialEffects.new(): Effects
 			refreshFlareParts()
 			refreshLampStates()
 			refreshWarmLamps()
-			RunService:BindToRenderStep(RENDER_NAME, Enum.RenderPriority.Camera.Value + 1, onRender)
+			unbindCamera = TrialCamera.add(onRender)
 		end,
 		stop = function(_self: Effects)
 			if not active then
 				return
 			end
 			active = false
-			RunService:UnbindFromRenderStep(RENDER_NAME)
+			if unbindCamera then
+				unbindCamera()
+				unbindCamera = nil
+			end
 			gui.Enabled = false
 			damageGui.Enabled = false
 			flash.Enabled = false

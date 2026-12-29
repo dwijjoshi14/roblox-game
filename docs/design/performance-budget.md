@@ -266,3 +266,32 @@ and beam counts as the default path (headroom 66 parts, 0 lights, 0 emitters,
 2 beams, 4 trails, 21 texture slots, 17.3 MiB). Both menu paths stay inside every
 phone ceiling in `tests/performance.spec.luau`. No real phone was run; the
 ceiling check is static/count based, and a real phone pass is still needed.
+
+## Round 6 counts (measured by `scripts/check.sh` on the round 6 build)
+
+| Scene | Parts | MeshParts | Lights | Emitters | Beams | Textures | Texture MiB | Result |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Menu scene (default) | 391 | 4 | 12 | 8 | 12 | 11 | 14.7 | under ceiling |
+| Menu scene (touch low tier) | 387 | 4 | 12 | 8 | 12 | 11 | 14.7 | under ceiling |
+| Trial arena (10 Silt) | 163 | 0 | 9 | 3 | 0 | 0 | 0.0 | under ceiling |
+| Trial Two worst wave (6 Loam + 4 Silt) | 187 | 0 | 9 | 3 | 0 | 0 | 0.0 | under ceiling |
+| Trial train static | 102 | 0 | 6 | 3 | 0 | 15 | - | under ceiling |
+| Trial train (8 Loam) | 230 | 0 | 6 | 3 | 0 | 7 | 9.3 | under ceiling |
+| Cutscene set | 376 | 73 | 12 | 8 | 6 | 20 | 26.7 | under ceiling |
+
+Ceilings did not move: 450 parts, 12 lights, 8 emitters, 14 beams, 4 trails,
+32 instances, 32 MiB per scene.
+
+- Menu +3 parts over round 5 (388 -> 391): the three-part works trolley in
+  `MenuStationWing`, no light and no emitter. Headroom now 59 parts (default)
+  and 63 parts (touch low tier), 0 lights, 0 emitters, 2 beams.
+- Enemy rebuild parts: Silt 7 -> 12, Loam 8 -> 16, Moth 5 -> 11. Caps in
+  `TrialData.Budget` and `TrialTwo.Budget`: `ArenaParts` 190 -> 240, `SiltParts`
+  12, `LoamParts` 16, `MothParts` 11, `FullWaveParts` 119 -> 187. `TrialTrain`
+  gave back 10 parts (wheels, arches, rack brackets) to pay for Loam.
+  `tests/performance.spec.luau` caps: trial arena 170, trial train 230.
+- Cutscene set unchanged at 376 parts, 12 lights (at ceiling), 8 emitters (at
+  ceiling), 6 beams, 26.7 MiB.
+- `tests/performance.spec.luau` comment says the audit models train static 94;
+  the live trial test measures 102 and the arena 163 / 187. The audit model for
+  train static is still 8 parts light and should be reconciled.

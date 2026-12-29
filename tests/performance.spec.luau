@@ -140,7 +140,12 @@ check("Place.rbxlx assets", "streamed texture bytes (MiB at 512)", placeTextureM
 -- asset counts are covered by the cutscene set row and the place row.
 local trialArena = combineStats({ report.trialArena, report.trialArena.siltMax })
 trialArena.uniqueTextureCount = 0
-check("trial arena", "parts", trialArena.parts, 120)
+-- Round 6: enemy rigs rebuilt (Silt 12, Loam 16, Moth 11). The trial caps
+-- were raised for the worst-case waves: arena 10 Silt = 43 + 120 = 163;
+-- train 8 Loam = 102 static + 128 = 230 (measured by tests/trial.spec.luau;
+-- this audit's simplified train mock counts the static set as 94, so its own
+-- row reads 222). The 450 part scene ceiling is unchanged.
+check("trial arena", "parts", trialArena.parts, 170)
 check("trial arena", "lights", trialArena.lights, 12)
 check("trial arena", "particle emitters", trialArena.emitters, 8)
 -- Trial One train: static car plus worst case 8 Loam. The grand carriage
@@ -148,7 +153,7 @@ check("trial arena", "particle emitters", trialArena.emitters, 8)
 -- 450 parts per scene ceiling in performance-budget.md still covers it).
 local trialTrain = combineStats({ report.trialTrain, report.trialTrain.loamMax })
 trialTrain.uniqueTextureCount = report.trialTrain.uniqueTextureCount
-check("trial train", "parts", trialTrain.parts, 190)
+check("trial train", "parts", trialTrain.parts, 230)
 check("trial train", "lights", trialTrain.lights, 12)
 check("trial train", "particle emitters", trialTrain.emitters, 8)
 local cityNames = { "Water", "Viaduct", "City", "Street", "HarbourBridge", "Giant", "NightSea" }

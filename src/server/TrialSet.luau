@@ -8,13 +8,15 @@
 	two shared air emitters (drifting ash and low ground mist). Trial One's set
 	lives in TrialTrain.luau; this platform set keeps the folder name TrialTwoSet.
 
-	Also builds every enemy rig: Silt (7 parts), Loam (8 parts, brow tell) and
-	Moth (5 parts, glowing eyes that turn gold on windup), from parts only.
+	Also builds every enemy rig, from parts only: Silt (12 parts), Loam (16
+	parts, brow tell, fists, back slab) and Moth (11 parts, two wing pairs,
+	antennae, glowing eyes that turn gold on windup).
 
-	Phone first: 41 static parts, 7 lights, 3 emitters. Full Trial Two wave:
-	117 parts, 7 lights, 3 emitters, inside the 120 part cap. The kiosk sign
-	and the bay name board carry SurfaceGui lettering on parts that already
-	exist, so the finish costs no parts, lights, emitters or textures.
+	Phone first: 43 static parts, 7 lights, 3 emitters. Worst Trial Two wave
+	(6 Loam + 4 Silt): 43 + 96 + 48 = 187 parts, 7 lights, 3 emitters, inside
+	the 240 part trial cap and far inside the 450 part scene ceiling. The kiosk
+	sign and the bay name board carry SurfaceGui lettering on parts that
+	already exist, so the finish costs no parts, lights, emitters or textures.
 
 	All positions are in studs at TrialData.Site (the origin).
 --]]
@@ -37,6 +39,14 @@ export type SiltRig = {
 	armL: BasePart,
 	armR: BasePart,
 	brow: BasePart?,
+	visor: BasePart?,
+	shoulderL: BasePart?,
+	shoulderR: BasePart?,
+	legL: BasePart?,
+	legR: BasePart?,
+	fistL: BasePart?,
+	fistR: BasePart?,
+	hump: BasePart?,
 	parts: { BasePart },
 }
 
@@ -565,15 +575,22 @@ function TrialSet.build(): Handles
 	}
 end
 
--- Build one enemy from a look table. Silt is 7 parts; Loam adds a heavy brow
--- ridge for its pre-strike tell, for 8 parts total. No lights, no emitters, no meshes.
-local function buildEnemy(parent: Instance, index: number, modelName: string, look: any, withBrow: boolean): SiltRig
+-- Build one enemy from a look table. Round 6 rigs:
+--   Silt 12 parts: body, hem, hood, dark visor, two pale marks, two shoulders,
+--        two long arms and two stumpy legs. No lights, emitters or meshes.
+--   Loam 16 parts: adds a brow tell, two heavy fists, two thick legs and a
+--        hunched back slab. No lights, emitters or meshes.
+local function buildEnemy(parent: Instance, index: number, modelName: string, look: any, heavy: boolean): SiltRig
 	local model = Instance.new("Model")
 	model.Name = `{modelName}{index}`
 
 	local bodyColor = color(look.BodyColor[1] * 255, look.BodyColor[2] * 255, look.BodyColor[3] * 255)
 	local hemColor = color(look.HemColor[1] * 255, look.HemColor[2] * 255, look.HemColor[3] * 255)
 	local markColor = color(look.MarkColor[1] * 255, look.MarkColor[2] * 255, look.MarkColor[3] * 255)
+	local visorColor = color(look.VisorColor[1] * 255, look.VisorColor[2] * 255, look.VisorColor[3] * 255)
+
+	local bodyMaterial = if heavy then Enum.Material.Limestone else Enum.Material.Fabric
+	local limbMaterial = if heavy then Enum.Material.Limestone else Enum.Material.Fabric
 
 	local body = newPart(
 		model,
@@ -584,9 +601,9 @@ local function buildEnemy(parent: Instance, index: number, modelName: string, lo
 	)
 	body.CanCollide = false
 	body.Massless = true
-	-- Wet clay: soft fabric material with a little sheen.
-	body.Material = Enum.Material.Fabric
-	body.Reflectance = 0.18
+	-- Wet clay: fabric for the drift, pale stone for the heavy Loam.
+	body.Material = bodyMaterial
+	body.Reflectance = if heavy then 0.06 else 0.18
 
 	local hem = newPart(
 		model,
@@ -598,8 +615,9 @@ local function buildEnemy(parent: Instance, index: number, modelName: string, lo
 	hem.CanCollide = false
 	hem.CanQuery = false
 	hem.Massless = true
-	hem.Material = Enum.Material.Fabric
-	hem.Reflectance = 0.32
+	-- Wet mud skirt: darker, wetter than the body.
+	hem.Material = Enum.Material.Mud
+	hem.Reflectance = 0.3
 
 	local hood = newPart(
 		model,
@@ -611,27 +629,132 @@ local function buildEnemy(parent: Instance, index: number, modelName: string, lo
 	hood.CanCollide = false
 	hood.CanQuery = false
 	hood.Massless = true
-	hood.Material = Enum.Material.Fabric
-	hood.Reflectance = 0.18
+	hood.Material = bodyMaterial
+	hood.Reflectance = if heavy then 0.06 else 0.18
 
-	local function makeArm(name: string, side: number): BasePart
-		local arm = newPart(
-			model,
-			name,
-			Vector3.new(look.ArmSize[1], look.ArmSize[2], look.ArmSize[3]),
-			CFrame.new(side * look.ArmOffsetX, look.ArmOffsetY, look.ArmOffsetZ),
-			hemColor
-		)
-		arm.CanCollide = false
-		arm.CanQuery = false
-		arm.Massless = true
-		arm.Material = Enum.Material.Fabric
-		arm.Reflectance = 0.24
-		return arm
+	-- Dark inner hood. It sits in the hood mouth and gives the face depth, so
+	-- the pale marks read as eyes from across the room.
+	local visor = newPart(
+		model,
+		"Visor",
+		Vector3.new(look.VisorSize[1], look.VisorSize[2], look.VisorSize[3]),
+		CFrame.new(look.VisorOffset[1], look.VisorOffset[2], look.VisorOffset[3]),
+		visorColor
+	)
+	visor.CanCollide = false
+	visor.CanQuery = false
+	visor.Massless = true
+	visor.Material = Enum.Material.SmoothPlastic
+	visor.Reflectance = 0.05
+
+	local function makeLimb(
+		name: string,
+		size: { number },
+		x: number,
+		y: number,
+		z: number,
+		partColor: Color3,
+		material: Enum.Material,
+		roll: number?
+	): BasePart
+		local cf = CFrame.new(x, y, z)
+		if roll ~= nil then
+			cf = cf * CFrame.Angles(0, 0, roll)
+		end
+		local part = newPart(model, name, Vector3.new(size[1], size[2], size[3]), cf, partColor, material)
+		part.CanCollide = false
+		part.CanQuery = false
+		part.Massless = true
+		if material == Enum.Material.SmoothPlastic then
+			part.Reflectance = 0.08
+		else
+			part.Reflectance = if heavy then 0.05 else 0.16
+		end
+		return part
 	end
-	local armL = makeArm("ArmL", -1)
-	local armR = makeArm("ArmR", 1)
 
+	-- Rounded mantle shoulders: they widen the top of the silhouette and give
+	-- the arms a joint to swing from.
+	local shoulderTilt = look.ShoulderTilt or 0.4
+	local shoulderColor = hemColor
+	local shoulderL = makeLimb(
+		"ShoulderL",
+		look.ShoulderSize,
+		-look.ShoulderOffsetX,
+		look.ShoulderOffsetY,
+		look.ShoulderOffsetZ,
+		shoulderColor,
+		limbMaterial,
+		shoulderTilt
+	)
+	local shoulderR = makeLimb(
+		"ShoulderR",
+		look.ShoulderSize,
+		look.ShoulderOffsetX,
+		look.ShoulderOffsetY,
+		look.ShoulderOffsetZ,
+		shoulderColor,
+		limbMaterial,
+		-shoulderTilt
+	)
+
+	-- Long hanging arms. Silt's reach close to the floor; Loam's end in fists.
+	local armsColor = hemColor
+	local armL = makeLimb(
+		"ArmL",
+		look.ArmSize,
+		-look.ArmOffsetX,
+		look.ArmOffsetY,
+		look.ArmOffsetZ,
+		armsColor,
+		limbMaterial,
+		0.08
+	)
+	local armR = makeLimb(
+		"ArmR",
+		look.ArmSize,
+		look.ArmOffsetX,
+		look.ArmOffsetY,
+		look.ArmOffsetZ,
+		armsColor,
+		limbMaterial,
+		-0.08
+	)
+
+	local fistL: BasePart? = nil
+	local fistR: BasePart? = nil
+	if look.FistSize ~= nil then
+		local fistColor =
+			color(look.BodyColor[1] * 0.62 * 255, look.BodyColor[2] * 0.62 * 255, look.BodyColor[3] * 0.62 * 255)
+		fistL = makeLimb(
+			"FistL",
+			look.FistSize,
+			-look.ArmOffsetX,
+			look.ArmOffsetY + look.FistOffsetY,
+			look.ArmOffsetZ + look.FistOffsetZ,
+			fistColor,
+			Enum.Material.SmoothPlastic
+		)
+		fistR = makeLimb(
+			"FistR",
+			look.FistSize,
+			look.ArmOffsetX,
+			look.ArmOffsetY + look.FistOffsetY,
+			look.ArmOffsetZ + look.FistOffsetZ,
+			fistColor,
+			Enum.Material.SmoothPlastic
+		)
+	end
+
+	-- Stumpy legs: they plant and lift as the enemy walks.
+	local legL =
+		makeLimb("LegL", look.LegSize, -look.LegOffsetX, look.LegOffsetY, look.LegOffsetZ, bodyColor, Enum.Material.Mud)
+	local legR =
+		makeLimb("LegR", look.LegSize, look.LegOffsetX, look.LegOffsetY, look.LegOffsetZ, bodyColor, Enum.Material.Mud)
+
+	local parts: { BasePart } = { body, hood, hem, visor, shoulderL, shoulderR, armL, armR, legL, legR }
+
+	-- Pale marks: neon so the two eyes read in the dark at phone distance.
 	local marks: { BasePart } = {}
 	for i, side in { -1, 1 } do
 		local mark = newPart(
@@ -639,17 +762,43 @@ local function buildEnemy(parent: Instance, index: number, modelName: string, lo
 			`Mark{i}`,
 			Vector3.new(look.MarkSize[1], look.MarkSize[2], look.MarkSize[3]),
 			CFrame.new(side * look.MarkOffsetX, look.MarkOffsetY, look.MarkOffsetZ),
-			markColor
+			markColor,
+			Enum.Material.Neon
 		)
 		mark.CanCollide = false
 		mark.CanQuery = false
 		mark.Massless = true
+		mark.Reflectance = 0
 		table.insert(marks, mark)
+		table.insert(parts, mark)
+	end
+
+	if fistL ~= nil then
+		table.insert(parts, fistL)
+	end
+	if fistR ~= nil then
+		table.insert(parts, fistR)
+	end
+
+	-- A hunched slab on the back: it breaks the boxy back line from the side.
+	local hump: BasePart? = nil
+	if look.HumpSize ~= nil then
+		local humpColor = color(look.HumpColor[1] * 255, look.HumpColor[2] * 255, look.HumpColor[3] * 255)
+		local humpPart = makeLimb(
+			"Hump",
+			look.HumpSize,
+			look.HumpOffset[1],
+			look.HumpOffset[2],
+			look.HumpOffset[3],
+			humpColor,
+			Enum.Material.Slate
+		)
+		hump = humpPart
+		table.insert(parts, humpPart)
 	end
 
 	local brow: BasePart? = nil
-	local parts: { BasePart } = { body, hood, hem, armL, armR, marks[1], marks[2] }
-	if withBrow and look.BrowSize ~= nil then
+	if heavy and look.BrowSize ~= nil then
 		local browColor = color(look.BrowColor[1] * 255, look.BrowColor[2] * 255, look.BrowColor[3] * 255)
 		local browPart = newPart(
 			model,
@@ -677,18 +826,26 @@ local function buildEnemy(parent: Instance, index: number, modelName: string, lo
 		armL = armL,
 		armR = armR,
 		brow = brow,
+		visor = visor,
+		shoulderL = shoulderL,
+		shoulderR = shoulderR,
+		legL = legL,
+		legR = legR,
+		fistL = fistL,
+		fistR = fistR,
+		hump = hump,
 		parts = parts,
 	}
 end
 
--- Build one Silt: a low grey thing with a wet-cloth hem, hood, two arms and two
--- pale face marks. Seven parts, no lights, no emitters, no meshes.
+-- Build one Silt: 12 parts. A hunched drift figure with long hanging arms, a
+-- dark hood mouth and two pale glowing eyes.
 function TrialSet.makeSilt(parent: Instance, index: number): SiltRig
 	return buildEnemy(parent, index, "Silt", TrialData.SiltLook, false)
 end
 
--- Build one Loam: broader, darker, slow clay with a heavy brow ridge that turns
--- orange during the windup. Eight parts, no lights, no emitters, no meshes.
+-- Build one Loam: 16 parts. Broader and slower clay with a heavy brow ridge
+-- that turns orange during the windup, heavy fists and a back slab.
 function TrialSet.makeLoam(parent: Instance, index: number): SiltRig
 	return buildEnemy(parent, index, "Loam", TrialData.LoamLook, true)
 end
@@ -696,54 +853,106 @@ end
 export type MothRig = {
 	model: Model,
 	body: BasePart,
+	abdomen: BasePart,
+	head: BasePart,
 	wingL: BasePart,
 	wingR: BasePart,
+	wing2L: BasePart,
+	wing2R: BasePart,
+	antennaL: BasePart,
+	antennaR: BasePart,
 	eyes: { BasePart },
 	parts: { BasePart },
 }
 
--- Build one Moth: the Gilded Moth's brood. Dark body, two pale dry wings and two
--- glowing eyes that turn gold on the windup. Five parts, no lights, no emitters,
--- no meshes.
+-- Build one Moth (round 6, 11 parts): fuzzy thorax and abdomen, a small head,
+-- two glowing eyes, two pairs of pale dry wings and two thin antennae.
 function TrialSet.makeMoth(parent: Instance, index: number): MothRig
 	local look = TrialData.MothLook
 	local model = Instance.new("Model")
 	model.Name = `Moth{index}`
 
 	local bodyColor = color(look.BodyColor[1] * 255, look.BodyColor[2] * 255, look.BodyColor[3] * 255)
+	local abdomenColor = color(look.AbdomenColor[1] * 255, look.AbdomenColor[2] * 255, look.AbdomenColor[3] * 255)
+	local headColor = color(look.HeadColor[1] * 255, look.HeadColor[2] * 255, look.HeadColor[3] * 255)
+	local antennaColor = color(look.AntennaColor[1] * 255, look.AntennaColor[2] * 255, look.AntennaColor[3] * 255)
 	local wingColor = color(look.WingColor[1] * 255, look.WingColor[2] * 255, look.WingColor[3] * 255)
 	local eyeColor = color(look.EyeColor[1] * 255, look.EyeColor[2] * 255, look.EyeColor[3] * 255)
 
-	local body = newPart(
-		model,
-		"Body",
-		Vector3.new(look.BodySize[1], look.BodySize[2], look.BodySize[3]),
-		CFrame.new(0, 0, 0),
-		bodyColor
-	)
-	body.CanCollide = false
-	body.Massless = true
-	body.Material = Enum.Material.SmoothPlastic
-	body.Reflectance = 0.12
+	local function softPart(
+		name: string,
+		size: { number },
+		x: number,
+		y: number,
+		z: number,
+		partColor: Color3,
+		material: Enum.Material
+	): BasePart
+		local part =
+			newPart(model, name, Vector3.new(size[1], size[2], size[3]), CFrame.new(x, y, z), partColor, material)
+		part.CanCollide = false
+		part.CanQuery = false
+		part.Massless = true
+		return part
+	end
 
-	local function makeWing(name: string, side: number): BasePart
-		local wing = newPart(
-			model,
-			name,
-			Vector3.new(look.WingSize[1], look.WingSize[2], look.WingSize[3]),
-			CFrame.new(side * look.WingOffsetX, look.WingOffsetY, look.WingOffsetZ),
-			wingColor,
-			Enum.Material.Fabric
-		)
-		wing.CanCollide = false
-		wing.CanQuery = false
-		wing.Massless = true
+	local body = softPart("Body", look.BodySize, 0, 0, 0, bodyColor, Enum.Material.Fabric)
+	body.Reflectance = 0.1
+	local abdomen = softPart(
+		"Abdomen",
+		look.AbdomenSize,
+		look.AbdomenOffset[1],
+		look.AbdomenOffset[2],
+		look.AbdomenOffset[3],
+		abdomenColor,
+		Enum.Material.Fabric
+	)
+	abdomen.Reflectance = 0.08
+	local head = softPart(
+		"Head",
+		look.HeadSize,
+		look.HeadOffset[1],
+		look.HeadOffset[2],
+		look.HeadOffset[3],
+		headColor,
+		Enum.Material.SmoothPlastic
+	)
+	head.Reflectance = 0.12
+
+	-- Two wing pairs. The upper pair carries the silhouette; the lower pair
+	-- sits behind and flaps with a lag, so the wing reads as layered.
+	local function makeWing(name: string, size: { number }, x: number, y: number, z: number): BasePart
+		local wing = softPart(name, size, x, y, z, wingColor, Enum.Material.Fabric)
 		wing.Transparency = 0.12
 		wing.Reflectance = 0.16
 		return wing
 	end
-	local wingL = makeWing("WingL", -1)
-	local wingR = makeWing("WingR", 1)
+	local wingL = makeWing("WingL", look.WingSize, -look.WingOffsetX, look.WingOffsetY, look.WingOffsetZ)
+	local wingR = makeWing("WingR", look.WingSize, look.WingOffsetX, look.WingOffsetY, look.WingOffsetZ)
+	local wing2L = makeWing("WingL2", look.Wing2Size, -look.Wing2OffsetX, look.Wing2OffsetY, look.Wing2OffsetZ)
+	local wing2R = makeWing("WingR2", look.Wing2Size, look.Wing2OffsetX, look.Wing2OffsetY, look.Wing2OffsetZ)
+
+	-- Thin antennae: the first thing that moves in the wind.
+	local antennaL = softPart(
+		"AntennaL",
+		look.AntennaSize,
+		-look.AntennaOffsetX,
+		look.AntennaOffsetY,
+		look.AntennaOffsetZ,
+		antennaColor,
+		Enum.Material.SmoothPlastic
+	)
+	antennaL.Reflectance = 0.2
+	local antennaR = softPart(
+		"AntennaR",
+		look.AntennaSize,
+		look.AntennaOffsetX,
+		look.AntennaOffsetY,
+		look.AntennaOffsetZ,
+		antennaColor,
+		Enum.Material.SmoothPlastic
+	)
+	antennaR.Reflectance = 0.2
 
 	local eyes: { BasePart } = {}
 	for i, side in { -1, 1 } do
@@ -766,10 +975,28 @@ function TrialSet.makeMoth(parent: Instance, index: number): MothRig
 	return {
 		model = model,
 		body = body,
+		abdomen = abdomen,
+		head = head,
 		wingL = wingL,
 		wingR = wingR,
+		wing2L = wing2L,
+		wing2R = wing2R,
+		antennaL = antennaL,
+		antennaR = antennaR,
 		eyes = eyes,
-		parts = { body, wingL, wingR, eyes[1], eyes[2] },
+		parts = {
+			body,
+			abdomen,
+			head,
+			wingL,
+			wingR,
+			wing2L,
+			wing2R,
+			antennaL,
+			antennaR,
+			eyes[1],
+			eyes[2],
+		},
 	}
 end
 

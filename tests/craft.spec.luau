@@ -295,6 +295,35 @@ check(
 	string.find(read("src/client/Trial/TrialHud.luau"), "y = H - 88", 1, true) ~= nil
 )
 
+-- Round 6: trial camera offsets go through one rig and never stick.
+do
+	local camRig = read("src/client/Trial/TrialCamera.luau")
+	local fxSrc = read("src/client/Trial/TrialEffects.luau")
+	local rideSrc = read("src/client/Trial/TrialRide.luau")
+	check(
+		"trial camera rig restores before the camera update",
+		string.find(camRig, "PRIORITY_CAMERA - 1", 1, true) ~= nil
+	)
+	check(
+		"trial camera rig applies after the camera update",
+		string.find(camRig, "PRIORITY_CAMERA + 1", 1, true) ~= nil
+	)
+	check(
+		"trial camera rig drops the last offset on unbind",
+		string.find(camRig, "camera.CFrame == shown", 1, true) ~= nil
+	)
+	check(
+		"trial effects moves camera only through the rig",
+		string.find(fxSrc, "camera.CFrame = camera.CFrame *", 1, true) == nil
+			and string.find(fxSrc, "TrialCamera.add(onRender)", 1, true) ~= nil
+	)
+	check(
+		"trial ride moves camera only through the rig",
+		string.find(rideSrc, "camera.CFrame = camera.CFrame *", 1, true) == nil
+			and string.find(rideSrc, "TrialCamera.add(onRender)", 1, true) ~= nil
+	)
+end
+
 if failed > 0 then
 	error(`craft spec: {failed} check(s) failed`)
 end

@@ -475,6 +475,38 @@ local function new(options: MenuSceneOptions?): MenuScene
 			beam.Width1 = 3.6 + 0.5 * math.sin(elapsed * 0.6 + index * 1.3)
 		end
 
+		-- Slow works trolley: creeps out of the tunnel mouth, dwells by the wing
+		-- lamp, then slips back. Eased at both ends so it never pops; a faint
+		-- rail-click bob plays only while it moves.
+		if wing.trolley then
+			local tr = wing.trolley
+			local run = (elapsed % 40) / 40
+			local outT = if run < 0.4 then Ease.inOutSine(run / 0.4) else 1
+			local backT = if run > 0.62 then Ease.inOutSine((run - 0.62) / 0.38) else 0
+			local travel = outT - backT
+			local moving = math.clamp(travel * (1 - travel) * 4, 0, 1)
+			local bob = math.sin(elapsed * 19.0) * 0.02 * moving
+			local tx = tr.home.X - 8.5 * travel
+			tr.body.CFrame = at(tx, tr.home.Y + bob, tr.home.Z)
+			tr.cab.CFrame = at(tx + 0.7, tr.home.Y + 0.72 + bob, tr.home.Z)
+			tr.lamp.CFrame = at(tx - 1.42, tr.home.Y + 0.1 + bob, tr.home.Z)
+			tr.lamp.Transparency = 0.12 + 0.1 * math.sin(elapsed * 5.1)
+		end
+
+		-- Kiosk front buzzes faintly and does one hard flicker now and then.
+		if wing.vend then
+			local buzz = 0.34 + 0.05 * math.sin(elapsed * 13) + 0.04 * math.sin(elapsed * 29.3)
+			local blink = math.max(0, math.sin(elapsed * 0.41 + 1.7)) ^ 40
+			wing.vend.Transparency = math.clamp(buzz + blink * 0.45, 0, 1)
+		end
+
+		-- Vent steam breathes: a slow swell plus short puff bursts.
+		if wing.steam then
+			local swell = 0.65 + 0.35 * math.sin(elapsed * 0.7)
+			local puff = if math.sin(elapsed * 0.43 + 0.6) > 0.93 then 1.8 else 1
+			wing.steam.Rate = wing.steamRate * swell * puff
+		end
+
 		-- Cold hanging lamps flicker: a fast shimmer plus a rare brownout dip.
 		for index, lamp in lamps do
 			local ripple = 0.88 + 0.12 * math.sin(elapsed * 23 + index * 2.1)

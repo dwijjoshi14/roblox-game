@@ -78,7 +78,7 @@ check(
 )
 check(
 	"Loam has its own look and brow tell",
-	T2.LoamLook.PartCount == 8
+	T2.LoamLook.PartCount == 16
 		and T2.LoamLook.BrowSize ~= nil
 		and T2.LoamLook.TellColor ~= nil
 		and T2.LoamLook.BodySize[1] > TrialData.SiltLook.BodySize[1]

@@ -522,7 +522,8 @@ function TrialTrain.build(): Handles
 	-- car grows together. New names avoid the Glass, LampWarm and Tunnel prefixes
 	-- that the client ride groups by.
 	local warmCove = color(255, 196, 120)
-	for index, x in { -20, -15, -10, -5, 0, 5, 10, 15, 20 } do
+	-- Round 6 cut: ceiling arches 9 -> 5, wider spacing, same look overhead.
+	for index, x in { -20, -10, 0, 10, 20 } do
 		local arch = newPart(
 			folder,
 			`CeilingArch{index}`,
@@ -570,7 +571,8 @@ function TrialTrain.build(): Handles
 		)
 		sill.CanCollide = false
 		sill.CastShadow = false
-		for index, x in { -18, 0, 18 } do
+		-- Round 6 cut: rack brackets 6 -> 4 (no centre bracket on each side).
+		for index, x in { -18, 18 } do
 			local bracket = newPart(
 				folder,
 				`RackBracket{tag}{index}`,
@@ -655,7 +657,7 @@ function TrialTrain.build(): Handles
 		)
 		vent.CanCollide = false
 	end
-	-- Heavy bogies under the floor: four frame beams and eight flanged wheels.
+	-- Heavy bogies under the floor: four frame beams and four flanged wheels.
 	for index, x in { -17.5, -12.5, 12.5, 17.5 } do
 		local beam = newPart(
 			folder,
@@ -667,13 +669,13 @@ function TrialTrain.build(): Handles
 		)
 		beam.CanCollide = false
 	end
+	-- Round 6 cut: one wheel pair per bogie instead of two (8 -> 4 wheels). The
+	-- wheels sit under floor level behind the bogie beams, so the silhouette
+	-- from the platform and from inside the car does not change. The 4 parts
+	-- went to the rebuilt enemy rigs.
 	local wheelSpots = {
 		{ -18.6, -4.4 },
 		{ -18.6, 4.4 },
-		{ -16.4, -4.4 },
-		{ -16.4, 4.4 },
-		{ 16.4, -4.4 },
-		{ 16.4, 4.4 },
 		{ 18.6, -4.4 },
 		{ 18.6, 4.4 },
 	}
