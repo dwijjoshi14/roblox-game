@@ -41,29 +41,130 @@ export type BackdropHandles = {
 
 local MenuBackdrop = {}
 
--- Lit window grid on a building face: a SurfaceGui of small warm and cold panes,
--- so the far skyline reads as windows at night. GUI frames cost no scene parts.
-local function addWindowGrid(body: Part, cols: number, rows: number, seed: number)
+-- Lit window grid on a building face: a SurfaceGui of small warm and cold panes.
+-- Round 12: a rich pane is its own little scene instead of a flat stamp: a warm
+-- vertical gradient inside the glass, a darker curtain edge and sill, a hairline
+-- mullion, varied brightness per pane, a couple of dark panes, and a very faint
+-- larger frame behind it that reads as bloom spill onto the facade. Far slabs
+-- keep the plain pane so the phone draw cost stays low.
+local function addWindowGrid(body: Part, cols: number, rows: number, seed: number, rich: boolean?)
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "LitWindowGrid"
 	gui.Face = Enum.NormalId.Back
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 4
+	gui.PixelsPerStud = if rich then 8 else 4
 	gui.LightInfluence = 0
 	gui.Parent = body
+	local paneW = (if rich then 0.56 else 0.5) / cols
+	local paneH = (if rich then 0.46 else 0.45) / rows
 	for row = 1, rows do
 		for col = 1, cols do
-			if (col * 7 + row * 13 + seed * 5) % 5 ~= 0 then
+			local key = col * 7 + row * 13 + seed * 5
+			local cx = (col - 0.5) / cols
+			local cy = 1 - (row - 0.5) / rows
+			if rich and (key % 11 == 0 or key % 17 == 0) then
+				-- A dark window: heavy blind down, only a cool catch of glass.
+				local dark = Instance.new("Frame")
+				dark.Name = "DarkPane"
+				dark.AnchorPoint = Vector2.new(0.5, 0.5)
+				dark.Position = UDim2.fromScale(cx, cy)
+				dark.Size = UDim2.fromScale(paneW, paneH)
+				dark.BackgroundColor3 = Color3.fromRGB(12, 17, 30)
+				dark.BackgroundTransparency = 0.2
+				dark.BorderSizePixel = 0
+				dark.ZIndex = 2
+				dark.Parent = gui
+				local catch = Instance.new("Frame")
+				catch.Name = "GlassCatch"
+				catch.AnchorPoint = Vector2.new(0.5, 0.5)
+				catch.Position = UDim2.fromScale(0.3, 0.42)
+				catch.Size = UDim2.fromScale(0.2, 0.72)
+				catch.BackgroundColor3 = Color3.fromRGB(74, 96, 128)
+				catch.BackgroundTransparency = 0.72
+				catch.BorderSizePixel = 0
+				catch.ZIndex = 3
+				catch.Parent = dark
+			elseif key % 5 ~= 0 then
+				local warm = (col + row + seed) % 3 ~= 0
+				local base = if warm then WINDOW_WARM else COLD_LAMP
+				local shade = if rich then 0.72 + ((key * 37) % 11) / 11 * 0.52 else 1
+				local lit = Color3.new(
+					math.clamp(base.R * shade, 0, 1),
+					math.clamp(base.G * shade, 0, 1),
+					math.clamp(base.B * shade, 0, 1)
+				)
 				local pane = Instance.new("Frame")
 				pane.Name = "LitPane"
 				pane.AnchorPoint = Vector2.new(0.5, 0.5)
-				pane.Position = UDim2.fromScale((col - 0.5) / cols, 1 - (row - 0.5) / rows)
-				pane.Size = UDim2.fromScale(0.5 / cols, 0.45 / rows)
-				local warm = (col + row + seed) % 3 ~= 0
-				pane.BackgroundColor3 = if warm then WINDOW_WARM else COLD_LAMP
-				pane.BackgroundTransparency = if warm then 0.22 else 0.38
+				pane.Position = UDim2.fromScale(cx, cy)
+				pane.Size = UDim2.fromScale(paneW, paneH)
+				pane.BackgroundColor3 = lit
+				pane.BackgroundTransparency = if rich
+					then 0.12 + ((key * 3) % 5) * 0.05
+					else 0.22 + ((key * 3) % 5) * 0.05
 				pane.BorderSizePixel = 0
+				pane.ZIndex = 2
 				pane.Parent = gui
+				if rich then
+					-- Spill: a larger, very faint copy behind the pane. It reads as
+					-- light bleeding onto the wall around the window.
+					local spill = Instance.new("Frame")
+					spill.Name = "Spill"
+					spill.AnchorPoint = Vector2.new(0.5, 0.5)
+					spill.Position = UDim2.fromScale(0.5, 0.5)
+					spill.Size = UDim2.fromScale(2.3, 2.2)
+					spill.BackgroundColor3 = lit
+					spill.BackgroundTransparency = 0.88
+					spill.BorderSizePixel = 0
+					spill.ZIndex = 1
+					spill.Parent = pane
+					-- Warm inner gradient: brighter ceiling glow at the top, deeper
+					-- amber at the sill.
+					local grad = Instance.new("UIGradient")
+					grad.Rotation = 90
+					grad.Color = ColorSequence.new({
+						ColorSequenceKeypoint.new(0, lit:Lerp(Color3.fromRGB(255, 240, 204), 0.5)),
+						ColorSequenceKeypoint.new(0.5, lit),
+						ColorSequenceKeypoint.new(1, lit:Lerp(Color3.fromRGB(84, 44, 16), 0.55)),
+					})
+					grad.Parent = pane
+					-- Curtain edge on one side: a darker vertical band, the side
+					-- chosen by the key so the rows do not line up.
+					local curtain = Instance.new("Frame")
+					curtain.Name = "Curtain"
+					curtain.AnchorPoint = Vector2.new(0, 0.5)
+					curtain.Position = if key % 2 == 0 then UDim2.fromScale(0, 0.5) else UDim2.fromScale(0.66, 0.5)
+					curtain.Size = UDim2.fromScale(0.34, 1)
+					curtain.BackgroundColor3 = Color3.fromRGB(58, 36, 18)
+					curtain.BackgroundTransparency = 0.45
+					curtain.BorderSizePixel = 0
+					curtain.ZIndex = 3
+					curtain.Parent = pane
+					-- Sill: a dark strip at the bottom of the glass.
+					local sill = Instance.new("Frame")
+					sill.Name = "Sill"
+					sill.AnchorPoint = Vector2.new(0, 1)
+					sill.Position = UDim2.fromScale(0, 1)
+					sill.Size = UDim2.fromScale(1, 0.16)
+					sill.BackgroundColor3 = Color3.fromRGB(30, 22, 14)
+					sill.BackgroundTransparency = 0.35
+					sill.BorderSizePixel = 0
+					sill.ZIndex = 3
+					sill.Parent = pane
+					-- Mullion: a hairline that splits the glass into two panes.
+					if key % 3 ~= 0 then
+						local bar = Instance.new("Frame")
+						bar.Name = "Mullion"
+						bar.AnchorPoint = Vector2.new(0.5, 0.5)
+						bar.Position = UDim2.fromScale(0.5, 0.5)
+						bar.Size = UDim2.new(0, 1, 1, 0)
+						bar.BackgroundColor3 = Color3.fromRGB(26, 20, 14)
+						bar.BackgroundTransparency = 0.35
+						bar.BorderSizePixel = 0
+						bar.ZIndex = 4
+						bar.Parent = pane
+					end
+				end
 			end
 		end
 	end
@@ -111,7 +212,7 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 		if windowGridId ~= "" then
 			facadeTexture(body, spec.w * 0.5, spec.h * 0.62)
 		else
-			addWindowGrid(body, 4, 5, index + 2)
+			addWindowGrid(body, 4, 5, index + 2, true)
 		end
 	end
 
@@ -132,7 +233,7 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 		local z = -126 - (index % 2) * 22
 		local tower = part(set, "MidTower", Vector3.new(w, h, w), at(spec.x, h / 2, z), CHARCOAL_DARK)
 		part(set, "MidTowerRoof", Vector3.new(w * 0.6, 3, w * 0.6), at(spec.x, h + 1.5, z), CHARCOAL_DARK)
-		addWindowGrid(tower, 3, 4, index)
+		addWindowGrid(tower, 3, 4, index, true)
 	end
 
 	-- Far ring: twelve low contrast slabs in haze.

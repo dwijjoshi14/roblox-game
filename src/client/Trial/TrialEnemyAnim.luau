@@ -107,6 +107,10 @@ function TrialEnemyAnim.new(): EnemyAnim
 
 	local function restoreTrack(track: Track)
 		clearHighlight(track)
+		local rim = track.model:FindFirstChild("EnemyRim")
+		if rim then
+			rim:Destroy()
+		end
 		local look = track.look
 		for name, part in track.parts do
 			if part ~= nil and part.Parent ~= nil then
@@ -151,6 +155,16 @@ function TrialEnemyAnim.new(): EnemyAnim
 				parts[child.Name] = child
 			end
 		end
+		-- Round 12: a soft cold rim keeps every enemy readable against the dark
+		-- car. It is an outline only (no fill) and sits under the gold tell.
+		local rim = Instance.new("Highlight")
+		rim.Name = "EnemyRim"
+		rim.FillTransparency = 1
+		rim.OutlineColor = Color3.fromRGB(176, 208, 240)
+		rim.OutlineTransparency = 0.5
+		rim.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		rim.Adornee = model
+		rim.Parent = model
 		local digits = tonumber(string.match(model.Name, "%d+") or "0") or 0
 		return {
 			model = model,

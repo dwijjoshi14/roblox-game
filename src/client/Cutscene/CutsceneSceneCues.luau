@@ -531,32 +531,34 @@ function Scene:onCue(id: string)
 			self.goldLight.Brightness = math.max(self.goldLight.Brightness, 0.05)
 		end
 		if self.goldHalo then
-			self.goldHalo.Transparency = 0.6
+			self.goldHalo.Transparency = 0.88
 		end
 		if self.goldSeam then
 			self.goldSeam.Transparency = 0.55
 		end
 	elseif id == "WindowOpen" then
-		self.goldTarget = 1.2
+		-- Round 12: the gold beat is light, not a prop. The seam drives a wider
+		-- warm light (2.0) and a lower bloom threshold (0.74), so the glow
+		-- lands on the seat, the pet and the rider. The halo is a faint glint.
+		self.goldTarget = 2.0
 		if self.goldHalo then
-			self.goldHalo.Transparency = 0.35
+			self.goldHalo.Transparency = 0.88
 		end
 		if self.goldSeam then
-			self.goldSeam.Transparency = 0.3
+			self.goldSeam.Transparency = 0.2
 		end
 		if self.bloom then
-			-- Softer than the old 1.15: the new grade sits lower, a full bloom
-			-- blows out the gold seam and Toll's eyes.
-			self.bloom.Intensity = 0.7
+			self.bloom.Intensity = 1.0
+			self.bloom.Threshold = 0.74
 		end
 	elseif id == "WindowSettle" then
 		if self.goldHalo then
-			self.goldHalo.Transparency = 0.75
+			self.goldHalo.Transparency = 0.92
 		end
 		if self.goldSeam then
-			self.goldSeam.Transparency = 0.75
+			self.goldSeam.Transparency = 0.7
 		end
-		self.goldTarget = 0.8
+		self.goldTarget = 1.05
 	elseif id == "TollAppear" then
 		self:_tollShow()
 	elseif id == "TollTip" then
@@ -619,8 +621,13 @@ function Scene:onCue(id: string)
 	elseif id == "PanelIn" or id == "PanelHold" then
 		self.lastHook = "panel:" .. id
 	elseif id == "PanelTear" then
+		-- Round 12: keep the low bloom threshold while the gold window is open.
 		if self.bloom then
-			self.bloom.Intensity = 0.5
+			self.bloom.Intensity = 0.8
+			self.bloom.Threshold = 0.76
+		end
+		if self.goldHalo then
+			self.goldHalo.Transparency = 0.9
 		end
 	elseif id == "TollGone" then
 		self:_tollHide()
@@ -634,6 +641,7 @@ function Scene:onCue(id: string)
 		end
 		if self.bloom then
 			self.bloom.Intensity = GRADE.Bloom.Intensity
+			self.bloom.Threshold = GRADE.Bloom.Threshold
 		end
 	end
 end

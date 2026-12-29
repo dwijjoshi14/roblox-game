@@ -85,3 +85,13 @@ slabs stood beside the camera and hazed to a pale periwinkle quad. The ring
 centre moves to z = -260 (z radius 130, x radius 215), so the ring runs z -390
 to -130 and every slab stays at least about 145 studs away. All 12 slabs stay.
 Corner crop (0, 0, 240, 60) mean: 45.7 -> 26.8; periwinkle pixels 3017 -> 158.
+
+Round 12: lit menu windows rebuilt in `MenuBackdrop.addWindowGrid(rich = true)`
+for the near buildings (4 x 5) and mid towers (3 x 4); the far ring stays plain.
+Each rich pane gets a warm-to-amber `UIGradient`, a `Curtain` band, a `Mullion`,
+a `Sill`, a 2.3 x 2.2 `Spill` frame, a seeded brightness shade 0.72 to 1.24, and
+about 1 in 5 panes dark (`DarkPane` + `GlassCatch`). Counts unchanged: 375
+parts, 12 lights, 8 emitters, 10 beams, 12.0 MiB. Window crop (0, 40, 230, 290):
+warm_bright 1664 -> 1200, warm_mid 787 -> 1247, warm_dim_spill 1586 -> 2222,
+distinct warm colours 111 -> 126, cool 1187 -> 635. Full-frame mean: default
+27.5 -> 27.7, platform 26.7 -> 26.5, eastwing 24.1 -> 23.9.

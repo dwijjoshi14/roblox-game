@@ -378,9 +378,11 @@ function CutsceneCarriage.buildInterior(scene: any)
 	end
 
 	-- 3D light for the gold window seam in the middle of the car.
+	-- Round 12: a small glint instead of a 0.28 orb. The light and the bloom
+	-- carry the gold beat; the halo is only a faint spark on the seam.
 	local halo = newPart(
 		"GoldHalo",
-		Vector3.new(0.28, 0.28, 0.28),
+		Vector3.new(0.1, 0.1, 0.1),
 		lc(PLACE.GoldSeam.x, PLACE.GoldSeam.y, PLACE.GoldSeam.z),
 		GOLD,
 		{ material = Enum.Material.Neon, shape = Enum.PartType.Ball, transparency = 1, parent = model }
@@ -388,9 +390,9 @@ function CutsceneCarriage.buildInterior(scene: any)
 	local goldLight = Instance.new("PointLight")
 	goldLight.Color = GOLD
 	goldLight.Brightness = 0
-	-- Short range: the halo sits between the window and Toll, so a wide light
-	-- would overexpose his face during the Toll shot.
-	goldLight.Range = 10
+	-- Round 12: range 16 lets the gold light land on the seat, the pet and the
+	-- nearest rider during the gold beat. Brightness is cue-driven per shot.
+	goldLight.Range = 16
 	goldLight.Shadows = false
 	goldLight.Parent = halo
 	scene.goldHalo = halo

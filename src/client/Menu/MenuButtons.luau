@@ -20,7 +20,7 @@ local SoundHooks = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChi
 local GOLD = Palette.StarGold
 local PAPER = Palette.Paper
 local DEEP_PANEL = Color3.fromHex("#061024")
-local DEEP_PANEL_HOT = Color3.fromHex("#102756")
+local DEEP_PANEL_HOT = Color3.fromHex("#1A3C80")
 local BOARD_EDGE = Color3.fromHex("#2E5A9E")
 local WARM_LIGHT = Color3.fromHex("#FFE2B0")
 local WARM_BRIGHT = Color3.fromHex("#FFF3D6")
@@ -240,6 +240,9 @@ local function new(): Group
 		if hot then
 			record.stroke.Color = GOLD
 			record.stroke.Transparency = if primary then 0 else 0.25
+			-- Round 12: the primary bar's hover was too quiet to see in a still.
+			-- The gold edge thickens and the fill lifts more on hover.
+			record.stroke.Thickness = if primary then 2.5 else 1.5
 			record.label.TextColor3 = if primary then WARM_BRIGHT else WARM_LIGHT
 			if record.accent then
 				record.accent.BackgroundTransparency = 0
@@ -249,6 +252,7 @@ local function new(): Group
 		else
 			record.stroke.Color = if primary then GOLD else BOARD_EDGE
 			record.stroke.Transparency = if primary then 0.12 else 0.5
+			record.stroke.Thickness = if primary then 1.5 else 1
 			record.label.TextColor3 = if primary then WARM_LIGHT else PAPER
 			if record.accent then
 				record.accent.BackgroundTransparency = 0.12

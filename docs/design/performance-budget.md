@@ -387,3 +387,13 @@ hall. No light, emitter or texture is added.
 | Cutscene set | 376 (+3 carriage soffit parts at run time) | 73 | 12 | 8 | 6 | 26.7 | under ceiling |
 
 Ceilings unchanged: 450 parts, 12 lights, 8 emitters, 14 beams, 32 MiB.
+
+## Round 12 counts
+
+No count changes. `menu scene` 375 parts, 12 lights, 8 emitters, 10 beams,
+12.0 MiB (rich window panes add only GuiObjects and UIGradients, no parts or
+lights); `trial train` 230; `trial arena` 163; `cutscene set` 376. The gold
+beat keeps its one light (`goldLight`) with Range 10 -> 16 and a smaller
+`GoldHalo` (0.10). Trial enemies add one `Highlight` instance each
+(`EnemyRim`), not a part or a light. The desktop harness (`harness/`) is a
+separate Studio-only place and is not part of the published experience.
