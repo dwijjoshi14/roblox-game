@@ -930,11 +930,18 @@ local function clearRoom(room: Room)
 				trial.patronDone = progress.patron ~= ""
 			end
 			-- Round 18: the reward aftermath stage follows the saved clear count.
+			-- Round 19: the third clear (stage favor) pays its flat Marks at clear
+			-- and has no choice, so the server only has to save it.
 			-- Trial Two keeps its own Patron Call and has no aftermath yet.
-			trial.aftermathStage = if isTwo then "" else (Aftermath.stage(progress.clearCount) or "")
+			local stage = if isTwo then "" else (Aftermath.stage(progress.clearCount) or "")
+			if stage == "favor" then
+				progress = Progress.applyFavor(progress, Aftermath.ThirdMarks, os.time())
+				record.data.progress = progress
+			end
+			trial.aftermathStage = stage
 			trial.aftermathDone = false
 			trial.aftermathChoice = ""
-			trial.aftermathGain = 0
+			trial.aftermathGain = if stage == "favor" then Aftermath.ThirdMarks else 0
 			-- Write the clear beat in the background. The card goes out at once even
 			-- when DataStores fail, so a bad save can never stall the result screen.
 			task.spawn(function()
@@ -1819,6 +1826,7 @@ end
 -- Round 18 reward aftermath: the second clean clear of Trial One. One Patron
 -- notices and offers a sponsorship. Accept pays the small bonus and saves the
 -- Patron mark. Decline pays fewer Marks and sets no mark. Once only per clear.
+-- Round 19 third clear: one flat payment, no choice.
 local function handleAftermath(player: Player, trial: Trial, action: string)
 	if trial.phase ~= "Clear" or trial.aftermathStage ~= "patron" or trial.aftermathDone then
 		return
@@ -1978,7 +1986,7 @@ function TrialService.init()
 			warn(`[TrialService] action failed: {results[2]}`)
 		end
 	end)
-	FlowSignals.TrialRequested.Event:Connect(function(player: Player)
+	FlowSignals.TrialRequested.Event:Connect(function(player: Player, requestedTrialId: string?)
 		task.spawn(function()
 			local record = DataService.get(player)
 			if record == nil then
@@ -1986,7 +1994,12 @@ function TrialService.init()
 			end
 			local progress = Progress.sanitize(record.data.progress)
 			local hasSaved = record.data.hasSave == true and Progress.isMeaningful(progress)
-			local trialId = HubLogic.continueTarget(if hasSaved then progress else nil)
+			-- Round 19: the flow service names the trial it chose (Continue moves
+			-- on to Trial Two, ENTER THE LINE replays Trial One).
+			local wanted = if typeof(requestedTrialId) == "string" and requestedTrialId ~= ""
+				then requestedTrialId
+				else nil
+			local trialId = HubLogic.continueTarget(if hasSaved then progress else nil, wanted)
 			if trialId == "platform" then
 				return
 			end

@@ -435,3 +435,67 @@ lift is two colours and two numbers in `MenuButtons.luau`, the readout flag is
 one boolean in `Config.luau` and one warn line per second only while it is on,
 the Patron offer reuses the beat card (two TextButtons, one note label), and the
 hub board adds one SurfaceGui TextLabel row on the existing record board.
+
+## Round 19
+
+No budget change. Baked counts for the live place are unchanged from round 18
+(menu scene 375 parts, 12 lights, 8 emitters, 10 beams; trial train 230; trial
+arena 163; cutscene set 376; ceilings 450 / 12 / 8 / 14 / 32 MiB), and the
+lighting grade values are untouched. No new parts, lights, emitters, beams or
+textures. New instances are GUI only and transient: the round 19 short cards
+reuse the beat card (title, line, name and note labels already built for the
+round 18 Patron offer), the wave banner and the kiosk rows are the existing
+ones, and the only layout change is two `setRect` calls for the touch pack
+panel (USE and CLOSE grow from 22 to 44 px high).
+
+Phone profile pass in Studio device emulation, device "Small phone 568x320"
+(569 x 399 display, GUI viewport 568 x 378, `GetGuiInset()` 0,58, touch on,
+keyboard off), this PC. **Emulator numbers only, not a real phone run.** Frame
+samples over 5 s each (287 frames after 15 warm up):
+
+| Screen | Avg frame | p95 | Worst | FPS | Memory | Lua heap |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Hub menu | 16.7 ms | 17.6 ms | 18.7 ms | 60 | 2197 MB | 0.2 MB |
+| Trial Two HUD | 16.7 ms | 17.6 ms | 20.1 ms | 60 | 2151 MB | 0.2 MB |
+| Pack open | 16.7 ms | 17.5 ms | 18.8 ms | 60 | 2151 MB | 0.2 MB |
+| Kiosk open | 16.7 ms | 17.5 ms | 18.5 ms | 60 | 2134 MB | 0.2 MB |
+
+16.7 ms is the 60 Hz cap; one 20.1 ms frame in the Trial Two HUD sample is
+one dropped frame in five seconds. Memory is the whole Studio client
+(`Stats:GetTotalMemoryUsageMb`), not a phone footprint. Nothing was over
+budget, so nothing was cut for phones.
+
+Touch targets measured at that size (client px, from the live GUI rectangles):
+
+| Surface | Target | Size | Result |
+| --- | --- | ---: | --- |
+| Menu | CONTINUE | 420 x 46 | pass |
+| Menu | ENTER THE LINE | 122 x 44 | pass |
+| Menu | THE LEDGER | 93 x 44 | pass |
+| Menu | SETTINGS | 79 x 44 | pass |
+| Trial HUD | PACK | 92 x 48 | pass |
+| Trial HUD | KIOSK | 88 x 48 | pass |
+| Trial HUD | READ WINDOW | 106 x 48 | pass |
+| Trial HUD | BATON | 92 x 92 | pass |
+| Trial HUD | FLARE | 60 x 60 | pass |
+| Trial HUD | BANDAGE | 92 x 52 | pass |
+| Trial HUD | JUMP | 70 x 70 | pass |
+| Trial HUD | Pause | 54 x 54 | pass |
+| Kiosk | BUY (3 rows) | 58 x 44 | pass |
+| Kiosk | BACK | 84 x 44 | pass |
+| Patron Call | ACCEPT (3 rows) | 64 x 44 | pass |
+| Patron Call | DECLINE | 64 x 44 | pass |
+| Clear card | RETURN TO THE PLATFORM | 176 x 44 | pass |
+| Pack | USE FLARE | 76 x 22 | fail, fixed to 96 x 44 |
+| Pack | CLOSE | 72 x 22 | fail, fixed to 88 x 44 |
+
+Before the fix the two pack buttons were 22 px high on touch. They are now
+44 px high with the row list shortened to `1, -82` to keep clear of them
+(`TrialHud.luau`, touch branch of the pack layout). Re-measured after the fix:
+USE FLARE 96 x 44, CLOSE 88 x 44, no target under 44 px on any measured
+surface.
+
+Known layout limit, not changed: on a 568 x 378 landscape viewport the Trial
+Two Patron Call list shows its first rows and the DECLINE row sits below the
+fold inside its scrolling frame; it takes a scroll to reach. The outcome card
+after either choice is full screen and reads at a glance.

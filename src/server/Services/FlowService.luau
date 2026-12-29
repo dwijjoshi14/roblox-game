@@ -210,7 +210,9 @@ local function onContinue(player: Player, requestedMode: unknown): Net.ContinueP
 			record.data.progress = fresh
 			record.data.hasSave = true
 		end
-		trialId = HubLogic.continueTarget(record.data.progress)
+		-- Round 19: ENTER THE LINE enters Trial One. Once Trial One is cleared
+		-- that is the replay path, so the third clear is reachable by a player.
+		trialId = HubLogic.continueTarget(record.data.progress, "trial-one")
 	end
 	if trialId == "platform" then
 		setState(player, "Menu")
@@ -222,7 +224,7 @@ local function onContinue(player: Player, requestedMode: unknown): Net.ContinueP
 		message = MenuData.Quiet.SaveFailed
 	end
 	setState(player, "Playing")
-	FlowSignals.TrialRequested:Fire(player)
+	FlowSignals.TrialRequested:Fire(player, trialId)
 	return payload(player, if continuing then "Continue" else "Enter", saved, message, "trial", trialId)
 end
 
@@ -252,7 +254,7 @@ local function onCutsceneCompleted(player: Player)
 	if start then
 		Net.TrialStart:FireClient(player, start)
 	end
-	FlowSignals.TrialRequested:Fire(player)
+	FlowSignals.TrialRequested:Fire(player, "trial-one")
 end
 
 function FlowService.init()

@@ -9,7 +9,10 @@
 	  Clear 2  patron  A Patron notices. One line of voice, ACCEPT or DECLINE.
 	                   Accept: small Marks bonus and the Patron mark is saved and
 	                   shows on the hub record board. Decline: fewer Marks, no mark.
-	  Clear 3  nothing yet. The next stage is left for a later round.
+	  Clear 3  favor   A second Patron counts. One card, no choice: the Tallyman of
+	                   the Lower Ledger adds 10 Marks to the seat. Paid at clear.
+	                   The Lamplighter mark stays as it was.
+	  Clear 4+ nothing yet. The next stage is left for a later round.
 
 	A fail is never a clear and never advances the sequence. No Roblox types, so
 	Lune checks every rule.
@@ -22,6 +25,11 @@ Aftermath.PatronId = "lamplighter"
 Aftermath.AcceptMarks = 20
 Aftermath.DeclineMarks = 5
 Aftermath.SecondClear = 2
+
+-- The second Patron who reacts on the third clear, and the flat Marks paid.
+Aftermath.ThirdPatronId = "tallyman"
+Aftermath.ThirdMarks = 10
+Aftermath.ThirdClear = 3
 
 -- Short names for the hub record board mark line.
 local SHORT_NAMES: { [string]: string } = {
@@ -45,15 +53,25 @@ function Aftermath.stage(clearCount: number): string?
 	if count == Aftermath.SecondClear then
 		return "patron"
 	end
+	if count == Aftermath.ThirdClear then
+		return "favor"
+	end
 	return nil
 end
 
--- Marks paid by the second clear choice. Accept pays more and sets the mark.
+-- Marks paid by a stage. Accept pays more than decline and sets the mark.
+-- The third clear pays one flat amount with no choice.
 function Aftermath.gainFor(choice: string): number
 	if choice == "accept" then
 		return Aftermath.AcceptMarks
 	end
-	return Aftermath.DeclineMarks
+	if choice == "decline" then
+		return Aftermath.DeclineMarks
+	end
+	if choice == "favor" then
+		return Aftermath.ThirdMarks
+	end
+	return 0
 end
 
 function Aftermath.shortName(patronId: string): string

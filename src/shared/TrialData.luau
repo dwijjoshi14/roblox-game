@@ -649,6 +649,13 @@ local TrialTwoPatronCall = {
 	Exchange = T2.PatronCall.Exchange,
 	RewardLine = T2.PatronCall.RewardLine,
 	WatchLine = T2.PatronCall.WatchLine,
+	-- Round 19: the outcome beat cards for the Trial Two Patron choice.
+	AcceptBeatTitle = T2.PatronCall.AcceptBeatTitle,
+	AcceptBeatLine = T2.PatronCall.AcceptBeatLine,
+	AcceptBeatNote = T2.PatronCall.AcceptBeatNote,
+	DeclineBeatTitle = T2.PatronCall.DeclineBeatTitle,
+	DeclineBeatLine = T2.PatronCall.DeclineBeatLine,
+	DeclineBeatNote = T2.PatronCall.DeclineBeatNote,
 	MarkAttribute = TrialData.PatronCall.MarkAttribute,
 	AcceptMarks = 50,
 	DeclineCost = 20,
@@ -719,6 +726,8 @@ TrialData.TrialTwo = {
 		{
 			at = 215,
 			name = "WAVE 4",
+			-- Round 19: wave 4 is the close call of the Long Platform.
+			closeCall = true,
 			spawn = {
 				{ kind = "Silt", point = "CarriageFront" },
 				{ kind = "Loam", point = "PlatformRight" },
@@ -731,6 +740,7 @@ TrialData.TrialTwo = {
 	TeamBonus = 40,
 	StartingPurse = 60,
 	DeclineMarks = 0,
+	KioskMoment = T2.KioskMoment,
 	Kiosk = TrialTwoKiosk,
 	KioskList = { TrialTwoKiosk.Bandage, TrialTwoKiosk.IronBaton, TrialTwoKiosk.SignalFlare },
 	Bandage = TrialData.Bandage,

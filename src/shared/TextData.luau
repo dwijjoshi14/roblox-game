@@ -208,6 +208,12 @@ TextData.Trial = {
 		AftermathDecline = "DECLINE  +5 MARKS",
 		AftermathAcceptLine = "ACCEPTED. The Lamplighter signs your seat. +{gain} Marks. Mark set.",
 		AftermathDeclineLine = "DECLINED. You keep your own light. +{gain} Marks. No Patron mark.",
+		-- Round 19 reward aftermath, third clean clear of the trial: a second
+		-- Patron counts. One card, no choice, flat Marks. No new currency.
+		AftermathFavorTitle = "A SECOND PATRON COUNTS",
+		AftermathFavorName = "THE TALLYMAN OF THE LOWER LEDGER",
+		AftermathFavorLine = "PATRON: Three clean clears. I add 10 Marks to your seat.",
+		AftermathFavorNote = "NO CHOICE. THE TALLYMAN ADDS {gain} MARKS.",
 	},
 	-- Search spots inside the car and the items they hold.
 	Search = {
@@ -362,6 +368,11 @@ TextData.TrialTwo = {
 		Station = "THE LONG PLATFORM",
 		Kiosk = "KIOSK",
 	},
+	-- Round 19: the kiosk Brass Flare purchase gets one short card.
+	KioskMoment = {
+		FlareTitle = "BRASS FLARE",
+		FlareLine = "One extra flare waits for you each trial.",
+	},
 	Kiosk = {
 		Bandage = {
 			name = "Tin Bandage",
@@ -412,6 +423,7 @@ TextData.TrialTwo = {
 		FailLine = "The count closes over you.",
 		FailSub = "Walk back to the platform. The line will wait.",
 		NextSealed = "The count ends here. For now.",
+		AftermathSkip = "CLICK TO SKIP",
 	},
 	PatronCall = {
 		Title = "PATRON CALL",
@@ -431,6 +443,13 @@ TextData.TrialTwo = {
 		},
 		RewardLine = "-20 MARKS  //  No Patron. The seat stays yours.",
 		WatchLine = "Marked. {name} watches.",
+		-- Round 19: the Trial Two Patron choice lands on one card each way.
+		AcceptBeatTitle = "PATRON ACCEPTED",
+		AcceptBeatLine = "50 Marks are yours. One flare waits for the next run.",
+		AcceptBeatNote = "Marked. {name} watches.",
+		DeclineBeatTitle = "PATRON DECLINED",
+		DeclineBeatLine = "20 Marks stay in the ledger. No Mark. Your flares stay full.",
+		DeclineBeatNote = "The window folds. Your seat stays yours.",
 	},
 	Patrons = TextData.Trial.Patrons,
 	Lines = {

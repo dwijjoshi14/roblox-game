@@ -407,6 +407,16 @@ function Progress.applyAftermath(
 	return out
 end
 
+-- Round 19 third clear: stage favor. One flat Marks payment, no choice and no
+-- change to the Patron or the Patron Mark. The Tallyman only counts.
+function Progress.applyFavor(save: SaveData, marks: number, now: number): SaveData
+	local out = Progress.sanitize(save)
+	local gain = if typeof(marks) == "number" and math.isfinite(marks) then math.max(0, math.floor(marks)) else 0
+	out.marks = clampInt(out.marks + gain, 0, Progress.MaxMarks, 0)
+	out.savedAt = math.max(0, math.floor(now))
+	return out
+end
+
 -- Apply one fixed autosave beat. Returns nil for an unknown beat.
 function Progress.applyBeat(save: SaveData, beat: string, now: number): SaveData?
 	local def = Progress.Beats[beat]

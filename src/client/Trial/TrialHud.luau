@@ -496,6 +496,8 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 	local beatSeen = false
 	local beatPatronShown = false
 	local beatPatronDone = false
+	local beatFavorShown = false
+	local beatOutcomeShown = false
 	local beatKind = ""
 	local function shortGift(gift: string): string
 		local cut = string.find(gift, ":", 1, true)
@@ -627,10 +629,122 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			end
 		end)
 	end
+	-- Round 19: one short card, no choice, for the third clear favor, the Trial
+	-- Two Patron outcome and the kiosk Brass Flare. Same beat card, folds on its
+	-- own or on a click. kind sets which beat owns it.
+	local function showBeatCard(
+		kind: string,
+		title: string,
+		name: string,
+		line: string,
+		note: string,
+		skip: string,
+		hold: number
+	)
+		beatKind = kind
+		beatTitle.Text = title
+		beatName.Text = name
+		beatName.Visible = name ~= ""
+		beatLine.Text = line
+		beatNote.Text = note
+		beatNote.Visible = note ~= ""
+		beatSkip.Text = skip
+		beatSkip.Visible = true
+		beatChoices.Visible = false
+		beatOpen = true
+		beatSeq += 1
+		local seq = beatSeq
+		beat.Visible = true
+		beat.BackgroundTransparency = 1
+		beatName.TextTransparency = 1
+		beatNote.TextTransparency = 1
+		beatSkip.TextTransparency = 1
+		AudioDirector.play(TrialData.Sounds.Message, { Volume = 0.75 })
+		beatRule.Size = UDim2.new(0.2, 0, 0, 1)
+		beatTitle.Position = UDim2.new(0.5, 0, 0.5, -3)
+		beatLine.Position = UDim2.new(0.5, 0, 0.5, 15)
+		beatSkip.Position = UDim2.new(0.5, 0, 1, -4)
+		UIKit.tween(beat, 0.22, { BackgroundTransparency = 0 }, Enum.EasingStyle.Quad)
+		UIKit.tween(beatRule, 0.34, { Size = UDim2.new(0.56, 0, 0, 1) }, Enum.EasingStyle.Quad)
+		UIKit.tween(beatTitle, 0.34, { Position = UDim2.new(0.5, 0, 0.5, -9) }, Enum.EasingStyle.Quad)
+		UIKit.tween(beatLine, 0.34, { Position = UDim2.new(0.5, 0, 0.5, 9) }, Enum.EasingStyle.Quad)
+		UIKit.tween(beatSkip, 0.34, { Position = UDim2.new(0.5, 0, 1, -10) }, Enum.EasingStyle.Quad)
+		UIKit.tween(beatTitle, 0.32, { TextTransparency = 0 }, Enum.EasingStyle.Quad)
+		UIKit.tween(beatRule, 0.32, { BackgroundTransparency = 0.15 }, Enum.EasingStyle.Quad)
+		UIKit.tween(beatLine, 0.4, { TextTransparency = 0 }, Enum.EasingStyle.Quad)
+		if name ~= "" then
+			UIKit.tween(beatName, 0.4, { TextTransparency = 0 }, Enum.EasingStyle.Quad)
+		end
+		if note ~= "" then
+			UIKit.tween(beatNote, 0.45, { TextTransparency = 0.15 }, Enum.EasingStyle.Quad)
+		end
+		UIKit.tween(beatSkip, 0.4, { TextTransparency = 0.25 }, Enum.EasingStyle.Quad)
+		task.delay(hold, function()
+			if seq == beatSeq then
+				closeBeat()
+			end
+		end)
+	end
+	local function beatPatronName(id: string): string
+		for _, patron in def.Patrons or {} do
+			if patron.id == id then
+				return patron.name
+			end
+		end
+		return def.PatronCall.DeclineName or ""
+	end
+	local function openFavorBeat(gain: number)
+		local clear = def.Clear
+		showBeatCard(
+			"favor",
+			clear.AftermathFavorTitle or "",
+			clear.AftermathFavorName or "",
+			clear.AftermathFavorLine or "",
+			fill(clear.AftermathFavorNote or "", { gain = gain }),
+			clear.AftermathSkip or "",
+			5.0
+		)
+	end
+	local function openOutcomeBeat(choice: string)
+		if def.PatronCall == nil or def.PatronCall.AcceptBeatTitle == nil then
+			return
+		end
+		local call = def.PatronCall
+		local declined = choice == "none"
+		local name = if declined then "" else beatPatronName(choice)
+		showBeatCard(
+			"outcome",
+			if declined then call.DeclineBeatTitle or "" else call.AcceptBeatTitle or "",
+			name,
+			if declined then call.DeclineBeatLine or "" else fill(call.AcceptBeatLine or "", { name = name }),
+			if declined then call.DeclineBeatNote or "" else fill(call.AcceptBeatNote or "", { name = name }),
+			def.Clear.AftermathSkip or "",
+			5.0
+		)
+	end
+	local function openBrassBeat()
+		local moment = def.KioskMoment
+		if moment == nil then
+			return
+		end
+		showBeatCard(
+			"kiosk",
+			moment.FlareTitle or "",
+			"",
+			moment.FlareLine or "",
+			def.Lines.BuySignal or "",
+			def.Clear.AftermathSkip or "",
+			3.4
+		)
+	end
 	-- Any click, tap or key skips the notice beat: live only while a notice shows.
-	-- The Patron offer is a real choice and ignores the skip.
+	-- The Patron offer is a real choice and ignores the skip. The short cards from
+	-- round 19 skip the same way.
 	UserInputService.InputBegan:Connect(function(input: InputObject)
-		if not beatOpen or beatKind ~= "notice" then
+		if not beatOpen then
+			return
+		end
+		if beatKind ~= "notice" and beatKind ~= "favor" and beatKind ~= "outcome" and beatKind ~= "kiosk" then
 			return
 		end
 		local kind = input.UserInputType
@@ -1781,9 +1895,16 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		if not invOpen and not invClosing then
 			setRect(invPanel, packRect)
 		end
-		setRect(invUse, { x = invW - 84, y = invH - 28, w = 76, h = 22 })
-		setRect(invClose, { x = 8, y = invH - 28, w = 72, h = 22 })
-		invRows.Size = UDim2.new(1, -16, 1, -60)
+		if touchMode then
+			-- Round 19 phone pass: USE and CLOSE are thumb targets, 44 px high.
+			setRect(invUse, { x = invW - 104, y = invH - 50, w = 96, h = 44 })
+			setRect(invClose, { x = 8, y = invH - 50, w = 88, h = 44 })
+			invRows.Size = UDim2.new(1, -16, 1, -82)
+		else
+			setRect(invUse, { x = invW - 84, y = invH - 28, w = 76, h = 22 })
+			setRect(invClose, { x = 8, y = invH - 28, w = 72, h = 22 })
+			invRows.Size = UDim2.new(1, -16, 1, -60)
+		end
 		-- Key hints sit one clear row above the bottom buttons (button top is
 		-- H - 46) and above the quiet notice band (H - 70 to H - 56), so nothing
 		-- covers them: not KIOSK and SEARCH at the left, not the quiet line.
@@ -2036,6 +2157,9 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 				elseif stage == "patron" and not beatPatronShown then
 					beatPatronShown = true
 					openPatronBeat()
+				elseif stage == "favor" and def.Clear.AftermathFavorTitle ~= nil and not beatFavorShown then
+					beatFavorShown = true
+					openFavorBeat(snapshot.aftermathGain or 0)
 				end
 			elseif phaseNow == "Fail" then
 				fadeFrom(BLACK, 0.55, 0.45)
@@ -2045,6 +2169,13 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		if beatOpen and beatKind == "patron" and not beatPatronDone and snapshot.aftermathDone then
 			beatPatronDone = true
 			closePatronBeat(snapshot.aftermathChoice or "", snapshot.aftermathGain or 0)
+		end
+		-- Round 19: the Trial Two Patron choice lands on one card each way.
+		if snapshot.phase ~= "Clear" or (snapshot.trialId or "") ~= "trial-two" then
+			beatOutcomeShown = false
+		elseif snapshot.patronDone and not beatOutcomeShown and not beatOpen then
+			beatOutcomeShown = true
+			openOutcomeBeat(snapshot.patronChosen or "none")
 		end
 		rebuildModal()
 		-- Round 7: while a modal or the pack panel is open, the top bar, the
@@ -2107,6 +2238,8 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			beatOpen = false
 			beatKind = ""
 			beatPatronDone = false
+			beatFavorShown = false
+			beatOutcomeShown = false
 			beat.Visible = false
 			beatChoices.Visible = false
 			beatName.Visible = false
@@ -2174,6 +2307,14 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 				elseif nextSnapshot.line ~= "" then
 					toastLine = nextSnapshot.line
 					toastUntil = os.clock() + 4.2
+					-- Round 19: the kiosk Brass Flare purchase gets its own short card.
+					if
+						nextSnapshot.event == TrialData.Events.Buy
+						and (nextSnapshot.trialId or "trial-one") == "trial-two"
+						and nextSnapshot.line == def.Lines.BuySignal
+					then
+						openBrassBeat()
+					end
 				else
 					toastUntil = os.clock() + 4.2
 				end
