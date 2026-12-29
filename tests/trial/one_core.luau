@@ -810,6 +810,38 @@ return function(check: (string, boolean) -> ())
 	end
 
 	-- Fight view: on 568x320 the centre 55 percent of the screen stays clear of HUD panels.
+	-- Round 20: the top bar cells must fit inside the bar at every touch size, so
+	-- the FLARE count never runs under the pause button (seen at 360 x 640, where
+	-- the bar is 288 px wide beside the pause button).
+	for _, screen in
+		{
+			{ W = 568, H = 320 },
+			{ W = 568, H = 276 },
+			{ W = 359, H = 620 },
+			{ W = 390, H = 844 },
+			{ W = 749, H = 330 },
+			{ W = 844, H = 390 },
+		}
+	do
+		local layout = TrialLayout.compute(screen.W, screen.H, false, true)
+		local bar = layout.bar
+		local cells = { layout.timer, layout.health, layout.wave, layout.marks, layout.flares }
+		local inside = true
+		for _, c in cells do
+			if c.x < bar.x or c.x + c.w > bar.x + bar.w + 0.5 then
+				inside = false
+			end
+		end
+		check(
+			`top bar {screen.W}x{screen.H} cells fit and clear the pause button`,
+			inside
+				and layout.flares.w >= 48
+				and layout.wave.w >= 58
+				and layout.marks.w >= 60
+				and layout.health.w >= 52
+				and not TrialLayout.overlaps(layout.bar, layout.pauseBtn)
+		)
+	end
 	local phone = TrialLayout.compute(568, 320, true)
 	check("phone fight centre clear", phone.panel.x + phone.panel.w <= 568 * 0.45)
 	check(
@@ -819,30 +851,66 @@ return function(check: (string, boolean) -> ())
 			and phone.window.y >= 0
 			and phone.window.y + phone.window.h <= 320
 	)
-	-- Clear card rows (TrialLayout.cardRows): Patron list ends at h - 92, the sealed
-	-- line sits at h - 88 .. h - 74, the quiet notice band at h - 70 .. h - 56, and
-	-- the button row at h - 54 .. h - 10. The list keeps room for one full 66 px offer.
-	local phoneListHeight = phone.window.h - 98 - 92
+	-- Round 20 clear card (TrialLayout.clearList): a wide card (568 x 320 gives
+	-- 552 x 308) lays the three Patrons and DECLINE out in a 2 x 2 grid, the
+	-- quiet notice band sits at h - 70 .. h - 56 and the button row at
+	-- h - 54 .. h - 10; the sealed line sits beside the buttons on a wide card.
+	local phoneList = TrialLayout.clearList(phone.window, 4)
 	check(
-		"phone Patron list shows a full offer",
-		phone.window.h >= 280 and phoneListHeight >= 66 and phone.window.h <= 320
+		"phone clear card grid fits all four choices with no scroll",
+		phone.window.h <= 320
+			and phone.window.w >= 480
+			and phoneList.cols == 2
+			and #phoneList.rects == 4
+			and phoneList.cellW >= 240
+			and phoneList.cellH >= TrialLayout.PatronButton.height
 	)
-	local nextSealed = TrialLayout.cardRows(phone.window).sealed
-	check("phone sealed line clears the Patron list", nextSealed.y >= phone.window.y + 98 + phoneListHeight)
+	for _, cell in phoneList.rects do
+		check(
+			"phone clear card cell is inside the card above the buttons",
+			cell.x >= phone.window.x
+				and cell.x + cell.w <= phone.window.x + phone.window.w
+				and cell.y >= phone.window.y + TrialLayout.ClearList.top
+				and cell.y + cell.h <= phone.window.y + phone.window.h - TrialLayout.ClearList.bottomWide
+		)
+	end
+	local phoneRows = TrialLayout.cardRows(phone.window)
+	check(
+		"phone sealed line sits beside the buttons on a wide card",
+		phoneRows.wide == true
+			and phoneRows.sealed.y >= phoneRows.notice.y + phoneRows.notice.h
+			and phoneRows.sealed.y + phoneRows.sealed.h <= phoneRows.buttonBottom
+	)
 
 	-- Clear-card buttons against the viewport edge, in the safe area the HUD is
 	-- given (749 x 388 is the iPhone 13 Pro landscape viewport; the HUD root below
 	-- the 58 px top bar is 749 x 330, so both are checked). The card buttons sit
 	-- 10 px above the window bottom: StepThrough 88 x 44 at left 12, ReturnToPlatform
 	-- 160 x 44 at right 12 (Retry 76 and Back 176 on the fail card use the same row).
-	for _, screen in { { W = 749, H = 388 }, { W = 749, H = 330 }, { W = 568, H = 320 } } do
+	-- Round 20: every choice (three Patrons and DECLINE) is drawn in a grid cell
+	-- that holds its own 44 px button, so no choice needs a scroll and DECLINE is
+	-- never below a fold. Landscape cards are two columns, portrait cards one.
+	for _, screen in
+		{
+			{ W = 749, H = 388 },
+			{ W = 749, H = 330 },
+			{ W = 568, H = 320 },
+			{ W = 568, H = 276 },
+			{ W = 390, H = 844 },
+			{ W = 360, H = 640 },
+			{ W = 844, H = 390 },
+			{ W = 1280, H = 720 },
+		}
+	do
 		for _, touch in { false, true } do
 			local layout = TrialLayout.compute(screen.W, screen.H, true, touch)
 			local win = layout.window
 			local rows = TrialLayout.cardRows(win)
+			local list = TrialLayout.clearList(win, 4)
 			local buttonTop = rows.buttonTop
 			local buttonBottom = rows.buttonBottom
-			local listH = win.h - 98 - 92
+			local expectCols = if win.w >= 480 then 2 else 1
+			local expectRows = math.ceil(4 / expectCols)
 			check(
 				`clear card {screen.W}x{screen.H} touch={touch} window inside viewport`,
 				win.x >= 8 and win.y >= 8 and win.x + win.w <= screen.W - 8 and win.y + win.h <= screen.H - 8
@@ -852,25 +920,45 @@ return function(check: (string, boolean) -> ())
 				screen.H - buttonBottom >= 8
 					and win.x + 12 >= 8
 					and win.x + win.w - 12 <= screen.W - 8
-					and buttonTop > win.y + 98
+					and buttonTop > win.y + TrialLayout.ClearList.top - 24
 			)
 			check(
-				`clear card {screen.W}x{screen.H} touch={touch} list, sealed line, notice band and buttons in order`,
-				win.y + 98 + listH == rows.listBottom
-					and rows.listBottom <= rows.sealed.y
-					and rows.sealed.y + rows.sealed.h + 4 == rows.notice.y
-					and rows.notice.y + rows.notice.h + 2 == buttonTop
-					and rows.sealed.y + rows.sealed.h == win.y + win.h - 74
-					and win.y + 98 >= win.y
+				`clear card {screen.W}x{screen.H} touch={touch} list, notice band and buttons in order`,
+				list.card.y + list.card.h == rows.listBottom
+					and rows.listBottom <= rows.notice.y
+					and rows.notice.y + rows.notice.h + 2 <= buttonTop
+					and rows.buttonTop == win.y + win.h - 54
+					and rows.buttonBottom == win.y + win.h - 10
+					and #list.rects == 4
 			)
-			-- DECLINE is the last row of the Patron scroller (three 70 px offers, then a
-			-- 58 px DECLINE card, canvas 268). It is reachable by scrolling the list
-			-- inside the card, never clipped by the screen: the list viewport is
-			-- inside the window and tall enough for one full offer and the DECLINE card.
+			local cellsOk = true
+			for _, cell in list.rects do
+				if
+					cell.x < win.x
+					or cell.x + cell.w > win.x + win.w
+					or cell.y < win.y + TrialLayout.ClearList.top
+					or cell.y + cell.h > rows.listBottom
+					or cell.h < TrialLayout.PatronButton.height
+				then
+					cellsOk = false
+				end
+			end
 			check(
-				`clear card {screen.W}x{screen.H} touch={touch} DECLINE reachable inside scroller`,
-				listH >= 66 and listH >= 58 and win.h >= 280 and win.y + 98 + listH <= win.y + win.h
+				`clear card {screen.W}x{screen.H} touch={touch} all four choices fit with no scroll`,
+				cellsOk and list.cols == expectCols and list.cellH >= 44 and win.h >= 240
 			)
+			if rows.wide then
+				check(
+					`clear card {screen.W}x{screen.H} touch={touch} sealed line beside the buttons`,
+					rows.sealed.y >= rows.listBottom - 2 and rows.sealed.y + rows.sealed.h <= rows.buttonBottom
+				)
+			else
+				check(
+					`clear card {screen.W}x{screen.H} touch={touch} sealed line above the notice band`,
+					rows.listBottom <= rows.sealed.y and rows.sealed.y + rows.sealed.h <= rows.notice.y
+				)
+			end
+			check(`card grid rows count`, expectRows >= 1)
 		end
 	end
 
@@ -981,7 +1069,7 @@ return function(check: (string, boolean) -> ())
 			local notice = TrialLayout.noticeRect(screen.W, screen.H, touch, true, saveNoticeW)
 			local step = { x = win.x + 12, y = rows.buttonTop, w = 88, h = 44 }
 			local back = { x = win.x + win.w - 12 - 160, y = rows.buttonTop, w = 160, h = 44 }
-			local listRect = { x = win.x + 12, y = win.y + 98, w = win.w - 24, h = win.h - 190 }
+			local listRect = TrialLayout.clearList(win, 4).card
 			check(
 				`notice card {screen.W}x{screen.H} touch={touch} sits in the card band above the buttons`,
 				notice.x == rows.notice.x
@@ -991,7 +1079,10 @@ return function(check: (string, boolean) -> ())
 					and notice.x >= win.x + 12
 					and notice.x + notice.w <= win.x + win.w - 12
 					and notice.w >= saveNoticeW
-					and rows.sealed.y + rows.sealed.h <= notice.y
+					and (if rows.wide
+						then rows.sealed.y >= notice.y + notice.h
+						else rows.sealed.y + rows.sealed.h <= notice.y)
+					and rows.listBottom <= notice.y
 					and notice.y + notice.h <= rows.buttonTop
 					and rows.buttonBottom <= screen.H - 8
 			)

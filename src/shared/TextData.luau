@@ -214,6 +214,15 @@ TextData.Trial = {
 		AftermathFavorName = "THE TALLYMAN OF THE LOWER LEDGER",
 		AftermathFavorLine = "PATRON: Three clean clears. I add 10 Marks to your seat.",
 		AftermathFavorNote = "NO CHOICE. THE TALLYMAN ADDS {gain} MARKS.",
+		-- Round 20: the fourth clear answers the third. One card either way.
+		AftermathCarryTitle = "THE LAMPLIGHTER ANSWERS",
+		AftermathCarryName = "THE LAMPLIGHTER OF THE NINTH PIER",
+		AftermathCarryLine = "PATRON: The Tallyman counted. I carry your next fall myself.",
+		AftermathCarryNote = "NO CHOICE. ONE TRIAL TWO FALL CARRIED AT NO COST.",
+		AftermathLedgerTitle = "THE LEDGER CLOSES",
+		AftermathLedgerName = "THE TALLYMAN OF THE LOWER LEDGER",
+		AftermathLedgerLine = "PATRON: No mark on your seat. I close the count with 5 Marks.",
+		AftermathLedgerNote = "NO CHOICE. THE LEDGER CLOSES WITH {gain} MARKS.",
 	},
 	-- Search spots inside the car and the items they hold.
 	Search = {
@@ -539,6 +548,8 @@ TextData.Hub = {
 		Locked = "SEALED BEHIND TRIAL ONE",
 		Best = "BEST TIME  {time}",
 		NoBest = "NO BEST TIME",
+		-- Round 20: the Marks sit in their own place on the record board.
+		Marks = "MARKS  {marks}",
 		Patron = "CARRIED BACK BY A PATRON  {count}",
 		NoPatron = "NOT CARRIED BACK YET",
 		PatronMark = "PATRON MARK  //  {name}",

@@ -462,7 +462,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 	local beatNote = makeLabel(beat, "Note", "", Theme.Font.Mono, 9, SOFT)
 	beatNote.AnchorPoint = Vector2.new(0.5, 0)
 	beatNote.Position = UDim2.new(0.5, 0, 0.5, 58)
-	beatNote.Size = UDim2.new(0.9, 0, 0, 13)
+	beatNote.Size = UDim2.new(0.9, 0, 0, 26)
 	beatNote.TextXAlignment = Enum.TextXAlignment.Center
 	beatNote.TextTransparency = 1
 	beatNote.ZIndex = 43
@@ -472,24 +472,26 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 	beatChoices.BackgroundTransparency = 1
 	beatChoices.BorderSizePixel = 0
 	beatChoices.AnchorPoint = Vector2.new(0.5, 0)
-	beatChoices.Position = UDim2.new(0.5, 0, 0.5, 80)
-	beatChoices.Size = UDim2.new(0, 396, 0, 40)
+	beatChoices.Position = UDim2.new(0.5, 0, 0.5, 92)
+	beatChoices.Size = UDim2.new(0, 396, 0, 44)
 	beatChoices.ZIndex = 43
 	beatChoices.Visible = false
 	beatChoices.Parent = beat
+	-- Round 20: the two choice buttons are 44 px tall and shrink together on a
+	-- narrow screen, so neither ever runs off the edge.
 	local beatAccept = makeButton(beatChoices, "Accept", "", GOLD, function()
 		onAction("AftermathAccept", nil)
-	end, 40)
+	end, 44)
 	beatAccept.AnchorPoint = Vector2.new(0, 0)
 	beatAccept.Position = UDim2.fromOffset(0, 0)
-	beatAccept.Size = UDim2.fromOffset(192, 40)
+	beatAccept.Size = UDim2.fromOffset(192, 44)
 	beatAccept.ZIndex = 44
 	local beatDecline = makeButton(beatChoices, "Decline", "", SOFT, function()
 		onAction("AftermathDecline", nil)
-	end, 40)
+	end, 44)
 	beatDecline.AnchorPoint = Vector2.new(1, 0)
 	beatDecline.Position = UDim2.new(1, 0, 0, 0)
-	beatDecline.Size = UDim2.fromOffset(192, 40)
+	beatDecline.Size = UDim2.fromOffset(192, 44)
 	beatDecline.ZIndex = 44
 	local beatSeq = 0
 	local beatOpen = false
@@ -701,6 +703,31 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			clear.AftermathFavorName or "",
 			clear.AftermathFavorLine or "",
 			fill(clear.AftermathFavorNote or "", { gain = gain }),
+			clear.AftermathSkip or "",
+			5.0
+		)
+	end
+	-- Round 20: one card for each clear 4 shape. carry is the Lamplighter's
+	-- answer with the mark held, ledger is the Tallyman closing with no mark.
+	local function openStageBeat(stage: string, gain: number)
+		if stage == "favor" then
+			openFavorBeat(gain)
+			return
+		end
+		local clear = def.Clear
+		local title = if stage == "carry" then clear.AftermathCarryTitle else clear.AftermathLedgerTitle
+		if title == nil then
+			return
+		end
+		local name = if stage == "carry" then clear.AftermathCarryName else clear.AftermathLedgerName
+		local line = if stage == "carry" then clear.AftermathCarryLine else clear.AftermathLedgerLine
+		local note = if stage == "carry" then clear.AftermathCarryNote else clear.AftermathLedgerNote
+		showBeatCard(
+			"favor",
+			title,
+			name or "",
+			line or "",
+			fill(note or "", { gain = gain }),
 			clear.AftermathSkip or "",
 			5.0
 		)
@@ -1483,7 +1510,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			{ text = exchange.Refuse, color = Palette.Paper },
 			{ text = exchange.Withdraw, color = SOFT },
 		}
-		local y = 98
+		local y = 80
 		local labels: { TextLabel } = {}
 		for _, row in rows do
 			local label = modalText(row.text, y, 14, row.color, 10)
@@ -1542,99 +1569,117 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			gain = snapshot.reward
 		end
 		local gainTemplate = if gain < full and Hud.ClearGainSolo ~= nil then Hud.ClearGainSolo else Hud.ClearGain
-		modalText(fill(gainTemplate, { gain = gain }), 50, 14, GOLD)
+		-- Round 20: one compact summary. The gain sits on the left and the best
+		-- time on the right of the same row, so the Patron list keeps the room.
+		local gainLabel = modalText(fill(gainTemplate, { gain = gain }), 46, 14, GOLD)
+		gainLabel.TextWrapped = false
 		local best = snapshot.bestTime
 		if typeof(best) == "number" and best > 0 then
-			modalText(fill(Hud.BestTime, { time = TrialLogic.formatClock(best) }), 66, 14, CYAN)
+			local bestLabel = modalText(fill(Hud.BestTime, { time = TrialLogic.formatClock(best) }), 46, 14, CYAN)
+			bestLabel.AnchorPoint = Vector2.new(1, 0)
+			bestLabel.Position = UDim2.new(1, -12, 0, 46)
+			bestLabel.Size = UDim2.fromOffset(150, 14)
+			bestLabel.TextXAlignment = Enum.TextXAlignment.Right
+			bestLabel.TextWrapped = false
 		end
 		if snapshot.patronDone then
 			if snapshot.patronChosen == "none" then
 				declineView()
 			else
 				local name = patronName(snapshot.patronChosen)
-				modalText(fill(def.PatronCall.AcceptCard, { name = name }), 96, 26, SOFT)
-				modalText(TrialLogic.patronWatchLine(name, def.PatronCall.WatchLine), 122, 28, GOLD, 12)
+				modalText(fill(def.PatronCall.AcceptCard, { name = name }), 80, 26, SOFT)
+				modalText(TrialLogic.patronWatchLine(name, def.PatronCall.WatchLine), 108, 28, GOLD, 12)
 			end
 		else
-			local heading = makeLabel(
-				modalContent,
-				"PatronCall",
-				fill(Hud.PatronHeading, { sub = def.PatronCall.Sub }),
-				Theme.Font.Holo,
-				10,
-				CYAN
-			)
-			heading.Position = UDim2.fromOffset(12, 82)
+			local win = modalRect or { x = 0, y = 0, w = 320, h = 320 }
+			local headingText = fill(Hud.PatronHeading, { sub = def.PatronCall.Sub })
+			local heading = makeLabel(modalContent, "PatronCall", headingText, Theme.Font.Holo, 10, CYAN)
+			-- Fit the long heading on a narrow portrait card.
+			heading.TextSize = math.clamp(math.floor((win.w - 24) / math.max(1, #headingText * 0.72)), 7, 10)
+			heading.Position = UDim2.fromOffset(12, 64)
 			heading.Size = UDim2.new(1, -24, 0, 14)
 			heading.ZIndex = 8
 
-			local scroller = Instance.new("ScrollingFrame")
-			scroller.Name = "Patrons"
-			scroller.BackgroundTransparency = 1
-			scroller.BorderSizePixel = 0
-			scroller.Position = UDim2.fromOffset(12, 98)
-			-- List ends at card bottom - 92: above the sealed line (-88..-74), the quiet
-			-- notice band (-70..-56) and the button row (-54..-10).
-			scroller.Size = UDim2.new(1, -24, 1, -98 - 92)
-			scroller.CanvasSize = UDim2.new(0, 0, 0, 0)
-			scroller.AutomaticCanvasSize = Enum.AutomaticSize.Y
-			scroller.ScrollBarThickness = 3
-			scroller.ScrollBarImageColor3 = CYAN
-			scroller.ZIndex = 8
-			scroller.Parent = modalContent
+			-- Round 20: the three Patrons and the decline row are laid out to fit
+			-- the card. A wide card uses a two column grid, a narrow card one
+			-- column, and every cell holds its own 44 px button, so no choice is
+			-- ever below a fold and no scroll is needed.
+			local list = TrialLayout.clearList(win, #def.Patrons + 1)
+			local listX = list.card.x - win.x
+			local listY = list.card.y - win.y
+			local patrons = Instance.new("Frame")
+			patrons.Name = "Patrons"
+			patrons.BackgroundTransparency = 1
+			patrons.BorderSizePixel = 0
+			patrons.Position = UDim2.fromOffset(listX, listY)
+			patrons.Size = UDim2.fromOffset(list.card.w, list.card.h)
+			patrons.ZIndex = 8
+			patrons.Parent = modalContent
 
-			-- Patron row: ACCEPT and DECLINE share one button column (TrialLayout.PatronButton),
-			-- centred in their card, so the two line up and DECLINE stays on one line.
-			local winW = if modalRect then modalRect.w else 320
-			local row = TrialLayout.patronRow(winW - 28)
-			local acceptY = math.floor((66 - row.button.h) / 2)
-			local declineY = math.floor((58 - row.button.h) / 2)
-			local y = 0
-			for _, patron in def.Patrons do
+			local buttonW = TrialLayout.PatronButton.width
+			local buttonH = TrialLayout.PatronButton.height
+			local inset = TrialLayout.PatronButton.inset
+			local gap = TrialLayout.PatronButton.gap
+			local index = 0
+			local function addChoice(
+				cardName: string,
+				buttonName: string,
+				label: string,
+				labelColor: Color3,
+				termText: string,
+				termColor: Color3,
+				buttonText: string,
+				buttonColor: Color3,
+				onPress: () -> ()
+			)
+				index += 1
+				local cell = list.rects[index]
+				local cardW = cell.w
+				local cardH = cell.h
+				local textW = math.max(40, cardW - 6 - gap - buttonW - inset)
 				local card = Instance.new("Frame")
+				card.Name = cardName
 				card.BackgroundColor3 = GLASS_DARK
 				card.BackgroundTransparency = 0.25
 				card.BorderSizePixel = 0
-				card.Position = UDim2.fromOffset(0, y)
-				card.Size = UDim2.new(1, -4, 0, 66)
+				card.Position = UDim2.fromOffset(cell.x - list.card.x, cell.y - list.card.y)
+				card.Size = UDim2.fromOffset(cardW, cardH)
 				card.ZIndex = 8
-				card.Parent = scroller
-				local name = makeLabel(card, "Name", patron.name, Theme.Font.Holo, 10, GOLD)
-				name.Position = UDim2.fromOffset(6, 3)
-				name.Size = UDim2.new(0, row.textW, 0, 14)
-				name.ZIndex = 9
-				local term = makeLabel(
-					card,
-					"Term",
-					fill(Hud.PatronTerms, { term = patron.term, gift = patron.gift, debt = patron.debt }),
-					Theme.Font.Mono,
-					9,
-					SOFT
-				)
-				term.Position = UDim2.fromOffset(6, 17)
-				term.Size = UDim2.new(0, row.textW, 0, 46)
+				card.Parent = patrons
+				local title = makeLabel(card, "Name", label, Theme.Font.Holo, 10, labelColor)
+				title.Position = UDim2.fromOffset(6, 2)
+				title.Size = UDim2.fromOffset(textW, 13)
+				title.TextTruncate = Enum.TextTruncate.AtEnd
+				title.ZIndex = 9
+				local term = makeLabel(card, "Term", termText, Theme.Font.Mono, 9, termColor)
+				term.Position = UDim2.fromOffset(6, 16)
+				term.Size = UDim2.fromOffset(textW, math.max(11, cardH - 18))
 				term.TextWrapped = true
 				term.TextYAlignment = Enum.TextYAlignment.Top
 				term.TextTruncate = Enum.TextTruncate.None
 				term.ZIndex = 9
-				local accept = makeButton(card, "Accept", Hud.Accept, CYAN, function()
-					onAction("AcceptPatron", patron.id)
-				end, 44)
-				accept.Position = UDim2.new(1, -(TrialLayout.PatronButton.inset + row.button.w), 0, acceptY)
-				accept.Size = UDim2.fromOffset(row.button.w, row.button.h)
-				accept.ZIndex = 9
-				y += 70
+				local button = makeButton(card, buttonName, buttonText, buttonColor, onPress, buttonH)
+				button.Position = UDim2.fromOffset(cardW - inset - buttonW, math.floor((cardH - buttonH) / 2))
+				button.Size = UDim2.fromOffset(buttonW, buttonH)
+				button.ZIndex = 9
+			end
+			for _, patron in def.Patrons do
+				addChoice(
+					"Patron",
+					"Accept",
+					patron.name,
+					GOLD,
+					fill(Hud.PatronTerms, { term = patron.term, gift = patron.gift, debt = patron.debt }),
+					SOFT,
+					Hud.Accept,
+					CYAN,
+					function()
+						onAction("AcceptPatron", patron.id)
+					end
+				)
 			end
 
-			-- Decline: its own real choice, pays 30 Marks.
-			local declineCard = Instance.new("Frame")
-			declineCard.BackgroundColor3 = GLASS_DARK
-			declineCard.BackgroundTransparency = 0.2
-			declineCard.BorderSizePixel = 0
-			declineCard.Position = UDim2.fromOffset(0, y)
-			declineCard.Size = UDim2.new(1, -4, 0, 58)
-			declineCard.ZIndex = 8
-			declineCard.Parent = scroller
+			-- Decline: its own real choice.
 			local declineValues = {
 				name = def.PatronCall.DeclineName,
 				marks = def.DeclineMarks,
@@ -1642,38 +1687,34 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 				term = def.PatronCall.DeclineTerm,
 				short = def.PatronCall.DeclineShort,
 			}
-			local declineName = makeLabel(
-				declineCard,
-				"Name",
+			addChoice(
+				"DeclineCard",
+				"Decline",
 				fill(Hud.DeclineCardName, declineValues),
-				Theme.Font.Holo,
-				10,
-				Palette.Paper
+				Palette.Paper,
+				fill(Hud.DeclineCardLine, declineValues),
+				SOFT,
+				Hud.Decline,
+				GOLD,
+				function()
+					onAction("Decline", nil)
+				end
 			)
-			declineName.Position = UDim2.fromOffset(6, 3)
-			declineName.Size = UDim2.new(0, row.textW, 0, 14)
-			declineName.ZIndex = 9
-			local declineTerm =
-				makeLabel(declineCard, "Term", fill(Hud.DeclineCardLine, declineValues), Theme.Font.Mono, 9, SOFT)
-			declineTerm.Position = UDim2.fromOffset(6, 17)
-			declineTerm.Size = UDim2.new(0, row.textW, 0, 38)
-			declineTerm.TextWrapped = true
-			declineTerm.TextYAlignment = Enum.TextYAlignment.Top
-			declineTerm.TextTruncate = Enum.TextTruncate.None
-			declineTerm.ZIndex = 9
-			local decline = makeButton(declineCard, "Decline", Hud.Decline, GOLD, function()
-				onAction("Decline", nil)
-			end, 44)
-			decline.Position = UDim2.new(1, -(TrialLayout.PatronButton.inset + row.button.w), 0, declineY)
-			decline.Size = UDim2.fromOffset(row.button.w, row.button.h)
-			decline.ZIndex = 9
 		end
 
-		-- Anchor the sealed line above the button row so a taller card gives the
-		-- Patron list every spare pixel.
-		local sealed = modalText(def.Clear.NextSealed, 0, 14, SOFT, 10)
+		-- Round 20: the sealed line sits beside the button on a wide card and
+		-- above it on a narrow card.
+		local wideCard = (modalRect and modalRect.w or 320) >= 480
+		local sealed = modalText(def.Clear.NextSealed, 0, 14, SOFT, 9)
 		sealed.AnchorPoint = Vector2.new(0, 1)
-		sealed.Position = UDim2.new(0, 12, 1, -74)
+		if wideCard then
+			sealed.Position = UDim2.new(0, 12, 1, -16)
+			sealed.Size = UDim2.new(1, -206, 0, 12)
+		else
+			sealed.Position = UDim2.new(0, 12, 1, -72)
+			sealed.Size = UDim2.new(1, -24, 0, 12)
+		end
+		sealed.TextWrapped = false
 		local back = makeButton(modalContent, "ReturnToPlatform", Hud.Return, CYAN, function()
 			sceneCut("ReturnToPlatform")
 		end, 44)
@@ -1930,6 +1971,12 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		-- Toast sits right of the scenario column under the top bar.
 		local toastRect = TrialLayout.toastRect(W, H, panelOpen, touchMode, panelContent)
 		setRect(toast, toastRect)
+		-- Round 20: the aftermath choice buttons are 44 px tall and shrink together
+		-- on a narrow screen, so neither ever runs off the edge.
+		local beatW = math.min(396, W - 24)
+		beatChoices.Size = UDim2.fromOffset(beatW, 44)
+		beatAccept.Size = UDim2.fromOffset(math.floor((beatW - 8) / 2), 44)
+		beatDecline.Size = UDim2.fromOffset(math.floor((beatW - 8) / 2), 44)
 	end
 
 	refresh = function()
@@ -2157,9 +2204,13 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 				elseif stage == "patron" and not beatPatronShown then
 					beatPatronShown = true
 					openPatronBeat()
-				elseif stage == "favor" and def.Clear.AftermathFavorTitle ~= nil and not beatFavorShown then
+				elseif
+					(stage == "favor" or stage == "carry" or stage == "ledger")
+					and def.Clear.AftermathFavorTitle ~= nil
+					and not beatFavorShown
+				then
 					beatFavorShown = true
-					openFavorBeat(snapshot.aftermathGain or 0)
+					openStageBeat(stage, snapshot.aftermathGain or 0)
 				end
 			elseif phaseNow == "Fail" then
 				fadeFrom(BLACK, 0.55, 0.45)

@@ -499,3 +499,34 @@ Known layout limit, not changed: on a 568 x 378 landscape viewport the Trial
 Two Patron Call list shows its first rows and the DECLINE row sits below the
 fold inside its scrolling frame; it takes a scroll to reach. The outcome card
 after either choice is full screen and reads at a glance.
+
+## Round 20
+
+No budget change. Baked counts for the live place are unchanged from round 19
+(menu scene 375 parts, 12 lights, 8 emitters, 10 beams; trial train 230; trial
+arena 163; cutscene set 376; ceilings 450 / 12 / 8 / 14 / 32 MiB), and the
+lighting grade values are untouched. No new parts, lights, emitters, beams or
+textures. The hub record board rebuild is GUI only on the existing SurfaceGui
+and the existing parts: TextLabels, UIStrokes and Frames (`MenuHub.luau`,
+`PixelsPerStud 100`, canvas 250 x 200). The clear card grid and the Patron
+Call grid are transient GUI Frames and TextButtons inside the existing modal
+(`TrialLayout.modalRect`, `clearList`, `TrialHud`). One saved boolean is added
+to the profile (`SaveData.freeCarry`), no new instance.
+
+Small screen layout numbers from round 20 (Studio device emulator, client px,
+from the live GUI rectangles):
+
+| Surface | Size | Target | Result |
+| --- | ---: | --- | --- |
+| 568 x 378 Patron Call | 568 x 378 | ACCEPT x3, DECLINE | 64 x 44 each, 2 x 2 grid, no scroll |
+| 568 x 378 Patron Call | 568 x 378 | RETURN | 176 x 44, inside |
+| 568 x 378 win card | 568 x 378 | STEP THROUGH | 88 x 44, inside |
+| 568 x 378 win card | 568 x 378 | RETURN TO MARLOW STREET | 160 x 44, inside |
+| 360 x 640 Patron Call | 360 x 640 | ACCEPT x3, DECLINE | 64 x 44 each, one column, no scroll |
+| 360 x 640 Trial HUD | 360 x 640 | all 10 controls | none off screen, none under 44 px |
+| 360 x 640 hub | 360 x 640 | CONTINUE, ENTER THE LINE, THE LEDGER, SETTINGS | none off screen, none under 44 px |
+
+Frame time and memory were not re-sampled in round 20; the round 19 phone
+table still stands for the same scenes (menu, Trial Two HUD, pack, kiosk; the
+new grids build only while their card is open). Emulator numbers only, not a
+real phone run.

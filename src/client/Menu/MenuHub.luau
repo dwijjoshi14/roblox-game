@@ -124,25 +124,222 @@ function MenuHub.build(stationSet: Instance, options: HubOptions?): HubHandles
 		BRASS,
 		Enum.Material.Metal
 	)
-	local boardGui = addSurface(paper, 80)
+	-- Round 20: the record board is designed as one ticket, not a stack of
+	-- rows. Canvas 250 x 200 px. Each item has its own place: a gold pinstripe
+	-- frame, the header line, a block for each trial (name, cleared count, best
+	-- time), the Marks block with the carry line, and the Patron row in a dark
+	-- enamel band so the mark reads in gold. GUI only, no new parts or lights.
+	local boardGui = addSurface(paper, 100)
 	local labels: { TextLabel } = {}
 	if #boardRows > 0 then
-		for index, row in boardRows do
+		local rowText: { [string]: string } = {}
+		for _, row in boardRows do
+			rowText[row.key] = row.text
+		end
+		local WHITE_INK = INK
+		local DIM_INK = INK
+
+		local function boardLabel(
+			key: string,
+			text: string,
+			font: Font,
+			color: Color3,
+			size: number,
+			x: number,
+			y: number,
+			w: number,
+			h: number,
+			align: Enum.TextXAlignment,
+			transparency: number?
+		): TextLabel
 			local label = Instance.new("TextLabel")
-			label.Name = `Record_{row.key}`
+			label.Name = `Record_{key}`
 			label.BackgroundTransparency = 1
-			label.Text = row.text
-			label.FontFace = if index == 1 then Theme.Font.Holo else Theme.Font.Mono
-			label.TextColor3 = if index == 1 then GOLD else INK
-			label.TextSize = if index == 1 then 11 else 9
-			label.TextXAlignment = if index == 1 then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
+			label.Text = text
+			label.FontFace = font
+			label.TextColor3 = color
+			label.TextTransparency = transparency or 0
+			label.TextSize = size
+			label.TextXAlignment = align
 			label.TextYAlignment = Enum.TextYAlignment.Center
 			label.TextWrapped = false
-			label.Size = UDim2.new(1, -12, 0, 16)
-			label.Position = UDim2.fromOffset(6, 4 + (index - 1) * 17)
+			label.Size = UDim2.fromOffset(w, h)
+			label.Position = UDim2.fromOffset(x, y)
 			label.Parent = boardGui
 			table.insert(labels, label)
+			return label
 		end
+
+		local function rule(x: number, y: number, w: number, h: number, color: Color3, transparency: number): Frame
+			local bar = Instance.new("Frame")
+			bar.Name = "RecordRule"
+			bar.BackgroundColor3 = color
+			bar.BackgroundTransparency = transparency
+			bar.BorderSizePixel = 0
+			bar.Position = UDim2.fromOffset(x, y)
+			bar.Size = UDim2.fromOffset(w, h)
+			bar.ZIndex = 2
+			bar.Parent = boardGui
+			return bar
+		end
+
+		-- Frame: a thin gold pinstripe just inside the ticket edge.
+		local pinstripe = Instance.new("Frame")
+		pinstripe.Name = "RecordPinstripe"
+		pinstripe.BackgroundTransparency = 1
+		pinstripe.BorderSizePixel = 0
+		pinstripe.Position = UDim2.fromOffset(5, 5)
+		pinstripe.Size = UDim2.fromOffset(240, 190)
+		pinstripe.ZIndex = 2
+		pinstripe.Parent = boardGui
+		local stripe = Instance.new("UIStroke")
+		stripe.Color = GOLD
+		stripe.Thickness = 1.5
+		stripe.Transparency = 0.1
+		stripe.Parent = pinstripe
+
+		-- Header line: THE RECORD in gold on its own dark enamel strip, so it
+		-- reads clearly against the paper. Two gold pips flank the title.
+		local header = Instance.new("Frame")
+		header.Name = "RecordHeaderBand"
+		header.BackgroundColor3 = SEAL
+		header.BorderSizePixel = 0
+		header.Position = UDim2.fromOffset(10, 8)
+		header.Size = UDim2.fromOffset(230, 22)
+		header.ZIndex = 2
+		header.Parent = boardGui
+		local headerCorner = Instance.new("UICorner")
+		headerCorner.CornerRadius = UDim.new(0, 3)
+		headerCorner.Parent = header
+		local headerStroke = Instance.new("UIStroke")
+		headerStroke.Color = GOLD
+		headerStroke.Thickness = 1
+		headerStroke.Transparency = 0.1
+		headerStroke.Parent = header
+		boardLabel("title", rowText.title or "", Theme.Font.Holo, GOLD, 11, 10, 8, 230, 22, Enum.TextXAlignment.Center).ZIndex =
+			3
+		for _, dx in { 21, 229 } do
+			local pip = Instance.new("Frame")
+			pip.Name = "RecordHeaderPip"
+			pip.BackgroundColor3 = GOLD
+			pip.BackgroundTransparency = 0.1
+			pip.BorderSizePixel = 0
+			pip.AnchorPoint = Vector2.new(0.5, 0.5)
+			pip.Position = UDim2.fromOffset(dx, 19)
+			pip.Size = UDim2.fromOffset(4, 4)
+			pip.Rotation = 45
+			pip.ZIndex = 3
+			pip.Parent = boardGui
+		end
+
+		-- One trial block: name left, best time right on the header line, then
+		-- the cleared count under it in large dark type, closed by an ink rule.
+		local function trialBlock(y: number, nameKey: string, name: string, countKey: string, bestKey: string)
+			boardLabel(nameKey, name, Theme.Font.Mono, DIM_INK, 8, 14, y, 132, 12, Enum.TextXAlignment.Left, 0.1)
+			local bestText = rowText[bestKey] or ""
+			boardLabel(
+				bestKey,
+				bestText,
+				Theme.Font.Mono,
+				WHITE_INK,
+				9,
+				136,
+				y - 1,
+				100,
+				12,
+				Enum.TextXAlignment.Right,
+				0.05
+			)
+			local countText = rowText[countKey] or ""
+			local countSize = if #countText > 16 then 10 else 12
+			boardLabel(
+				countKey,
+				countText,
+				Theme.Font.Holo,
+				WHITE_INK,
+				countSize,
+				14,
+				y + 12,
+				222,
+				16,
+				Enum.TextXAlignment.Left
+			)
+			rule(14, y + 32, 222, 1, INK, 0.78)
+		end
+		trialBlock(35, "trialOne", rowText.trialOne or "", "trialOneCleared", "trialOneBest")
+		trialBlock(71, "trialTwo", rowText.trialTwo or "", "trialTwoCleared", "trialTwoBest")
+
+		-- Marks block: the purse in large type, the carry line under it.
+		boardLabel(
+			"marks",
+			rowText.marks or "",
+			Theme.Font.Holo,
+			WHITE_INK,
+			14,
+			14,
+			108,
+			222,
+			18,
+			Enum.TextXAlignment.Left
+		)
+		boardLabel(
+			"patron",
+			rowText.patron or "",
+			Theme.Font.Mono,
+			DIM_INK,
+			8,
+			14,
+			126,
+			222,
+			11,
+			Enum.TextXAlignment.Left,
+			0.25
+		)
+		rule(14, 144, 222, 1, INK, 0.78)
+
+		-- Patron row: the mark in gold on a dark enamel band, its own object.
+		local band = Instance.new("Frame")
+		band.Name = "RecordPatronBand"
+		band.BackgroundColor3 = SEAL
+		band.BorderSizePixel = 0
+		band.Position = UDim2.fromOffset(12, 151)
+		band.Size = UDim2.fromOffset(226, 34)
+		band.ZIndex = 2
+		band.Parent = boardGui
+		local bandCorner = Instance.new("UICorner")
+		bandCorner.CornerRadius = UDim.new(0, 3)
+		bandCorner.Parent = band
+		local bandStroke = Instance.new("UIStroke")
+		bandStroke.Color = GOLD
+		bandStroke.Thickness = 1
+		bandStroke.Transparency = 0.1
+		bandStroke.Parent = band
+		for _, dx in { 21, 229 } do
+			local pip = Instance.new("Frame")
+			pip.Name = "RecordPatronPip"
+			pip.BackgroundColor3 = GOLD
+			pip.BackgroundTransparency = 0.1
+			pip.BorderSizePixel = 0
+			pip.AnchorPoint = Vector2.new(0.5, 0.5)
+			pip.Position = UDim2.fromOffset(dx, 168)
+			pip.Size = UDim2.fromOffset(4, 4)
+			pip.Rotation = 45
+			pip.ZIndex = 3
+			pip.Parent = boardGui
+		end
+		local mark = boardLabel(
+			"patronMark",
+			rowText.patronMark or "",
+			Theme.Font.Holo,
+			GOLD,
+			10,
+			20,
+			151,
+			210,
+			34,
+			Enum.TextXAlignment.Center
+		)
+		mark.ZIndex = 3
 	end
 
 	-- ============================================================== sealed doors

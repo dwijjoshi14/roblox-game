@@ -863,7 +863,7 @@ local function failMember(trial: Trial, line: string)
 	-- bad DataStore never holds up the failure card. A Patron Mark counts a carry.
 	local record = DataService.get(player)
 	if record then
-		record.data.progress = Progress.recordFail(record.data.progress, os.time())
+		record.data.progress = Progress.recordFail(record.data.progress, os.time(), trial.trialId == "trial-two")
 		record.data.hasSave = record.data.hasSave == true or Progress.isMeaningful(record.data.progress)
 		DataService.touch(player)
 		task.spawn(function()
@@ -932,16 +932,29 @@ local function clearRoom(room: Room)
 			-- Round 18: the reward aftermath stage follows the saved clear count.
 			-- Round 19: the third clear (stage favor) pays its flat Marks at clear
 			-- and has no choice, so the server only has to save it.
+			-- Round 20: the fourth clear answers the third. With the Patron mark
+			-- held the Lamplighter pays 20 Marks and grants one free carry for the
+			-- next Trial Two fall. With no mark the Tallyman pays 5 Marks.
 			-- Trial Two keeps its own Patron Call and has no aftermath yet.
-			local stage = if isTwo then "" else (Aftermath.stage(progress.clearCount) or "")
+			local stage = if isTwo then "" else (Aftermath.stage(progress.clearCount, progress.patronMarkHeld) or "")
+			local gain = 0
 			if stage == "favor" then
-				progress = Progress.applyFavor(progress, Aftermath.ThirdMarks, os.time())
+				gain = Aftermath.ThirdMarks
+				progress = Progress.applyFavor(progress, gain, os.time())
+				record.data.progress = progress
+			elseif stage == "carry" then
+				gain = Aftermath.CarryMarks
+				progress = Progress.applyCarry(progress, gain, os.time())
+				record.data.progress = progress
+			elseif stage == "ledger" then
+				gain = Aftermath.LedgerMarks
+				progress = Progress.applyFavor(progress, gain, os.time())
 				record.data.progress = progress
 			end
 			trial.aftermathStage = stage
 			trial.aftermathDone = false
 			trial.aftermathChoice = ""
-			trial.aftermathGain = if stage == "favor" then Aftermath.ThirdMarks else 0
+			trial.aftermathGain = gain
 			-- Write the clear beat in the background. The card goes out at once even
 			-- when DataStores fail, so a bad save can never stall the result screen.
 			task.spawn(function()

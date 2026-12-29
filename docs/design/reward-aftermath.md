@@ -28,7 +28,22 @@ to the seat; the server pays them at clear with `Progress.applyFavor`, so the
 card and the save agree at once. No choice, no new currency, and the Patron and
 the Patron mark stay exactly as they were.
 
-Clear 4 and later: no stage and no aftermath card. The normal clear card shows
+Clear 4: stage carry or ledger (round 20). The stage reads the Patron mark.
+If the mark is held (`patronMarkHeld == true`) the stage is carry. Card: THE
+LAMPLIGHTER ANSWERS, the Lamplighter of the Ninth Pier, line "PATRON: The
+Tallyman counted. I carry your next fall myself.", note "NO CHOICE. ONE TRIAL
+TWO FALL CARRIED AT NO COST." It folds on its own after five seconds or on a
+click. The server pays +20 Marks at clear with `Progress.applyCarry`, and sets
+`freeCarry = true`. The next Trial Two fall is carried back at no cost:
+`Progress.recordFail(save, now, fromTrialTwo)` consumes `freeCarry` and adds
+one to `patronCarried`; the mark stays.
+
+If no mark is held the stage is ledger. Card: THE LEDGER CLOSES, the Tallyman
+of the Lower Ledger, line "PATRON: No mark on your seat. I close the count
+with 5 Marks.", note "NO CHOICE. THE LEDGER CLOSES WITH 5 MARKS." It folds on
+its own after five seconds or on a click. The server pays +5 Marks at clear.
+
+Clear 5 and later: no stage and no aftermath card. The normal clear card shows
 as before and pays nothing extra yet.
 
 The Patron mark is the existing saved fields `patron` and `patronMarkHeld`. On
@@ -66,15 +81,25 @@ Two. A Trial One clear now repeats through the same three cards in order:
 clear 2 notices a Patron, clear 3 counts with the Tallyman, clear 4 shows the
 normal clear card.
 
-## What a fourth clear would do next
+## What a fourth clear does (round 20, built)
 
-Left for a later round. The rule to keep: one stage per clear, each one a real
-choice or a real reward, never a repeat of the one before. The likely shape for
-clear 4: the Lamplighter answers the Tallyman's count. If the Patron mark is
-held the card raises the carry: the next Trial Two fall is carried back at no
-cost. If no mark is held the Tallyman closes the ledger with a smaller flat
-payment. Either way one card, one line, Marks only, and the mark row on the
-hub board stays the single source of truth.
+The Lamplighter answers the Tallyman's count. With the mark held the card raises
+the carry: the next Trial Two fall is carried back at no cost, plus 20 Marks.
+With no mark the Tallyman closes the ledger with a flat 5 Marks. Either way one
+card, one line, no choice, Marks only, and the mark row on the hub board stays
+the single source of truth. The `freeCarry` flag is saved with the profile, so
+the carried fall survives a rejoin.
+
+## What a fifth clear would do next (left for a later round)
+
+The rule to keep: one stage per clear, each one a real choice or a real reward,
+never a repeat of the one before. The likely shape for clear 5: the line closes
+the account. One short card, no choice: THE LINE CLOSES THE COUNT, a flat 25
+Marks, and no new state, because the carry is already spent or held by the
+mark. The card line can read the saved `patronCarried` count: "PATRON: The
+book is closed. 25 Marks to the seat." when a carried fall was used, and "The
+book is closed. 25 Marks to the seat." otherwise. After clear 5 the stage list
+ends again: clear 6 and later show the normal clear card with no extra pay.
 
 ## Copy rules
 
@@ -82,7 +107,8 @@ No hyphens, no exclamation marks, no emoji, no hype. Every line is 72
 characters or less (`TextData.Rule.MaxLine`), checked by `tests/text.spec.luau`
 and `tests/aftermath.spec.luau`. The balance numbers of Trial One (1:30 clock,
 120 purse, 25 team bonus, 30 decline Marks) are unchanged. The new numbers are
-the aftermath amounts only: 20 and 5 Marks on clear 2, 10 Marks on clear 3.
+the aftermath amounts only: 20 and 5 Marks on clear 2, 10 Marks on clear 3,
+20 Marks on carry and 5 Marks on ledger at clear 4.
 
 ## Rejoin
 

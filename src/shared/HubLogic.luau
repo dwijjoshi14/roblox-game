@@ -90,6 +90,11 @@ function HubLogic.boardRows(save: any?, hasSave: boolean?): { BoardRow }
 				else B.NoBest,
 		},
 		{
+			-- Round 20: the purse sits in its own place on the record board.
+			key = "marks",
+			text = fill(B.Marks, { marks = progress.marks }),
+		},
+		{
 			key = "patron",
 			text = if progress.patronCarried > 0
 				then fill(B.Patron, { count = progress.patronCarried })

@@ -83,6 +83,7 @@ export type ContinuePayload = {
 		trialTwoPatron: string,
 		patronCarried: number,
 		lastResult: string,
+		freeCarry: boolean,
 	},
 }
 
@@ -112,6 +113,7 @@ export type FlowSnapshot = {
 		trialTwoPatron: string,
 		patronCarried: number,
 		lastResult: string,
+		freeCarry: boolean,
 	},
 }
 

@@ -12,7 +12,11 @@
 	  Clear 3  favor   A second Patron counts. One card, no choice: the Tallyman of
 	                   the Lower Ledger adds 10 Marks to the seat. Paid at clear.
 	                   The Lamplighter mark stays as it was.
-	  Clear 4+ nothing yet. The next stage is left for a later round.
+	  Clear 4  carry / ledger  One card, no choice. With the Patron mark held the
+	                   Lamplighter answers: 20 Marks and one free carry, so the
+	                   next Trial Two fall is carried back at no cost. With no
+	                   mark the Tallyman closes the ledger with 5 Marks.
+	  Clear 5+ nothing yet. The next stage is left for a later round.
 
 	A fail is never a clear and never advances the sequence. No Roblox types, so
 	Lune checks every rule.
@@ -31,6 +35,12 @@ Aftermath.ThirdPatronId = "tallyman"
 Aftermath.ThirdMarks = 10
 Aftermath.ThirdClear = 3
 
+-- The fourth clear answers the third. Held mark: the Lamplighter raises the
+-- carry and pays 20 Marks. No mark: the Tallyman closes the ledger with 5.
+Aftermath.FourthClear = 4
+Aftermath.CarryMarks = 20
+Aftermath.LedgerMarks = 5
+
 -- Short names for the hub record board mark line.
 local SHORT_NAMES: { [string]: string } = {
 	lamplighter = "LAMPLIGHTER",
@@ -39,7 +49,7 @@ local SHORT_NAMES: { [string]: string } = {
 }
 
 -- Which aftermath stage follows a clear with this saved clear count.
-function Aftermath.stage(clearCount: number): string?
+function Aftermath.stage(clearCount: number, markHeld: boolean?): string?
 	if typeof(clearCount) ~= "number" or not math.isfinite(clearCount) then
 		return nil
 	end
@@ -56,6 +66,12 @@ function Aftermath.stage(clearCount: number): string?
 	if count == Aftermath.ThirdClear then
 		return "favor"
 	end
+	if count == Aftermath.FourthClear then
+		if markHeld == true then
+			return "carry"
+		end
+		return "ledger"
+	end
 	return nil
 end
 
@@ -70,6 +86,12 @@ function Aftermath.gainFor(choice: string): number
 	end
 	if choice == "favor" then
 		return Aftermath.ThirdMarks
+	end
+	if choice == "carry" then
+		return Aftermath.CarryMarks
+	end
+	if choice == "ledger" then
+		return Aftermath.LedgerMarks
 	end
 	return 0
 end

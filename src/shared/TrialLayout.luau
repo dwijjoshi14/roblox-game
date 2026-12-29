@@ -107,22 +107,27 @@ end
 local function topBar(bar: Rect): { timer: Rect, health: Rect, wave: Rect, marks: Rect, flares: Rect }
 	-- Top bar: timer, health, wave, marks, flares in one row. The wave chip is
 	-- wide enough for "WAVE 3/3" at the HUD font (50 px cut it to "WAVE...").
+	-- Round 20: on a narrow bar (touch portrait 360 wide leaves 288 px beside the
+	-- pause button) the cells tighten and the gaps shrink so the FLARE count
+	-- stays inside the bar instead of running under the pause button.
 	local innerPad = 5
-	local timerW = 50
-	local waveW = 66
-	local marksW = 56
-	local flaresW = 48
-	local fixed = timerW + waveW + marksW + flaresW + GDIM * 4
-	local healthW = math.max(64, bar.w - innerPad * 2 - fixed)
+	local narrow = bar.w < 330
+	local gap = if narrow then 3 else GDIM
+	local timerW = if narrow then 40 else 50
+	local waveW = if narrow then 58 else 66
+	local marksW = if narrow then 62 else 60
+	local flaresW = if narrow then 48 else 48
+	local fixed = timerW + waveW + marksW + flaresW + gap * 4
+	local healthW = math.max(52, bar.w - innerPad * 2 - fixed)
 	local cursor = bar.x + innerPad
 	local timer = rect(cursor, bar.y, timerW, bar.h)
-	cursor += timerW + GDIM
+	cursor += timerW + gap
 	local health = rect(cursor, bar.y, healthW, bar.h)
-	cursor += healthW + GDIM
+	cursor += healthW + gap
 	local wave = rect(cursor, bar.y, waveW, bar.h)
-	cursor += waveW + GDIM
+	cursor += waveW + gap
 	local marks = rect(cursor, bar.y, marksW, bar.h)
-	cursor += marksW + GDIM
+	cursor += marksW + gap
 	local flares = rect(cursor, bar.y, flaresW, bar.h)
 	return { timer = timer, health = health, wave = wave, marks = marks, flares = flares }
 end
@@ -215,12 +220,68 @@ local function shapePanel(
 	}
 end
 
-local function modalRect(width: number, height: number): Rect
-	-- Result / Patron window: centred modal card. The card grows to 320 tall so
-	-- the Patron list shows full offers on a phone instead of a thin strip.
-	local winW = math.min(320, width - 24)
-	local winH = math.min(320, height - 16)
+-- Round 20: responsive result / Patron window. A landscape screen gets a wide
+-- card, a portrait screen a tall one, so the Patron list can show the three
+-- Patrons and the decline row with every choice reachable and no scroll.
+function TrialLayout.modalRect(W: number, H: number): Rect
+	local width = math.max(320, math.floor(W))
+	local height = math.max(240, math.floor(H))
+	local winW = math.min(552, width - 16)
+	local winH = if width < height then math.min(480, height - 16) else math.min(328, height - 16)
 	return rect(math.floor((width - winW) / 2), math.floor((height - winH) / 2), winW, winH)
+end
+
+local function modalRect(width: number, height: number): Rect
+	return TrialLayout.modalRect(width, height)
+end
+
+-- Clear card choice list: the three Patrons and the decline row. A wide card
+-- (480 px or more) lays them out in two columns, a narrow card in one column.
+-- Cell sizes are computed from the card so every row fits the list area and no
+-- choice needs a scroll.
+TrialLayout.ClearList = {
+	top = 80, -- below the summary rows (title, line, gain, best, heading)
+	bottomWide = 74, -- button row below, sealed line beside the buttons
+	bottomNarrow = 88, -- button row, sealed line and notice band above it
+	gap = 4,
+}
+
+export type ClearListLayout = {
+	rects: { Rect },
+	card: Rect,
+	sealedBeside: boolean,
+	cellW: number,
+	cellH: number,
+	cols: number,
+}
+
+function TrialLayout.clearList(win: Rect, count: number): ClearListLayout
+	local n = math.max(1, math.floor(count))
+	local wide = win.w >= 480
+	local top = TrialLayout.ClearList.top
+	local reserve = if wide then TrialLayout.ClearList.bottomWide else TrialLayout.ClearList.bottomNarrow
+	local listX = win.x + 10
+	local listW = win.w - 20
+	local listH = math.max(0, win.h - top - reserve)
+	local cols = if wide then 2 else 1
+	local rows = math.ceil(n / cols)
+	local gap = TrialLayout.ClearList.gap
+	local cellW = math.floor((listW - (cols - 1) * gap) / cols)
+	local cellH = math.floor((listH - (rows - 1) * gap) / rows)
+	local rects: { Rect } = {}
+	for i = 0, n - 1 do
+		local col = i % cols
+		local row = math.floor(i / cols)
+		rects[i + 1] = rect(listX + col * (cellW + gap), win.y + top + row * (cellH + gap), cellW, cellH)
+	end
+	return {
+		rects = rects,
+		card = rect(listX, win.y + top, listW, listH),
+		sealedBeside = wide,
+		cellW = cellW,
+		cellH = cellH,
+		cols = cols,
+	}
 end
 
 local function computeDesktop(width: number, height: number, panelOpen: boolean, content: PanelContent?): Layout
@@ -596,15 +657,24 @@ end
 -- Clear-card rows, measured from the card: Patron list ends at h - 92, the sealed
 -- line sits at h - 88 .. h - 74, the quiet notice band at h - 70 .. h - 56, and the
 -- button row at h - 54 .. h - 10.
+-- Clear card rows from the round 20 layout: the choice list fills the card
+-- down to its bottom reserve; on a wide card the sealed line sits beside the
+-- button row, on a narrow card above the notice band. The quiet notice band
+-- is the same on both.
 function TrialLayout.cardRows(window: Rect)
 	local b = TrialLayout.PatronButton
+	local list = TrialLayout.clearList(window, 4)
+	local wide = list.sealedBeside
 	return {
-		listBottom = window.y + window.h - 92,
-		sealed = rect(window.x + 12, window.y + window.h - 88, window.w - 24, 14),
+		listBottom = list.card.y + list.card.h,
+		sealed = if wide
+			then rect(window.x + 12, window.y + window.h - 28, window.w - 24, 12)
+			else rect(window.x + 12, window.y + window.h - 84, window.w - 24, 12),
 		notice = rect(window.x + 12, window.y + window.h - 70, window.w - 24, 14),
 		buttonTop = window.y + window.h - 54,
 		buttonBottom = window.y + window.h - 10,
 		buttonH = b.height,
+		wide = wide,
 	}
 end
 

@@ -33,14 +33,25 @@ local function boardValue(save: any, key: string): string?
 end
 
 -- 1. One stage per clear. Clear 1 notices, clear 2 offers a Patron, clear 3
--- counts with a second Patron, clear 4 waits.
+-- counts with a second Patron, clear 4 answers the third as carry (mark held)
+-- or ledger (no mark), clear 5 waits for a later round.
 check("no clear has no stage", Aftermath.stage(0) == nil)
 check("bad count has no stage", (Aftermath.stage("two" :: any)) == nil)
 check("first clear notices", Aftermath.stage(1) == "notice")
 check("second clear offers a Patron", Aftermath.stage(2) == "patron")
 check("third clear counts a second Patron", Aftermath.stage(3) == "favor")
-check("fourth clear waits for a later round", Aftermath.stage(4) == nil)
-check("fifth clear has no stage", Aftermath.stage(5) == nil)
+check("fourth clear answers with the mark held", Aftermath.stage(4, true) == "carry")
+check("fourth clear closes the ledger with no mark", Aftermath.stage(4, false) == "ledger")
+check("fourth clear with no mark argument closes the ledger", Aftermath.stage(4) == "ledger")
+check("earlier clears ignore the mark", Aftermath.stage(1, true) == "notice" and Aftermath.stage(3, true) == "favor")
+check("fifth clear waits for a later round", Aftermath.stage(5) == nil and Aftermath.stage(5, true) == nil)
+check(
+	"fourth clear constants",
+	Aftermath.FourthClear == 4 and Aftermath.CarryMarks == 20 and Aftermath.LedgerMarks == 5
+)
+check("carry pays 20 flat", Aftermath.gainFor("carry") == 20)
+check("ledger pays 5 flat", Aftermath.gainFor("ledger") == 5)
+check("carry pays more than ledger", Aftermath.CarryMarks > Aftermath.LedgerMarks)
 
 -- 2. The offer pays two different amounts, accept pays more.
 check("accept pays 20", Aftermath.gainFor("accept") == 20 and Aftermath.AcceptMarks == 20)
@@ -114,9 +125,60 @@ local fullFavor = Progress.empty()
 fullFavor.marks = Progress.MaxMarks - 3
 check("favor clamps at the purse cap", Progress.applyFavor(fullFavor, 10, 730).marks == Progress.MaxMarks)
 
+-- 4c. Fourth clear: carry with the mark held, ledger with no mark. One card,
+-- no choice, Marks only, Patron and mark untouched.
+local fourBase = Progress.recordClear(favored, 60, 145, 800)
+check("four clears count four", fourBase.clearCount == 4)
+check(
+	"four clears with a mark held pick carry, without pick ledger",
+	Aftermath.stage(fourBase.clearCount, fourBase.patronMarkHeld) == "carry"
+		and Aftermath.stage(4, noMarkFavored.patronMarkHeld) == "ledger"
+)
+local carried4 = Progress.applyCarry(fourBase, Aftermath.CarryMarks, 810)
+check("carry adds 20 Marks", carried4.marks == fourBase.marks + 20)
+check("carry grants one free carry", carried4.freeCarry == true and fourBase.freeCarry == false)
+check("carry keeps the Patron and mark", carried4.patron == "lamplighter" and carried4.patronMarkHeld == true)
+check("carry keeps the board mark", boardValue(carried4, "patronMark") == "PATRON MARK  //  LAMPLIGHTER")
+check("carry keeps the clear count", carried4.clearCount == 4)
+local carried4Saved = Progress.sanitize(carried4)
+check("the free carry survives sanitize", carried4Saved.freeCarry == true and carried4Saved.marks == carried4.marks)
+check("an old save has no free carry", Progress.sanitize({ marks = 10 }).freeCarry == false)
+local fullCarry = Progress.empty()
+fullCarry.marks = Progress.MaxMarks - 3
+check("carry clamps at the purse cap", Progress.applyCarry(fullCarry, 20, 820).marks == Progress.MaxMarks)
+check("an unknown carry pays nothing", Progress.applyCarry(fullCarry, 0, 820).marks == fullCarry.marks)
+local ledger4 = Progress.applyFavor(fourBase, Aftermath.LedgerMarks, 830)
+check("ledger adds 5 Marks and no carry", ledger4.marks == fourBase.marks + 5 and ledger4.freeCarry == false)
+check("ledger keeps the mark as it was", ledger4.patronMarkHeld == true and ledger4.patron == "lamplighter")
+-- The free carry brings back the next Trial Two fall at no cost and is used up.
+local noMarkFour = Progress.sanitize({
+	marks = 100,
+	clearCount = 4,
+	trialOneCleared = true,
+	patronMarkHeld = false,
+	freeCarry = true,
+})
+local carriedFail = Progress.recordFail(noMarkFour, 900, true)
+check(
+	"free carry brings back a Trial Two fall with no mark",
+	carriedFail.patronCarried == 1 and carriedFail.freeCarry == false and carriedFail.lastResult == "fail"
+)
+check("free carry does not touch the purse", carriedFail.marks == 100 and carriedFail.clearCount == 4)
+local secondFail = Progress.recordFail(carriedFail, 910, true)
+check("a second Trial Two fall is not carried", secondFail.patronCarried == 1)
+local otherFail = Progress.recordFail(noMarkFour, 920, false)
+check("a Trial One fall keeps the free carry", otherFail.patronCarried == 0 and otherFail.freeCarry == true)
+local heldFail = Progress.recordFail(carried4, 930, true)
+check(
+	"a held mark still carries and uses up a free carry on Trial Two",
+	heldFail.patronCarried == 1 and heldFail.freeCarry == false
+)
+
 -- 4. The board keeps its rows and adds the mark row once.
 local rows = HubLogic.boardRows(accepted, true)
-check("board has nine rows", #rows == 9)
+check("board has ten rows", #rows == 10)
+check("board carries a marks row", boardValue(accepted, "marks") == `MARKS  {accepted.marks}`)
+check("marks row sits before the Patron rows", rows[#rows - 2].key == "marks")
 check("mark row is last", rows[#rows].key == "patronMark")
 check("board keeps the carried Patron row", boardValue(accepted, "patron") == "NOT CARRIED BACK YET")
 
@@ -135,6 +197,14 @@ local lines = {
 	clear.AftermathFavorName,
 	clear.AftermathFavorLine,
 	clear.AftermathFavorNote,
+	clear.AftermathCarryTitle,
+	clear.AftermathCarryName,
+	clear.AftermathCarryLine,
+	clear.AftermathCarryNote,
+	clear.AftermathLedgerTitle,
+	clear.AftermathLedgerName,
+	clear.AftermathLedgerLine,
+	clear.AftermathLedgerNote,
 	TextData.TrialTwo.KioskMoment.FlareTitle,
 	TextData.TrialTwo.KioskMoment.FlareLine,
 	TextData.TrialTwo.Clear.AftermathSkip,
@@ -159,6 +229,13 @@ check("decline line carries the gain", string.find(clear.AftermathDeclineLine, "
 check("voice line starts with PATRON:", string.find(clear.AftermathFavorLine, "PATRON:", 1, true) == 1)
 check("favor line keeps 10 Marks", string.find(clear.AftermathFavorLine, "10 Marks", 1, true) ~= nil)
 check("favor note carries the gain", string.find(clear.AftermathFavorNote, "{gain}", 1, true) ~= nil)
+check("carry line starts with PATRON:", string.find(clear.AftermathCarryLine, "PATRON:", 1, true) == 1)
+check("carry line is the Lamplighter", string.find(clear.AftermathCarryLine, "carry", 1, true) ~= nil)
+check("carry note names the free carry", string.find(clear.AftermathCarryNote, "NO CHOICE", 1, true) == 1)
+check("ledger line starts with PATRON:", string.find(clear.AftermathLedgerLine, "PATRON:", 1, true) == 1)
+check("ledger line names 5 Marks", string.find(clear.AftermathLedgerLine, "5 Marks", 1, true) ~= nil)
+check("ledger note carries the gain", string.find(clear.AftermathLedgerNote, "{gain}", 1, true) ~= nil)
+check("neither clear 4 card offers a choice", clear.AftermathCarryChoice == nil and clear.AftermathLedgerChoice == nil)
 check("accept beat names 50 Marks", string.find(TextData.TrialTwo.PatronCall.AcceptBeatLine, "50", 1, true) ~= nil)
 check("decline beat names 20 Marks", string.find(TextData.TrialTwo.PatronCall.DeclineBeatLine, "20", 1, true) ~= nil)
 
@@ -167,8 +244,33 @@ local trialService = fs.readFile("src/server/Services/TrialService.luau")
 local trialHud = fs.readFile("src/client/Trial/TrialHud.luau")
 local netSource = fs.readFile("src/shared/Net.luau")
 local hubSource = fs.readFile("src/shared/HubLogic.luau")
-check("server reads Aftermath.stage", string.find(trialService, "Aftermath.stage(progress.clearCount)", 1, true) ~= nil)
+check(
+	"server reads Aftermath.stage with the mark",
+	string.find(trialService, "Aftermath.stage(progress.clearCount, progress.patronMarkHeld)", 1, true) ~= nil
+)
 check("server pays the third clear favor", string.find(trialService, "Progress.applyFavor", 1, true) ~= nil)
+check(
+	"server pays the fourth clear carry",
+	string.find(trialService, "Progress.applyCarry(progress, gain, os.time())", 1, true) ~= nil
+)
+check(
+	"server passes the Trial Two flag to recordFail",
+	string.find(
+		trialService,
+		'Progress.recordFail(record.data.progress, os.time(), trial.trialId == "trial-two")',
+		1,
+		true
+	) ~= nil
+)
+check(
+	"client handles the fourth clear card",
+	string.find(trialHud, "openStageBeat(stage, snapshot.aftermathGain or 0)", 1, true) ~= nil
+)
+check(
+	"client reads the carry and ledger copy",
+	string.find(trialHud, "clear.AftermathCarryTitle", 1, true) ~= nil
+		and string.find(trialHud, "clear.AftermathLedgerLine", 1, true) ~= nil
+)
 local flowSource = fs.readFile("src/server/Services/FlowService.luau")
 check(
 	"ENTER THE LINE replays Trial One",
@@ -192,7 +294,8 @@ check("snapshot carries aftermathStage", string.find(netSource, "aftermathStage:
 check("client opens the Patron beat", string.find(trialHud, "openPatronBeat()", 1, true) ~= nil)
 check(
 	"client opens the favor beat",
-	string.find(trialHud, "openFavorBeat(snapshot.aftermathGain or 0)", 1, true) ~= nil
+	string.find(trialHud, "openFavorBeat(gain)", 1, true) ~= nil
+		and string.find(trialHud, "openStageBeat(stage, snapshot.aftermathGain or 0)", 1, true) ~= nil
 )
 check(
 	"client opens the Trial Two outcome beat",

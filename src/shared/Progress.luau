@@ -55,6 +55,9 @@ export type SaveData = {
 	-- fall, and the last result ("", "clear" or "fail") for the platform beat.
 	patronCarried: number,
 	lastResult: string,
+	-- Round 20: one free carry from the fourth clear. The next Trial Two fall
+	-- is carried back at no cost and consumes it.
+	freeCarry: boolean,
 }
 
 export type BeatDef = {
@@ -129,6 +132,7 @@ function Progress.empty(): SaveData
 		trialTwoPatron = "",
 		patronCarried = 0,
 		lastResult = "",
+		freeCarry = false,
 	}
 end
 
@@ -256,6 +260,7 @@ function Progress.sanitize(input: unknown): SaveData
 		or (out.trialTwoPatron ~= "" and out.trialTwoPatron ~= "none")
 	out.patronCarried = clampInt(source.patronCarried, 0, Progress.MaxClearCount, 0)
 	out.lastResult = if source.lastResult == "clear" or source.lastResult == "fail" then source.lastResult else ""
+	out.freeCarry = source.freeCarry == true
 	return out
 end
 
@@ -323,10 +328,17 @@ end
 
 -- Record one failed run for the platform beat. The purse, goods and records
 -- stay untouched. A held Patron Mark carries the player back one more time.
-function Progress.recordFail(save: SaveData, now: number): SaveData
+-- Round 20: a free carry from the fourth clear brings back one Trial Two fall
+-- even with no mark, and is used up by that fall.
+function Progress.recordFail(save: SaveData, now: number, fromTrialTwo: boolean?): SaveData
 	local out = Progress.sanitize(save)
 	out.lastResult = "fail"
-	if out.patronMarkHeld then
+	local carried = out.patronMarkHeld
+	if fromTrialTwo == true and out.freeCarry then
+		carried = true
+		out.freeCarry = false
+	end
+	if carried then
 		out.patronCarried = clampInt(out.patronCarried + 1, 0, Progress.MaxClearCount, 0)
 	end
 	out.savedAt = math.max(0, math.floor(now))
@@ -413,6 +425,17 @@ function Progress.applyFavor(save: SaveData, marks: number, now: number): SaveDa
 	local out = Progress.sanitize(save)
 	local gain = if typeof(marks) == "number" and math.isfinite(marks) then math.max(0, math.floor(marks)) else 0
 	out.marks = clampInt(out.marks + gain, 0, Progress.MaxMarks, 0)
+	out.savedAt = math.max(0, math.floor(now))
+	return out
+end
+
+-- Round 20 fourth clear: stage carry. One flat Marks payment and one free
+-- carry for the next Trial Two fall. The Patron and the mark do not change.
+function Progress.applyCarry(save: SaveData, marks: number, now: number): SaveData
+	local out = Progress.sanitize(save)
+	local gain = if typeof(marks) == "number" and math.isfinite(marks) then math.max(0, math.floor(marks)) else 0
+	out.marks = clampInt(out.marks + gain, 0, Progress.MaxMarks, 0)
+	out.freeCarry = true
 	out.savedAt = math.max(0, math.floor(now))
 	return out
 end
