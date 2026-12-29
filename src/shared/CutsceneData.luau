@@ -545,8 +545,11 @@ local shots: { Shot } = {
 		start = 0,
 		ease = "InOutQuart",
 		hold = 1.2,
-		pos = { { 14.8, 45.75, 1.2 }, { 13.8, 45.7, 1.1 }, { 11.6, 45.55, 1.0 }, { 10.6, 45.5, 0.9 } },
-		look = { { 5.6, 45.4, 2.6 }, { 5.0, 45.5, 2.5 }, { 4.6, 45.9, 2.7 } },
+		-- Round 11: the last key sits lower and aims at the seat, so the avatar
+		-- and the gold window share the frame and the bright ceiling panels
+		-- leave the top right corner.
+		pos = { { 14.8, 45.6, 1.2 }, { 13.8, 45.5, 1.1 }, { 11.6, 45.3, 1.0 }, { 10.4, 45.2, 0.9 } },
+		look = { { 5.6, 45.4, 2.6 }, { 5.0, 45.4, 2.7 }, { 4.8, 45.5, 3.1 } },
 		fov = { 41, 38 },
 		shake = 0.004,
 		layers = {
@@ -576,8 +579,10 @@ local shots: { Shot } = {
 		start = 0,
 		ease = "InOutSine",
 		hold = 1.0,
-		pos = { { 10.8, 47.8, 0.2 }, { 9.6, 48.9, 0.3 }, { 9.4, 49.2, 0.3 } },
-		look = { { 4.7, 50.4, 3.4 }, { 4.5, 50.8, 4.2 }, { 4.4, 50.9, 4.5 } },
+		-- Round 11: a touch further back, with Toll on the left third and the
+		-- rack, fascia and gold trim line behind him.
+		pos = { { 11.0, 47.8, 0.3 }, { 10.0, 48.9, 0.4 }, { 9.7, 49.2, 0.4 } },
+		look = { { 5.6, 50.4, 3.6 }, { 5.4, 50.8, 4.1 }, { 5.3, 50.9, 4.3 } },
 		fov = { 46, 44 },
 		shake = 0.005,
 		layers = {

@@ -137,11 +137,14 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 
 	-- Far ring: twelve low contrast slabs in haze.
 	for index = 1, 12 do
+		-- Round 11: the ring used to close at z = 0, so its front-left slabs sat
+		-- 40 studs from the crane camera and hazed into a pale quad at the top
+		-- of the first menu key. The whole ring is pushed back behind the hall
+		-- (z from -390 to -130) and a little wider, so every slab stays at least
+		-- about 145 studs from the camera and reads as skyline in the haze.
 		local angle = (index / 12) * math.pi * 2
-		local rx = 100 + math.cos(angle) * 195
-		local rz = -150 + math.sin(angle) * 150
-		-- Round 10: lower and darker slabs. The tall front-left slab was hazed to
-		-- a pale parallelogram that read as a stray card at the top of the frame.
+		local rx = 100 + math.cos(angle) * 215
+		local rz = -260 + math.sin(angle) * 130
 		local rh = 30 + ((index * 29) % 20)
 		local rw = 16 + ((index * 7) % 10)
 		local slab = part(set, "FarRing", Vector3.new(rw, rh, 12), at(rx, rh / 2, rz), Color3.fromHex("#0A1120"))

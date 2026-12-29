@@ -245,6 +245,15 @@ function Scene:onShot(id: string)
 	elseif id == "HarbourDark" then
 		self:_setAir(GRADE.AtmosphereOffset.Harbour, GRADE.StartDistance.Harbour)
 	end
+	-- Round 11: the tunnel kills the warm fill and it never came back, so the
+	-- Toll shot looked up into an unlit roof. The rack soffit and the gold
+	-- beat get the warm fill back for their two shots only: the pool of light
+	-- sits near the camera end and falls off along the car.
+	if id == "Toll" and self.warmLight then
+		self.warmLight.Brightness = 0.8
+	elseif id == "WindowOpens" and self.warmLight then
+		self.warmLight.Brightness = 0.4
+	end
 	self.giantShown = id == "Giant" or id == "WatcherRows" or id == "HarbourDark"
 	-- v10: HarbourDark looks out at the standing giant silhouette. Hold it up for
 	-- that shot only; StreetsOut drops it again and the Giant shot raises it with

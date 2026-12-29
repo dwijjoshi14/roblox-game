@@ -77,3 +77,11 @@ trial and cutscene colour correction now read `air.gradeBrightness` instead of
 0. Average screen brightness (0..255): default 27.3, platform 27.0, east wing
 24.4 (round 9: 23.3 / 23.7 / 19.6). One pale hazed Set/Terrain corner still
 shows at the top-left of the first crane key; open.
+
+Round 11: the pale hazed corner at the top-left of the first crane key was not
+terrain. Ray-casts from the first-key camera hit `FarRing` slab 4 (24 x 46 x 12
+at local (2, 23, -20)) at 39 to 44 studs: the ring closed at z = 0, so its front
+slabs stood beside the camera and hazed to a pale periwinkle quad. The ring
+centre moves to z = -260 (z radius 130, x radius 215), so the ring runs z -390
+to -130 and every slab stays at least about 145 studs away. All 12 slabs stay.
+Corner crop (0, 0, 240, 60) mean: 45.7 -> 26.8; periwinkle pixels 3017 -> 158.

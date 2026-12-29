@@ -46,6 +46,25 @@ function CutsceneCarriage.buildInterior(scene: any)
 	-- The ceiling stops at z = 2.2 so Toll (2.6 studs tall) has headroom on the rack.
 	newPart("Ceiling", Vector3.new(55, 0.4, 8.0), lc(13, 51.2, -1.8), Color3.fromRGB(28, 28, 33), { parent = model })
 	newPart("Roof", Vector3.new(55, 0.8, 12), lc(13, 53.4, 0), Color3.fromRGB(22, 23, 28), { parent = model })
+	-- Round 11: raised soffit over the luggage racks. The ceiling stops at
+	-- z = 2.2 for Toll's headroom, so the Toll shot used to look up into the
+	-- unlit roof void. This closes that well with a warm lit plane, a fascia
+	-- and a brass trim line, and the warm fill falls off along the car.
+	newPart("RackSoffit", Vector3.new(55, 0.4, 3.6), lc(13, 53.0, 4.0), Color3.fromRGB(64, 54, 46), { parent = model })
+	newPart(
+		"RackFascia",
+		Vector3.new(55, 1.9, 0.22),
+		lc(13, 52.15, 2.3),
+		Color3.fromRGB(50, 44, 42),
+		{ parent = model }
+	)
+	newPart(
+		"RackFasciaTrim",
+		Vector3.new(55, 0.14, 0.3),
+		lc(13, 51.25, 2.34),
+		Color3.fromRGB(98, 80, 54),
+		{ material = Enum.Material.Metal, parent = model }
+	)
 	newPart("WallTopHarbour", Vector3.new(55, 2.2, 0.4), lc(13, 52.2, 5.6), wallColor, { parent = model })
 
 	-- Side walls with 4 window openings each.
