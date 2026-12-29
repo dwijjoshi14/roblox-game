@@ -166,6 +166,8 @@ local function newHarness(options: HarnessOptions): any
 	rawset(progressModule, "Name", "Progress")
 	local textDataModule = newInstance("ModuleScript")
 	rawset(textDataModule, "Name", "TextData")
+	local trialDataModule = newInstance("ModuleScript")
+	rawset(trialDataModule, "Name", "TrialData")
 	local netModuleInstance = newInstance("ModuleScript")
 	rawset(netModuleInstance, "Name", "Net")
 	local devHookModule = newInstance("ModuleScript")
@@ -174,6 +176,7 @@ local function newHarness(options: HarnessOptions): any
 	shared:AddChild(settingsModule)
 	shared:AddChild(progressModule)
 	shared:AddChild(textDataModule)
+	shared:AddChild(trialDataModule)
 	shared:AddChild(netModuleInstance)
 	shared:AddChild(devHookModule)
 
@@ -285,6 +288,10 @@ local function newHarness(options: HarnessOptions): any
 	modules[configModule] = config
 	modules[settingsModule] = realSettings
 	modules[textDataModule] = loadModule("src/shared/TextData.luau", "TextData", {})
+	modules[trialDataModule] = loadModule("src/shared/TrialData.luau", "TrialData", {
+		script = { Parent = shared },
+		require = requireFake,
+	})
 	modules[progressModule] = loadModule("src/shared/Progress.luau", "Progress", {
 		script = { Parent = shared },
 		require = requireFake,

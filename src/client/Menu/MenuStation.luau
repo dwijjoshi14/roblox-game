@@ -20,6 +20,7 @@ local Theme = require(Shared:WaitForChild("Theme"))
 local Kit = require(script.Parent:WaitForChild("MenuKit"))
 local MenuTextures = require(script.Parent:WaitForChild("MenuTextures"))
 local MenuHub = require(script.Parent:WaitForChild("MenuHub"))
+local MenuStationWing = require(script.Parent:WaitForChild("MenuStationWing"))
 
 local SITE = Kit.SITE
 local CHARCOAL_DARK = Kit.CHARCOAL_DARK
@@ -49,6 +50,7 @@ export type StationHandles = {
 	secondHand: Part,
 	clockLight: PointLight,
 	hub: MenuHub.HubHandles,
+	wing: MenuStationWing.WingHandles,
 }
 
 local MenuStation = {}
@@ -816,6 +818,12 @@ function MenuStation.build(
 	-- wall lamps.
 	local hub = MenuHub.build(set, hubOptions)
 
+	-- ============================================================== east wing
+	-- Second platform, tunnel mouth, mezzanine, ticket window and the rest of
+	-- the concourse. Built after the hall so it can hang its light shafts on
+	-- the hall lamps.
+	local wing = MenuStationWing.build(set, lowTier, textures, lamps)
+
 	return {
 		set = set,
 		lamps = lamps,
@@ -825,6 +833,7 @@ function MenuStation.build(
 		secondHand = secondHand,
 		clockLight = clockLight,
 		hub = hub,
+		wing = wing,
 	}
 end
 

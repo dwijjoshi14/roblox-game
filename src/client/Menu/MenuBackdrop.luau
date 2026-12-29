@@ -9,8 +9,6 @@
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local AirRule = require(Shared:WaitForChild("AirRule"))
-local MenuData = require(Shared:WaitForChild("MenuData"))
-local Theme = require(Shared:WaitForChild("Theme"))
 local Kit = require(script.Parent:WaitForChild("MenuKit"))
 local MenuTextures = require(script.Parent:WaitForChild("MenuTextures"))
 
@@ -19,7 +17,6 @@ local STEEL = Kit.STEEL
 local WINDOW_WARM = Kit.WINDOW_WARM
 local COLD_LAMP = Kit.COLD_LAMP
 local FOG_COLOR = Kit.FOG_COLOR
-local GOLD = Kit.GOLD
 local PAPER = Kit.PAPER
 local CYAN = Kit.CYAN
 local at = Kit.at
@@ -387,38 +384,6 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 		beam.Parent = skySpin
 	end
 
-	local lineSpots = {
-		{ pos = Vector3.new(100, 168, -300), line = MenuData.Menu.SystemLines[1] },
-		{ pos = Vector3.new(258, 146, -300), line = MenuData.Menu.SystemLines[2] },
-		{ pos = Vector3.new(330, 78, -290), line = MenuData.Menu.SystemLines[3] },
-	}
-	for _, spot in lineSpots do
-		local anchor =
-			part(dressing, "SystemAnchor", Vector3.new(1, 1, 1), at(spot.pos.X, spot.pos.Y, spot.pos.Z), GOLD)
-		anchor.Transparency = 1
-		local billboard = Instance.new("BillboardGui")
-		billboard.Name = "SystemLine"
-		billboard.Size = UDim2.fromOffset(280, 26)
-		billboard.AlwaysOnTop = true
-		billboard.LightInfluence = 0
-		billboard.MaxDistance = 1400
-		billboard.Adornee = anchor
-		billboard.Parent = anchor
-		local label = Instance.new("TextLabel")
-		label.BackgroundTransparency = 1
-		label.Size = UDim2.fromScale(1, 1)
-		label.Text = `[ {spot.line} ]`
-		label.FontFace = Theme.Font.Mono
-		label.TextColor3 = GOLD
-		label.TextTransparency = 0.08
-		label.TextScaled = true
-		label.Parent = billboard
-		local limit = Instance.new("UITextSizeConstraint")
-		limit.MaxTextSize = 18
-		limit.MinTextSize = 8
-		limit.Parent = label
-	end
-
 	-- ============================================================== fog, rain, splashes, drips
 	local fogSheets: { FogSheet } = {}
 	local fogSpecs = {
@@ -426,6 +391,8 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 		{ x = -6, y = 0.8, z = -29, w = 50, h = 1.4, d = 7 },
 		{ x = -34, y = 1.4, z = -44, w = 44, h = 1.8, d = 8 },
 		{ x = 4, y = 0.6, z = 0.4, w = 34, h = 0.5, d = 4 },
+		{ x = 62, y = 0.5, z = 3.2, w = 40, h = 0.7, d = 6 },
+		{ x = 78, y = 0.9, z = 8.4, w = 34, h = 0.9, d = 5 },
 	}
 	for index, spec in fogSpecs do
 		local sheet = part(

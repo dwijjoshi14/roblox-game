@@ -299,6 +299,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 	local pauseButton: TextButton? = nil
 	local controlsBlocked = false
 	local invOpen = false
+	local phaseNow = "Active"
 	local sessionShown = false
 	local connections: { RBXScriptConnection } = {}
 	local moveTouchId: InputObject? = nil
@@ -521,7 +522,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		refresh()
 	end)
 	-- Search one spot in the carriage: the server picks the nearest one in reach.
-	local searchBtn = makeButton(touchParent, "SearchButton", Hud.Search, CYAN, function()
+	local searchBtn = makeButton(touchParent, "SearchButton", Hud.Search or "", CYAN, function()
 		if controlsBlocked then
 			return
 		end
@@ -1178,8 +1179,10 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		setRect(invPanel, { x = invX, y = invY, w = invW, h = invH })
 		setRect(invUse, { x = invW - 84, y = invH - 28, w = 76, h = 22 })
 		invBody.Size = UDim2.new(0, invW - 16, 1, -58)
-		-- Key hints sit one row above the bottom buttons so nothing covers them.
-		setRect(hintLabel, { x = 148, y = H - 46, w = math.max(80, W - 160), h = 16 })
+		-- Key hints sit one clear row above the bottom buttons (button top is
+		-- H - 46) and above the quiet notice band (H - 70 to H - 56), so nothing
+		-- covers them: not KIOSK and SEARCH at the left, not the quiet line.
+		setRect(hintLabel, { x = 148, y = H - 88, w = math.max(80, W - 300), h = 16 })
 		if touchMode then
 			setRect(packBtn, { x = W - 92, y = H - 40, w = 82, h = 26 })
 		end
@@ -1261,6 +1264,15 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			-- Shared run: no pause button at all.
 			pauseButton.Visible = snapshot.canPause == true and snapshot.phase == "Active"
 		end
+		-- A phase change closes the live-play panels so they cannot sit on the card.
+		if snapshot.phase ~= phaseNow then
+			phaseNow = snapshot.phase
+			if phaseNow ~= "Active" then
+				kioskOpen = false
+				invOpen = false
+				modalSignature = ""
+			end
+		end
 		rebuildModal()
 		if touchMode then
 			if touchLayer then
@@ -1272,6 +1284,19 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			end
 			controlsBlocked = blockedNow
 		end
+	end
+
+	-- Wave and warning lines are drawn by the wave banner, not the toast strip.
+	local function isBannerLine(line: string): boolean
+		if line == "" then
+			return false
+		end
+		local lines: any = def.Lines
+		return line == lines.Wave1
+			or line == lines.Wave2
+			or line == lines.Wave3
+			or line == lines.Wave4
+			or line == lines.FinalWarning
 	end
 
 	local view: View = {
@@ -1324,19 +1349,26 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 				relayout()
 				readBtn.Text = if panelOpen then Hud.FoldWindow else Hud.ReadWindow
 				kioskBtn.Text = Hud.Kiosk
-				searchBtn.Text = Hud.Search
+				-- Trial Two has no search spots: keep the label a string, never nil.
+				searchBtn.Text = Hud.Search or ""
+				hintLabel.Text = Hud.KeyHints or ""
 				if pauseButton then
 					pauseButton.Text = Hud.Pause
 				end
 			end
-			if nextSnapshot.line ~= "" and nextSnapshot.eventId ~= lastEventId then
-				toastLine = nextSnapshot.line
-				toastUntil = os.clock() + 4.2
-			end
 			if nextSnapshot.eventId ~= lastEventId then
 				lastEventId = nextSnapshot.eventId
-				toastLine = if nextSnapshot.line ~= "" then nextSnapshot.line else toastLine
-				toastUntil = os.clock() + 4.2
+				if isBannerLine(nextSnapshot.line) then
+					-- The wave banner shows the wave and warning lines. The toast
+					-- strip stays clear so the two never overlap under the top bar.
+					toastLine = ""
+					toastUntil = 0
+				elseif nextSnapshot.line ~= "" then
+					toastLine = nextSnapshot.line
+					toastUntil = os.clock() + 4.2
+				else
+					toastUntil = os.clock() + 4.2
+				end
 			end
 			refresh()
 		end,
@@ -1346,11 +1378,19 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			relayout()
 		end,
 		toggleInventory = function(_self: View)
+			-- The pack is a live-play panel: it never opens on the fail or clear card.
+			if phaseNow ~= "Active" or controlsBlocked then
+				return
+			end
 			invOpen = not invOpen
 			SoundHooks.play(TrialData.Sounds.Click, 0.5)
 			refresh()
 		end,
 		toggleKiosk = function(_self: View)
+			-- The kiosk never opens behind the fail or clear card.
+			if phaseNow ~= "Active" or controlsBlocked then
+				return
+			end
 			kioskOpen = not kioskOpen
 			modalSignature = ""
 			SoundHooks.play(TrialData.Sounds.Click, 0.5)

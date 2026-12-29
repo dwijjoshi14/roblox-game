@@ -232,3 +232,37 @@ real upload sizes in Studio and rerun the spec after the PC chat's texture work.
 - **Current result**: the spec fails on 3 metrics (cutscene set parts, cutscene
   set lights, city subset parts). That is the honest current state; the cuts are
   listed above for the next pass.
+
+## Pass 5 (round 5): expanded hub, wing and effects, measured
+
+The audit (`tools/perf/audit.luau`) was run after the east wing landed. Numbers
+are from that run; the ceilings did not move.
+
+| Scene | Parts | MeshParts | Lights | Emitters | Beams | Textures | Texture MiB | Result |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Menu scene (default) | 388 | 4 | 12 | 8 | 12 | 11 | 14.7 | under ceiling |
+| Menu scene (touch low tier) | 384 | 4 | 12 | 8 | 12 | 11 | 14.7 | under ceiling |
+| Trial arena (10 Silt) | 113 | 0 | 9 | 3 | 0 | 0 | 0.0 | under ceiling |
+| Trial train (8 Loam) | 176 | 0 | 6 | 3 | 0 | 7 | 9.3 | under ceiling |
+| Cutscene set | 376 | 73 | 12 | 8 | 6 | 20 | 26.7 | under ceiling |
+
+Ceilings: 450 parts, 12 lights, 8 emitters, 14 beams, 4 trails, 32 instances,
+32 MiB per scene; trial arena 120 parts, trial train 190 parts.
+
+**Why the menu scene budget was raised**: the new `MenuStationWing` (second
+platform with canopy and columns, the track well and tunnel mouth with piers,
+lintel and bore, the mezzanine deck with rail, posts, haunches and stair, the
+ticket window, vending kiosk, gantry sign posts and board, bins, benches,
+luggage, signal post and lamp posts) adds 113 parts, 4 lights (one hall-style
+warm platform lamp, one cold wing lamp, ticket window light, tunnel glow), 2
+emitters (tunnel embers, vent steam) and 4 beams (three hall light shafts and the
+gold ticket-window shaft). `MenuScene.Budget` went from 360 to 440 parts, 10 to
+12 lights, 7 to 8 emitters; beams stay 14. Measured headroom in the menu scene:
+62 parts, 0 lights, 0 emitters, 2 beams.
+
+**Phone headroom**: the touch low-tier path skips the dust lanes and the extra
+shafts it skipped before, so it measures 384 parts and the same light, emitter
+and beam counts as the default path (headroom 66 parts, 0 lights, 0 emitters,
+2 beams, 4 trails, 21 texture slots, 17.3 MiB). Both menu paths stay inside every
+phone ceiling in `tests/performance.spec.luau`. No real phone was run; the
+ceiling check is static/count based, and a real phone pass is still needed.

@@ -42,7 +42,7 @@ function MenuFx.reveal(gui: ScreenGui, lowTier: boolean, isDestroyed: () -> bool
 		pane.Position = UDim2.fromScale(if side == 1 then 0.25 else 0.75, 0.5)
 		pane.Size = UDim2.fromScale(0.5, 1)
 		pane.BackgroundColor3 = WARM_LIGHT
-		pane.BackgroundTransparency = 0.72
+		pane.BackgroundTransparency = 0.86
 		pane.BorderSizePixel = 0
 		pane.ZIndex = 71
 		pane.Parent = revealRoot
@@ -50,19 +50,19 @@ function MenuFx.reveal(gui: ScreenGui, lowTier: boolean, isDestroyed: () -> bool
 		paneGradient.Rotation = 90
 		paneGradient.Color = ColorSequence.new(Color3.fromHex("#FFF0CC"), Color3.fromHex("#C98A3A"))
 		paneGradient.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.15),
-			NumberSequenceKeypoint.new(0.55, 0.45),
-			NumberSequenceKeypoint.new(1, 0.78),
+			NumberSequenceKeypoint.new(0, 0.35),
+			NumberSequenceKeypoint.new(0.55, 0.62),
+			NumberSequenceKeypoint.new(1, 0.9),
 		})
 		paneGradient.Parent = pane
 	end
 	local bars = {
-		{ name = "RevealTop", ax = 0.5, ay = 0, px = 0.5, py = 0, sx = 1, sy = 0, w = 1, h = 0.06 },
-		{ name = "RevealBottom", ax = 0.5, ay = 1, px = 0.5, py = 1, sx = 1, sy = 0, w = 1, h = 0.06 },
-		{ name = "RevealLeft", ax = 0, ay = 0.5, px = 0, py = 0.5, sx = 0, sy = 1, w = 0.035, h = 1 },
-		{ name = "RevealRight", ax = 1, ay = 0.5, px = 1, py = 0.5, sx = 0, sy = 1, w = 0.035, h = 1 },
-		{ name = "RevealMullion", ax = 0.5, ay = 0.5, px = 0.5, py = 0.5, sx = 0, sy = 1, w = 0.022, h = 1 },
-		{ name = "RevealTransom", ax = 0.5, ay = 0.5, px = 0.5, py = 0.5, sx = 1, sy = 0, w = 1, h = 0.026 },
+		{ name = "RevealTop", ax = 0.5, ay = 0, px = 0.5, py = 0, sx = 1, sy = 0, w = 1, h = 0.022 },
+		{ name = "RevealBottom", ax = 0.5, ay = 1, px = 0.5, py = 1, sx = 1, sy = 0, w = 1, h = 0.022 },
+		{ name = "RevealLeft", ax = 0, ay = 0.5, px = 0, py = 0.5, sx = 0, sy = 1, w = 0.018, h = 1 },
+		{ name = "RevealRight", ax = 1, ay = 0.5, px = 1, py = 0.5, sx = 0, sy = 1, w = 0.018, h = 1 },
+		{ name = "RevealMullion", ax = 0.5, ay = 0.5, px = 0.5, py = 0.5, sx = 0, sy = 1, w = 0.012, h = 1 },
+		{ name = "RevealTransom", ax = 0.5, ay = 0.5, px = 0.5, py = 0.5, sx = 1, sy = 0, w = 1, h = 0.012 },
 	}
 	for _, spec in bars do
 		local bar = Instance.new("Frame")

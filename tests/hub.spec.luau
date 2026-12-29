@@ -38,24 +38,24 @@ check("nil save with true gives an empty board", #HubLogic.boardRows(nil, true) 
 
 -- 2. One clear writes the real count and time, and nothing else.
 local started = Progress.applyBeat(Progress.empty(), "AfterCutscene", 100) :: Progress.SaveData
-local cleared = Progress.recordClear(started, 210, 0, 200)
+local cleared = Progress.recordClear(started, 75, 0, 200)
 check("one clear is saved", cleared.clearCount == 1 and cleared.trialOneCleared == true)
 check("one clear records the result", cleared.lastResult == "clear")
 check("one clear board has rows", #HubLogic.boardRows(cleared, true) > 0)
 check("one clear count row", boardValue(cleared, true, "trialOneCleared") == "CLEARED 1 TIMES")
-check("one clear best row", boardValue(cleared, true, "trialOneBest") == "BEST TIME  3:30")
+check("one clear best row", boardValue(cleared, true, "trialOneBest") == "BEST TIME  1:15")
 check("one clear keeps Trial Two sealed count", boardValue(cleared, true, "trialTwoCleared") == "NOT YET CLEARED")
 check("one clear has no Trial Two time", boardValue(cleared, true, "trialTwoBest") == "NO BEST TIME")
 check("one clear has no Patron carry", boardValue(cleared, true, "patron") == "NOT CARRIED BACK YET")
 
 -- 3. Best time improves only when the new run is faster.
-local faster = Progress.recordClear(cleared, 185, 0, 300)
-check("faster clear replaces best", faster.bestClearSeconds == 185)
-check("faster board row", boardValue(faster, true, "trialOneBest") == "BEST TIME  3:05")
+local faster = Progress.recordClear(cleared, 60, 0, 300)
+check("faster clear replaces best", faster.bestClearSeconds == 60)
+check("faster board row", boardValue(faster, true, "trialOneBest") == "BEST TIME  1:00")
 check("faster clear count grows", boardValue(faster, true, "trialOneCleared") == "CLEARED 2 TIMES")
-local slower = Progress.recordClear(faster, 300, 0, 400)
-check("slower clear keeps best", slower.bestClearSeconds == 185)
-check("slower board row keeps best", boardValue(slower, true, "trialOneBest") == "BEST TIME  3:05")
+local slower = Progress.recordClear(faster, 85, 0, 400)
+check("slower clear keeps best", slower.bestClearSeconds == 60)
+check("slower board row keeps best", boardValue(slower, true, "trialOneBest") == "BEST TIME  1:00")
 
 -- Trial Two best time follows the same rule.
 local two = Progress.recordTrialTwoClear(faster, 140, 0, 500)

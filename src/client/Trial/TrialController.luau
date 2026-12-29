@@ -370,9 +370,10 @@ function TrialController.start()
 			return
 		end
 		-- State cleanup: once dismissed (route is Menu or hub), only a fresh Active
-		-- run may open the trial UI. Late Clear, Fail or Idle snapshots are dropped.
+		-- run may open the trial UI, and only after the route is Playing again. A
+		-- late Active or Fail snapshot from the room that just closed is dropped.
 		if dismissed then
-			if data.phase ~= "Active" then
+			if data.phase ~= "Active" or Players.LocalPlayer:GetAttribute("FlowState") ~= "Playing" then
 				return
 			end
 			dismissed = false

@@ -62,15 +62,28 @@ local MenuScene = {}
 -- Phone budget for the whole menu scene. The scene counts itself on build and warns if
 -- any number goes over. The art direction doc caps emitters at 100 particles per second.
 MenuScene.Budget = {
-	parts = 360,
-	lights = 10,
-	emitters = 7,
+	-- Raised for the east wing (second platform, tunnel mouth, mezzanine and
+	-- ticket hall): 388 parts, 12 lights, 8 emitters, 12 beams measured by
+	-- tools/perf/audit.luau. Still under the 450-part scene ceiling.
+	parts = 440,
+	lights = 12,
+	emitters = 8,
 	beams = 14,
 }
 
 local function rgb(c: { number }): Color3
 	return Color3.fromRGB(c[1], c[2], c[3])
 end
+
+-- Hub camera keys for the 56 s crane loop: position and look point relative to
+-- the site origin. Key 1 is the resting frame behind the menu column; key 3
+-- looks across the clock to the east wing and tunnel mouth.
+local CAMERA_KEYS = {
+	{ pos = Vector3.new(-30, 7.6, 19), look = Vector3.new(-2, 5.2, -4) },
+	{ pos = Vector3.new(-16, 8.6, 20), look = Vector3.new(16, 5.0, -3) },
+	{ pos = Vector3.new(-4, 7.0, 18), look = Vector3.new(32, 4.6, -2.5) },
+	{ pos = Vector3.new(12, 6.2, 16.5), look = Vector3.new(54, 4.0, -2.5) },
+}
 
 local function new(options: MenuSceneOptions?): MenuScene
 	local lowTier = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
@@ -93,6 +106,7 @@ local function new(options: MenuSceneOptions?): MenuScene
 	if beat.result == "fail" then
 		hub.keeper.setLine(beat.keeperLine)
 	end
+	local wing = station.wing
 	local dialCentre = station.dialCentre
 	local hourHand = station.hourHand
 	local minuteHand = station.minuteHand
@@ -432,6 +446,35 @@ local function new(options: MenuSceneOptions?): MenuScene
 		placeHand(secondHand, 1.8, secondAngle, 0.23)
 		clockLight.Brightness = 2.3 + 0.2 * math.sin(elapsed * 1.3)
 
+		-- East wing life: warm platform lamp breathe, cold apron lamp shimmer, the
+		-- tunnel embers pulse, the signal lens blinks on its own cadence, and the
+		-- light shafts widen and narrow a little so the air reads as wet and moving.
+		if wing.platformLamp then
+			local wl = wing.platformLamp
+			local pulse = 0.5 + 0.5 * math.sin(elapsed * 2.7 + 0.4)
+			wl.light.Brightness = wl.base * (0.9 + 0.1 * pulse)
+			wl.bulb.Transparency = 0.08 + 0.04 * (1 - pulse)
+		end
+		if wing.eastLamp then
+			local el = wing.eastLamp
+			local ripple = 0.88 + 0.12 * math.sin(elapsed * 21 + 1.3)
+			local dip = math.max(0, math.sin(elapsed * 0.9 + 2.2)) ^ 30
+			el.light.Brightness = el.base * ripple * (1 - 0.6 * dip)
+			el.bulb.Transparency = 0.08 + dip * 0.5
+		end
+		wing.tunnelLight.Brightness = 1.45 + 0.35 * math.sin(elapsed * 2.3) + 0.14 * math.sin(elapsed * 7.7)
+		wing.emberStrip.Transparency = 0.32 + 0.1 * math.sin(elapsed * 3.1)
+		wing.ticketLight.Brightness = 1.85 + 0.15 * math.sin(elapsed * 1.1)
+		local signalCycle = elapsed % 2.8
+		local signalLit = if signalCycle < 1.1
+			then 1
+			elseif signalCycle < 1.35 then 1 - (signalCycle - 1.1) / 0.25
+			else 0
+		wing.signalLens.Transparency = 0.85 - 0.75 * signalLit
+		for index, beam in wing.shafts do
+			beam.Width1 = 3.6 + 0.5 * math.sin(elapsed * 0.6 + index * 1.3)
+		end
+
 		-- Cold hanging lamps flicker: a fast shimmer plus a rare brownout dip.
 		for index, lamp in lamps do
 			local ripple = 0.88 + 0.12 * math.sin(elapsed * 23 + index * 2.1)
@@ -493,17 +536,27 @@ local function new(options: MenuSceneOptions?): MenuScene
 			)
 			local kick = Vector3.new(math.noise(elapsed * 6.5, 0.3) * 0.24, math.noise(elapsed * 6.5, 7.1) * 0.2, 0)
 				* shake
-			-- Hero drift: a slow arc around the train with a very slow push in,
-			-- under the hand-held breath and the ghost shake, so the ghost train
-			-- stays the star of the frame and the shot never parks still.
+			-- Crane path: four eased keys on a 56 second loop, with a very slow push
+			-- in under the hand-held breath and the ghost shake. The camera glides
+			-- east from the hall and clock past the canopy to the east wing (second
+			-- platform, mezzanine and tunnel mouth), then eases back home. No two
+			-- segments move at one speed.
 			local arc = elapsed * 0.05
-			local pushIn = 1 + 0.05 * Ease.inOutSine(Ease.wave(elapsed, 52, 0))
+			local pushIn = 1 + 0.05 * Ease.inOutSine(Ease.wave(elapsed, 56, 0))
+			local loopSeconds = 56
+			local segment = (elapsed % loopSeconds) / loopSeconds * 4
+			local keyIndex = math.floor(segment) + 1
+			local segT = Ease.inOutSine(segment - math.floor(segment))
+			local keyA = CAMERA_KEYS[(keyIndex - 1) % 4 + 1]
+			local keyB = CAMERA_KEYS[keyIndex % 4 + 1]
+			local posRel = keyA.pos:Lerp(keyB.pos, segT)
+			local lookRel = keyA.look:Lerp(keyB.look, segT)
 			local pos = Vector3.new(
-				SITE.X - 30 / pushIn + math.sin(elapsed * 0.11) * 2.2 + math.sin(arc) * 3.0,
-				9.0 + math.sin(elapsed * 0.17) * 0.35 + math.sin(arc * 0.7 + 0.6) * 0.3,
-				14.8 / pushIn + math.cos(elapsed * 0.09) * 1.1 + math.cos(arc) * 1.6
+				SITE.X + posRel.X / pushIn + math.sin(arc) * 0.8,
+				posRel.Y / pushIn + math.sin(arc * 0.7 + 0.6) * 0.25,
+				SITE.Z + posRel.Z * pushIn + math.cos(arc) * 0.9
 			) + breath + kick
-			local lookAt = Vector3.new(SITE.X + 3, 6.9 + math.sin(elapsed * 0.13) * 0.3, -5.5)
+			local lookAt = Vector3.new(SITE.X + lookRel.X, lookRel.Y, SITE.Z + lookRel.Z)
 				+ Vector3.new(
 					math.noise(elapsed * 5.1, 2) * 0.35 * shake,
 					math.noise(elapsed * 5.1, 8.4) * 0.3 * shake,

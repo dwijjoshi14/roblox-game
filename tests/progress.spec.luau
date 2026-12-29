@@ -214,7 +214,12 @@ check(
 	"progress label format",
 	LoadingLayout.progressLabel(MenuData.Loading.Phase.Loading, 0.87) == "[ LOADING THE WORLD LINE 87% ]"
 )
-check("menu has three system lines", #MenuData.Menu.SystemLines == 3)
+-- Pass 5: the floating bracketed sky lines are gone from the hub scene (station
+-- signage only), and the loading screen stays fully opaque behind its star tile.
+local backdropSource = fs.readFile("src/client/Menu/MenuBackdrop.luau")
+local buildSource = fs.readFile("src/client/Menu/LoadingBuild.luau")
+check("menu sky has no floating text lines", string.find(backdropSource, "SystemLine", 1, true) == nil)
+check("loading field stays opaque", string.find(buildSource, "field.BackgroundTransparency = 0", 1, true) ~= nil)
 
 local planTotal = LoadingLayout.frameCount()
 check(`frame plan within budget ({planTotal})`, planTotal <= LoadingLayout.FrameBudget)
@@ -242,7 +247,7 @@ local menuSceneSource = fs.readFile("src/client/Menu/MenuScene.luau")
 	.. fs.readFile("src/client/Menu/MenuBackdrop.luau")
 check("menu scene has the nebula", string.find(menuSceneSource, "NebulaGlow", 1, true) ~= nil)
 check("menu scene has constellation links", string.find(menuSceneSource, "ConstellationLink", 1, true) ~= nil)
-check("menu scene has gold system lines", string.find(menuSceneSource, "SystemLine", 1, true) ~= nil)
+check("menu scene has no floating sky text", string.find(menuSceneSource, "SystemLine", 1, true) == nil)
 check("menu scene has near pages", string.find(menuSceneSource, "NearPage", 1, true) ~= nil)
 check("menu scene uses the art direction bloom", string.find(menuSceneSource, "Intensity = 0.55", 1, true) ~= nil)
 local flowCheckSource = fs.readFile("src/client/Controllers/FlowController.luau")

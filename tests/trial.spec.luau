@@ -148,7 +148,7 @@ local carriedIntoTwo = Progress.sanitize({
 	patronMarkHeld = true,
 	trialOneCleared = true,
 	trialTwoPurseGranted = true,
-	bestClearSeconds = 200,
+	bestClearSeconds = 75,
 	clearCount = 1,
 })
 local t2Cleared = Progress.recordTrialTwoClear(carriedIntoTwo, 245, TrialLogic.trialTwoClearMarks(true), 20)
@@ -163,7 +163,7 @@ check(
 		and t2Cleared.patronMarkHeld == true
 		and t2Cleared.trialTwoClearCount == 1
 		and t2Cleared.trialTwoBestSeconds == 245
-		and t2Cleared.bestClearSeconds == 200
+		and t2Cleared.bestClearSeconds == 75
 		and t2Cleared.clearCount == 1
 )
 local t2Faster = Progress.recordTrialTwoClear(t2Cleared, 230, 200, 30)
@@ -173,7 +173,7 @@ check(
 	t2Faster.trialTwoBestSeconds == 230
 		and t2Slower.trialTwoBestSeconds == 230
 		and t2Slower.trialTwoClearCount == 3
-		and t2Slower.bestClearSeconds == 200
+		and t2Slower.bestClearSeconds == 75
 		and t2Slower.clearCount == 1
 )
 

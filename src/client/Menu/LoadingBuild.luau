@@ -107,6 +107,10 @@ function LoadingBuild.build(root: Frame, width: number, height: number): Handles
 		Parent = farLayer,
 	})
 	MenuTextures.applyImage(field, "StarField", { Transparency = 0.2 })
+	-- The star tile is mostly clear pixels. Keep the field's own navy gradient
+	-- behind it, so the loading screen is fully opaque and nothing from the
+	-- menu behind it can show through at the edges.
+	field.BackgroundTransparency = 0
 	local fieldGradient = Instance.new("UIGradient")
 	fieldGradient.Rotation = 90
 	fieldGradient.Color = ColorSequence.new(NIGHT, DEEP)

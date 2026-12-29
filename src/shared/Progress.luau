@@ -18,6 +18,7 @@
 --]]
 
 local TextData = if script ~= nil then require(script.Parent:WaitForChild("TextData")) else require("./TextData")
+local TrialData = if script ~= nil then require(script.Parent:WaitForChild("TrialData")) else require("./TrialData")
 local P = TextData.Progress
 
 export type KioskData = {
@@ -224,6 +225,12 @@ function Progress.sanitize(input: unknown): SaveData
 			and math.isfinite(source.bestClearSeconds)
 		then math.clamp(source.bestClearSeconds, 0, Progress.MaxBestSeconds)
 		else 0
+	-- The record scale follows the trial clock. A Trial One clear time longer than
+	-- the 1:30 clock (for example 2:00 from the old 2 minute build) cannot come
+	-- from this build, so the old record is cleared instead of shown.
+	if out.bestClearSeconds > TrialData.Clock.Seconds then
+		out.bestClearSeconds = 0
+	end
 	out.clearCount = clampInt(source.clearCount, 0, Progress.MaxClearCount, 0)
 	-- Legacy saves that already cleared Trial One keep their unlock.
 	local legacyCleared = out.checkpoint == "chapter1.clear" or table.find(out.unlockedChapters, 2) ~= nil
@@ -232,6 +239,9 @@ function Progress.sanitize(input: unknown): SaveData
 			and math.isfinite(source.trialTwoBestSeconds)
 		then math.clamp(source.trialTwoBestSeconds, 0, Progress.MaxBestSeconds)
 		else 0
+	if out.trialTwoBestSeconds > TrialData.TrialTwo.Clock.Seconds then
+		out.trialTwoBestSeconds = 0
+	end
 	out.trialTwoClearCount = clampInt(source.trialTwoClearCount, 0, Progress.MaxClearCount, 0)
 	out.trialTwoPurseGranted = source.trialTwoPurseGranted == true
 	if typeof(source.trialTwoPatron) == "string" then
@@ -268,7 +278,8 @@ function Progress.recordClear(save: SaveData, elapsedSeconds: number, reward: nu
 	out.marks = clampInt(out.marks + cleanReward, 0, Progress.MaxMarks, 0)
 	out.clearCount = clampInt(out.clearCount + 1, 0, Progress.MaxClearCount, 0)
 	if typeof(elapsedSeconds) == "number" and math.isfinite(elapsedSeconds) and elapsedSeconds > 0 then
-		local cleanTime = math.min(elapsedSeconds, Progress.MaxBestSeconds)
+		-- The clock is the best possible time: a clear can never be slower than it.
+		local cleanTime = math.min(elapsedSeconds, TrialData.Clock.Seconds, Progress.MaxBestSeconds)
 		if out.bestClearSeconds <= 0 or cleanTime < out.bestClearSeconds then
 			out.bestClearSeconds = cleanTime
 		end
@@ -295,7 +306,7 @@ function Progress.recordTrialTwoClear(save: SaveData, elapsedSeconds: number, re
 	out.marks = clampInt(out.marks + cleanReward, 0, Progress.MaxMarks, 0)
 	out.trialTwoClearCount = clampInt(out.trialTwoClearCount + 1, 0, Progress.MaxClearCount, 0)
 	if typeof(elapsedSeconds) == "number" and math.isfinite(elapsedSeconds) and elapsedSeconds > 0 then
-		local cleanTime = math.min(elapsedSeconds, Progress.MaxBestSeconds)
+		local cleanTime = math.min(elapsedSeconds, TrialData.TrialTwo.Clock.Seconds, Progress.MaxBestSeconds)
 		if out.trialTwoBestSeconds <= 0 or cleanTime < out.trialTwoBestSeconds then
 			out.trialTwoBestSeconds = cleanTime
 		end

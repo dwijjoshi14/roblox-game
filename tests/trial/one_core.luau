@@ -452,7 +452,7 @@ return function(check: (string, boolean) -> ())
 		purseGranted = true,
 		patron = "moth",
 		kiosk = { bandage = 1, ironBaton = true },
-		bestClearSeconds = 186,
+		bestClearSeconds = 70,
 		clearCount = 2,
 	})
 	local retryMarks, retryGranted = TrialLogic.claimStartingPurse(retryBase.marks, retryBase.purseGranted)
@@ -466,7 +466,7 @@ return function(check: (string, boolean) -> ())
 			and retrySave.kiosk.ironBaton == true
 			and retrySave.patron == "moth"
 			and retrySave.patronMarkHeld == true
-			and retrySave.bestClearSeconds == 186
+			and retrySave.bestClearSeconds == 70
 			and retrySave.clearCount == 2
 	)
 	local retryWave = Progress.applyBeat(retryBase, "Wave1", 400)
@@ -483,30 +483,30 @@ return function(check: (string, boolean) -> ())
 		patron = "moth",
 		kiosk = { bandage = 1, ironBaton = true },
 	})
-	local clearOne = Progress.recordClear(clearBase, 210, TrialLogic.clearMarks(true), 1000)
+	local clearOne = Progress.recordClear(clearBase, 75, TrialLogic.clearMarks(true), 1000)
 	check(
 		"first clear records time, count and rewards",
-		clearOne.bestClearSeconds == 210
+		clearOne.bestClearSeconds == 75
 			and clearOne.clearCount == 1
 			and clearOne.marks == 185
 			and clearOne.patronMarkHeld == true
 			and clearOne.checkpoint == "chapter1.clear"
 			and table.find(clearOne.unlockedChapters, 2) ~= nil
 	)
-	local clearTwo = Progress.recordClear(clearOne, 240, TrialLogic.clearMarks(true), 1001)
+	local clearTwo = Progress.recordClear(clearOne, 80, TrialLogic.clearMarks(true), 1001)
 	check(
 		"a slower clear never worsens the best time",
-		clearTwo.bestClearSeconds == 210 and clearTwo.clearCount == 2 and clearTwo.marks == 330
+		clearTwo.bestClearSeconds == 75 and clearTwo.clearCount == 2 and clearTwo.marks == 330
 	)
-	local clearThree = Progress.recordClear(clearTwo, 185.5, TrialLogic.clearMarks(true), 1002)
+	local clearThree = Progress.recordClear(clearTwo, 60, TrialLogic.clearMarks(true), 1002)
 	check(
 		"a faster clear improves the best time",
-		clearThree.bestClearSeconds == 185.5 and clearThree.clearCount == 3 and clearThree.marks == 475
+		clearThree.bestClearSeconds == 60 and clearThree.clearCount == 3 and clearThree.marks == 475
 	)
 	local reloaded = Progress.sanitize(clearThree)
 	check(
 		"best time, clears and Patron Mark survive a rejoin round trip",
-		reloaded.bestClearSeconds == 185.5
+		reloaded.bestClearSeconds == 60
 			and reloaded.clearCount == 3
 			and reloaded.marks == 475
 			and reloaded.patronMarkHeld == true
@@ -554,14 +554,14 @@ return function(check: (string, boolean) -> ())
 		saveAttempted = true
 		return false
 	end
-	local failSafeClear = Progress.recordClear(Progress.sanitize({ marks = 0, purseGranted = true }), 205, 145, 4000)
+	local failSafeClear = Progress.recordClear(Progress.sanitize({ marks = 0, purseGranted = true }), 65, 145, 4000)
 	local saveOk = failingSave(failSafeClear)
 	check(
 		"clear state is complete even when save fails",
 		saveAttempted
 			and not saveOk
 			and failSafeClear.clearCount == 1
-			and failSafeClear.bestClearSeconds == 205
+			and failSafeClear.bestClearSeconds == 65
 			and failSafeClear.marks == 145
 			and failSafeClear.checkpoint == "chapter1.clear"
 	)

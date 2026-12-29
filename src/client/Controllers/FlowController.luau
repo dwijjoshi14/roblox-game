@@ -255,7 +255,10 @@ function FlowController.start()
 	end)
 
 	Net.TrialStart.OnClientEvent:Connect(function(payload: Net.ContinuePayload)
-		setGameGuiVisible(true)
+		-- The trial brings its own HUD (TrialGui) and folds the scaffold GameUI
+		-- while the session runs. Do not switch GameUI back on here: doing so put
+		-- the old status strip and GUIDE panel over the trial HUD.
+		setGameGuiVisible(false)
 		if typeof(payload) == "table" and typeof(payload.message) == "string" then
 			FlowController.showQuiet(payload.message)
 		end

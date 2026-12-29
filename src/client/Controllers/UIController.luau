@@ -563,11 +563,38 @@ function UIController.start()
 			return
 		end
 		if input.KeyCode == Config.Keybinds.Settings then
+			-- In a trial P opens the pack (TrialController), so the key never opens
+			-- Settings over live play. The on-screen button still opens it, and P is
+			-- back on Settings in the hub and the menu.
+			if game:GetService("Players").LocalPlayer:GetAttribute("FlowState") == "Playing" then
+				return
+			end
 			screens:toggle("Settings")
 		elseif input.KeyCode == Enum.KeyCode.Escape and screens:isOpen("Settings") then
 			screens:hide("Settings")
 		end
 	end)
+
+	-- One HUD per mode. The trial brings its own HUD (TrialGui); this hub and menu
+	-- HUD (status chips, Settings button, GUIDE panel) hides while a trial runs so
+	-- the two never draw over each other. A route change also closes Settings so
+	-- it can never sit over the fail card, the clear card or the hub.
+	do
+		local player = game:GetService("Players").LocalPlayer
+		local function onFlow()
+			local playing = player:GetAttribute("FlowState") == "Playing"
+			if playing then
+				if screens:isOpen("Settings") then
+					screens:hide("Settings")
+				end
+				screens:hide("Hud", true)
+			else
+				screens:show("Hud", true)
+			end
+		end
+		player:GetAttributeChangedSignal("FlowState"):Connect(onFlow)
+		onFlow()
+	end
 
 	Net.Pong.OnClientEvent:Connect(function(sentAt: unknown, _serverTime: unknown)
 		if typeof(sentAt) ~= "number" then

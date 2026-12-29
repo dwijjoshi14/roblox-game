@@ -15,6 +15,9 @@
 local fs = require("@lune/fs")
 
 local TrialData = require("../src/shared/TrialData")
+local Progress = require("../src/shared/Progress")
+local HubLogic = require("../src/shared/HubLogic")
+local TextData = require("../src/shared/TextData")
 
 local failed = 0
 local function check(name: string, ok: boolean)
@@ -124,6 +127,173 @@ check("team bonus is 25", TrialData.TeamBonus == 25)
 check("starting purse is 40", TrialData.StartingPurse == 40)
 check("window clock text reads 1:30", TrialData.Window.Clock == "1:30")
 check("window purse text reads 120", string.find(TrialData.Window.Purse, "120", 1, true) ~= nil)
+
+-- 6. Pass 5: east wing, clean loading frame, best-time scale, motion.
+local wingSource = read("src/client/Menu/MenuStationWing.luau")
+for _, needle in
+	{
+		'"SecondPlatform"',
+		'"TunnelPierA"',
+		'"TunnelEmbers"',
+		'"SignalLens"',
+		'"MezzanineFloor"',
+		'"MezzanineRail"',
+		"ArchHaunchL",
+		"MezzanineStep",
+		'"TicketSign"',
+		'"TICKETS"',
+		'"VendKioskBody"',
+		'"GantrySign"',
+		'"SteamGrate"',
+		'"VentSteam"',
+		"HallShaft",
+		'"PIER NINE"',
+		"PLATFORMS 1 & 2",
+		'"LuggageTrunk"',
+		'"WingBinBody"',
+	}
+do
+	check(`wing has {needle}`, string.find(wingSource, needle, 1, true) ~= nil)
+end
+check("wing builds a second platform canopy", string.find(wingSource, '"SecondCanopy"', 1, true) ~= nil)
+check(
+	"station calls the wing",
+	string.find(read("src/client/Menu/MenuStation.luau"), "MenuStationWing.build", 1, true) ~= nil
+)
+local sceneNow = read("src/client/Menu/MenuScene.luau")
+check("menu budget raised to 440 parts", string.find(sceneNow, "parts = 440,", 1, true) ~= nil)
+check("menu budget allows 12 lights", string.find(sceneNow, "lights = 12,", 1, true) ~= nil)
+check("menu budget allows 8 emitters", string.find(sceneNow, "emitters = 8,", 1, true) ~= nil)
+check("hub camera uses keyed crane path", string.find(sceneNow, "CAMERA_KEYS", 1, true) ~= nil)
+check("hub animates the tunnel glow", string.find(sceneNow, "wing.tunnelLight.Brightness", 1, true) ~= nil)
+check("hub animates the signal lens", string.find(sceneNow, "wing.signalLens.Transparency", 1, true) ~= nil)
+check("world reveal is softer", string.find(read("src/client/Menu/MenuFx.luau"), "h = 0.022", 1, true) ~= nil)
+check("kill burst exists", string.find(read("src/client/Trial/TrialEffects.luau"), "spawnBurst", 1, true) ~= nil)
+check(
+	"sky system lines removed from backdrop",
+	string.find(read("src/client/Menu/MenuBackdrop.luau"), "SystemLine", 1, true) == nil
+)
+check(
+	"backdrop adds two east fog bands",
+	string.find(read("src/client/Menu/MenuBackdrop.luau"), "{ x = 62, y = 0.5, z = 3.2", 1, true) ~= nil
+)
+
+-- Best-time scale follows the 1:30 clock.
+local oldRecord = Progress.sanitize({ bestClearSeconds = 120, clearCount = 1, marks = 50 })
+check("old 2:00 record is cleared", oldRecord.bestClearSeconds == 0 and oldRecord.clearCount == 1)
+check("a 1:30 record is kept", Progress.sanitize({ bestClearSeconds = 90 }).bestClearSeconds == 90)
+check("a 1:29 record is kept", Progress.sanitize({ bestClearSeconds = 89 }).bestClearSeconds == 89)
+local slowClear = Progress.recordClear(Progress.sanitize({ marks = 0, purseGranted = true }), 200, 0, 1)
+check("a clear cannot be slower than the 1:30 clock", slowClear.bestClearSeconds == 90)
+local oldTwo = Progress.sanitize({ trialTwoBestSeconds = 400 })
+check("an impossible Trial Two record is cleared", oldTwo.trialTwoBestSeconds == 0)
+local boardOld = HubLogic.boardRows({
+	bestClearSeconds = 120,
+	clearCount = 1,
+	marks = 50,
+	checkpoint = "chapter1.clear",
+	chapter = 1,
+	savedAt = 1,
+	unlockedChapters = { 1, 2 },
+}, true)
+local bestRow = ""
+for _, row in boardOld do
+	if row.key == "trialOneBest" then
+		bestRow = row.text
+	end
+end
+check(
+	"board never shows the old 2:00 time",
+	bestRow == TextData.Hub.Board.NoBest and string.find(bestRow, "2:00", 1, true) == nil
+)
+
+-- 7. Both trials carry every HUD string the trial HUD reads (pass 5 bug: Trial Two
+-- had no Pack/Inventory strings, so opening it crashed the HUD on fill()).
+for _, hud in { TextData.Trial.Hud, TextData.TrialTwo.Hud } do
+	for _, key in
+		{
+			"Hp",
+			"Wave",
+			"Marks",
+			"Flares",
+			"Bandage",
+			"KeyHints",
+			"Pack",
+			"InventoryTitle",
+			"InventoryUse",
+			"InventoryUseBandage",
+			"InventoryUseFlare",
+			"InventoryClose",
+			"InvBandageRow",
+			"InvFlaresRow",
+			"InvHookRow",
+			"InvIronRow",
+			"InvSignalRow",
+			"InvMarksRow",
+			"KioskTitle",
+			"KioskRow",
+			"Buy",
+			"Owned",
+			"Back",
+			"Baton",
+			"Kiosk",
+			"Accept",
+			"Decline",
+			"Retry",
+			"Return",
+			"StepThrough",
+			"Pause",
+			"Paused",
+			"PauseLine",
+			"Resume",
+			"BestTime",
+			"ReadWindow",
+			"FoldWindow",
+			"PatronHeading",
+			"PatronTerms",
+			"DeclineCardName",
+			"DeclineCardLine",
+			"ClearGain",
+		}
+	do
+		check(`hud has string {key}`, typeof((hud :: any)[key]) == "string")
+	end
+end
+check(
+	"pack key is P in the trial controller",
+	string.find(
+		read("src/client/Trial/TrialController.luau"),
+		"key == Enum.KeyCode.P or key == Enum.KeyCode.I",
+		1,
+		true
+	) ~= nil
+)
+check(
+	"settings key yields to the pack in a trial",
+	string.find(read("src/client/Controllers/UIController.luau"), 'GetAttribute("FlowState") == "Playing"', 1, true)
+		~= nil
+)
+check(
+	"trial hud guards pack and kiosk by phase",
+	string.find(read("src/client/Trial/TrialHud.luau"), 'phaseNow ~= "Active" or controlsBlocked', 1, true) ~= nil
+)
+check(
+	"trial hud skips banner lines in the toast",
+	string.find(read("src/client/Trial/TrialHud.luau"), "isBannerLine(nextSnapshot.line)", 1, true) ~= nil
+)
+check(
+	"trial controller drops late snapshots after dismiss",
+	string.find(
+		read("src/client/Trial/TrialController.luau"),
+		'Players.LocalPlayer:GetAttribute("FlowState") ~= "Playing"',
+		1,
+		true
+	) ~= nil
+)
+check(
+	"trial key hints sit above the button row",
+	string.find(read("src/client/Trial/TrialHud.luau"), "y = H - 88", 1, true) ~= nil
+)
 
 if failed > 0 then
 	error(`craft spec: {failed} check(s) failed`)

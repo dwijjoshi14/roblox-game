@@ -577,8 +577,28 @@ function TrialEffects.new(): Effects
 		puff.age = 0
 		puff.active = true
 		puff.part.Size = Vector3.new(0.9, 0.14, 0.9)
+		puff.part.Color = Color3.fromRGB(150, 156, 168)
 		puff.part.CFrame = CFrame.new(pos)
 		puff.part.Transparency = 0.42
+	end
+
+	-- Kill burst: three warm puffs kicked up around the hit point, using the same
+	-- pool as the Loam footfall dust so the frame cost stays flat.
+	local function spawnBurst(x: number, y: number, z: number)
+		for index, offset in { Vector3.new(0, 0, 0), Vector3.new(0.6, 0.2, 0.35), Vector3.new(-0.5, 0.2, -0.4) } do
+			if #dustPool == 0 then
+				return
+			end
+			dustIndex = dustIndex % #dustPool + 1
+			local puff = dustPool[dustIndex]
+			puff.pos = Vector3.new(x, math.max(0.1, y), z) + offset
+			puff.age = 0
+			puff.active = true
+			puff.part.Size = Vector3.new(1.2 - index * 0.15, 0.16, 1.2 - index * 0.15)
+			puff.part.Color = Color3.fromRGB(255, 214, 140)
+			puff.part.CFrame = CFrame.new(puff.pos)
+			puff.part.Transparency = 0.35
+		end
 	end
 
 	local function updateDust(dt: number, allowSpawn: boolean)
@@ -795,6 +815,12 @@ function TrialEffects.new(): Effects
 				end
 			end
 			spawnDamage(data, kill)
+			if kill then
+				local bx = if typeof(data.hitX) == "number" then data.hitX else 0
+				local by = if typeof(data.hitY) == "number" then data.hitY else 1
+				local bz = if typeof(data.hitZ) == "number" then data.hitZ else 0
+				spawnBurst(bx, by, bz)
+			end
 		elseif eventName == TrialData.Events.Swing or eventName == TrialData.Events.CloseCall then
 			-- A close call gives a small kick and no flash, like a near miss.
 			TrialFeedback.onMiss(state)
