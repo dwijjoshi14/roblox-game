@@ -561,3 +561,40 @@ footprint. Emulator and desktop numbers only, not a phone run.
 budget. The worst single frame is 20.2 ms in the Trial One pack sample. The
 round 19 phone emulator table stands for the phone viewport (16.7 ms average,
 worst 20.1 ms, 2134 to 2197 MB).
+
+## Round 22
+
+No budget change. Baked counts for the live place are unchanged from round 21
+(menu scene 375 parts, 12 lights, 8 emitters, 10 beams; trial train 230; trial
+arena 163; cutscene set 376; ceilings 450 / 12 / 8 / 14 / 32 MiB), and the
+lighting grade values are untouched. No new parts, lights, emitters, beams or
+textures: the record board moved and scaled its six existing parts, the bin
+moved (three parts), the hub camera keys changed, and the new instances are
+GUI only (one `RecordGround` Frame in the record board canvas, plus the
+transient black hold frames named `CutsceneHold` in the boot handoff and the
+cutscene handoff). The board canvas stays 250 x 200 px (`PixelsPerStud` 50 on
+the 5 x 4 stud paper).
+
+Handoff timing, Studio Play, desktop pane 1911 x 942, viewport 1274 x 628,
+touch off, this PC. Frame gaps sampled every second rendered frame:
+
+- route Cutscene at 6.03 s, loading screen gone 6.73 s, cutscene screen (black
+  backdrop) up 6.80 s, hold cover removed on the same sample. The world was
+  never visible between the loading screen and the cutscene.
+- cutscene screen gone 103.24 s, route Playing 103.30 s, trial arrival wash on
+  screen 103.33 s (the hold cover carried the 0.09 s gap), then the 0.55 s
+  fade up. The round 22 build before the fix showed the trial world for 0.14 s
+  (cutscene screen gone 102.88 s, wash on 103.02 s).
+
+| Window | Avg | p95 | Worst |
+| --- | ---: | ---: | ---: |
+| Boot, loading screen 0 to 10 s | 16.45 ms | 18.2 ms | 41.2 ms |
+| Cutscene 10 to 95 s | 16.70 ms | 17.9 ms | 35.1 ms |
+| Cutscene last 2 s | 16.77 ms | 17.8 ms | 23.5 ms |
+| Handoff hold, first 0.5 s after the cutscene screen | 15.96 ms | 23.5 ms | 24.8 ms |
+| Trial One, 1.5 s after the hold | 17.78 ms | 22.1 ms | 40.5 ms |
+| Trial One, 2 to 8 s after the handoff | 16.77 ms | 18.2 ms | 18.8 ms |
+
+Desktop numbers only, not a phone run. The target is 30 fps (33.3 ms); no
+handoff sample is over budget; the worst single frame is 40.5 ms, one frame as
+the trial scene builds.

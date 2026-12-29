@@ -76,13 +76,16 @@ local function rgb(c: { number }): Color3
 end
 
 -- Hub camera keys for the 56 s crane loop: position and look point relative to
--- the site origin. Key 1 is the resting frame behind the menu column; key 3
--- looks across the clock to the east wing and tunnel mouth.
+-- the site origin. Round 22: the loop now drifts in front of the hall wall with
+-- the record board held right of centre for the whole cycle, so a player who
+-- joins reads the whole panel at 1280 x 901 without walking or turning. The
+-- move stays small: about three studs of drift, the same eased keys, push in,
+-- breath and ghost shake as before.
 local CAMERA_KEYS = {
-	{ pos = Vector3.new(-30, 7.6, 19), look = Vector3.new(-2, 5.2, -4) },
-	{ pos = Vector3.new(-16, 8.6, 20), look = Vector3.new(16, 5.0, -3) },
-	{ pos = Vector3.new(-4, 7.0, 18), look = Vector3.new(32, 4.6, -2.5) },
-	{ pos = Vector3.new(12, 6.2, 16.5), look = Vector3.new(54, 4.0, -2.5) },
+	{ pos = Vector3.new(-7.4, 4.5, 1.9), look = Vector3.new(-7.2, 2.35, -10.9) },
+	{ pos = Vector3.new(-4.6, 4.2, 0.4), look = Vector3.new(-7.7, 2.3, -10.9) },
+	{ pos = Vector3.new(-1.8, 4.2, 0.8), look = Vector3.new(-8.0, 2.35, -10.9) },
+	{ pos = Vector3.new(-4.8, 4.5, 2.3), look = Vector3.new(-7.4, 2.35, -10.9) },
 }
 
 local function new(options: MenuSceneOptions?): MenuScene
@@ -574,10 +577,9 @@ local function new(options: MenuSceneOptions?): MenuScene
 			local kick = Vector3.new(math.noise(elapsed * 6.5, 0.3) * 0.24, math.noise(elapsed * 6.5, 7.1) * 0.2, 0)
 				* shake
 			-- Crane path: four eased keys on a 56 second loop, with a very slow push
-			-- in under the hand-held breath and the ghost shake. The camera glides
-			-- east from the hall and clock past the canopy to the east wing (second
-			-- platform, mezzanine and tunnel mouth), then eases back home. No two
-			-- segments move at one speed.
+			-- in under the hand-held breath and the ghost shake. The camera drifts
+			-- along the hall wall and eases back, keeping the record board in frame
+			-- the whole cycle (round 22). No two segments move at one speed.
 			local arc = elapsed * 0.05
 			local pushIn = 1 + 0.05 * Ease.inOutSine(Ease.wave(elapsed, 56, 0))
 			local loopSeconds = 56

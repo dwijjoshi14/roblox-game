@@ -405,12 +405,13 @@ function MenuStation.build(
 		)
 	end
 
-	-- Rubbish bin beside the bench.
+	-- Rubbish bin against the hall wall between the record board and the clock
+	-- (round 22: moved clear of the record board's face).
 	part(
 		set,
 		"BinBody",
 		Vector3.new(1.4, 0.9, 0.9),
-		at(-2.8, 0.7, -10.5) * CFrame.Angles(0, 0, math.rad(90)),
+		at(1.8, 0.7, -10.5) * CFrame.Angles(0, 0, math.rad(90)),
 		CHARCOAL_DARK,
 		Enum.Material.Metal,
 		{ Shape = Enum.PartType.Cylinder }
@@ -419,12 +420,12 @@ function MenuStation.build(
 		set,
 		"BinRim",
 		Vector3.new(0.12, 1.04, 1.04),
-		at(-2.8, 1.44, -10.5) * CFrame.Angles(0, 0, math.rad(90)),
+		at(1.8, 1.44, -10.5) * CFrame.Angles(0, 0, math.rad(90)),
 		BRASS,
 		Enum.Material.Metal,
 		{ Shape = Enum.PartType.Cylinder, Transparency = 0.15 }
 	)
-	part(set, "BinSlot", Vector3.new(0.5, 0.22, 0.1), at(-2.8, 1.12, -10.04), Color3.fromHex("#03060F"))
+	part(set, "BinSlot", Vector3.new(0.5, 0.22, 0.1), at(1.8, 1.12, -10.04), Color3.fromHex("#03060F"))
 
 	-- Station sign on a post at the hall mouth: MARLOW STREET and 21:07.
 	local signX = -18.5

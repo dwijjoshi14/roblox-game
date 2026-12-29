@@ -99,28 +99,43 @@ function MenuHub.build(stationSet: Instance, options: HubOptions?): HubHandles
 
 	-- ============================================================== record board
 	-- Brass frame, dark enamel back, ticket paper and a brass header rule, hung
-	-- on the tiled wall right under the hall clock.
-	local boardX = 4
+	-- on the tiled hall wall between the trials board and the wall lamp.
+	-- Round 22: the board is built at BOARD_SCALE and sits where the hub camera
+	-- rests, so a player who joins reads the whole panel at 1280 x 901. The
+	-- ticket canvas stays 250 x 200 px, so the layout below is unchanged.
+	local BOARD_SCALE = 2
+	local boardX = -4.0
 	local boardY = 3.0
 	local boardZ = -10.94
-	local frame =
-		part(parent, "RecordFrame", Vector3.new(3.2, 2.7, 0.12), at(boardX, boardY, boardZ), BRASS, Enum.Material.Metal)
-	part(parent, "RecordEnamel", Vector3.new(2.9, 2.4, 0.1), at(boardX, boardY, boardZ + 0.05), SEAL)
-	local paper =
-		part(parent, "RecordPaper", Vector3.new(2.5, 2.0, 0.06), at(boardX, boardY - 0.12, boardZ + 0.11), PAPER)
+	local frame = part(
+		parent,
+		"RecordFrame",
+		Vector3.new(3.2, 2.7, 0.12) * BOARD_SCALE,
+		at(boardX, boardY, boardZ),
+		BRASS,
+		Enum.Material.Metal
+	)
+	part(parent, "RecordEnamel", Vector3.new(2.9, 2.4, 0.1) * BOARD_SCALE, at(boardX, boardY, boardZ + 0.05), SEAL)
+	local paper = part(
+		parent,
+		"RecordPaper",
+		Vector3.new(2.5, 2.0, 0.06) * BOARD_SCALE,
+		at(boardX, boardY - 0.12 * BOARD_SCALE, boardZ + 0.11),
+		PAPER
+	)
 	part(
 		parent,
 		"RecordHeader",
-		Vector3.new(3.05, 0.12, 0.16),
-		at(boardX, boardY + 1.24, boardZ + 0.07),
+		Vector3.new(3.05, 0.12, 0.16) * BOARD_SCALE,
+		at(boardX, boardY + 1.24 * BOARD_SCALE, boardZ + 0.07),
 		GOLD,
 		Enum.Material.Metal
 	)
 	part(
 		parent,
 		"RecordSill",
-		Vector3.new(3.3, 0.1, 0.22),
-		at(boardX, boardY - 1.42, boardZ + 0.05),
+		Vector3.new(3.3, 0.1, 0.22) * BOARD_SCALE,
+		at(boardX, boardY - 1.42 * BOARD_SCALE, boardZ + 0.05),
 		BRASS,
 		Enum.Material.Metal
 	)
@@ -129,15 +144,20 @@ function MenuHub.build(stationSet: Instance, options: HubOptions?): HubHandles
 	-- frame, the header line, a block for each trial (name, cleared count, best
 	-- time), the Marks block with the carry line, and the Patron row in a dark
 	-- enamel band so the mark reads in gold. GUI only, no new parts or lights.
-	local boardGui = addSurface(paper, 100)
+	local boardGui = addSurface(paper, 100 / BOARD_SCALE)
 	local labels: { TextLabel } = {}
 	if #boardRows > 0 then
 		local rowText: { [string]: string } = {}
 		for _, row in boardRows do
 			rowText[row.key] = row.text
 		end
-		local WHITE_INK = INK
-		local DIM_INK = INK
+		-- Round 22: the board now hangs in the hub camera's resting frame in front
+		-- of the bright hall wall, where ink on the cream ticket washed out. The
+		-- canvas is now the board's own dark enamel ground with warm paper type
+		-- and gold rules and purse, same layout, same gold. Light type on dark
+		-- enamel reads cleanly from the 1280 x 901 join frame.
+		local WHITE_INK = PAPER
+		local DIM_INK = PAPER
 
 		local function boardLabel(
 			key: string,
@@ -183,6 +203,16 @@ function MenuHub.build(stationSet: Instance, options: HubOptions?): HubHandles
 			return bar
 		end
 
+		-- Ground: the dark enamel ticket the whole record is printed on.
+		local ground = Instance.new("Frame")
+		ground.Name = "RecordGround"
+		ground.BackgroundColor3 = Color3.fromHex("0B1D2E")
+		ground.BorderSizePixel = 0
+		ground.Position = UDim2.fromOffset(0, 0)
+		ground.Size = UDim2.fromOffset(250, 200)
+		ground.ZIndex = 1
+		ground.Parent = boardGui
+
 		-- Frame: a thin gold pinstripe just inside the ticket edge.
 		local pinstripe = Instance.new("Frame")
 		pinstripe.Name = "RecordPinstripe"
@@ -198,8 +228,8 @@ function MenuHub.build(stationSet: Instance, options: HubOptions?): HubHandles
 		stripe.Transparency = 0.1
 		stripe.Parent = pinstripe
 
-		-- Header line: THE RECORD in gold on its own dark enamel strip, so it
-		-- reads clearly against the paper. Two gold pips flank the title.
+		-- Header line: THE RECORD in gold on its own enamel strip, so it reads
+		-- clearly against the ground. Two gold pips flank the title.
 		local header = Instance.new("Frame")
 		header.Name = "RecordHeaderBand"
 		header.BackgroundColor3 = SEAL
@@ -233,7 +263,7 @@ function MenuHub.build(stationSet: Instance, options: HubOptions?): HubHandles
 		end
 
 		-- One trial block: name left, best time right on the header line, then
-		-- the cleared count under it in large dark type, closed by an ink rule.
+		-- the cleared count under it in large type, closed by a gold rule.
 		local function trialBlock(y: number, nameKey: string, name: string, countKey: string, bestKey: string)
 			boardLabel(nameKey, name, Theme.Font.Mono, DIM_INK, 8, 14, y, 132, 12, Enum.TextXAlignment.Left, 0.1)
 			local bestText = rowText[bestKey] or ""
@@ -264,38 +294,27 @@ function MenuHub.build(stationSet: Instance, options: HubOptions?): HubHandles
 				16,
 				Enum.TextXAlignment.Left
 			)
-			rule(14, y + 32, 222, 1, INK, 0.78)
+			rule(14, y + 32, 222, 1, GOLD, 0.7)
 		end
 		trialBlock(35, "trialOne", rowText.trialOne or "", "trialOneCleared", "trialOneBest")
 		trialBlock(71, "trialTwo", rowText.trialTwo or "", "trialTwoCleared", "trialTwoBest")
 
 		-- Marks block: the purse in large type, the carry line under it.
-		boardLabel(
-			"marks",
-			rowText.marks or "",
-			Theme.Font.Holo,
-			WHITE_INK,
-			14,
-			14,
-			108,
-			222,
-			18,
-			Enum.TextXAlignment.Left
-		)
+		boardLabel("marks", rowText.marks or "", Theme.Font.Holo, GOLD, 14, 14, 108, 222, 18, Enum.TextXAlignment.Left)
 		boardLabel(
 			"patron",
 			rowText.patron or "",
 			Theme.Font.Mono,
-			DIM_INK,
+			WHITE_INK,
 			8,
 			14,
 			126,
 			222,
 			11,
 			Enum.TextXAlignment.Left,
-			0.25
+			0.3
 		)
-		rule(14, 144, 222, 1, INK, 0.78)
+		rule(14, 144, 222, 1, GOLD, 0.7)
 
 		-- Patron row: the mark in gold on a dark enamel band, its own object.
 		local band = Instance.new("Frame")

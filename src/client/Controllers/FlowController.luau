@@ -164,6 +164,41 @@ function FlowController.clearQuiet()
 	end
 end
 
+-- Round 22: the loading screen fades out to black, then the cutscene screen
+-- takes over. A short black cover holds that gap so the world never flashes
+-- between the two screens. It leaves the frame the cutscene screen exists, and
+-- it never outlives a short guard when no cutscene starts.
+local function holdBlackForCutscene()
+	local playerGui = Players.LocalPlayer:FindFirstChild("PlayerGui")
+	if not playerGui or playerGui:FindFirstChild("CutsceneHold") then
+		return
+	end
+	local layer = Instance.new("ScreenGui")
+	layer.Name = "CutsceneHold"
+	layer.ResetOnSpawn = false
+	layer.IgnoreGuiInset = true
+	layer.DisplayOrder = 55
+	local shade = Instance.new("Frame")
+	shade.Name = "Shade"
+	shade.Size = UDim2.fromScale(1, 1)
+	shade.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+	shade.BorderSizePixel = 0
+	shade.Parent = layer
+	layer.Parent = playerGui
+	task.spawn(function()
+		local started = os.clock()
+		while layer.Parent ~= nil and os.clock() - started < 1.2 do
+			if playerGui:FindFirstChild("CutsceneGui") ~= nil then
+				break
+			end
+			task.wait()
+		end
+		if layer.Parent ~= nil then
+			layer:Destroy()
+		end
+	end)
+end
+
 local function setGameGuiVisible(visible: boolean)
 	local playerGui = Players.LocalPlayer:FindFirstChild("PlayerGui")
 	local gameGui = playerGui and playerGui:FindFirstChild("GameUI")
@@ -246,9 +281,16 @@ function FlowController.start()
 		end
 		snapshot = state
 		warn(`[Open] client flow state route: {tostring(state.route)}`)
-		if state.route == "Menu" then
+		if state.route == "Cutscene" then
+			holdBlackForCutscene()
+		elseif state.route == "Menu" then
 			-- Back at the hub or the menu: the trial HUD is hidden and destroyed first,
 			-- whatever order the trial and flow messages arrived in.
+			local hold = Players.LocalPlayer:FindFirstChild("PlayerGui")
+			local cover = hold and hold:FindFirstChild("CutsceneHold")
+			if cover then
+				cover:Destroy()
+			end
 			TrialController.dismiss()
 			FlowController.clearQuiet()
 			setGameGuiVisible(false)

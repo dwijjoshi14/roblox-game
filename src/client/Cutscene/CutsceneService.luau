@@ -84,12 +84,54 @@ function CutsceneService.play(): boolean
 	local unlockControls: (() -> ())? = nil
 	local showHud: (() -> ())? = nil
 	local captured = false
+	local photoMode = false
+	local playedToEnd = false
+
+	-- Round 22: the cutscene ends on black and the trial HUD lifts off black.
+	-- A short black cover holds the gap between the two so the world never
+	-- flashes between the cutscene fade and the trial arrival fade. It leaves
+	-- the frame the trial wash is on screen, or after a short guard.
+	local function holdForTrialArrival()
+		local playerGui = Players.LocalPlayer:FindFirstChild("PlayerGui")
+		if not playerGui then
+			return
+		end
+		local layer = Instance.new("ScreenGui")
+		layer.Name = "CutsceneHold"
+		layer.ResetOnSpawn = false
+		layer.IgnoreGuiInset = true
+		layer.DisplayOrder = 45
+		local shade = Instance.new("Frame")
+		shade.Name = "Shade"
+		shade.Size = UDim2.fromScale(1, 1)
+		shade.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+		shade.BorderSizePixel = 0
+		shade.Parent = layer
+		layer.Parent = playerGui
+		task.spawn(function()
+			local started = os.clock()
+			while layer.Parent ~= nil and os.clock() - started < 1.5 do
+				local trial = playerGui:FindFirstChild("TrialGui")
+				local wash = trial and trial:FindFirstChild("SceneWash", true)
+				if wash and wash.Visible then
+					break
+				end
+				task.wait()
+			end
+			if layer.Parent ~= nil then
+				layer:Destroy()
+			end
+		end)
+	end
 
 	local function cleanup()
 		if ui then
 			pcall(function()
 				ui:destroy()
 			end)
+		end
+		if playedToEnd and not photoMode then
+			holdForTrialArrival()
 		end
 		if audio then
 			pcall(function()
@@ -126,7 +168,7 @@ function CutsceneService.play(): boolean
 		rig.reduceMotion = not UIKit.motionEnabled()
 
 		-- Dev photo pose (shot audits and proof frames). Off unless the attribute is set.
-		local photoMode = ReplicatedStorage:GetAttribute("CutscenePhoto") ~= nil
+		photoMode = ReplicatedStorage:GetAttribute("CutscenePhoto") ~= nil
 		if photoMode then
 			local CutscenePhoto = require(script.Parent:WaitForChild("CutscenePhoto"))
 			scene:build()
@@ -134,8 +176,11 @@ function CutsceneService.play(): boolean
 		end
 
 		if not photoMode then
-			scene:build()
+			-- Round 22: the cutscene screen (its black backdrop) goes up before the
+			-- scene builds, so the world never shows between the loading screen and
+			-- the first shot's fade up from black.
 			ui = CutsceneUI.new()
+			scene:build()
 			audio = CutsceneAudio.new()
 			audio:start()
 
@@ -199,6 +244,7 @@ function CutsceneService.play(): boolean
 	if not ok then
 		warn(`[CutsceneService] cutscene stopped early: {err}`)
 	end
+	playedToEnd = ok and not photoMode
 	cleanup()
 	playing = false
 	return ok
