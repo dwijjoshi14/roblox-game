@@ -392,7 +392,9 @@ function CutsceneCarriage.buildInterior(scene: any)
 	goldLight.Brightness = 0
 	-- Round 12: range 16 lets the gold light land on the seat, the pet and the
 	-- nearest rider during the gold beat. Brightness is cue-driven per shot.
-	goldLight.Range = 16
+	-- Round 13: 16 reached the lower wall panels at the Toll pose and washed them
+	-- (bright share 3.42 % to 7.79 %); 14 keeps the glow on the seat and the pet.
+	goldLight.Range = 14
 	goldLight.Shadows = false
 	goldLight.Parent = halo
 	scene.goldHalo = halo

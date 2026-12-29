@@ -18,12 +18,24 @@ local TrialLayout = require(Shared:WaitForChild("TrialLayout"))
 
 local AudioDirector = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("AudioDirector"))
 local TrialBody = require(script.Parent:WaitForChild("TrialBody"))
+local TrialCamera = require(script.Parent:WaitForChild("TrialCamera"))
 local TrialEffects = require(script.Parent:WaitForChild("TrialEffects"))
 local TrialEnemyAnim = require(script.Parent:WaitForChild("TrialEnemyAnim"))
 local TrialGrade = require(script.Parent:WaitForChild("TrialGrade"))
 local TrialHands = require(script.Parent:WaitForChild("TrialHands"))
 local TrialHud = require(script.Parent:WaitForChild("TrialHud"))
 local TrialRide = require(script.Parent:WaitForChild("TrialRide"))
+
+-- Round 13: Trial One framing. The third-person camera sat against the right wall
+-- (z 7.3 of a 7.8 half width) under the side ceiling lamp, so the near lamp bar
+-- was cut by the left edge of the frame. A fixed over-the-shoulder shift of 1.6
+-- studs to the right puts the whole lamp bar inside the frame and opens the left
+-- side of the carriage. It is a camera offset only, removed when the trial ends.
+local FRAMING_RIGHT = 1.6
+local unbindFraming: (() -> ())? = nil
+local function framingOffset(_dt: number): CFrame
+	return CFrame.new(FRAMING_RIGHT, 0, 0)
+end
 
 local TrialController = {}
 
@@ -223,6 +235,10 @@ local function stopSession()
 		enemyAnim:stop()
 	end
 	ride:stop()
+	if unbindFraming then
+		unbindFraming()
+		unbindFraming = nil
+	end
 	TrialGrade.restore()
 	if clockOn then
 		clockOn = false
@@ -288,6 +304,9 @@ function TrialController.start()
 		effects:setCameraKick(cameraKickOn and not reduceMotionOn)
 		ride:setSway(not reduceMotionOn)
 		ride:start(currentTrialId)
+		if unbindFraming == nil then
+			unbindFraming = TrialCamera.add(framingOffset)
+		end
 		local activeBody = body :: TrialBody.Body
 		local activeHands = hands :: TrialHands.Hands
 		local activeEnemyAnim = enemyAnim :: TrialEnemyAnim.EnemyAnim

@@ -95,3 +95,10 @@ parts, 12 lights, 8 emitters, 10 beams, 12.0 MiB. Window crop (0, 40, 230, 290):
 warm_bright 1664 -> 1200, warm_mid 787 -> 1247, warm_dim_spill 1586 -> 2222,
 distinct warm colours 111 -> 126, cool 1187 -> 635. Full-frame mean: default
 27.5 -> 27.7, platform 26.7 -> 26.5, eastwing 24.1 -> 23.9.
+
+Round 13: the primary CONTINUE bar hover is read from the pointer each frame in
+`MenuButtons` (`GetMouseLocation` + `GetGuiObjectsAtPosition`, walked up to the
+button record; `MouseEnter`/`MouseLeave` feed the same `setHovered`). Live
+Player, changed pixels rest -> hover at 1280 x 901: CONTINUE bar 733 px (v12:
+445), control box 13173 px; at 1920 x 1080: 656 px and 12582 px. No visual
+change to the scene, counts or budget.

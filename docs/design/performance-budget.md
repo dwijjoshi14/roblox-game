@@ -397,3 +397,9 @@ beat keeps its one light (`goldLight`) with Range 10 -> 16 and a smaller
 `GoldHalo` (0.10). Trial enemies add one `Highlight` instance each
 (`EnemyRim`), not a part or a light. The desktop harness (`harness/`) is a
 separate Studio-only place and is not part of the published experience.
+
+Round 13 counts: no count changes. `goldLight` Range 16 -> 14 (still one light).
+`MenuButtons` adds one RenderStepped callback that reads the pointer and walks
+the GUI objects under it; no new instances. Trial camera framing is a
+`TrialCamera.add` offset (1.6 studs right) bound on trial start and removed on
+trial stop. The Scenario card starts folded, so nothing is added.

@@ -10,6 +10,10 @@
 	owns the records, their states and the click/tap wiring.
 --]]
 
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Ease = require(Shared:WaitForChild("Ease"))
 local Palette = require(Shared:WaitForChild("Palette"))
@@ -62,6 +66,7 @@ export type Group = {
 
 local function new(): Group
 	local records: { ButtonRecord } = {}
+	local buttonIndex: { [Instance]: number } = {}
 	local selected = 1
 	local focusMode = false
 	local modalOpen = false
@@ -82,6 +87,7 @@ local function new(): Group
 
 	local applyRecord: (number) -> () = function(_index: number) end
 	local setPressed: (number, boolean) -> () = function(_index: number, _down: boolean) end
+	local setHovered: (number, boolean) -> () = function(_index: number, _on: boolean) end
 	local refresh: () -> () = function() end
 
 	local function add(
@@ -197,15 +203,13 @@ local function new(): Group
 		}
 		table.insert(records, record)
 		local index = #records
+		buttonIndex[button] = index
 		button.MouseEnter:Connect(function()
-			record.hovered = true
-			SoundHooks.play("UI_Hover", 0.5)
-			applyRecord(index)
+			setHovered(index, true)
 		end)
 		button.MouseLeave:Connect(function()
-			record.hovered = false
 			record.pressed = false
-			applyRecord(index)
+			setHovered(index, false)
 		end)
 		button.InputBegan:Connect(function(input: InputObject)
 			if
@@ -299,6 +303,53 @@ local function new(): Group
 			applyRecord(index)
 		end
 	end
+
+	setHovered = function(index: number, on: boolean)
+		local record = records[index]
+		if record == nil or record.hovered == on then
+			return
+		end
+		record.hovered = on
+		if on then
+			SoundHooks.play("UI_Hover", 0.5)
+		else
+			record.pressed = false
+		end
+		applyRecord(index)
+	end
+
+	-- Round 13: the CONTINUE bar did not switch to its hot state on the desktop
+	-- client. MouseEnter and MouseLeave only run when the engine re-tests hover on
+	-- a pointer move, and they skip a button that is transformed, overlaid or
+	-- just revealed. The hover is read from the pointer each frame instead, from
+	-- the top GUI objects at the mouse position.
+	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+	RunService.RenderStepped:Connect(function()
+		if #records == 0 then
+			return
+		end
+		local hit: { [number]: boolean } = {}
+		local mouse = UserInputService:GetMouseLocation()
+		local ok, objects = pcall(function()
+			return playerGui:GetGuiObjectsAtPosition(mouse.X, mouse.Y)
+		end)
+		if ok and objects and UserInputService.MouseEnabled then
+			for _, object in objects do
+				local node: Instance? = object
+				while node ~= nil and node ~= playerGui do
+					local index = buttonIndex[node]
+					if index ~= nil then
+						hit[index] = true
+						break
+					end
+					node = node.Parent
+				end
+			end
+		end
+		for index = 1, #records do
+			setHovered(index, hit[index] == true and not modalOpen and not busy)
+		end
+	end)
 
 	group.add = add
 	group.refresh = refresh

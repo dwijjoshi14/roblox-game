@@ -249,8 +249,15 @@ function Scene:onShot(id: string)
 	-- Toll shot looked up into an unlit roof. The rack soffit and the gold
 	-- beat get the warm fill back for their two shots only: the pool of light
 	-- sits near the camera end and falls off along the car.
-	if id == "Toll" and self.warmLight then
-		self.warmLight.Brightness = 0.8
+	if id == "Toll" then
+		if self.warmLight then
+			self.warmLight.Brightness = 0.8
+		end
+		-- Round 13: the gold window light from the WindowOpens shot (1.05 with
+		-- reach 14) was still on through the Toll shot and washed the wall
+		-- panels: Toll frame mean 59.8 in v11, 70.9 in v12. The Toll shot keeps
+		-- only a low gold ember.
+		self.goldTarget = 0.3
 	elseif id == "WindowOpens" and self.warmLight then
 		self.warmLight.Brightness = 0.4
 	end

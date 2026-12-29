@@ -300,7 +300,9 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		line = "",
 	}
 	local lastEventId = 0
-	local panelOpen = true
+	-- Round 13: the scenario card starts folded. Open, it covered the left third
+	-- of the frame for the whole first seconds of Trial One. READ WINDOW opens it.
+	local panelOpen = false
 	local page = 1
 	local kioskOpen = false
 	-- Round 9: the last row the player pressed stays selected with a gold edge
