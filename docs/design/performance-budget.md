@@ -403,3 +403,7 @@ Round 13 counts: no count changes. `goldLight` Range 16 -> 14 (still one light).
 the GUI objects under it; no new instances. Trial camera framing is a
 `TrialCamera.add` offset (1.6 studs right) bound on trial start and removed on
 trial stop. The Scenario card starts folded, so nothing is added.
+
+Round 14 counts: MenuButtons adds one `HoverGlow` Frame (plus one UICorner) to
+the primary button only; no parts, lights or emitters. Trials add no instances
+(`TrialGrade.reapply` reuses `paintLighting`). Toll goldTarget 0.45, Range 14.

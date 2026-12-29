@@ -179,6 +179,15 @@ function Scene:_clearLighting()
 			(Lighting :: any)[key] = self.restore[key]
 		end)
 	end
+	-- Round 14: the cutscene cleans up after the trial has started when Trial One
+	-- follows the opening. The restore above would put the city lighting back over
+	-- the trial grade, so the trial grade is painted again when it is on.
+	local ok, TrialGrade = pcall(function()
+		return require(script.Parent.Parent:WaitForChild("Trial"):WaitForChild("TrialGrade"))
+	end)
+	if ok and TrialGrade ~= nil then
+		pcall(TrialGrade.reapply)
+	end
 	for _, effect in { self.sky, self.atmosphere, self.colorCorrection, self.bloom, self.dof } do
 		if effect and effect.Parent then
 			effect:Destroy()

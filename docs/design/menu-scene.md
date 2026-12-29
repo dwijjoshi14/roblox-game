@@ -102,3 +102,7 @@ button record; `MouseEnter`/`MouseLeave` feed the same `setHovered`). Live
 Player, changed pixels rest -> hover at 1280 x 901: CONTINUE bar 733 px (v12:
 445), control box 13173 px; at 1920 x 1080: 656 px and 12582 px. No visual
 change to the scene, counts or budget.
+
+Round 14: primary CONTINUE hover: border 3, scale 1.04, fill DEEP_PANEL_HOT
+lerped 22 % to gold at 0 transparency, label pure white, new gold HoverGlow
+frame behind the bar (22 px larger each way, transparency 0.9 rest, 0.55 hover).

@@ -25,6 +25,37 @@ local function rgb(c: { number }): Color3
 	return Color3.fromRGB(c[1], c[2], c[3])
 end
 
+-- Round 14: the trial grade can be applied before the cutscene scene runs its
+-- own lighting restore. The restore then puts the city values back over the
+-- trial grade and the carriage reads dim (after the cutscene: wave 1 dark share
+-- 30.3 % against 13.1 % on a resumed profile). paintLighting is shared by apply
+-- and reapply, and the cutscene scene calls reapply after its restore.
+local function paintLighting(air: any)
+	local lightingAny: any = Lighting
+	lightingAny.Ambient = rgb(air.ambient)
+	lightingAny.OutdoorAmbient = rgb(air.outdoorAmbient)
+	lightingAny.Brightness = air.brightness
+	lightingAny.ClockTime = air.clockTime
+	lightingAny.GlobalShadows = false
+	lightingAny.FogEnd = air.fogEnd
+	lightingAny.FogStart = air.fogStart
+	lightingAny.FogColor = rgb(air.fogColor)
+	lightingAny.EnvironmentDiffuseScale = air.diffuse
+	lightingAny.EnvironmentSpecularScale = air.specular
+	pcall(function()
+		lightingAny.ExposureCompensation = air.exposure
+		lightingAny.PrioritizeLightingQuality = true
+		lightingAny.LightingStyle = (Enum :: any).LightingStyle.Realistic
+	end)
+end
+
+function TrialGrade.reapply()
+	if not applied then
+		return
+	end
+	paintLighting(AirRule.resolve("Trial", DeviceTier.isLowTier()))
+end
+
 function TrialGrade.apply()
 	if applied then
 		return
@@ -52,21 +83,7 @@ function TrialGrade.apply()
 	oldStyle = lightingAny.LightingStyle
 	oldPriority = lightingAny.PrioritizeLightingQuality
 
-	Lighting.Ambient = rgb(air.ambient)
-	Lighting.OutdoorAmbient = rgb(air.outdoorAmbient)
-	Lighting.Brightness = air.brightness
-	Lighting.ClockTime = air.clockTime
-	Lighting.GlobalShadows = false
-	Lighting.FogEnd = air.fogEnd
-	Lighting.FogStart = air.fogStart
-	Lighting.FogColor = rgb(air.fogColor)
-	Lighting.EnvironmentDiffuseScale = air.diffuse
-	Lighting.EnvironmentSpecularScale = air.specular
-	pcall(function()
-		Lighting.ExposureCompensation = air.exposure
-		lightingAny.PrioritizeLightingQuality = true
-		lightingAny.LightingStyle = (Enum :: any).LightingStyle.Realistic
-	end)
+	paintLighting(air)
 
 	-- The sky is hidden inside the tunnel and the carriage: no sun, moon or stars.
 	-- The Atmosphere haze and the warm tunnel lamps carry the air.

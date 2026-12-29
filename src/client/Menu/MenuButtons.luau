@@ -36,6 +36,7 @@ export type ButtonRecord = {
 	accent: Frame?,
 	underline: Frame?,
 	focus: Frame,
+	glow: Frame?,
 	scale: UIScale,
 	primary: boolean,
 	text: string,
@@ -125,6 +126,28 @@ local function new(): Group
 		scale.Scale = 1
 		scale.Parent = button
 
+		-- Round 14: the primary bar gets a soft gold halo behind it that comes on
+		-- with hover. It is a child of the button with a lower ZIndex, so the list
+		-- layout does not see it and it scales with the bar.
+		local glow: Frame? = nil
+		if isPrimary then
+			local halo = Instance.new("Frame")
+			halo.Name = "HoverGlow"
+			halo.AnchorPoint = Vector2.new(0.5, 0.5)
+			halo.Position = UDim2.fromScale(0.5, 0.5)
+			halo.Size = UDim2.new(1, 22, 1, 22)
+			halo.BackgroundColor3 = GOLD
+			halo.BackgroundTransparency = 0.9
+			halo.BorderSizePixel = 0
+			halo.ZIndex = 2
+			halo.Active = false
+			local haloCorner = Instance.new("UICorner")
+			haloCorner.CornerRadius = UDim.new(0, 12)
+			haloCorner.Parent = halo
+			halo.Parent = button
+			glow = halo
+		end
+
 		local label = Instance.new("TextLabel")
 		label.Name = "Label"
 		label.BackgroundTransparency = 1
@@ -194,6 +217,7 @@ local function new(): Group
 			accent = accent,
 			underline = underline,
 			focus = focus,
+			glow = glow,
 			scale = scale,
 			primary = isPrimary,
 			text = text,
@@ -245,14 +269,22 @@ local function new(): Group
 			record.stroke.Color = GOLD
 			record.stroke.Transparency = if primary then 0 else 0.25
 			-- Round 12: the primary bar's hover was too quiet to see in a still.
-			-- The gold edge thickens and the fill lifts more on hover.
-			record.stroke.Thickness = if primary then 2.5 else 1.5
+			-- Round 14: 1.5 to 2.5 on the border and 1.02 scale still read too small.
+			-- The border goes to 3, the fill lifts toward the gold, the label goes to
+			-- warm white and a soft gold halo comes on behind the bar.
+			record.stroke.Thickness = if primary then 3 else 1.5
 			record.label.TextColor3 = if primary then WARM_BRIGHT else WARM_LIGHT
+			if primary then
+				record.label.TextColor3 = Color3.new(1, 1, 1)
+			end
 			if record.accent then
 				record.accent.BackgroundTransparency = 0
 			end
-			record.button.BackgroundColor3 = DEEP_PANEL_HOT
-			record.button.BackgroundTransparency = 0.08
+			record.button.BackgroundColor3 = if primary then DEEP_PANEL_HOT:Lerp(GOLD, 0.22) else DEEP_PANEL_HOT
+			record.button.BackgroundTransparency = if primary then 0 else 0.08
+			if record.glow then
+				record.glow.BackgroundTransparency = 0.55
+			end
 		else
 			record.stroke.Color = if primary then GOLD else BOARD_EDGE
 			record.stroke.Transparency = if primary then 0.12 else 0.5
@@ -263,6 +295,9 @@ local function new(): Group
 			end
 			record.button.BackgroundColor3 = DEEP_PANEL
 			record.button.BackgroundTransparency = if primary then 0.12 else 0.55
+			if record.glow then
+				record.glow.BackgroundTransparency = 0.9
+			end
 		end
 		if record.underline then
 			local target = if hot then UDim2.fromScale(0.72, 1) else UDim2.fromScale(0.16, 1)
@@ -275,7 +310,7 @@ local function new(): Group
 		end
 		record.focus.Visible = focusMode and selected == index and not modalOpen
 		record.label.Position = if primary and hot then UDim2.fromOffset(4, 0) else UDim2.fromOffset(0, 0)
-		local targetScale = if record.pressed then 0.96 elseif hot and primary then 1.02 else 1
+		local targetScale = if record.pressed then 0.96 elseif hot and primary then 1.04 else 1
 		if motion then
 			Ease.tween(record.scale, 0.12, { Scale = targetScale }, "quad", "out")
 		else
@@ -290,7 +325,7 @@ local function new(): Group
 		end
 		record.pressed = down
 		local hot = record.hovered or (focusMode and selected == index)
-		local target = if down then 0.96 elseif hot and record.primary then 1.02 else 1
+		local target = if down then 0.96 elseif hot and record.primary then 1.04 else 1
 		if UIKit.motionEnabled() then
 			Ease.tween(record.scale, 0.08, { Scale = target }, "quad", "out")
 		else

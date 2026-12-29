@@ -256,8 +256,9 @@ function Scene:onShot(id: string)
 		-- Round 13: the gold window light from the WindowOpens shot (1.05 with
 		-- reach 14) was still on through the Toll shot and washed the wall
 		-- panels: Toll frame mean 59.8 in v11, 70.9 in v12. The Toll shot keeps
-		-- only a low gold ember.
-		self.goldTarget = 0.3
+		-- only a low gold ember. Round 14: 0.3 read 3.3 below v11 (56.5); 0.45
+		-- puts a little seat glow back.
+		self.goldTarget = 0.45
 	elseif id == "WindowOpens" and self.warmLight then
 		self.warmLight.Brightness = 0.4
 	end
