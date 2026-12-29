@@ -46,6 +46,10 @@ local Config = {
 		Settings = Enum.KeyCode.P,
 	},
 
+	-- Round 18 dev readout. False by default. True prints one [HOVER] line per
+	-- second in the menu: pointer, primary button rectangle, hovered state.
+	HoverReadout = false,
+
 	-- Remote names, used by shared/Net.luau and server handlers.
 	Remotes = {
 		RequestProfile = "RequestProfile",

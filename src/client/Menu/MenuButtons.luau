@@ -15,6 +15,7 @@ local UserInputService = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
 local Ease = require(Shared:WaitForChild("Ease"))
 local Palette = require(Shared:WaitForChild("Palette"))
 local Theme = require(Shared:WaitForChild("Theme"))
@@ -25,6 +26,10 @@ local GOLD = Palette.StarGold
 local PAPER = Palette.Paper
 local DEEP_PANEL = Color3.fromHex("#061024")
 local DEEP_PANEL_HOT = Color3.fromHex("#1A3C80")
+-- Round 18: the primary bar's hover fill is a warm gold lifted navy, half way
+-- from the Star Gold to the rest navy, so one still shows the hover at once
+-- against the dark rest fill. Same gold family, GOLD itself stays #FFC857.
+local HOVER_FILL = GOLD:Lerp(DEEP_PANEL, 0.52)
 local BOARD_EDGE = Color3.fromHex("#2E5A9E")
 local WARM_LIGHT = Color3.fromHex("#FFE2B0")
 local WARM_BRIGHT = Color3.fromHex("#FFF3D6")
@@ -72,6 +77,8 @@ local function new(): Group
 	local focusMode = false
 	local modalOpen = false
 	local busy = false
+	-- Round 18: the readout clock. Only read while Config.HoverReadout is true.
+	local readoutNext = 0
 
 	local group: Group = {
 		records = records,
@@ -181,7 +188,7 @@ local function new(): Group
 			bar.Name = "Underline"
 			bar.AnchorPoint = Vector2.new(0.5, 1)
 			bar.Position = UDim2.new(0.5, 0, 1, 0)
-			bar.Size = UDim2.fromScale(0.16, 1)
+			bar.Size = UDim2.new(0.16, 0, 0, 2)
 			bar.BackgroundColor3 = GOLD
 			bar.BackgroundTransparency = 0.85
 			bar.BorderSizePixel = 0
@@ -281,11 +288,13 @@ local function new(): Group
 				record.accent.BackgroundTransparency = 0
 			end
 			-- Round 15: the 22 % blend was too close to the rest fill to read at 1280.
-			-- The hover fill is now a clear warm-lifted navy (40 % toward the gold).
-			record.button.BackgroundColor3 = if primary then DEEP_PANEL_HOT:Lerp(GOLD, 0.4) else DEEP_PANEL_HOT
+			-- Round 18: the old 40 % blend read grey. The fill is now the warm gold
+			-- lifted fill, opaque, with a gold halo at 0.35 behind it, a 3 px gold
+			-- border and a white label. Rest is the dark navy at 0.12.
+			record.button.BackgroundColor3 = if primary then HOVER_FILL else DEEP_PANEL_HOT
 			record.button.BackgroundTransparency = if primary then 0 else 0.08
 			if record.glow then
-				record.glow.BackgroundTransparency = 0.55
+				record.glow.BackgroundTransparency = 0.35
 			end
 		else
 			record.stroke.Color = if primary then GOLD else BOARD_EDGE
@@ -302,7 +311,9 @@ local function new(): Group
 			end
 		end
 		if record.underline then
-			local target = if hot then UDim2.fromScale(0.72, 1) else UDim2.fromScale(0.16, 1)
+			-- Round 18: a thin underline at the bottom edge. The old full height bar
+			-- read as a solid gold slab over the label on a hot secondary button.
+			local target = if hot then UDim2.new(0.72, 0, 0, 2) else UDim2.new(0.16, 0, 0, 2)
 			record.underline.BackgroundTransparency = if hot then 0.05 else 0.85
 			if motion then
 				Ease.tween(record.underline, 0.14, { Size = target }, "quad", "out")
@@ -376,6 +387,42 @@ local function new(): Group
 		local px = mouse.X - inset.X
 		local py = mouse.Y - inset.Y
 		local valid = UserInputService.MouseEnabled and mouse.X >= 0 and mouse.Y >= 0
+		-- Round 18 dev readout: off unless Config.HoverReadout is true. Prints one
+		-- line per second with the pointer, the primary button rectangle and the
+		-- hovered state, so a live check reads one line and nothing else.
+		if Config.HoverReadout then
+			local now = os.clock()
+			if now >= readoutNext then
+				readoutNext = now + 1
+				local bar = records[1]
+				for _, record in records do
+					if record.primary then
+						bar = record
+						break
+					end
+				end
+				local ap, as = bar.button.AbsolutePosition, bar.button.AbsoluteSize
+				local inside = valid and px >= ap.X and px <= ap.X + as.X and py >= ap.Y and py <= ap.Y + as.Y
+				warn(
+					string.format(
+						"[HOVER] m=%.0f,%.0f inset=%.0f,%.0f p=%.0f,%.0f valid=%s bar=%.0f,%.0f %.0fx%.0f inside=%s hov=%s",
+						mouse.X,
+						mouse.Y,
+						inset.X,
+						inset.Y,
+						px,
+						py,
+						tostring(valid),
+						ap.X,
+						ap.Y,
+						as.X,
+						as.Y,
+						tostring(inside),
+						tostring(bar.hovered)
+					)
+				)
+			end
+		end
 		if not valid then
 			return
 		end

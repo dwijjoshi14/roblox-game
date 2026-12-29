@@ -198,6 +198,16 @@ TextData.Trial = {
 		AftermathTitle = "THE WATCHERS NOTICE",
 		AftermathLine = "Marks +{gain}. Gift: {gift}. {name} turns an eye to your seat.",
 		AftermathSkip = "CLICK TO SKIP",
+		-- Round 18 reward aftermath, second clean clear of the trial: one Patron
+		-- notices and offers a sponsorship. One line of voice, one choice.
+		AftermathPatronTitle = "A PATRON NOTICES",
+		AftermathPatronName = "THE LAMPLIGHTER OF THE NINTH PIER",
+		AftermathPatronLine = "PATRON: Twice you came back. I will keep a lamp lit at your seat.",
+		AftermathNote = "ACCEPT: +20 MARKS AND A PATRON MARK. DECLINE: +5 MARKS AND NO MARK.",
+		AftermathAccept = "ACCEPT  +20 MARKS",
+		AftermathDecline = "DECLINE  +5 MARKS",
+		AftermathAcceptLine = "ACCEPTED. The Lamplighter signs your seat. +{gain} Marks. Mark set.",
+		AftermathDeclineLine = "DECLINED. You keep your own light. +{gain} Marks. No Patron mark.",
 	},
 	-- Search spots inside the car and the items they hold.
 	Search = {
@@ -512,6 +522,8 @@ TextData.Hub = {
 		NoBest = "NO BEST TIME",
 		Patron = "CARRIED BACK BY A PATRON  {count}",
 		NoPatron = "NOT CARRIED BACK YET",
+		PatronMark = "PATRON MARK  //  {name}",
+		NoPatronMark = "PATRON MARK  //  NONE",
 	},
 	-- Two sealed doors past Trial Two. One line each, no promise and no date.
 	Doors = {

@@ -366,6 +366,47 @@ function Progress.applyTrialTwoPatron(
 	return out
 end
 
+-- Round 18 reward aftermath: one choice on the second clear of Trial One.
+--   accept  -> +acceptMarks, the Patron mark is set and saved
+--   decline -> +declineMarks, no mark is set (a held mark stays as it was)
+-- Pure and immediate, so a later save failure never holds back the card.
+function Progress.applyAftermath(
+	save: SaveData,
+	choice: string,
+	acceptMarks: number,
+	declineMarks: number,
+	patronId: string,
+	now: number
+): SaveData
+	local out = Progress.sanitize(save)
+	local function clean(value: number): number
+		if typeof(value) ~= "number" or not math.isfinite(value) then
+			return 0
+		end
+		return math.max(0, math.floor(value))
+	end
+	local gain = 0
+	if choice == "accept" then
+		gain = clean(acceptMarks)
+		local validPatron = false
+		for _, id in Progress.PatronIds do
+			if id == patronId and id ~= "none" then
+				validPatron = true
+				break
+			end
+		end
+		if validPatron then
+			out.patron = patronId
+			out.patronMarkHeld = true
+		end
+	else
+		gain = clean(declineMarks)
+	end
+	out.marks = clampInt(out.marks + gain, 0, Progress.MaxMarks, 0)
+	out.savedAt = math.max(0, math.floor(now))
+	return out
+end
+
 -- Apply one fixed autosave beat. Returns nil for an unknown beat.
 function Progress.applyBeat(save: SaveData, beat: string, now: number): SaveData?
 	local def = Progress.Beats[beat]

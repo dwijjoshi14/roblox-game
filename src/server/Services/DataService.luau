@@ -357,6 +357,25 @@ DevHook.register("grant", function(player: Player, grant: any): (boolean, string
 	return DataService._devGrant(player, grant)
 end)
 
+-- Round 18 dev readout: the saved values the reward aftermath changes, as one
+-- line. Studio only and refused while the dev flag is off.
+DevHook.register("progress", function(player: Player, _arg: any): (boolean, string)
+	local record = records[player]
+	if record == nil then
+		return false, "no record"
+	end
+	local progress = Progress.sanitize(record.data.progress)
+	return true,
+		string.format(
+			"marks=%d clears=%d patron=%s held=%s trialOne=%s",
+			progress.marks,
+			progress.clearCount,
+			progress.patron,
+			tostring(progress.patronMarkHeld),
+			tostring(progress.trialOneCleared)
+		)
+end)
+
 -- Exposed for tests and for /docs/toolchain.md smoke checks.
 function DataService._isFallback(player: Player): boolean
 	local record = records[player]

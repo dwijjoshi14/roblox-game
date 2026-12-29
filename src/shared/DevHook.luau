@@ -32,6 +32,8 @@ export type Grant = {
 	clearTrialOne: boolean?,
 	clearTrialTwo: boolean?,
 	hub: boolean?,
+	-- Round 18: lets Continue target Trial One again (clears and records stay).
+	replayTrialOne: boolean?,
 }
 
 export type WavePlan = {
@@ -89,6 +91,9 @@ function DevHook.grantProgress(progress: any, grant: Grant?, now: number): any
 	end
 	if typeof(grant.marks) == "number" and math.isfinite(grant.marks) then
 		out.marks = math.clamp(math.floor(grant.marks), 0, Progress.MaxMarks)
+	end
+	if grant.replayTrialOne == true then
+		out.trialOneCleared = false
 	end
 	return out
 end

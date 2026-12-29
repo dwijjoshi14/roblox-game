@@ -114,6 +114,9 @@ local function placeQuiet(message: string)
 	local textW = TextService:GetTextSize(message, QUIET_SIZE, Enum.Font.RobotoMono, Vector2.new(10000, 100)).X
 	local touch = TrialLayout.isTouch(UserInputService.TouchEnabled, UserInputService.KeyboardEnabled)
 	local cardOpen = Players.LocalPlayer:GetAttribute("TrialCardOpen") == true
+	-- Round 18: the reward aftermath card owns the screen while it is open, so
+	-- the quiet line steps out instead of drawing over its choice buttons.
+	label.Visible = Players.LocalPlayer:GetAttribute("AftermathBeatOpen") ~= true
 	local r = TrialLayout.noticeRect(W, H, touch, cardOpen, textW)
 	label.Position = UDim2.fromOffset(r.x, r.y)
 	label.Size = UDim2.fromOffset(r.w, r.h)

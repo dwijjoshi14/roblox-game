@@ -151,6 +151,12 @@ export type TrialSnapshot = {
 	canBuySignalFlare: boolean?,
 	patronChosen: string,
 	patronDone: boolean,
+	-- Round 18 reward aftermath: stage ("", "notice" or "patron"), whether the
+	-- patron choice is made, which one, and the Marks it paid.
+	aftermathStage: string?,
+	aftermathDone: boolean?,
+	aftermathChoice: string?,
+	aftermathGain: number?,
 	-- Persisted trial record, loaded at join and shown on the result card.
 	bestTime: number?,
 	clearCount: number?,

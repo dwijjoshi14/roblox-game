@@ -425,3 +425,13 @@ No budget change. The hover fix reads the pointer and the button rectangle each
 frame in the client; it adds no parts, lights, emitters, beams or memory. The
 build stamp is one text label in the menu. Baked counts for the live place are
 unchanged from round 16.
+
+## Round 18
+
+No budget change. Baked counts for the live place are unchanged from round 17
+(menu scene 375 parts, 12 lights, 8 emitters, 10 beams; ceilings 450 / 12 / 8 /
+14 / 32 MiB). No new parts, lights, emitters, beams or GUI instances: the hover
+lift is two colours and two numbers in `MenuButtons.luau`, the readout flag is
+one boolean in `Config.luau` and one warn line per second only while it is on,
+the Patron offer reuses the beat card (two TextButtons, one note label), and the
+hub board adds one SurfaceGui TextLabel row on the existing record board.

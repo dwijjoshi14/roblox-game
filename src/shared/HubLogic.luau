@@ -6,6 +6,7 @@
 	No Roblox types, so Lune checks every rule.
 --]]
 
+local Aftermath = if script ~= nil then require(script.Parent:WaitForChild("Aftermath")) else require("./Aftermath")
 local Progress = if script ~= nil then require(script.Parent:WaitForChild("Progress")) else require("./Progress")
 local TextData = if script ~= nil then require(script.Parent:WaitForChild("TextData")) else require("./TextData")
 
@@ -93,6 +94,15 @@ function HubLogic.boardRows(save: any?, hasSave: boolean?): { BoardRow }
 			text = if progress.patronCarried > 0
 				then fill(B.Patron, { count = progress.patronCarried })
 				else B.NoPatron,
+		},
+		{
+			-- Round 18: the persistent Patron mark from the second clear offer.
+			key = "patronMark",
+			text = if progress.patronMarkHeld
+					and progress.patron ~= ""
+					and progress.patron ~= "none"
+				then fill(B.PatronMark, { name = Aftermath.shortName(progress.patron) })
+				else B.NoPatronMark,
 		},
 	}
 	return rows

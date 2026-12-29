@@ -448,9 +448,55 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 	beatSkip.TextXAlignment = Enum.TextXAlignment.Center
 	beatSkip.TextTransparency = 1
 	beatSkip.ZIndex = 43
+	-- Round 18: the second clean clear of Trial One adds a Patron offer to the
+	-- same card: the Patron name, one line of voice, a short note on what each
+	-- choice pays, and one ACCEPT or DECLINE choice. It stays until chosen.
+	local beatName = makeLabel(beat, "PatronName", "", Theme.Font.Holo, 10, GOLD)
+	beatName.AnchorPoint = Vector2.new(0.5, 0)
+	beatName.Position = UDim2.new(0.5, 0, 0.5, 42)
+	beatName.Size = UDim2.new(0.9, 0, 0, 14)
+	beatName.TextXAlignment = Enum.TextXAlignment.Center
+	beatName.TextTransparency = 1
+	beatName.ZIndex = 43
+	beatName.Visible = false
+	local beatNote = makeLabel(beat, "Note", "", Theme.Font.Mono, 9, SOFT)
+	beatNote.AnchorPoint = Vector2.new(0.5, 0)
+	beatNote.Position = UDim2.new(0.5, 0, 0.5, 58)
+	beatNote.Size = UDim2.new(0.9, 0, 0, 13)
+	beatNote.TextXAlignment = Enum.TextXAlignment.Center
+	beatNote.TextTransparency = 1
+	beatNote.ZIndex = 43
+	beatNote.Visible = false
+	local beatChoices = Instance.new("Frame")
+	beatChoices.Name = "Choices"
+	beatChoices.BackgroundTransparency = 1
+	beatChoices.BorderSizePixel = 0
+	beatChoices.AnchorPoint = Vector2.new(0.5, 0)
+	beatChoices.Position = UDim2.new(0.5, 0, 0.5, 80)
+	beatChoices.Size = UDim2.new(0, 396, 0, 40)
+	beatChoices.ZIndex = 43
+	beatChoices.Visible = false
+	beatChoices.Parent = beat
+	local beatAccept = makeButton(beatChoices, "Accept", "", GOLD, function()
+		onAction("AftermathAccept", nil)
+	end, 40)
+	beatAccept.AnchorPoint = Vector2.new(0, 0)
+	beatAccept.Position = UDim2.fromOffset(0, 0)
+	beatAccept.Size = UDim2.fromOffset(192, 40)
+	beatAccept.ZIndex = 44
+	local beatDecline = makeButton(beatChoices, "Decline", "", SOFT, function()
+		onAction("AftermathDecline", nil)
+	end, 40)
+	beatDecline.AnchorPoint = Vector2.new(1, 0)
+	beatDecline.Position = UDim2.new(1, 0, 0, 0)
+	beatDecline.Size = UDim2.fromOffset(192, 40)
+	beatDecline.ZIndex = 44
 	local beatSeq = 0
 	local beatOpen = false
 	local beatSeen = false
+	local beatPatronShown = false
+	local beatPatronDone = false
+	local beatKind = ""
 	local function shortGift(gift: string): string
 		local cut = string.find(gift, ":", 1, true)
 		return if cut then string.sub(gift, 1, cut - 1) else gift
@@ -460,6 +506,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			return
 		end
 		beatOpen = false
+		beatKind = ""
 		beatSeq += 1
 		local seq = beatSeq
 		UIKit.tween(beat, 0.25, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
@@ -467,9 +514,14 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		UIKit.tween(beatLine, 0.2, { TextTransparency = 1 }, Enum.EasingStyle.Quad)
 		UIKit.tween(beatRule, 0.2, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
 		UIKit.tween(beatSkip, 0.2, { TextTransparency = 1 }, Enum.EasingStyle.Quad)
+		UIKit.tween(beatName, 0.2, { TextTransparency = 1 }, Enum.EasingStyle.Quad)
+		UIKit.tween(beatNote, 0.2, { TextTransparency = 1 }, Enum.EasingStyle.Quad)
 		task.delay(0.3, function()
 			if seq == beatSeq and not beatOpen then
 				beat.Visible = false
+				beatChoices.Visible = false
+				beatName.Visible = false
+				beatNote.Visible = false
 			end
 		end)
 		refresh()
@@ -478,9 +530,13 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		local patron = if def.Patrons and def.Patrons[1] then def.Patrons[1] else nil
 		local name = if patron then patron.name else ""
 		local gift = if patron then shortGift(patron.gift) else ""
+		beatKind = "notice"
 		beatTitle.Text = def.Clear.AftermathTitle or ""
 		beatLine.Text = fill(def.Clear.AftermathLine or "", { gain = gain, gift = gift, name = name })
 		beatSkip.Text = def.Clear.AftermathSkip or ""
+		beatName.Visible = false
+		beatNote.Visible = false
+		beatChoices.Visible = false
 		beatOpen = true
 		beatSeq += 1
 		local seq = beatSeq
@@ -509,9 +565,72 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			end
 		end)
 	end
-	-- Any click, tap or key skips the beat: one global hook, live only while it shows.
+	-- Round 18: the Patron offer stands until the player picks ACCEPT or DECLINE.
+	local function openPatronBeat()
+		beatKind = "patron"
+		beatPatronDone = false
+		beatTitle.Text = def.Clear.AftermathPatronTitle or ""
+		beatLine.Text = def.Clear.AftermathPatronLine or ""
+		beatName.Text = def.Clear.AftermathPatronName or ""
+		beatNote.Text = def.Clear.AftermathNote or ""
+		beatAccept.Text = def.Clear.AftermathAccept or ""
+		beatDecline.Text = def.Clear.AftermathDecline or ""
+		beatSkip.Text = ""
+		beatOpen = true
+		beatSeq += 1
+		local seq = beatSeq
+		beat.Visible = true
+		beat.BackgroundTransparency = 1
+		beatName.Visible = true
+		beatNote.Visible = true
+		beatChoices.Visible = true
+		beatName.TextTransparency = 1
+		beatNote.TextTransparency = 1
+		beatChoices.BackgroundTransparency = 1
+		AudioDirector.play(TrialData.Sounds.Message, { Volume = 0.75 })
+		beatRule.Size = UDim2.new(0.2, 0, 0, 1)
+		beatTitle.Position = UDim2.new(0.5, 0, 0.5, -3)
+		beatLine.Position = UDim2.new(0.5, 0, 0.5, 15)
+		UIKit.tween(beat, 0.22, { BackgroundTransparency = 0 }, Enum.EasingStyle.Quad)
+		UIKit.tween(beatRule, 0.34, { Size = UDim2.new(0.56, 0, 0, 1) }, Enum.EasingStyle.Quad)
+		UIKit.tween(beatTitle, 0.34, { Position = UDim2.new(0.5, 0, 0.5, -9) }, Enum.EasingStyle.Quad)
+		UIKit.tween(beatLine, 0.34, { Position = UDim2.new(0.5, 0, 0.5, 9) }, Enum.EasingStyle.Quad)
+		UIKit.tween(beatTitle, 0.32, { TextTransparency = 0 }, Enum.EasingStyle.Quad)
+		UIKit.tween(beatRule, 0.32, { BackgroundTransparency = 0.15 }, Enum.EasingStyle.Quad)
+		UIKit.tween(beatLine, 0.4, { TextTransparency = 0 }, Enum.EasingStyle.Quad)
+		UIKit.tween(beatName, 0.4, { TextTransparency = 0 }, Enum.EasingStyle.Quad)
+		UIKit.tween(beatNote, 0.45, { TextTransparency = 0.15 }, Enum.EasingStyle.Quad)
+		task.delay(0.5, function()
+			if seq == beatSeq and beatOpen and beatKind == "patron" then
+				beatRule.Size = UDim2.new(0.56, 0, 0, 1)
+			end
+		end)
+	end
+	-- After the choice the card prints one result line, then folds on its own.
+	local function closePatronBeat(choice: string, gain: number)
+		if beatKind ~= "patron" then
+			return
+		end
+		beatKind = "patronDone"
+		beatSeq += 1
+		local seq = beatSeq
+		local template = if choice == "accept" then def.Clear.AftermathAcceptLine else def.Clear.AftermathDeclineLine
+		beatLine.Text = fill(template or "", { gain = gain })
+		beatChoices.Visible = false
+		beatName.Visible = false
+		beatNote.Visible = false
+		beatSkip.Visible = false
+		task.delay(3.2, function()
+			if seq == beatSeq then
+				beatSkip.Visible = true
+				closeBeat()
+			end
+		end)
+	end
+	-- Any click, tap or key skips the notice beat: live only while a notice shows.
+	-- The Patron offer is a real choice and ignores the skip.
 	UserInputService.InputBegan:Connect(function(input: InputObject)
-		if not beatOpen then
+		if not beatOpen or beatKind ~= "notice" then
 			return
 		end
 		local kind = input.UserInputType
@@ -1910,13 +2029,22 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 				if typeof(snapshot.reward) == "number" and snapshot.reward > 0 then
 					gain = snapshot.reward
 				end
-				if def.Clear.AftermathTitle ~= nil and (snapshot.clearCount or 0) <= 1 and not beatSeen then
+				local stage = snapshot.aftermathStage or ""
+				if def.Clear.AftermathTitle ~= nil and stage == "notice" and not beatSeen then
 					beatSeen = true
 					openBeat(gain)
+				elseif stage == "patron" and not beatPatronShown then
+					beatPatronShown = true
+					openPatronBeat()
 				end
 			elseif phaseNow == "Fail" then
 				fadeFrom(BLACK, 0.55, 0.45)
 			end
+		end
+		-- Round 18: the Patron choice lands. Print the result line once, then fold.
+		if beatOpen and beatKind == "patron" and not beatPatronDone and snapshot.aftermathDone then
+			beatPatronDone = true
+			closePatronBeat(snapshot.aftermathChoice or "", snapshot.aftermathGain or 0)
 		end
 		rebuildModal()
 		-- Round 7: while a modal or the pack panel is open, the top bar, the
@@ -1927,6 +2055,14 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		panel.Visible = panelOpen and not overlay
 		if overlay then
 			toast.Visible = false
+		end
+		-- Round 18: the toast strip and the quiet line never draw over the
+		-- reward aftermath card; the attribute tells FlowController.
+		if beatOpen then
+			toast.Visible = false
+		end
+		if localPlayer:GetAttribute("AftermathBeatOpen") ~= beatOpen then
+			localPlayer:SetAttribute("AftermathBeatOpen", beatOpen)
 		end
 		if touchMode then
 			if touchLayer then
@@ -1969,7 +2105,12 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			wash.BackgroundTransparency = 1
 			beatSeq += 1
 			beatOpen = false
+			beatKind = ""
+			beatPatronDone = false
 			beat.Visible = false
+			beatChoices.Visible = false
+			beatName.Visible = false
+			beatNote.Visible = false
 			toast.Visible = false
 			toastLine = ""
 			kioskOpen = false
@@ -1988,6 +2129,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			modal.Visible = false
 			modal.Active = false
 			localPlayer:SetAttribute("TrialCardOpen", false)
+			localPlayer:SetAttribute("AftermathBeatOpen", false)
 			resetDeclineVisuals()
 		end,
 		say = function(_self: View, line: string)
@@ -1995,7 +2137,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 				toastLine = line
 				toastUntil = os.clock() + 4.2
 				toast.Text = line
-				toast.Visible = true
+				toast.Visible = not beatOpen
 				SoundHooks.play(TrialData.Sounds.Toast, 0.6)
 			end
 		end,
@@ -2185,7 +2327,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 					timerLabel.TextColor3 = GOLD
 				end
 			end
-			if toast.Visible and os.clock() >= toastUntil then
+			if toast.Visible and (os.clock() >= toastUntil or beatOpen) then
 				toast.Visible = false
 			end
 		end)

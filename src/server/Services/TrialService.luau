@@ -30,6 +30,7 @@
 local Players = game:GetService("Players")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Aftermath = require(Shared:WaitForChild("Aftermath"))
 local HubLogic = require(Shared:WaitForChild("HubLogic"))
 local Net = require(Shared:WaitForChild("Net"))
 local Progress = require(Shared:WaitForChild("Progress"))
@@ -98,6 +99,12 @@ type Trial = {
 	sentAt: number,
 	patronDone: boolean,
 	patronChosen: string,
+	-- Round 18 reward aftermath: stage ("", "notice" or "patron"), whether the
+	-- patron choice is made, which one, and the Marks it paid.
+	aftermathStage: string,
+	aftermathDone: boolean,
+	aftermathChoice: string,
+	aftermathGain: number,
 	hitId: number,
 	hitX: number,
 	hitY: number,
@@ -427,6 +434,10 @@ local function send(player: Player, trial: Trial, force: boolean)
 			or false,
 		patronChosen = trial.patronChosen,
 		patronDone = trial.patronDone,
+		aftermathStage = trial.aftermathStage,
+		aftermathDone = trial.aftermathDone,
+		aftermathChoice = trial.aftermathChoice,
+		aftermathGain = trial.aftermathGain,
 		bestTime = if isTwo then progress.trialTwoBestSeconds else progress.bestClearSeconds,
 		clearCount = if isTwo then progress.trialTwoClearCount else progress.clearCount,
 		patronMarkHeld = progress.patronMarkHeld,
@@ -746,6 +757,10 @@ local function makeMember(player: Player, room: Room, trialId: string, def: any,
 		sentAt = 0,
 		patronDone = if trialId == "trial-one" then progress.patron ~= "" else false,
 		patronChosen = if trialId == "trial-one" then progress.patron else "",
+		aftermathStage = "",
+		aftermathDone = false,
+		aftermathChoice = "",
+		aftermathGain = 0,
 		hitId = 0,
 		hitX = 0,
 		hitY = 0,
@@ -914,6 +929,12 @@ local function clearRoom(room: Room)
 				trial.patronChosen = progress.patron
 				trial.patronDone = progress.patron ~= ""
 			end
+			-- Round 18: the reward aftermath stage follows the saved clear count.
+			-- Trial Two keeps its own Patron Call and has no aftermath yet.
+			trial.aftermathStage = if isTwo then "" else (Aftermath.stage(progress.clearCount) or "")
+			trial.aftermathDone = false
+			trial.aftermathChoice = ""
+			trial.aftermathGain = 0
 			-- Write the clear beat in the background. The card goes out at once even
 			-- when DataStores fail, so a bad save can never stall the result screen.
 			task.spawn(function()
@@ -1795,6 +1816,48 @@ local function handlePatron(player: Player, trial: Trial, action: string, value:
 	say(trial, `{patronCall.AcceptLine} {TrialLogic.patronWatchLine(patronName, patronCall.WatchLine)}`)
 end
 
+-- Round 18 reward aftermath: the second clean clear of Trial One. One Patron
+-- notices and offers a sponsorship. Accept pays the small bonus and saves the
+-- Patron mark. Decline pays fewer Marks and sets no mark. Once only per clear.
+local function handleAftermath(player: Player, trial: Trial, action: string)
+	if trial.phase ~= "Clear" or trial.aftermathStage ~= "patron" or trial.aftermathDone then
+		return
+	end
+	local record = DataService.get(player)
+	if record == nil then
+		return
+	end
+	local def = trial.def
+	local choice = if action == "AftermathAccept" then "accept" else "decline"
+	local gain = Aftermath.gainFor(choice)
+	local progress = Progress.applyAftermath(
+		record.data.progress,
+		choice,
+		Aftermath.AcceptMarks,
+		Aftermath.DeclineMarks,
+		Aftermath.PatronId,
+		os.time()
+	)
+	record.data.progress = progress
+	DataService.touch(player)
+	task.spawn(function()
+		saveRecord(player)
+	end)
+	trial.aftermathDone = true
+	trial.aftermathChoice = choice
+	trial.aftermathGain = gain
+	if choice == "accept" then
+		applyPatronMark(player, Aftermath.PatronId)
+		trial.patronChosen = Aftermath.PatronId
+		trial.patronDone = true
+		setEvent(trial, TrialData.Events.AcceptPatron)
+		say(trial, fill(def.Clear.AftermathAcceptLine, { gain = gain }))
+	else
+		setEvent(trial, TrialData.Events.Decline)
+		say(trial, fill(def.Clear.AftermathDeclineLine, { gain = gain }))
+	end
+end
+
 local function togglePause(player: Player, trial: Trial)
 	if trial.phase ~= "Active" or trial.closed then
 		return
@@ -1888,6 +1951,8 @@ local function onAction(player: Player, action: unknown, value: unknown)
 		handleSearch(player, trial, value)
 	elseif action == "Decline" or action == "AcceptPatron" then
 		handlePatron(player, trial, action, value)
+	elseif action == "AftermathAccept" or action == "AftermathDecline" then
+		handleAftermath(player, trial, action)
 	end
 	send(player, trial, true)
 end
