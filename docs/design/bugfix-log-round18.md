@@ -114,9 +114,19 @@ card is open.
 
 BUILD 18 (stamp in the menu bottom right corner, `MenuUI.luau`).
 
-- Live: published to place 72188282576032 and joined fresh from the desktop
-  Player at 1280 x 901 and 1920 x 1080. The live stills in this folder
-  (`v18_live_menu_1280.png`, `v18_live_menu_1920.png`) are from this session.
+- Live: published to place 72188282576032 at 15:56 UTC, then joined from the
+  desktop Player at 1280 x 901 and 1920 x 1080. The bottom right corner reads
+  BUILD 18 in both `v18_live_menu_1280.png` and `v18_live_menu_1920.png`.
+  Publish note: the first publish dialog opened as "Publish As" and made a new
+  private place "Untitled Experience" (place 79188921577293, universe
+  10796889565) because the click on "Update existing experience..." did not
+  register. The retry picked MERIDIAN in the list and overwrote place
+  72188282576032 (log: dstPlaceId=72188282576032, Publish succeeded). The
+  stray place is unused and can be deleted in the Creator Dashboard.
+  Stale server note: joins between 15:52 and 16:11 reused one warm server
+  (job 09f90605) started before the publish, so they still showed BUILD 17.3.
+  After the Player was closed for 3 minutes, the next join got a new server
+  (job d8fffa32) and showed BUILD 18.
 - stylua: clean.
 - `scripts/check.sh`: ALL CHECKS PASSED, 0 errors, 0 warnings, 0 parse errors
   (includes the new `tests/aftermath.spec.luau`).
