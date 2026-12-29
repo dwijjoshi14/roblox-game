@@ -530,3 +530,34 @@ Frame time and memory were not re-sampled in round 20; the round 19 phone
 table still stands for the same scenes (menu, Trial Two HUD, pack, kiosk; the
 new grids build only while their card is open). Emulator numbers only, not a
 real phone run.
+
+## Round 21
+
+No budget change. Baked counts for the live place are unchanged from round 20
+(menu scene 375 parts, 12 lights, 8 emitters, 10 beams; trial train 230; trial
+arena 163; cutscene set 376; ceilings 450 / 12 / 8 / 14 / 32 MiB), and the
+lighting grade values are untouched. No new parts, lights, emitters, beams or
+textures. New instances are GUI only: the `TrialHud` round 21 change is one
+local `HudState` attribute on the player, written when the card state changes;
+`def` and the HUD text moved from module scope into the HUD instance. The
+clear card, beat card and grids are the round 20 transient GUI.
+
+Frame time and memory for the round 20 and 21 build, Studio Play, desktop
+pane 1911 x 942, viewport 1274 x 628, touch off, this PC. 5 s per sample, 285
+to 287 frames after 15 warm up. Memory is the whole Studio client, not a phone
+footprint. Emulator and desktop numbers only, not a phone run.
+
+| Screen | Avg | p95 | Worst | FPS | Memory | Lua heap |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Hub menu | 16.7 ms | 18.0 ms | 19.4 ms | 60 | 2887 MB | 0.2 MB |
+| Trial One HUD | 16.7 ms | 17.7 ms | 18.6 ms | 60 | 2584 MB | 0.1 MB |
+| Trial Two HUD | 16.7 ms | 17.9 ms | 18.7 ms | 60 | 2812 MB | 0.2 MB |
+| Pack (Trial One) | 16.7 ms | 17.9 ms | 20.2 ms | 60 | 2588 MB | 0.2 MB |
+| Kiosk (Trial One) | 16.7 ms | 18.3 ms | 19.1 ms | 60 | 2613 MB | 0.2 MB |
+| Pack (Trial Two) | 16.7 ms | 17.8 ms | 18.9 ms | 60 | 2769 MB | 0.2 MB |
+| Kiosk (Trial Two) | 16.7 ms | 17.9 ms | 19.1 ms | 60 | 2786 MB | 0.2 MB |
+
+16.7 ms is the 60 Hz cap. The target is 30 fps (33.3 ms); no sample is over
+budget. The worst single frame is 20.2 ms in the Trial One pack sample. The
+round 19 phone emulator table stands for the phone viewport (16.7 ms average,
+worst 20.1 ms, 2134 to 2197 MB).

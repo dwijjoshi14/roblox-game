@@ -1182,6 +1182,37 @@ return function(check: (string, boolean) -> ())
 	end
 	check("card wrap count matches the live body", TrialLayout.wrapCount(cardBody, 214 - 16, 10 * 0.63) >= 6)
 
+	-- ------------------------------------------------------------ round 21: card state per trial
+	-- A HUD is built per trial session. The trial definition and the HUD text
+	-- used to be module level, so a new HUD for a Trial One replay after a Trial
+	-- Two card kept the Trial Two texts and its beat flags.
+	local hudSource = fs.readFile("src/client/Trial/TrialHud.luau")
+	check(
+		"trial def is not module level",
+		string.find(hudSource, "\nlocal def: any = TrialData.TrialOne\n", 1, true) == nil
+	)
+	check(
+		"HUD text is not module level",
+		string.find(hudSource, "\nlocal Hud: any = TextData.Trial.Hud\n", 1, true) == nil
+	)
+	check(
+		"trial def is per HUD instance",
+		string.find(hudSource, "TrialHud.new(", 1, true) ~= nil
+			and string.find(hudSource, "\n\tlocal def: any = TrialData.TrialOne\n", 1, true) ~= nil
+	)
+	check(
+		"the trial id decides the def",
+		string.find(hudSource, "local switched = trialId ~= trialNow", 1, true) ~= nil
+	)
+	check(
+		"a trial switch resets the beats",
+		string.find(hudSource, "beatSeen = false", 1, true) ~= nil
+			and string.find(hudSource, "beatPatronShown = false", 1, true) ~= nil
+			and string.find(hudSource, "beatFavorShown = false", 1, true) ~= nil
+			and string.find(hudSource, "beatOutcomeShown = false", 1, true) ~= nil
+	)
+	check("card state attribute is set", string.find(hudSource, 'SetAttribute("HudState", hudState)', 1, true) ~= nil)
+
 	-- ------------------------------------------------------------ sound cues: existing names only
 
 	local audioDataSource = fs.readFile("src/shared/AudioData.luau")

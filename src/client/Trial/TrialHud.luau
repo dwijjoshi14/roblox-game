@@ -23,8 +23,9 @@ local TrialData = require(Shared:WaitForChild("TrialData"))
 local TrialLayout = require(Shared:WaitForChild("TrialLayout"))
 local TrialLogic = require(Shared:WaitForChild("TrialLogic"))
 local TextData = require(Shared:WaitForChild("TextData"))
-local def: any = TrialData.TrialOne
-local Hud: any = TextData.Trial.Hud
+-- Round 21: the trial definition and the HUD text live in the HUD instance
+-- (see TrialHud.new). They were module level, so a new HUD built for a Trial
+-- One replay after a Trial Two card kept the Trial Two texts and beats.
 
 local SoundHooks = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("SoundHooks"))
 local AudioDirector = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("AudioDirector"))
@@ -250,6 +251,13 @@ end
 function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCallbacks?): View
 	local localPlayer = Players.LocalPlayer
 	local playerGui = localPlayer:WaitForChild("PlayerGui")
+	-- Round 21: per instance card state. trialNow is the trial id this HUD is
+	-- drawing, so the first snapshot of a replay always applies its own def and
+	-- text, and a new trial clears every beat flag from the one before.
+	local def: any = TrialData.TrialOne
+	local Hud: any = TextData.Trial.Hud
+	local trialNow = ""
+	local hudStateNow = ""
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "TrialGui"
@@ -2171,6 +2179,34 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			else CYAN
 		toast.Visible = toastLine ~= "" and os.clock() < toastUntil
 		toast.Text = toastLine
+		-- Round 21: one read only attribute with the live card state, so a replay
+		-- can be read straight from the client: trial, phase, beat kind, the four
+		-- beat flags, the Patron fields and the character count of the first
+		-- line of the open win card (the trial text in use).
+		local firstLine = ""
+		if modal.Visible and snapshot.phase == "Clear" then
+			local list = modal:FindFirstChild("Content")
+			local body = if list then list:FindFirstChild("Line") else nil
+			if body and body:IsA("TextLabel") then
+				firstLine = body.Text
+			end
+		end
+		local hudState = table.concat({
+			trialNow,
+			tostring(snapshot.phase),
+			if beatKind == "" then "-" else beatKind,
+			if beatSeen then "seen" else "-",
+			if beatPatronShown then "patron" else "-",
+			if beatFavorShown then "favor" else "-",
+			if beatOutcomeShown then "outcome" else "-",
+			tostring(snapshot.patronDone == true),
+			snapshot.patronChosen or "",
+			firstLine,
+		}, "|")
+		if hudState ~= hudStateNow then
+			hudStateNow = hudState
+			localPlayer:SetAttribute("HudState", hudState)
+		end
 		if touchMode and pauseButton then
 			-- Shared run: no pause button at all.
 			pauseButton.Visible = snapshot.canPause == true and snapshot.phase == "Active"
@@ -2326,15 +2362,35 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			end
 		end,
 		apply = function(_self: View, nextSnapshot: Net.TrialSnapshot)
-			local switched = (nextSnapshot.trialId or "trial-one") ~= (snapshot.trialId or "trial-one")
+			-- Round 21: the trial id decides the card text and the beats. A HUD is
+			-- created for trial one, so the old check against the default snapshot
+			-- missed the first snapshot of a replay and kept the last trial's def.
+			local trialId = nextSnapshot.trialId or "trial-one"
+			local switched = trialId ~= trialNow
 			snapshot = nextSnapshot
 			if switched then
-				def = TrialData.getTrial(nextSnapshot.trialId)
+				trialNow = trialId
+				def = TrialData.getTrial(trialId)
 				Hud = def.Hud
 				page = 1
 				kioskOpen = false
 				modalSignature = ""
 				declinePlayed = false
+				-- Every beat flag and the open beat are trial scoped: reset them so
+				-- the replay shows its own beats in order.
+				beatSeq += 1
+				beatOpen = false
+				beatKind = ""
+				beatSeen = false
+				beatPatronShown = false
+				beatPatronDone = false
+				beatFavorShown = false
+				beatOutcomeShown = false
+				beat.Visible = false
+				beatChoices.Visible = false
+				beatName.Visible = false
+				beatNote.Visible = false
+				localPlayer:SetAttribute("AftermathBeatOpen", false)
 				panelTitle.Text = def.Window.Title
 				panelBody.Text = pageText(def, page)
 				panelPage.Text = pageLabel(def, page)
