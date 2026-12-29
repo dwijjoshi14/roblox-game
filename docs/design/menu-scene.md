@@ -29,3 +29,23 @@ Spec and sources: [title-sequence.md](title-sequence.md).
 - **Grade raised.** Ambient `#222C4A`, OutdoorAmbient `#3C4E7A`, Brightness 2.6, ExposureCompensation 0.0, EnvironmentDiffuseScale 0.75, Atmosphere density 0.42, Haze 3.0, Glare 0.25, colour `#22335A`, decay `#4A3A7A`, ColorCorrection brightness 0.0, contrast 0.14, saturation -0.04, Bloom 0.55 / 20 / threshold 0.9.
 - **Departure board menu (`MenuUI`).** Navy glass board with gold stroke, `DEPARTURES // MARLOW STREET 21:07` header, gold hairline, numbered rows `01` to `04`, a 3 px left accent bar (cyan idle, gold selected), warm gold selected text, rows at least `Theme.TouchTarget + 4` (48 px). On touch only devices the idle flicker and ghost copy are off and the row fill is more solid. CONTINUE still shows only when `hasSave` is true.
 - **Counts with the additions.** 327 parts, 8 lights, 6 emitters, 12 beams (inside the 360 / 8 / 7 / 14 budget). No new emitters or beams. One new PointLight for the gate. No shadows. One RenderStepped loop. The counts come from the builder, not from a running place.
+
+## Round 8: Voxel is the source of truth
+
+`default.project.json` sets `Lighting.Technology = Voxel` (Rojo writes token
+`1`; older builds wrote Compatibility) together with the base grade:
+Brightness 2.6, ClockTime 0, ExposureCompensation 0.08,
+EnvironmentDiffuseScale 0.85, EnvironmentSpecularScale 1, FogStart 56,
+FogEnd 500, LightingStyle Realistic, PrioritizeLightingQuality true.
+
+`build/Place_r8e.rbxlx` carries `<token name="Technology">1</token>`.
+Do not go back to Compatibility: fix lighting problems under Voxel.
+
+Hero light pass (round 8): the gold ticket window / MERIDIAN sign is the one
+hero light (ticketLight 3.3 base, range 30). Every other menu light is dimmer
+and shorter: lamp 1.0 R16, clock 0.85 R16, quay 0.6 R10, tunnel 0.7 R16,
+platform lamp 1.0 R20 (base 0.9), east wing 1.1 R22, ghost train 1.2 (cold blue
+`#8FB4F0`, dimmer body and windows). The AirRule Menu space was raised for
+Voxel: ambient {42,58,98}, outdoorAmbient {64,86,132}, brightness 2.6,
+diffuse 0.85, exposure 0.08, haze 2.0, glare 0.09. Ordering rules in
+`AirRule.validate()` still hold (density rising, fogEnd falling).

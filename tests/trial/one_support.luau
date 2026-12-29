@@ -159,9 +159,9 @@ return function(check: (string, boolean) -> ())
 		string.find(clientHud, 'onAction("Swing", nil)', 1, true) ~= nil
 			and string.find(clientHud, 'onAction("Flare", nil)', 1, true) ~= nil
 			and string.find(clientHud, 'onAction("Bandage", nil)', 1, true) ~= nil
-			and string.find(clientHud, 'onAction("Retry", nil)', 1, true) ~= nil
-			and string.find(clientHud, 'onAction("ReturnToPlatform", nil)', 1, true) ~= nil
-			and string.find(clientHud, 'onAction("StepThrough", nil)', 1, true) ~= nil
+			and string.find(clientHud, 'sceneCut("Retry")', 1, true) ~= nil
+			and string.find(clientHud, 'sceneCut("ReturnToPlatform")', 1, true) ~= nil
+			and string.find(clientHud, 'sceneCut("StepThrough")', 1, true) ~= nil
 			and string.find(clientHud, "onAction(entry.action, nil)", 1, true) ~= nil
 			and string.find(clientHud, 'onAction("AcceptPatron", patron.id)', 1, true) ~= nil
 			and string.find(clientHud, 'onAction("Decline", nil)', 1, true) ~= nil

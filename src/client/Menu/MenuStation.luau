@@ -320,8 +320,8 @@ function MenuStation.build(
 		local lampLight = Instance.new("PointLight")
 		lampLight.Name = "LampLight"
 		lampLight.Color = COLD_LAMP
-		lampLight.Brightness = 1.7
-		lampLight.Range = 22
+		lampLight.Brightness = 1.0
+		lampLight.Range = 16
 		lampLight.Shadows = false
 		lampLight.Parent = bulb
 		table.insert(lamps, { light = lampLight, bulb = bulb, halo = halo })
@@ -659,8 +659,8 @@ function MenuStation.build(
 	local clockLight = Instance.new("PointLight")
 	clockLight.Name = "DialGlowLight"
 	clockLight.Color = GOLD
-	clockLight.Brightness = 2.4
-	clockLight.Range = 28
+	clockLight.Brightness = 0.85
+	clockLight.Range = 16
 	clockLight.Shadows = false
 	clockLight.Parent = dialFace
 
@@ -679,8 +679,8 @@ function MenuStation.build(
 	local quayLight = Instance.new("PointLight")
 	quayLight.Name = "QuayLampLight"
 	quayLight.Color = COLD_LAMP
-	quayLight.Brightness = 1.3
-	quayLight.Range = 14
+	quayLight.Brightness = 0.6
+	quayLight.Range = 10
 	quayLight.Shadows = false
 	quayLight.Parent = quayBulb
 

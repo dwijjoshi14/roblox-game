@@ -228,8 +228,8 @@ function MenuStationWing.build(set: Instance, lowTier: boolean, textures: any, h
 	local tunnelLight = Instance.new("PointLight")
 	tunnelLight.Name = "TunnelGlow"
 	tunnelLight.Color = Color3.fromHex("#FFB25A")
-	tunnelLight.Brightness = 1.6
-	tunnelLight.Range = 26
+	tunnelLight.Brightness = 0.7
+	tunnelLight.Range = 16
 	tunnelLight.Shadows = false
 	tunnelLight.Parent = emberStrip
 	local embers = Instance.new("ParticleEmitter")
@@ -324,11 +324,11 @@ function MenuStationWing.build(set: Instance, lowTier: boolean, textures: any, h
 			local light = Instance.new("PointLight")
 			light.Name = "PlatformLampLight"
 			light.Color = LAMP_WARM
-			light.Brightness = 2.0
-			light.Range = 30
+			light.Brightness = 1.0
+			light.Range = 20
 			light.Shadows = false
 			light.Parent = bulb
-			platformLamp = { light = light, bulb = bulb, base = 1.5 }
+			platformLamp = { light = light, bulb = bulb, base = 0.9 }
 		end
 	end
 
@@ -492,8 +492,8 @@ function MenuStationWing.build(set: Instance, lowTier: boolean, textures: any, h
 	local ticketLight = Instance.new("PointLight")
 	ticketLight.Name = "TicketGlowLight"
 	ticketLight.Color = GOLD
-	ticketLight.Brightness = 1.9
-	ticketLight.Range = 22
+	ticketLight.Brightness = 3.3
+	ticketLight.Range = 30
 	ticketLight.Shadows = false
 	ticketLight.Parent = ticketStrip
 	local ticketSign =
@@ -621,8 +621,8 @@ function MenuStationWing.build(set: Instance, lowTier: boolean, textures: any, h
 	local eastLight = Instance.new("PointLight")
 	eastLight.Name = "WingLampLight"
 	eastLight.Color = COLD_LAMP
-	eastLight.Brightness = 2.2
-	eastLight.Range = 34
+	eastLight.Brightness = 1.1
+	eastLight.Range = 22
 	eastLight.Shadows = false
 	eastLight.Parent = eastBulb
 

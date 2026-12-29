@@ -27,6 +27,7 @@ local def: any = TrialData.TrialOne
 local Hud: any = TextData.Trial.Hud
 
 local SoundHooks = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("SoundHooks"))
+local UIKit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("UIKit"))
 
 export type Rect = TrialLayout.Rect
 
@@ -141,6 +142,24 @@ local function makeButton(
 	if height then
 		button.Size = UDim2.new(1, 0, 0, height)
 	end
+	-- Round 8: every button answers the mouse. Hover brightens the glass and the
+	-- stroke; a press dips it for a frame, so the panels read as designed.
+	button.MouseEnter:Connect(function()
+		if button.BackgroundTransparency < 1 then
+			button.BackgroundTransparency = 0.02
+			stroke.Transparency = 0.1
+		end
+	end)
+	button.MouseLeave:Connect(function()
+		button.BackgroundTransparency = if button:GetAttribute("Dimmed") == true then 0.5 else 0.12
+		stroke.Transparency = 0.45
+	end)
+	button.MouseButton1Down:Connect(function()
+		button.BackgroundTransparency = 0.3
+	end)
+	button.MouseButton1Up:Connect(function()
+		button.BackgroundTransparency = if button:GetAttribute("Dimmed") == true then 0.5 else 0.12
+	end)
 	button.Activated:Connect(function()
 		SoundHooks.play(sound or TrialData.Sounds.Click, 0.5)
 		onClick()
@@ -288,6 +307,159 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 	local modalSignature = ""
 	local relayout: () -> ()
 	local refresh: () -> ()
+
+	-- ============================================================== round 8: wash and aftermath beat
+	-- One full screen frame washes the scene between beats: cutscene -> trial,
+	-- fail -> retry, clear -> win, win -> hub. Reduce Motion turns the fades into
+	-- instant cuts. The aftermath beat is a short black card with a gold rule,
+	-- a title and one line, shown once on the first clear of the trial.
+	local BLACK = Color3.fromRGB(0, 0, 0)
+	local wash = Instance.new("Frame")
+	wash.Name = "SceneWash"
+	wash.BackgroundColor3 = BLACK
+	wash.BackgroundTransparency = 1
+	wash.BorderSizePixel = 0
+	wash.Size = UDim2.fromScale(1, 1)
+	wash.Visible = false
+	wash.ZIndex = 40
+	wash.Active = false
+	wash.Parent = root
+	local washSeq = 0
+	local function fadeFrom(color: Color3, from: number, dur: number)
+		washSeq += 1
+		if from <= 0 then
+			wash.Visible = false
+			wash.BackgroundTransparency = 1
+			return
+		end
+		wash.BackgroundColor3 = color
+		wash.BackgroundTransparency = 1 - from
+		wash.Visible = true
+		UIKit.tween(wash, dur, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
+	end
+	local beat = Instance.new("Frame")
+	beat.Name = "AftermathBeat"
+	beat.BackgroundColor3 = BLACK
+	beat.BackgroundTransparency = 1
+	beat.BorderSizePixel = 0
+	beat.Size = UDim2.fromScale(1, 1)
+	beat.Visible = false
+	beat.Active = true
+	beat.ZIndex = 41
+	beat.Parent = root
+	local beatRule = Instance.new("Frame")
+	beatRule.Name = "Rule"
+	beatRule.BackgroundColor3 = GOLD
+	beatRule.BackgroundTransparency = 1
+	beatRule.BorderSizePixel = 0
+	beatRule.AnchorPoint = Vector2.new(0.5, 0.5)
+	beatRule.Position = UDim2.fromScale(0.5, 0.5)
+	beatRule.Size = UDim2.new(0.56, 0, 0, 1)
+	beatRule.ZIndex = 42
+	beatRule.Parent = beat
+	local beatTitle = makeLabel(beat, "Title", "", Theme.Font.Holo, 15, GOLD)
+	beatTitle.AnchorPoint = Vector2.new(0.5, 1)
+	beatTitle.Position = UDim2.new(0.5, 0, 0.5, -9)
+	beatTitle.Size = UDim2.new(0.9, 0, 0, 22)
+	beatTitle.TextXAlignment = Enum.TextXAlignment.Center
+	beatTitle.TextTransparency = 1
+	beatTitle.ZIndex = 43
+	local beatLine = makeLabel(beat, "Line", "", Theme.Font.Mono, 11, Palette.Paper)
+	beatLine.AnchorPoint = Vector2.new(0.5, 0)
+	beatLine.Position = UDim2.new(0.5, 0, 0.5, 9)
+	beatLine.Size = UDim2.new(0.82, 0, 0, 32)
+	beatLine.TextWrapped = true
+	beatLine.TextXAlignment = Enum.TextXAlignment.Center
+	beatLine.TextTransparency = 1
+	beatLine.ZIndex = 43
+	local beatSkip = makeLabel(beat, "Skip", "", Theme.Font.Mono, 9, SOFT)
+	beatSkip.AnchorPoint = Vector2.new(0.5, 1)
+	beatSkip.Position = UDim2.new(0.5, 0, 1, -10)
+	beatSkip.Size = UDim2.new(0.6, 0, 0, 12)
+	beatSkip.TextXAlignment = Enum.TextXAlignment.Center
+	beatSkip.TextTransparency = 1
+	beatSkip.ZIndex = 43
+	local beatSeq = 0
+	local beatOpen = false
+	local beatSeen = false
+	local function shortGift(gift: string): string
+		local cut = string.find(gift, ":", 1, true)
+		return if cut then string.sub(gift, 1, cut - 1) else gift
+	end
+	local function closeBeat()
+		if not beatOpen then
+			return
+		end
+		beatOpen = false
+		beatSeq += 1
+		local seq = beatSeq
+		UIKit.tween(beat, 0.25, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
+		UIKit.tween(beatTitle, 0.2, { TextTransparency = 1 }, Enum.EasingStyle.Quad)
+		UIKit.tween(beatLine, 0.2, { TextTransparency = 1 }, Enum.EasingStyle.Quad)
+		UIKit.tween(beatRule, 0.2, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
+		UIKit.tween(beatSkip, 0.2, { TextTransparency = 1 }, Enum.EasingStyle.Quad)
+		task.delay(0.3, function()
+			if seq == beatSeq and not beatOpen then
+				beat.Visible = false
+			end
+		end)
+		refresh()
+	end
+	local function openBeat(gain: number)
+		local patron = if def.Patrons and def.Patrons[1] then def.Patrons[1] else nil
+		local name = if patron then patron.name else ""
+		local gift = if patron then shortGift(patron.gift) else ""
+		beatTitle.Text = def.Clear.AftermathTitle or ""
+		beatLine.Text = fill(def.Clear.AftermathLine or "", { gain = gain, gift = gift, name = name })
+		beatSkip.Text = def.Clear.AftermathSkip or ""
+		beatOpen = true
+		beatSeq += 1
+		local seq = beatSeq
+		beat.Visible = true
+		beat.BackgroundTransparency = 1
+		UIKit.tween(beat, 0.22, { BackgroundTransparency = 0 }, Enum.EasingStyle.Quad)
+		UIKit.tween(beatTitle, 0.32, { TextTransparency = 0 }, Enum.EasingStyle.Quad)
+		UIKit.tween(beatRule, 0.32, { BackgroundTransparency = 0.15 }, Enum.EasingStyle.Quad)
+		UIKit.tween(beatLine, 0.4, { TextTransparency = 0 }, Enum.EasingStyle.Quad)
+		UIKit.tween(beatSkip, 0.4, { TextTransparency = 0.25 }, Enum.EasingStyle.Quad)
+		task.delay(5.0, function()
+			if seq == beatSeq then
+				closeBeat()
+			end
+		end)
+	end
+	-- Any click, tap or key skips the beat: one global hook, live only while it shows.
+	UserInputService.InputBegan:Connect(function(input: InputObject)
+		if not beatOpen then
+			return
+		end
+		local kind = input.UserInputType
+		if
+			kind == Enum.UserInputType.MouseButton1
+			or kind == Enum.UserInputType.Touch
+			or kind == Enum.UserInputType.Keyboard
+		then
+			closeBeat()
+		end
+	end)
+	local function sceneCut(action: string)
+		if not UIKit.motionEnabled() then
+			onAction(action, nil)
+			return
+		end
+		washSeq += 1
+		local seq = washSeq
+		wash.BackgroundColor3 = BLACK
+		wash.Visible = true
+		wash.BackgroundTransparency = 1
+		UIKit.tween(wash, 0.14, { BackgroundTransparency = 0 }, Enum.EasingStyle.Quad)
+		task.delay(0.16, function()
+			if seq ~= washSeq then
+				return
+			end
+			onAction(action, nil)
+		end)
+	end
 
 	-- Touch controls are built only when touch-only input is active. Desktop keeps
 	-- the same tree, sizes and callbacks as before, with no move pad or pause button.
@@ -557,14 +729,26 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 	invRule.Size = UDim2.new(1, -16, 0, 1)
 	invRule.ZIndex = 7
 	invRule.Parent = invPanel
-	local invBody = makeLabel(invPanel, "Body", "", Theme.Font.Mono, 10, Palette.Paper)
-	invBody.Position = UDim2.fromOffset(8, 26)
-	invBody.Size = UDim2.new(1, -16, 1, -56)
-	invBody.TextWrapped = true
-	invBody.TextYAlignment = Enum.TextYAlignment.Top
-	invBody.TextTruncate = Enum.TextTruncate.None
-	invBody.LineHeight = 1.1
-	invBody.ZIndex = 7
+	-- Round 8: the pack is a real row list instead of one text block. Each row
+	-- has an icon chip, a name, a count and a one line description; USE and
+	-- CLOSE sit in the panel foot, and the whole panel slides and scales in.
+	local invRows = Instance.new("ScrollingFrame")
+	invRows.Name = "PackRows"
+	invRows.BackgroundTransparency = 1
+	invRows.BorderSizePixel = 0
+	invRows.Position = UDim2.fromOffset(8, 26)
+	invRows.Size = UDim2.new(1, -16, 1, -62)
+	invRows.CanvasSize = UDim2.new(0, 0, 0, 0)
+	invRows.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	invRows.ScrollBarThickness = 3
+	invRows.ScrollBarImageColor3 = CYAN
+	invRows.ZIndex = 7
+	invRows.Parent = invPanel
+	local invRowsW = 260
+	local invSig = ""
+	local invPanelRect: Rect? = nil
+	local invShown = false
+	local invClosing = false
 	local invUse = makeButton(invPanel, "InventoryUse", Hud.InventoryUse, Palette.Good, function()
 		if controlsBlocked or not invOpen then
 			return
@@ -578,6 +762,23 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 	end)
 	invUse.ZIndex = 8
 	invUse.TextSize = 11
+	local invClose = makeButton(invPanel, "InventoryClose", Hud.InventoryClose, Palette.Paper, function()
+		if controlsBlocked or not invOpen then
+			return
+		end
+		invOpen = false
+		invClosing = true
+		if invPanelRect then
+			UIKit.tween(invPanel, 0.12, {
+				Position = UDim2.fromOffset(invPanelRect.x + 18, invPanelRect.y),
+				Size = UDim2.fromOffset(invPanelRect.w - 22, invPanelRect.h - 12),
+			}, Enum.EasingStyle.Quad)
+		end
+		SoundHooks.play(TrialData.Sounds.WindowClose, 0.45)
+		refresh()
+	end)
+	invClose.ZIndex = 8
+	invClose.TextSize = 10
 	-- Desktop key hints along the bottom edge; touch gets its own buttons.
 	local hintLabel = makeLabel(root, "KeyHints", Hud.KeyHints, Theme.Font.Mono, 10, SOFT)
 	hintLabel.TextXAlignment = Enum.TextXAlignment.Left
@@ -725,20 +926,85 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			row.Size = UDim2.new(1, -4, 0, 54)
 			row.ZIndex = 8
 			row.Parent = scroller
-			local name = makeLabel(
-				row,
-				"Name",
-				fill(Hud.KioskRow, { name = entry.item.name, price = entry.item.price }),
-				Theme.Font.Holo,
-				11,
-				if entry.owned then SOFT else GOLD
-			)
-			name.Position = UDim2.fromOffset(6, 4)
-			name.Size = UDim2.new(1, -76, 0, 16)
+			-- Round 8 row: a colour chip on the left, the name and blurb beside
+			-- it, the price on the BUY button. Hover or a press lights the row
+			-- edge in gold so the selected row is clear.
+			local chipColor = if entry.owned then SOFT elseif action == "BuyBaton" then GOLD else CYAN
+			local rowCorner = Instance.new("UICorner")
+			rowCorner.CornerRadius = UDim.new(0, 3)
+			rowCorner.Parent = row
+			local rowStroke = Instance.new("UIStroke")
+			rowStroke.Color = GOLD
+			rowStroke.Thickness = 1
+			rowStroke.Transparency = 1
+			rowStroke.Parent = row
+			local chip = Instance.new("Frame")
+			chip.Name = "Chip"
+			chip.BackgroundColor3 = chipColor
+			chip.BackgroundTransparency = 0.2
+			chip.BorderSizePixel = 0
+			chip.Position = UDim2.fromOffset(7, 9)
+			chip.Size = UDim2.fromOffset(18, 18)
+			chip.ZIndex = 9
+			chip.Parent = row
+			local chipCorner = Instance.new("UICorner")
+			chipCorner.CornerRadius = UDim.new(0, 4)
+			chipCorner.Parent = chip
+			local dot = Instance.new("Frame")
+			dot.Name = "Dot"
+			dot.BackgroundColor3 = chipColor
+			dot.BorderSizePixel = 0
+			dot.AnchorPoint = Vector2.new(0.5, 0.5)
+			dot.Position = UDim2.fromScale(0.5, 0.5)
+			dot.Size = UDim2.fromOffset(6, 6)
+			dot.ZIndex = 10
+			dot.Parent = chip
+			local dotCorner = Instance.new("UICorner")
+			dotCorner.CornerRadius = UDim.new(1, 0)
+			dotCorner.Parent = dot
+			local name =
+				makeLabel(row, "Name", entry.item.name, Theme.Font.Holo, 11, if entry.owned then SOFT else GOLD)
+			name.Position = UDim2.fromOffset(31, 4)
+			name.Size = UDim2.new(1, -166, 0, 16)
 			name.ZIndex = 9
+			-- Round 8: the price sits on its own line to the left of BUY, so the
+			-- name and the price never collide at 568x320.
+			local priceText = string.gsub(fill(Hud.KioskRow, { name = "", price = entry.item.price }), "^%s+", "")
+			local price = makeLabel(row, "Price", priceText, Theme.Font.Holo, 11, if entry.owned then SOFT else GOLD)
+			price.AnchorPoint = Vector2.new(1, 0)
+			price.Position = UDim2.new(1, -70, 0, 4)
+			price.Size = UDim2.fromOffset(62, 16)
+			price.TextXAlignment = Enum.TextXAlignment.Right
+			price.ZIndex = 9
 			local blurb = makeLabel(row, "Blurb", entry.item.blurb, Theme.Font.Mono, 9, SOFT)
-			blurb.Position = UDim2.fromOffset(6, 20)
-			blurb.Size = UDim2.new(1, -76, 0, 32)
+			blurb.Position = UDim2.fromOffset(31, 20)
+			blurb.Size = UDim2.new(1, -100, 0, 32)
+			local function highlight(on: boolean)
+				row.BackgroundTransparency = if on then 0.05 else 0.25
+				rowStroke.Transparency = if on then 0.15 else 1
+			end
+			row.MouseEnter:Connect(function()
+				highlight(true)
+			end)
+			row.MouseLeave:Connect(function()
+				highlight(false)
+			end)
+			row.InputBegan:Connect(function(input: InputObject)
+				if
+					input.UserInputType == Enum.UserInputType.MouseButton1
+					or input.UserInputType == Enum.UserInputType.Touch
+				then
+					highlight(true)
+				end
+			end)
+			row.InputEnded:Connect(function(input: InputObject)
+				if
+					input.UserInputType == Enum.UserInputType.MouseButton1
+					or input.UserInputType == Enum.UserInputType.Touch
+				then
+					highlight(false)
+				end
+			end)
 			blurb.TextWrapped = true
 			blurb.TextYAlignment = Enum.TextYAlignment.Top
 			blurb.TextTruncate = Enum.TextTruncate.None
@@ -979,7 +1245,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		sealed.AnchorPoint = Vector2.new(0, 1)
 		sealed.Position = UDim2.new(0, 12, 1, -74)
 		local back = makeButton(modalContent, "ReturnToPlatform", Hud.Return, CYAN, function()
-			onAction("ReturnToPlatform", nil)
+			sceneCut("ReturnToPlatform")
 		end, 44)
 		back.AnchorPoint = Vector2.new(1, 1)
 		back.Position = UDim2.new(1, -12, 1, -10)
@@ -987,7 +1253,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		back.ZIndex = 9
 		if def.HasNext then
 			local step = makeButton(modalContent, "StepThrough", Hud.StepThrough, GOLD, function()
-				onAction("StepThrough", nil)
+				sceneCut("StepThrough")
 			end, 44)
 			step.AnchorPoint = Vector2.new(0, 1)
 			step.Position = UDim2.new(0, 12, 1, -10)
@@ -1005,14 +1271,14 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			modalText(fill(Hud.BestTime, { time = TrialLogic.formatClock(best) }), 100, 14, CYAN)
 		end
 		local retry = makeButton(modalContent, "Retry", Hud.Retry, CYAN, function()
-			onAction("Retry", nil)
+			sceneCut("Retry")
 		end, 44)
 		retry.AnchorPoint = Vector2.new(0, 1)
 		retry.Position = UDim2.new(0, 12, 1, -10)
 		retry.Size = UDim2.fromOffset(76, 44)
 		retry.ZIndex = 9
 		local back = makeButton(modalContent, "ReturnToPlatform", Hud.Return, Palette.Paper, function()
-			onAction("ReturnToPlatform", nil)
+			sceneCut("ReturnToPlatform")
 		end, 44)
 		back.AnchorPoint = Vector2.new(1, 1)
 		back.Position = UDim2.new(1, -12, 1, -10)
@@ -1113,6 +1379,15 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			-- A result card (clear or fail) opens: the system message appears.
 			SoundHooks.play(TrialData.Sounds.Message, 0.6)
 		end
+		-- Round 8: the window slides up and settles in instead of popping.
+		if showModal and not modal.Visible and modalRect then
+			modal.Position = UDim2.fromOffset(modalRect.x, modalRect.y + 12)
+			modal.Size = UDim2.fromOffset(modalRect.w - 18, modalRect.h - 10)
+			UIKit.tween(modal, 0.2, {
+				Position = UDim2.fromOffset(modalRect.x, modalRect.y),
+				Size = UDim2.fromOffset(modalRect.w, modalRect.h),
+			}, Enum.EasingStyle.Back)
+		end
 		modal.Visible = showModal
 		modal.Active = showModal
 		-- FlowController reads this to keep the quiet notice off the card buttons.
@@ -1184,9 +1459,15 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			invH = math.clamp(layout.packBtn.y - 53, 120, 158)
 			invY = math.max(6, layout.packBtn.y - 5 - invH)
 		end
-		setRect(invPanel, { x = invX, y = invY, w = invW, h = invH })
+		local packRect = { x = invX, y = invY, w = invW, h = invH }
+		invPanelRect = packRect
+		invRowsW = invW - 24
+		if not invOpen and not invClosing then
+			setRect(invPanel, packRect)
+		end
 		setRect(invUse, { x = invW - 84, y = invH - 28, w = 76, h = 22 })
-		invBody.Size = UDim2.new(0, invW - 16, 1, -58)
+		setRect(invClose, { x = 8, y = invH - 28, w = 72, h = 22 })
+		invRows.Size = UDim2.new(1, -16, 1, -60)
 		-- Key hints sit one clear row above the bottom buttons (button top is
 		-- H - 46) and above the quiet notice band (H - 70 to H - 56), so nothing
 		-- covers them: not KIOSK and SEARCH at the left, not the quiet line.
@@ -1241,27 +1522,132 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		-- Pack (inventory): rows come from the snapshot only.
 		local inTrial = snapshot.phase == "Active" or snapshot.phase == "Clear" or snapshot.phase == "Fail"
 		local invBandages = snapshot.bandage + (snapshot.foundBandages or 0)
-		local rows: { string } = {}
-		table.insert(rows, fill(Hud.InvBandageRow, { count = invBandages }))
-		table.insert(rows, fill(Hud.InvFlaresRow, { count = snapshot.flares }))
+		-- Round 8 rows: short name, count, one line note, colour chip. The long
+		-- TextData strings stay the source for the name and the note, split on
+		-- the "  -  " seam so both come from one place.
+		local function splitRow(line: string): (string, string)
+			local cut = string.find(line, "  -  ", 1, true)
+			if cut == nil then
+				return line, ""
+			end
+			return string.sub(line, 1, cut - 1), string.sub(line, cut + 5)
+		end
+		local rows: { { label: string, note: string, count: string, color: Color3 } } = {}
+		local function addRow(line: string, count: string, color: Color3)
+			local label, note = splitRow(line)
+			table.insert(rows, { label = label, note = note, count = count, color = color })
+		end
+		addRow(fill(Hud.InvBandageRow, { count = invBandages }), "x" .. invBandages, Palette.Good)
+		addRow(fill(Hud.InvFlaresRow, { count = snapshot.flares }), "x" .. snapshot.flares, CYAN)
 		if snapshot.hasHook == true then
-			table.insert(rows, Hud.InvHookRow)
+			addRow(Hud.InvHookRow, "x1", Palette.Paper)
 		end
 		if snapshot.ironBaton == true then
-			table.insert(rows, Hud.InvIronRow)
+			addRow(Hud.InvIronRow, "x1", GOLD)
 		end
 		if snapshot.signalFlare == true then
-			table.insert(rows, Hud.InvSignalRow)
+			addRow(Hud.InvSignalRow, "x1", CYAN)
 		end
-		table.insert(rows, fill(Hud.InvMarksRow, { marks = snapshot.marks }))
-		invBody.Text = table.concat(rows, "\n")
+		addRow(fill(Hud.InvMarksRow, { marks = snapshot.marks }), tostring(snapshot.marks), GOLD)
+		local sigParts = { tostring(invRowsW) }
+		for _, r in rows do
+			table.insert(sigParts, r.label .. "|" .. r.count)
+		end
+		local sig = table.concat(sigParts, "~")
+		if sig ~= invSig then
+			invSig = sig
+			for _, child in invRows:GetChildren() do
+				child:Destroy()
+			end
+			local rowW = math.max(120, invRowsW - 6)
+			for index, r in rows do
+				local row = Instance.new("Frame")
+				row.Name = "PackRow"
+				row.BackgroundColor3 = GLASS_DARK
+				row.BackgroundTransparency = 0.35
+				row.BorderSizePixel = 0
+				row.Position = UDim2.fromOffset(0, (index - 1) * 32)
+				row.Size = UDim2.new(0, rowW, 0, 29)
+				row.ZIndex = 8
+				row.Parent = invRows
+				local rowCorner = Instance.new("UICorner")
+				rowCorner.CornerRadius = UDim.new(0, 3)
+				rowCorner.Parent = row
+				local chip = Instance.new("Frame")
+				chip.Name = "Chip"
+				chip.BackgroundColor3 = r.color
+				chip.BackgroundTransparency = 0.2
+				chip.BorderSizePixel = 0
+				chip.Position = UDim2.fromOffset(6, 7)
+				chip.Size = UDim2.fromOffset(15, 15)
+				chip.ZIndex = 9
+				chip.Parent = row
+				local chipCorner = Instance.new("UICorner")
+				chipCorner.CornerRadius = UDim.new(0, 3)
+				chipCorner.Parent = chip
+				local dot = Instance.new("Frame")
+				dot.Name = "Dot"
+				dot.BackgroundColor3 = r.color
+				dot.BorderSizePixel = 0
+				dot.AnchorPoint = Vector2.new(0.5, 0.5)
+				dot.Position = UDim2.fromScale(0.5, 0.5)
+				dot.Size = UDim2.fromOffset(5, 5)
+				dot.ZIndex = 10
+				dot.Parent = chip
+				local dotCorner = Instance.new("UICorner")
+				dotCorner.CornerRadius = UDim.new(1, 0)
+				dotCorner.Parent = dot
+				local label = makeLabel(row, "Label", r.label, Theme.Font.Holo, 10, r.color)
+				label.Position = UDim2.fromOffset(27, 2)
+				label.Size = UDim2.new(1, -70, 0, 13)
+				label.TextXAlignment = Enum.TextXAlignment.Left
+				label.TextTruncate = Enum.TextTruncate.AtEnd
+				label.ZIndex = 9
+				local note = makeLabel(row, "Note", r.note, Theme.Font.Mono, 8, SOFT)
+				note.Position = UDim2.fromOffset(27, 15)
+				note.Size = UDim2.new(1, -70, 0, 11)
+				note.TextXAlignment = Enum.TextXAlignment.Left
+				note.TextTruncate = Enum.TextTruncate.AtEnd
+				note.ZIndex = 9
+				local count = makeLabel(row, "Count", r.count, Theme.Font.Mono, 11, r.color)
+				count.AnchorPoint = Vector2.new(1, 0.5)
+				count.Position = UDim2.new(1, -8, 0.5, 0)
+				count.Size = UDim2.fromOffset(40, 14)
+				count.TextXAlignment = Enum.TextXAlignment.Right
+				count.ZIndex = 9
+				row.MouseEnter:Connect(function()
+					row.BackgroundTransparency = 0.05
+				end)
+				row.MouseLeave:Connect(function()
+					row.BackgroundTransparency = 0.35
+				end)
+			end
+		end
 		local canHeal = invBandages > 0 and snapshot.health < snapshot.maxHealth
 		local canFlare = snapshot.flares > 0
 		invUse.Visible = canHeal or canFlare
 		invUse.Text = if canHeal then Hud.InventoryUseBandage else Hud.InventoryUseFlare
 		packBtn.Visible = touchMode and inTrial and snapshot.phase == "Active"
 		packBtn.Text = if invOpen then Hud.InventoryClose else Hud.Pack
-		invPanel.Visible = invOpen and sessionShown
+		-- Round 8: the pack slides and scales in, and slides out before it hides.
+		local visibleNow = sessionShown and (invOpen or invClosing)
+		if invOpen and not invShown then
+			invShown = true
+			invPanel.Visible = true
+			if invPanelRect then
+				invPanel.Position = UDim2.fromOffset(invPanelRect.x + 18, invPanelRect.y)
+				invPanel.Size = UDim2.fromOffset(invPanelRect.w - 22, invPanelRect.h - 12)
+				UIKit.tween(invPanel, 0.18, {
+					Position = UDim2.fromOffset(invPanelRect.x, invPanelRect.y),
+					Size = UDim2.fromOffset(invPanelRect.w, invPanelRect.h),
+				}, Enum.EasingStyle.Back)
+			end
+			SoundHooks.play(TrialData.Sounds.WindowOpen, 0.45)
+		end
+		if not invOpen and not invClosing then
+			invShown = false
+		end
+		invPanel.Visible = visibleNow
 		hintLabel.Visible = not touchMode and inTrial and snapshot.phase == "Active"
 		timerLabel.TextColor3 = if snapshot.active and snapshot.secondsLeft <= def.Clock.WarningSeconds
 			then GOLD
@@ -1278,7 +1664,27 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			if phaseNow ~= "Active" then
 				kioskOpen = false
 				invOpen = false
+				invClosing = false
 				modalSignature = ""
+			end
+			if phaseNow == "Active" then
+				-- Retry: fade back in from the black wash.
+				if wash.Visible and wash.BackgroundTransparency < 1 then
+					fadeFrom(BLACK, 1 - wash.BackgroundTransparency, 0.4)
+				end
+			elseif phaseNow == "Clear" then
+				-- Clear -> win: a short gold wash, then the card.
+				fadeFrom(GOLD, 0.5, 0.5)
+				local gain = TrialLogic.clearReward(snapshot.trialId, true)
+				if typeof(snapshot.reward) == "number" and snapshot.reward > 0 then
+					gain = snapshot.reward
+				end
+				if def.Clear.AftermathTitle ~= nil and (snapshot.clearCount or 0) <= 1 and not beatSeen then
+					beatSeen = true
+					openBeat(gain)
+				end
+			elseif phaseNow == "Fail" then
+				fadeFrom(BLACK, 0.55, 0.45)
 			end
 		end
 		rebuildModal()
@@ -1320,13 +1726,24 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		show = function(_self: View)
 			sessionShown = true
 			gui.Enabled = true
+			-- Round 8: the trial opens out of a short black wash, so the cut from
+			-- the cutscene (or a retry) is a fade, not a cut.
+			fadeFrom(BLACK, 1, 0.55)
 		end,
 		hide = function(_self: View)
 			gui.Enabled = false
+			washSeq += 1
+			wash.Visible = false
+			wash.BackgroundTransparency = 1
+			beatSeq += 1
+			beatOpen = false
+			beat.Visible = false
 			toast.Visible = false
 			toastLine = ""
 			kioskOpen = false
 			invOpen = false
+			invClosing = false
+			invShown = false
 			invPanel.Visible = false
 			packBtn.Visible = false
 			hintLabel.Visible = false

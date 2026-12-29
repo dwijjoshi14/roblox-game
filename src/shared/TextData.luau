@@ -193,6 +193,11 @@ TextData.Trial = {
 		FailLine = "The dark keeps your seat.",
 		FailSub = "The train slows. Marlow Street will take you back.",
 		NextSealed = "The Long Platform waits behind the door.",
+		-- Round 8 aftermath beat: clear gives Marks and a Gift, the Watchers
+		-- notice and one Patron reacts. Shown once (first clear of the trial).
+		AftermathTitle = "THE WATCHERS NOTICE",
+		AftermathLine = "Marks +{gain}. Gift: {gift}. {name} turns an eye to your seat.",
+		AftermathSkip = "CLICK TO SKIP",
 	},
 	-- Search spots inside the car and the items they hold.
 	Search = {

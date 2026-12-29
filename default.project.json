@@ -30,8 +30,16 @@
 		"Lighting": {
 			"$className": "Lighting",
 			"$properties": {
+				"Technology": "Voxel",
 				"LightingStyle": "Realistic",
-				"PrioritizeLightingQuality": true
+				"PrioritizeLightingQuality": true,
+				"Brightness": 2.6,
+				"ClockTime": 0,
+				"ExposureCompensation": 0.08,
+				"EnvironmentDiffuseScale": 0.85,
+				"EnvironmentSpecularScale": 1,
+				"FogStart": 56,
+				"FogEnd": 500
 			}
 		},
 		"Workspace": {

@@ -312,3 +312,21 @@ drops by two because the sky constellation loses two cross links.
 | Cutscene set | 376 | 73 | 12 | 8 | 6 | 26.7 | under ceiling |
 
 Ceilings unchanged: 450 parts, 12 lights, 8 emitters, 14 beams, 32 MiB.
+
+
+## Round 8 counts
+
+Menu loses 10 parts: the 8 PageShards and 2 NearPages in `MenuBackdrop` are cut
+(spec lists emptied, code kept; `tests/progress.spec.luau` still finds the
+`NearPage` source string). Lights, emitters and beams are unchanged. The trial
+and cutscene counts did not move.
+
+| Scene | Parts | MeshParts | Lights | Emitters | Beams | Texture MiB | Result |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Menu scene (default) | 381 | 4 | 12 | 8 | 10 | 14.7 | under ceiling |
+| Menu scene (touch low tier) | 377 | 4 | 12 | 8 | 10 | 14.7 | under ceiling |
+| Trial arena (10 Silt) | 163 | 0 | 9 | 3 | 0 | 0.0 | under ceiling |
+| Trial train (8 Loam) | 230 | 0 | 6 | 3 | 0 | 9.3 | at ceiling |
+| Cutscene set | 376 | 73 | 12 | 8 | 6 | 26.7 | under ceiling |
+
+Ceilings unchanged: 450 parts, 12 lights, 8 emitters, 14 beams, 32 MiB.

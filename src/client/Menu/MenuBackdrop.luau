@@ -537,32 +537,35 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 	local ghost = Instance.new("Model")
 	ghost.Name = "GhostTrain"
 	ghost.Parent = set
+	-- Round 8: the ghost is one cold blue shape, dim enough to stay a far-layer
+	-- silhouette (Voxel has no bloom to hide a bright cyan box).
+	local GHOST = Color3.fromHex("#8FB4F0")
 	local ghostBody = part(
 		ghost,
 		"GhostBody",
 		Vector3.new(52, 4.2, 3.4),
 		at(0, 2.7, 0),
-		CYAN,
+		GHOST,
 		Enum.Material.Neon,
-		{ Transparency = 0.82 }
+		{ Transparency = 0.9 }
 	)
 	for windowIndex = 1, 6 do
 		local wx = -22 + (windowIndex - 1) * 8.8
 		part(
 			ghost,
 			"GhostWindow",
-			Vector3.new(3.6, 1.3, 0.1),
+			Vector3.new(3.2, 1.1, 0.1),
 			at(wx, 3.4, 1.74),
-			CYAN,
+			GHOST,
 			Enum.Material.Neon,
-			{ Transparency = 0.45 }
+			{ Transparency = 0.72 }
 		)
 	end
 	ghost.PrimaryPart = ghostBody
 	ghost:PivotTo(at(-400, 0, 4.2))
 	local ghostLight = Instance.new("PointLight")
 	ghostLight.Name = "GhostGlow"
-	ghostLight.Color = CYAN
+	ghostLight.Color = Color3.fromHex("#8FB4F0")
 	ghostLight.Brightness = 0
 	ghostLight.Range = 34
 	ghostLight.Shadows = false
@@ -577,16 +580,9 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 
 	-- Floating pages: small loose sheets drifting inside the hall near the boards.
 	local shards: { Shard } = {}
-	local shardSpecs = {
-		{ -16, 4.2, -8.6 },
-		{ -12, 5.4, -4.4 },
-		{ -6, 3.4, -7.2 },
-		{ -1, 5.8, -5.6 },
-		{ 4, 4.4, -6.8 },
-		{ 9, 5.2, -7.4 },
-		{ 14, 3.8, -4.8 },
-		{ 19, 5.6, -8.2 },
-	}
+	-- Round 8: the eight floating page shards were noise in every frame and are
+	-- cut. The list stays empty; the drift code below reads it unchanged.
+	local shardSpecs: { { number } } = {}
 	for index, pos in shardSpecs do
 		local base = Vector3.new(pos[1], pos[2], pos[3])
 		local shardPart = part(
@@ -609,10 +605,8 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 
 	-- Two big pages that drift past the camera, close to the lens.
 	local nearPages: { NearPage } = {}
-	local nearSpecsPages = {
-		{ baseY = 5.2, baseZ = 10.5, size = 3.4, speed = 0.85, offset = 0 },
-		{ baseY = 8.2, baseZ = 11.5, size = 2.5, speed = 0.6, offset = 11 },
-	}
+	-- Round 8: the two big near pages crossed the lens as white slabs and are cut.
+	local nearSpecsPages: { any } = {}
 	for _, spec in nearSpecsPages do
 		local page = part(
 			dressing,

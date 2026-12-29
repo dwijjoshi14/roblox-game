@@ -404,13 +404,13 @@ local function new(options: MenuSceneOptions?): MenuScene
 			local weightBob = math.sin(cycle * 2.4) * ghostCfg.Bob * alpha
 			local weightRoll = math.sin(cycle * 1.9 + 0.4) * ghostCfg.Roll * alpha
 			ghost:PivotTo(at(ghostX, weightBob, 4.2) * CFrame.Angles(0, 0, weightRoll))
-			ghostBody.Transparency = 0.35 + (1 - alpha) * 0.65
+			ghostBody.Transparency = 0.55 + (1 - alpha) * 0.45
 			for _, child in ghost:GetChildren() do
 				if child:IsA("BasePart") and child ~= ghostBody then
-					child.Transparency = 0.2 + (1 - alpha) * 0.75
+					child.Transparency = 0.45 + (1 - alpha) * 0.5
 				end
 			end
-			ghostLight.Brightness = alpha * 4.2
+			ghostLight.Brightness = alpha * 1.2
 			ghostHighlight.FillTransparency = 1 - alpha * 0.22
 			ghostHighlight.OutlineTransparency = 1 - alpha * 0.45
 		else
@@ -444,7 +444,7 @@ local function new(options: MenuSceneOptions?): MenuScene
 		placeHand(minuteHand, 1.5, minuteAngle, 0.19)
 		placeHand(hourHand, 1.0, hourAngle, 0.15)
 		placeHand(secondHand, 1.8, secondAngle, 0.23)
-		clockLight.Brightness = 2.3 + 0.2 * math.sin(elapsed * 1.3)
+		clockLight.Brightness = 0.85 + 0.08 * math.sin(elapsed * 1.3)
 
 		-- East wing life: warm platform lamp breathe, cold apron lamp shimmer, the
 		-- tunnel embers pulse, the signal lens blinks on its own cadence, and the
@@ -462,9 +462,10 @@ local function new(options: MenuSceneOptions?): MenuScene
 			el.light.Brightness = el.base * ripple * (1 - 0.6 * dip)
 			el.bulb.Transparency = 0.08 + dip * 0.5
 		end
-		wing.tunnelLight.Brightness = 1.45 + 0.35 * math.sin(elapsed * 2.3) + 0.14 * math.sin(elapsed * 7.7)
+		wing.tunnelLight.Brightness = 0.65 + 0.16 * math.sin(elapsed * 2.3) + 0.06 * math.sin(elapsed * 7.7)
 		wing.emberStrip.Transparency = 0.32 + 0.1 * math.sin(elapsed * 3.1)
-		wing.ticketLight.Brightness = 1.85 + 0.15 * math.sin(elapsed * 1.1)
+		-- Round 8 hero light: the gold ticket window is the one bright point.
+		wing.ticketLight.Brightness = 3.3 + 0.2 * math.sin(elapsed * 1.1)
 		local signalCycle = elapsed % 2.8
 		local signalLit = if signalCycle < 1.1
 			then 1
@@ -511,7 +512,7 @@ local function new(options: MenuSceneOptions?): MenuScene
 		for index, lamp in lamps do
 			local ripple = 0.88 + 0.12 * math.sin(elapsed * 23 + index * 2.1)
 			local dip = math.max(0, math.sin(elapsed * 1.1 + index * 1.7)) ^ 28
-			lamp.light.Brightness = 1.7 * ripple * (1 - 0.7 * dip)
+			lamp.light.Brightness = 1.0 * ripple * (1 - 0.7 * dip)
 			lamp.bulb.Transparency = 0.05 + dip * 0.55
 			lamp.halo.Transparency = 0.78 + dip * 0.2
 		end
