@@ -330,3 +330,20 @@ and cutscene counts did not move.
 | Cutscene set | 376 | 73 | 12 | 8 | 6 | 26.7 | under ceiling |
 
 Ceilings unchanged: 450 parts, 12 lights, 8 emitters, 14 beams, 32 MiB.
+
+
+## Round 9 counts
+
+No part, light, emitter, beam or texture count moved in round 9. The menu
+keeps its 12 lights: the mid ground fill reuses the ghost train light
+(`GhostGlow`) at a low base instead of adding a new light.
+
+| Scene | Parts | MeshParts | Lights | Emitters | Beams | Texture MiB | Result |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Menu scene (default) | 381 | 4 | 12 | 8 | 10 | 14.7 | under ceiling |
+| Menu scene (touch low tier) | 377 | 4 | 12 | 8 | 10 | 14.7 | under ceiling |
+| Trial arena (10 Silt) | 163 | 0 | 9 | 3 | 0 | 0.0 | under ceiling |
+| Trial train (8 Loam) | 230 | 0 | 6 | 3 | 0 | 9.3 | at ceiling |
+| Cutscene set | 376 | 73 | 12 | 8 | 6 | 26.7 | under ceiling |
+
+Ceilings unchanged: 450 parts, 12 lights, 8 emitters, 14 beams, 32 MiB.

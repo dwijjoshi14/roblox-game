@@ -148,7 +148,17 @@ function Audio:onCue(id: string)
 		-- reads "Ninety seconds", so the line is typed only. The cue stays in
 		-- CutsceneData so the timing does not move; CUT_VO_Toll_Line1 can play
 		-- again once a new recording replaces it.
+		-- Round 9: the tick carries the beat under the typed line. Two softer,
+		-- lower ticks follow at 0.8 s and 1.6 s so the silence has a pulse.
 		AudioDirector.play(SOUNDS.TollAppear)
+		if id == "TollLine1" then
+			task.delay(0.8, function()
+				AudioDirector.play(SOUNDS.TollAppear, { Volume = 0.62, Pitch = 0.9 })
+			end)
+			task.delay(1.6, function()
+				AudioDirector.play(SOUNDS.TollAppear, { Volume = 0.4, Pitch = 0.8 })
+			end)
+		end
 	elseif id == "TollLine2" then
 		AudioDirector.play(SOUNDS.TollLine2)
 	elseif id == "TollGone" then

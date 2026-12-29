@@ -320,8 +320,8 @@ function MenuStation.build(
 		local lampLight = Instance.new("PointLight")
 		lampLight.Name = "LampLight"
 		lampLight.Color = COLD_LAMP
-		lampLight.Brightness = 1.0
-		lampLight.Range = 16
+		lampLight.Brightness = 1.25
+		lampLight.Range = 18
 		lampLight.Shadows = false
 		lampLight.Parent = bulb
 		table.insert(lamps, { light = lampLight, bulb = bulb, halo = halo })
@@ -659,8 +659,8 @@ function MenuStation.build(
 	local clockLight = Instance.new("PointLight")
 	clockLight.Name = "DialGlowLight"
 	clockLight.Color = GOLD
-	clockLight.Brightness = 0.85
-	clockLight.Range = 16
+	clockLight.Brightness = 1.0
+	clockLight.Range = 18
 	clockLight.Shadows = false
 	clockLight.Parent = dialFace
 
@@ -735,7 +735,9 @@ function MenuStation.build(
 	titleSub.BackgroundTransparency = 1
 	titleSub.Position = UDim2.fromScale(0.06, 0.74)
 	titleSub.Size = UDim2.fromScale(0.88, 0.18)
-	titleSub.Text = MenuData.Loading.Serial .. "  //  " .. MenuData.Tagline
+	-- Round 9: the sign's second line repeated the HUD tagline right under the
+	-- logo (three stacked copies of HARBOR LINE 21:07). The sign is the wordmark only.
+	titleSub.Text = ""
 	titleSub.FontFace = Theme.Font.Mono
 	titleSub.TextColor3 = PAPER
 	titleSub.TextTransparency = 0.15

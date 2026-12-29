@@ -49,3 +49,17 @@ platform lamp 1.0 R20 (base 0.9), east wing 1.1 R22, ghost train 1.2 (cold blue
 Voxel: ambient {42,58,98}, outdoorAmbient {64,86,132}, brightness 2.6,
 diffuse 0.85, exposure 0.08, haze 2.0, glare 0.09. Ordering rules in
 `AirRule.validate()` still hold (density rising, fogEnd falling).
+
+## Round 9: the dark middle fix
+
+Under Voxel at ClockTime 0 the Menu grade was too heavy. Measured levers:
+`Lighting.Ambient` and `ExposureCompensation` barely move the frame in Studio
+Play, and `LightingStyle` is Soft in Play regardless of the place file (the
+file carries token 0 = Realistic, Studio Play reports Soft). The working
+levers are the colour correction lift and the Atmosphere colour.
+`AirRule` Menu now carries `gradeBrightness = 0.09`, contrast 0.08, tint
+{235,240,255}, air colour {64,96,170}, decay {52,84,150}, haze 1.2, glare 0.2,
+and the menu lamps are 1.25/1.0/1.1/1.3 with the gold ticket window at 3.3 as
+the hero. The ghost train light `GhostGlow` keeps a 0.7 base at range 46 as
+the cool mid ground fill. Average screen brightness (0..255): default 23.3,
+platform 23.7, east wing 19.6 (round 8: 14.1 / 14.7 / 12.0).

@@ -324,8 +324,8 @@ function MenuStationWing.build(set: Instance, lowTier: boolean, textures: any, h
 			local light = Instance.new("PointLight")
 			light.Name = "PlatformLampLight"
 			light.Color = LAMP_WARM
-			light.Brightness = 1.0
-			light.Range = 20
+			light.Brightness = 1.1
+			light.Range = 22
 			light.Shadows = false
 			light.Parent = bulb
 			platformLamp = { light = light, bulb = bulb, base = 0.9 }
@@ -621,8 +621,8 @@ function MenuStationWing.build(set: Instance, lowTier: boolean, textures: any, h
 	local eastLight = Instance.new("PointLight")
 	eastLight.Name = "WingLampLight"
 	eastLight.Color = COLD_LAMP
-	eastLight.Brightness = 1.1
-	eastLight.Range = 22
+	eastLight.Brightness = 1.3
+	eastLight.Range = 24
 	eastLight.Shadows = false
 	eastLight.Parent = eastBulb
 

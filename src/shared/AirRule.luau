@@ -52,6 +52,8 @@ export type Space = {
 	bloomSize: number,
 	bloomThreshold: number,
 	gold: string,
+	-- Colour correction lift. Only the Menu sets it; 0 everywhere else.
+	gradeBrightness: number?,
 }
 
 export type Phone = {
@@ -94,6 +96,7 @@ export type ResolvedSpace = {
 	bloomSize: number,
 	bloomThreshold: number,
 	gold: string,
+	gradeBrightness: number,
 	dof: boolean,
 	sunRays: boolean,
 	clouds: boolean,
@@ -195,28 +198,31 @@ AirRule.Spaces = {
 	-- far sky stays a layer, and a smaller bloom that does not glow the whole
 	-- left side.
 	Menu = {
-		-- Round 8: raised for Voxel. ClockTime 0 keeps the night grade, the higher
-		-- ambient and brightness let the mid station read under the hero light.
-		ambient = { 42, 58, 98 },
-		outdoorAmbient = { 64, 86, 132 },
-		brightness = 2.6,
+		-- Round 9: the dark middle fix. Under Voxel at ClockTime 0 the dark night
+		-- Atmosphere colour was veiling the mid station. The air colour and decay
+		-- are now a cool blue lift (the low fog lift), haze is 1.6, fog starts
+		-- further out, and ambient and exposure are raised with it.
+		ambient = { 56, 74, 116 },
+		outdoorAmbient = { 64, 88, 134 },
+		brightness = 2.8,
 		clockTime = 0,
-		diffuse = 0.85,
+		diffuse = 0.9,
 		specular = 1,
-		exposure = 0.08,
-		fogStart = 56,
+		exposure = 0.34,
+		gradeBrightness = 0.09,
+		fogStart = 80,
 		fogEnd = 500,
-		fogColor = { 12, 22, 44 },
+		fogColor = { 20, 34, 64 },
 		density = 0.38,
 		offset = 0.34,
-		airColor = { 30, 46, 86 },
-		decay = { 28, 42, 82 },
-		haze = 2.0,
-		glare = 0.09,
+		airColor = { 64, 96, 170 },
+		decay = { 52, 84, 150 },
+		haze = 1.2,
+		glare = 0.2,
 		startDistance = 95,
-		contrast = 0.18,
+		contrast = 0.08,
 		saturation = -0.04,
-		tint = { 220, 230, 255 },
+		tint = { 235, 240, 255 },
 		bloomIntensity = 0.38,
 		bloomSize = 16,
 		bloomThreshold = 0.92,
@@ -426,6 +432,7 @@ function AirRule.resolve(spaceName: string, lowTier: boolean?): ResolvedSpace
 		bloomSize = base.bloomSize,
 		bloomThreshold = base.bloomThreshold,
 		gold = base.gold,
+		gradeBrightness = base.gradeBrightness or 0,
 		dof = if phone then phone.dof else true,
 		sunRays = if phone then phone.sunRays else false,
 		clouds = if phone then phone.clouds else true,

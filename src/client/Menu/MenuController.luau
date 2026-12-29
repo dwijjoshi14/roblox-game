@@ -81,21 +81,23 @@ local function exitThroughVeil(message: string, handler: ((string) -> ())?)
 	local shade = Instance.new("Frame")
 	shade.Name = "Shade"
 	shade.Size = UDim2.fromScale(1, 1)
-	shade.BackgroundColor3 = Color3.fromHex("#03060F")
+	-- Round 9: the hub -> cutscene wash matches the trial opener: pure black,
+	-- a short rise, a short hold, then a 0.55 s lift off black.
+	shade.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
 	shade.BackgroundTransparency = 1
 	shade.BorderSizePixel = 0
 	shade.Parent = layer
 	layer.Parent = playerGui
 	veil = layer
-	local closing = Ease.tween(shade, 0.42, { BackgroundTransparency = 0 }, "quad", "in")
+	local closing = Ease.tween(shade, 0.16, { BackgroundTransparency = 0 }, "quad", "in")
 	closing.Completed:Wait()
 	close()
 	if handler then
 		handler(message)
 	end
 	-- Let the next screen take its first frame under the dark before it lifts.
-	task.wait(0.12)
-	local opening = Ease.tween(shade, 0.7, { BackgroundTransparency = 1 }, "quad", "out")
+	task.wait(0.22)
+	local opening = Ease.tween(shade, 0.55, { BackgroundTransparency = 1 }, "quad", "out")
 	opening.Completed:Wait()
 	if veil == layer then
 		veil = nil

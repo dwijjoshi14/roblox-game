@@ -567,7 +567,8 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 	ghostLight.Name = "GhostGlow"
 	ghostLight.Color = Color3.fromHex("#8FB4F0")
 	ghostLight.Brightness = 0
-	ghostLight.Range = 34
+	-- Round 9: range 46 so the low base is a soft mid ground fill (see MenuScene).
+	ghostLight.Range = 46
 	ghostLight.Shadows = false
 	ghostLight.Parent = ghostBody
 	local ghostHighlight = Instance.new("Highlight")

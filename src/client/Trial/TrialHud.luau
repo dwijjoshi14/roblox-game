@@ -27,6 +27,7 @@ local def: any = TrialData.TrialOne
 local Hud: any = TextData.Trial.Hud
 
 local SoundHooks = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("SoundHooks"))
+local AudioDirector = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("AudioDirector"))
 local UIKit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("UIKit"))
 
 export type Rect = TrialLayout.Rect
@@ -302,6 +303,10 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 	local panelOpen = true
 	local page = 1
 	local kioskOpen = false
+	-- Round 9: the last row the player pressed stays selected with a gold edge
+	-- until another row is pressed or the panel closes.
+	local selectedRow: Frame? = nil
+	local HOVER_ROW = Color3.fromRGB(22, 44, 78)
 	local toastLine = ""
 	local toastUntil = 0
 	local modalSignature = ""
@@ -417,7 +422,19 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		local seq = beatSeq
 		beat.Visible = true
 		beat.BackgroundTransparency = 1
+		-- Round 9 feel pass: one soft hit when the card appears, and a small
+		-- footstep of motion: the rule opens from the centre while the text
+		-- slides up 6 px into place.
+		AudioDirector.play(TrialData.Sounds.Message, { Volume = 0.75 })
+		beatRule.Size = UDim2.new(0.2, 0, 0, 1)
+		beatTitle.Position = UDim2.new(0.5, 0, 0.5, -3)
+		beatLine.Position = UDim2.new(0.5, 0, 0.5, 15)
+		beatSkip.Position = UDim2.new(0.5, 0, 1, -4)
 		UIKit.tween(beat, 0.22, { BackgroundTransparency = 0 }, Enum.EasingStyle.Quad)
+		UIKit.tween(beatRule, 0.34, { Size = UDim2.new(0.56, 0, 0, 1) }, Enum.EasingStyle.Quad)
+		UIKit.tween(beatTitle, 0.34, { Position = UDim2.new(0.5, 0, 0.5, -9) }, Enum.EasingStyle.Quad)
+		UIKit.tween(beatLine, 0.34, { Position = UDim2.new(0.5, 0, 0.5, 9) }, Enum.EasingStyle.Quad)
+		UIKit.tween(beatSkip, 0.34, { Position = UDim2.new(0.5, 0, 1, -10) }, Enum.EasingStyle.Quad)
 		UIKit.tween(beatTitle, 0.32, { TextTransparency = 0 }, Enum.EasingStyle.Quad)
 		UIKit.tween(beatRule, 0.32, { BackgroundTransparency = 0.15 }, Enum.EasingStyle.Quad)
 		UIKit.tween(beatLine, 0.4, { TextTransparency = 0 }, Enum.EasingStyle.Quad)
@@ -900,6 +917,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		scroller.ZIndex = 8
 		scroller.Parent = modalContent
 		local y = 0
+		selectedRow = nil
 		for _, item in def.KioskList do
 			local owned = false
 			local canBuy = false
@@ -980,8 +998,11 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			blurb.Position = UDim2.fromOffset(31, 20)
 			blurb.Size = UDim2.new(1, -100, 0, 32)
 			local function highlight(on: boolean)
-				row.BackgroundTransparency = if on then 0.05 else 0.25
-				rowStroke.Transparency = if on then 0.15 else 1
+				local lit = on or selectedRow == row
+				-- Round 9: hover is a colour lift, not only a transparency nudge.
+				row.BackgroundColor3 = if lit then HOVER_ROW else GLASS_DARK
+				row.BackgroundTransparency = if lit then 0.05 else 0.25
+				rowStroke.Transparency = if lit then (if on then 0.0 else 0.35) else 1
 			end
 			row.MouseEnter:Connect(function()
 				highlight(true)
@@ -994,6 +1015,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 					input.UserInputType == Enum.UserInputType.MouseButton1
 					or input.UserInputType == Enum.UserInputType.Touch
 				then
+					selectedRow = row
 					highlight(true)
 				end
 			end)
@@ -1560,6 +1582,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 				child:Destroy()
 			end
 			local rowW = math.max(120, invRowsW - 6)
+			selectedRow = nil
 			for index, r in rows do
 				local row = Instance.new("Frame")
 				row.Name = "PackRow"
@@ -1573,6 +1596,11 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 				local rowCorner = Instance.new("UICorner")
 				rowCorner.CornerRadius = UDim.new(0, 3)
 				rowCorner.Parent = row
+				local rowStroke = Instance.new("UIStroke")
+				rowStroke.Color = GOLD
+				rowStroke.Thickness = 1
+				rowStroke.Transparency = 1
+				rowStroke.Parent = row
 				local chip = Instance.new("Frame")
 				chip.Name = "Chip"
 				chip.BackgroundColor3 = r.color
@@ -1615,11 +1643,34 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 				count.Size = UDim2.fromOffset(40, 14)
 				count.TextXAlignment = Enum.TextXAlignment.Right
 				count.ZIndex = 9
+				local function hilite(on: boolean)
+					local lit = on or selectedRow == row
+					row.BackgroundColor3 = if lit then HOVER_ROW else GLASS_DARK
+					row.BackgroundTransparency = if lit then 0.05 else 0.35
+					rowStroke.Transparency = if lit then (if on then 0.0 else 0.35) else 1
+				end
 				row.MouseEnter:Connect(function()
-					row.BackgroundTransparency = 0.05
+					hilite(true)
 				end)
 				row.MouseLeave:Connect(function()
-					row.BackgroundTransparency = 0.35
+					hilite(false)
+				end)
+				row.InputBegan:Connect(function(input: InputObject)
+					if
+						input.UserInputType == Enum.UserInputType.MouseButton1
+						or input.UserInputType == Enum.UserInputType.Touch
+					then
+						selectedRow = row
+						hilite(true)
+					end
+				end)
+				row.InputEnded:Connect(function(input: InputObject)
+					if
+						input.UserInputType == Enum.UserInputType.MouseButton1
+						or input.UserInputType == Enum.UserInputType.Touch
+					then
+						hilite(false)
+					end
 				end)
 			end
 		end
@@ -1673,8 +1724,9 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 					fadeFrom(BLACK, 1 - wash.BackgroundTransparency, 0.4)
 				end
 			elseif phaseNow == "Clear" then
-				-- Clear -> win: a short gold wash, then the card.
+				-- Clear -> win: a short gold wash with a low whoosh, then the card.
 				fadeFrom(GOLD, 0.5, 0.5)
+				AudioDirector.play("CUT_SFX_Dive", { Volume = 0.55, Pitch = 0.82 })
 				local gain = TrialLogic.clearReward(snapshot.trialId, true)
 				if typeof(snapshot.reward) == "number" and snapshot.reward > 0 then
 					gain = snapshot.reward

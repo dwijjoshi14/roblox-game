@@ -11,6 +11,15 @@ type Service = {
 	start: ((self: Service) -> ())?,
 }
 
+-- Round 9: Realistic lighting is a place property, but Roblox drops it in Play
+-- unless the server sets it. Under Soft the menu station went nearly black, so
+-- the server pins Realistic here before any client grades the scene.
+pcall(function()
+	local lighting = game:GetService("Lighting") :: any
+	lighting.LightingStyle = Enum.LightingStyle.Realistic
+	lighting.PrioritizeLightingQuality = true
+end)
+
 local servicesFolder = script:WaitForChild("Services")
 local services: { [string]: Service } = {}
 

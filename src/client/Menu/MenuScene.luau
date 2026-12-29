@@ -100,6 +100,7 @@ local function new(options: MenuSceneOptions?): MenuScene
 	local station = MenuStation.build(folder, lowTier, textures, hubOptions)
 	local backdrop = MenuBackdrop.build(folder, station.set, lowTier, textures)
 	local lamps = station.lamps
+	local GHOST_FILL = 0.7
 	local clockLight = station.clockLight
 	local hub = station.hub
 	local beat = HubLogic.returnBeat(hubOptions.progress, hubOptions.hasSave)
@@ -195,7 +196,8 @@ local function new(options: MenuSceneOptions?): MenuScene
 	correction.Name = "MenuGrade"
 	correction.Saturation = air.saturation
 	correction.Contrast = air.contrast
-	correction.Brightness = 0
+	-- Round 9: the grade lift is the lever that reads under Voxel at night.
+	correction.Brightness = air.gradeBrightness
 	correction.TintColor = rgb(air.tint)
 	correction.Parent = Lighting
 	-- Art direction bloom: Intensity = 0.55, Size = 20, Threshold = 0.9 on desktop
@@ -410,12 +412,14 @@ local function new(options: MenuSceneOptions?): MenuScene
 					child.Transparency = 0.45 + (1 - alpha) * 0.5
 				end
 			end
-			ghostLight.Brightness = alpha * 1.2
+			-- Round 9: the ghost glow keeps a soft cold base under the ghost pass,
+			-- so the mid platform always has a cool fill.
+			ghostLight.Brightness = GHOST_FILL + alpha * 1.2
 			ghostHighlight.FillTransparency = 1 - alpha * 0.22
 			ghostHighlight.OutlineTransparency = 1 - alpha * 0.45
 		else
 			ghost:PivotTo(at(-400, 0, 4.2))
-			ghostLight.Brightness = 0
+			ghostLight.Brightness = GHOST_FILL
 			ghostHighlight.FillTransparency = 1
 			ghostHighlight.OutlineTransparency = 1
 		end
@@ -444,7 +448,7 @@ local function new(options: MenuSceneOptions?): MenuScene
 		placeHand(minuteHand, 1.5, minuteAngle, 0.19)
 		placeHand(hourHand, 1.0, hourAngle, 0.15)
 		placeHand(secondHand, 1.8, secondAngle, 0.23)
-		clockLight.Brightness = 0.85 + 0.08 * math.sin(elapsed * 1.3)
+		clockLight.Brightness = 1.0 + 0.08 * math.sin(elapsed * 1.3)
 
 		-- East wing life: warm platform lamp breathe, cold apron lamp shimmer, the
 		-- tunnel embers pulse, the signal lens blinks on its own cadence, and the
@@ -512,7 +516,7 @@ local function new(options: MenuSceneOptions?): MenuScene
 		for index, lamp in lamps do
 			local ripple = 0.88 + 0.12 * math.sin(elapsed * 23 + index * 2.1)
 			local dip = math.max(0, math.sin(elapsed * 1.1 + index * 1.7)) ^ 28
-			lamp.light.Brightness = 1.0 * ripple * (1 - 0.7 * dip)
+			lamp.light.Brightness = 1.25 * ripple * (1 - 0.7 * dip)
 			lamp.bulb.Transparency = 0.05 + dip * 0.55
 			lamp.halo.Transparency = 0.78 + dip * 0.2
 		end
