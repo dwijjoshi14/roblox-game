@@ -616,8 +616,16 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		beatTitle.Text = def.Clear.AftermathTitle or ""
 		beatLine.Text = fill(def.Clear.AftermathLine or "", { gain = gain, gift = gift, name = name })
 		beatSkip.Text = def.Clear.AftermathSkip or ""
+		-- Round 25: the notice card gets a gold line under its one line, like the
+		-- fail card. It says where the clear landed: the ledger and the board.
+		local notice = def.Clear.AftermathNotice or ""
+		beatNote.Text = notice
+		beatNote.TextColor3 = GOLD
+		beatNote.TextSize = 11
+		beatNote.Position = UDim2.new(0.5, 0, 0.5, 46)
+		beatNote.TextTransparency = 1
+		beatNote.Visible = notice ~= ""
 		beatName.Visible = false
-		beatNote.Visible = false
 		beatChoices.Visible = false
 		beatOpen = true
 		beatSeq += 1
@@ -640,6 +648,9 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		UIKit.tween(beatTitle, 0.32, { TextTransparency = 0 }, Enum.EasingStyle.Quad)
 		UIKit.tween(beatRule, 0.32, { BackgroundTransparency = 0.15 }, Enum.EasingStyle.Quad)
 		UIKit.tween(beatLine, 0.4, { TextTransparency = 0 }, Enum.EasingStyle.Quad)
+		if notice ~= "" then
+			UIKit.tween(beatNote, 0.45, { TextTransparency = 0.1 }, Enum.EasingStyle.Quad)
+		end
 		UIKit.tween(beatSkip, 0.4, { TextTransparency = 0.25 }, Enum.EasingStyle.Quad)
 		task.delay(5.0, function()
 			if seq == beatSeq then
@@ -655,6 +666,9 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		beatLine.Text = def.Clear.AftermathPatronLine or ""
 		beatName.Text = def.Clear.AftermathPatronName or ""
 		beatNote.Text = def.Clear.AftermathNote or ""
+		beatNote.TextColor3 = SOFT
+		beatNote.TextSize = 9
+		beatNote.Position = UDim2.new(0.5, 0, 0.5, 58)
 		beatAccept.Text = def.Clear.AftermathAccept or ""
 		beatDecline.Text = def.Clear.AftermathDecline or ""
 		beatSkip.Text = ""
@@ -727,6 +741,9 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		beatName.Visible = name ~= ""
 		beatLine.Text = line
 		beatNote.Text = note
+		beatNote.TextColor3 = SOFT
+		beatNote.TextSize = 9
+		beatNote.Position = UDim2.new(0.5, 0, 0.5, 58)
 		beatNote.Visible = note ~= ""
 		beatSkip.Text = skip
 		beatSkip.Visible = true

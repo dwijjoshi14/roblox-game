@@ -661,3 +661,44 @@ row. Host load: OneDrive at about 200 percent of one core, Roblox Studio about
 over 33.3 ms, and turning the round 23 items off moves p95 by 0.2 ms or less.
 Desktop numbers only; no phone run in round 24.
 
+## Round 25
+
+No budget change. Baked counts are the same as round 24 (menu 376 parts, 12
+lights, 8 emitters, 11 beams, 12.0 MiB; menu touch low tier 374 / 12 / 8 / 11;
+trial arena 163; trial train 230; cutscene set 376; ceilings 450 / 12 / 8 / 14
+/ 32 MiB), and the lighting grade values are untouched. New instances: none.
+`MenuButtons` now releases its one `RenderStepped` hover tracker when the menu
+closes (`group.destroy`, called from `MenuUI.destroy`); the `TrialHud` notice
+beat reuses the existing note label for its new gold line and adds no
+instance.
+
+The in-session hub stall hunt (all Studio Play, desktop pane 1911 x 942,
+viewport 1274 x 628, touch off, host OneDrive at about 100 percent of one core
+plus Sync Service 18 percent and Roblox Studio 71 percent):
+
+| Sample | Frames | Avg | p95 | p99 | Worst | Over 33.3 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Fresh hub, dev menu, 20 to 32 s of hub (`hubage25.py fast`) | 724 | 16.66 ms | 17.92 ms | 24.99 ms | 37.49 ms | 1 |
+| Same session, 65 to 77 s of hub | 560 | 21.62 ms | 69.25 ms | 90.20 ms | 97.11 ms | 74 |
+| Same session, 115 to 127 s of hub | 452 | 26.83 ms | 71.84 ms | 77.54 ms | 78.73 ms | 136 |
+| Full loop, first hub after the win (~145 s in) | 590 | 20.51 ms | 58.09 ms | 76.03 ms | 89.45 ms | 71 |
+| Full loop, hub 17 to 29 s after Trial Two (~190 s in) | 451 | 26.75 ms | 96.79 ms | 99.73 ms | 103.40 ms | 95 |
+| Round 25 build, loop a, hub 15 to 27 s after Trial Two | 536 | 22.60 ms | 73.50 ms | 88.46 ms | 99.83 ms | 89 |
+| Round 25 build, loop b, hub 15 to 27 s after Trial Two | 543 | 22.28 ms | 65.90 ms | 78.23 ms | 84.39 ms | 91 |
+| Round 25 build, loop a2 (fixed log), hub 15 to 27 s after Trial Two | 587 | 20.87 ms | 67.18 ms | 80.58 ms | 88.33 ms | 69 |
+
+Client counts are flat across a loop (workspace 2327 then 1943 when the server
+swaps TrialOneSet for TrialTwoSet, PlayerGui 461 both times, Lua heap 500 then
+466 KB, 18 then 21 PointLights, 11 beams, 11 emitters). Toggling the hub scene
+inside a heavy window (highlight, ghost model, MenuGui, all 11 emitters, all
+11 beams, all 17 lights, the whole menu set removed) and toggling emitters on
+and off repeatedly does not track the stall: clean and heavy samples occur
+with all emitters on and with all emitters off, and the worst sample of that
+run (avg 25.68 ms) had every menu emitter off. Per-second samples show clean
+16 to 18 ms seconds alternating with 3 to 4 s bursts of avg 31 to 38 ms and
+worst 77 to 83 ms. The stalls behave like host or Studio process stalls, not
+hub content; on a fresh Play the hub holds 60 fps (p95 17.7 to 18.1 ms, 0 over
+33.3 ms in the round 24 three fresh samples).
+
+Desktop numbers only. No phone run in round 25.
+

@@ -68,6 +68,7 @@ export type Group = {
 	setBusy: (busy: boolean) -> (),
 	move: (step: number) -> (),
 	activate: (index: number) -> (),
+	destroy: () -> (),
 }
 
 local function new(): Group
@@ -91,6 +92,7 @@ local function new(): Group
 		setBusy = function(_isBusy: boolean) end,
 		move = function(_step: number) end,
 		activate = function(_index: number) end,
+		destroy = function() end,
 	}
 
 	local applyRecord: (number) -> () = function(_index: number) end
@@ -378,7 +380,11 @@ local function new(): Group
 	-- inset is subtracted now, the test is the button's own rectangle, and an
 	-- invalid pointer (the engine reports -1,-1 when the window is not focused)
 	-- is skipped so it cannot clear the state.
-	RunService.RenderStepped:Connect(function()
+	-- Round 25: the tracker is one connection per menu open, so it is kept and
+	-- released by group.destroy() when the menu closes. A leaked tracker kept
+	-- polling the mouse and the last hub's buttons every frame for the rest of
+	-- the Play session.
+	local hoverConnection = RunService.RenderStepped:Connect(function()
 		if #records == 0 then
 			return
 		end
@@ -433,6 +439,10 @@ local function new(): Group
 			setHovered(index, inside and not modalOpen and not busy)
 		end
 	end)
+
+	group.destroy = function()
+		hoverConnection:Disconnect()
+	end
 
 	group.add = add
 	group.refresh = refresh

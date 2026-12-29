@@ -244,7 +244,7 @@ local function new(options: Options): MenuUI
 	buildStamp.AnchorPoint = Vector2.new(1, 1)
 	buildStamp.Position = UDim2.new(1, -16, 1, -10)
 	buildStamp.Size = UDim2.fromOffset(120, 18)
-	buildStamp.Text = "BUILD 24"
+	buildStamp.Text = "BUILD 25"
 	buildStamp.FontFace = Theme.Font.Mono
 	buildStamp.TextSize = 12
 	buildStamp.TextColor3 = PAPER
@@ -488,6 +488,7 @@ local function new(options: Options): MenuUI
 				return
 			end
 			destroyed = true
+			buttons.destroy()
 			updateConnection:Disconnect()
 			sizeConnection:Disconnect()
 			inputConnection:Disconnect()

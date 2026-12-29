@@ -198,6 +198,8 @@ TextData.Trial = {
 		-- notice and one Patron reacts. Shown once (first clear of the trial).
 		AftermathTitle = "THE WATCHERS NOTICE",
 		AftermathLine = "Marks +{gain}. Gift: {gift}. {name} turns an eye to your seat.",
+		-- Round 25: one gold line under the notice, like the fail card reach line.
+		AftermathNotice = "The clear is in the ledger. Your best time is on the record board.",
 		AftermathSkip = "CLICK TO SKIP",
 		-- Round 18 reward aftermath, second clean clear of the trial: one Patron
 		-- notices and offers a sponsorship. One line of voice, one choice.
