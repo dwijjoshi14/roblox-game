@@ -280,7 +280,9 @@ local function new(): Group
 			if record.accent then
 				record.accent.BackgroundTransparency = 0
 			end
-			record.button.BackgroundColor3 = if primary then DEEP_PANEL_HOT:Lerp(GOLD, 0.22) else DEEP_PANEL_HOT
+			-- Round 15: the 22 % blend was too close to the rest fill to read at 1280.
+			-- The hover fill is now a clear warm-lifted navy (40 % toward the gold).
+			record.button.BackgroundColor3 = if primary then DEEP_PANEL_HOT:Lerp(GOLD, 0.4) else DEEP_PANEL_HOT
 			record.button.BackgroundTransparency = if primary then 0 else 0.08
 			if record.glow then
 				record.glow.BackgroundTransparency = 0.55

@@ -307,6 +307,7 @@ function TrialEffects.new(): Effects
 	local flareLight: PointLight? = nil
 	local lampStates: { LampState } = {}
 	local warmLamps: { WarmLamp } = {}
+	local fillPart: BasePart? = nil
 	local gutterStart = 0
 	local gutterActive = false
 	local stunRings: { StunRing } = {}
@@ -391,6 +392,32 @@ function TrialEffects.new(): Effects
 				end
 			end
 		end
+		-- Round 15: one low warm fill over the carriage floor and the doors, with
+		-- no fixture on camera. It is an invisible anchor in the set with one
+		-- PointLight: the carriage lost its fill when the tutorial card folded and
+		-- the trial follows the cutscene. One extra light only.
+		if fillPart == nil or fillPart.Parent == nil then
+			local left = set:FindFirstChild("LampWarmL")
+			if left and left:IsA("BasePart") then
+				local anchor = Instance.new("Part")
+				anchor.Name = "FillAnchor"
+				anchor.Anchored = true
+				anchor.CanCollide = false
+				anchor.CanQuery = false
+				anchor.CanTouch = false
+				anchor.Transparency = 1
+				anchor.Size = Vector3.new(0.2, 0.2, 0.2)
+				anchor.CFrame = CFrame.new(left.Position.X + 2.0, 4.4, -5.0)
+				anchor.Parent = set
+				local light = Instance.new("PointLight")
+				light.Color = Color3.fromRGB(255, 214, 172)
+				light.Brightness = 0.55
+				light.Range = 24
+				light.Shadows = false
+				light.Parent = anchor
+				fillPart = anchor
+			end
+		end
 	end
 
 	local function clearStunRings()
@@ -410,6 +437,10 @@ function TrialEffects.new(): Effects
 			lampStates = {}
 			restoreWarmLamps()
 			warmLamps = {}
+			if fillPart then
+				fillPart:Destroy()
+				fillPart = nil
+			end
 			gutterActive = false
 			clearStunRings()
 			loamSteps = {}
@@ -927,6 +958,10 @@ function TrialEffects.new(): Effects
 			lampStates = {}
 			restoreWarmLamps()
 			warmLamps = {}
+			if fillPart then
+				fillPart:Destroy()
+				fillPart = nil
+			end
 			gutterActive = false
 			clearStunRings()
 			loamSteps = {}

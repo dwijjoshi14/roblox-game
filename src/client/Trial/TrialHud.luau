@@ -798,6 +798,117 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 	end)
 	invClose.ZIndex = 8
 	invClose.TextSize = 10
+	-- Round 15: the pack opens with a read. A gold seam splits the panel, the
+	-- cards fan out from the seam with a short stagger, and each card lands
+	-- with its own small gold hit. The whole open finishes in 1.6 s or less,
+	-- and P (or CLOSE) stops it at once. One gold accent, no beam.
+	local packConn: RBXScriptConnection? = nil
+	local function stopPackOpen()
+		if packConn then
+			packConn:Disconnect()
+			packConn = nil
+		end
+		for _, row in invRows:GetChildren() do
+			if row:IsA("Frame") then
+				row.Rotation = 0
+				local hit = row:FindFirstChild("LandHit")
+				if hit then
+					hit:Destroy()
+				end
+			end
+		end
+		local seam = invPanel:FindFirstChild("Seam")
+		if seam then
+			seam:Destroy()
+		end
+	end
+	local function startPackOpen()
+		stopPackOpen()
+		if not UIKit.motionEnabled() then
+			return
+		end
+		local rows = invRows:GetChildren()
+		if #rows == 0 then
+			return
+		end
+		local seam = Instance.new("Frame")
+		seam.Name = "Seam"
+		seam.AnchorPoint = Vector2.new(0.5, 0.5)
+		seam.Position = UDim2.new(0.5, 0, 0.5, 0)
+		seam.Size = UDim2.fromOffset(2, 10)
+		seam.BackgroundColor3 = GOLD
+		seam.BorderSizePixel = 0
+		seam.ZIndex = 12
+		seam.Parent = invPanel
+		local base: { [Instance]: { x: number, y: number, w: number, h: number } } = {}
+		for _, row in rows do
+			if row:IsA("Frame") then
+				base[row] = {
+					x = row.Position.X.Offset,
+					y = row.Position.Y.Offset,
+					w = row.Size.X.Offset,
+					h = row.Size.Y.Offset,
+				}
+			end
+		end
+		local sweep, stagger, flight, hitTime = 0.2, 0.09, 0.55, 0.26
+		local start = os.clock()
+		packConn = RunService.Heartbeat:Connect(function()
+			local t = os.clock() - start
+			if seam.Parent then
+				local grow = math.clamp(t / sweep, 0, 1)
+				local split = math.clamp((t - sweep) / 0.18, 0, 1)
+				seam.Size = UDim2.fromOffset(2 + split * 10, 10 + grow * (invRows.AbsoluteSize.Y + 4))
+				seam.BackgroundTransparency = math.clamp((t - 0.4) / 0.2, 0, 1)
+			end
+			local area = invRows.AbsoluteSize
+			for index, row in rows do
+				local b = base[row]
+				if row.Parent ~= nil and row:IsA("Frame") and b ~= nil then
+					local t0 = sweep + (index - 1) * stagger
+					local k = math.clamp((t - t0) / flight, 0, 1)
+					if k < 1 then
+						local e = 1 - (1 - k) ^ 3
+						local fromX = (area.X - b.w) / 2
+						local fromY = area.Y * 0.45
+						local tilt = (if index % 2 == 0 then 1 else -1) * (9 + index * 2)
+						row.Rotation = tilt * (1 - e)
+						row.Position = UDim2.fromOffset(
+							math.floor(fromX + (b.x - fromX) * e),
+							math.floor(fromY + (b.y - fromY) * e)
+						)
+					else
+						row.Rotation = 0
+						row.Position = UDim2.fromOffset(b.x, b.y)
+						local since = t - (t0 + flight)
+						if since >= 0 and since <= hitTime and row:FindFirstChild("LandHit") == nil then
+							local hit = Instance.new("Frame")
+							hit.Name = "LandHit"
+							hit.BackgroundColor3 = GOLD
+							hit.BackgroundTransparency = 0.55
+							hit.BorderSizePixel = 0
+							hit.Size = UDim2.fromScale(1, 1)
+							hit.ZIndex = 11
+							hit.Parent = row
+							local hitCorner = Instance.new("UICorner")
+							hitCorner.CornerRadius = UDim.new(0, 3)
+							hitCorner.Parent = hit
+							UIKit.tween(hit, hitTime, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
+							task.delay(hitTime + 0.05, function()
+								if hit.Parent then
+									hit:Destroy()
+								end
+							end)
+						end
+					end
+				end
+			end
+			local total = sweep + (#rows - 1) * stagger + flight + hitTime
+			if t > math.min(1.6, total) then
+				stopPackOpen()
+			end
+		end)
+	end
 	-- Desktop key hints along the bottom edge; touch gets its own buttons.
 	local hintLabel = makeLabel(root, "KeyHints", Hud.KeyHints, Theme.Font.Mono, 10, SOFT)
 	hintLabel.TextXAlignment = Enum.TextXAlignment.Left
@@ -1695,7 +1806,11 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 					Size = UDim2.fromOffset(invPanelRect.w, invPanelRect.h),
 				}, Enum.EasingStyle.Back)
 			end
+			startPackOpen()
 			SoundHooks.play(TrialData.Sounds.WindowOpen, 0.45)
+		end
+		if not invOpen and packConn then
+			stopPackOpen()
 		end
 		if not invOpen and not invClosing then
 			invShown = false

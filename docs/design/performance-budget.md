@@ -407,3 +407,10 @@ trial stop. The Scenario card starts folded, so nothing is added.
 Round 14 counts: MenuButtons adds one `HoverGlow` Frame (plus one UICorner) to
 the primary button only; no parts, lights or emitters. Trials add no instances
 (`TrialGrade.reapply` reuses `paintLighting`). Toll goldTarget 0.45, Range 14.
+
+Round 15 counts: Trial One adds FillAnchor (1 invisible part, no mesh, no draw)
+and one PointLight made by the client while Trial One runs; the baked place
+counts in the table above do not change, and the arena gains one light at run
+time. Pack open adds only transient GUI frames (Seam, LandHit) that are
+destroyed when the open ends. MenuButtons moves the primary hover fill to 40 %
+gold; no new instances.
