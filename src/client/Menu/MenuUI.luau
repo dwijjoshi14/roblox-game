@@ -236,6 +236,23 @@ local function new(options: Options): MenuUI
 	quiet.ZIndex = 30
 	quiet.Parent = stage
 
+	-- Round 17: build stamp, text only, bottom right corner. A live screenshot
+	-- can then be tied to the build that served it.
+	local buildStamp = Instance.new("TextLabel")
+	buildStamp.Name = "BuildStamp"
+	buildStamp.BackgroundTransparency = 1
+	buildStamp.AnchorPoint = Vector2.new(1, 1)
+	buildStamp.Position = UDim2.new(1, -16, 1, -10)
+	buildStamp.Size = UDim2.fromOffset(120, 18)
+	buildStamp.Text = "BUILD 17.3"
+	buildStamp.FontFace = Theme.Font.Mono
+	buildStamp.TextSize = 12
+	buildStamp.TextColor3 = PAPER
+	buildStamp.TextTransparency = 0.35
+	buildStamp.TextXAlignment = Enum.TextXAlignment.Right
+	buildStamp.ZIndex = 31
+	buildStamp.Parent = stage
+
 	local quietToken = 0
 	local function showQuiet(message: string)
 		if destroyed then

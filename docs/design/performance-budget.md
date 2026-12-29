@@ -418,3 +418,10 @@ gold; no new instances.
 Round 16 counts: no new parts, lights, emitters, beams or GUI instances in the
 final build. The arrival fade guard is one boolean in TrialHud. The temporary
 hover debug GUI (HoverDebug16) was removed before the final build.
+
+## Round 17
+
+No budget change. The hover fix reads the pointer and the button rectangle each
+frame in the client; it adds no parts, lights, emitters, beams or memory. The
+build stamp is one text label in the menu. Baked counts for the live place are
+unchanged from round 16.

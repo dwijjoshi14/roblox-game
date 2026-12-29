@@ -10,9 +10,9 @@
 	owns the records, their states and the click/tap wiring.
 --]]
 
-local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Ease = require(Shared:WaitForChild("Ease"))
@@ -358,33 +358,32 @@ local function new(): Group
 	-- Round 13: the CONTINUE bar did not switch to its hot state on the desktop
 	-- client. MouseEnter and MouseLeave only run when the engine re-tests hover on
 	-- a pointer move, and they skip a button that is transformed, overlaid or
-	-- just revealed. The hover is read from the pointer each frame instead, from
-	-- the top GUI objects at the mouse position.
-	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+	-- just revealed. The hover is read from the pointer each frame instead.
+	-- Round 17: the pointer from GetMouseLocation is in screen pixels with the
+	-- top bar inset, while a button's AbsolutePosition is in the inset area. The
+	-- two were compared directly, so the bar rectangle sat one top bar too high
+	-- and a pointer on the bar read as outside on the live client. The tracker
+	-- then cleared, in the same frame, the hover that MouseEnter had set. The
+	-- inset is subtracted now, the test is the button's own rectangle, and an
+	-- invalid pointer (the engine reports -1,-1 when the window is not focused)
+	-- is skipped so it cannot clear the state.
 	RunService.RenderStepped:Connect(function()
 		if #records == 0 then
 			return
 		end
-		local hit: { [number]: boolean } = {}
 		local mouse = UserInputService:GetMouseLocation()
-		local ok, objects = pcall(function()
-			return playerGui:GetGuiObjectsAtPosition(mouse.X, mouse.Y)
-		end)
-		if ok and objects and UserInputService.MouseEnabled then
-			for _, object in objects do
-				local node: Instance? = object
-				while node ~= nil and node ~= playerGui do
-					local index = buttonIndex[node]
-					if index ~= nil then
-						hit[index] = true
-						break
-					end
-					node = node.Parent
-				end
-			end
+		local inset = GuiService:GetGuiInset()
+		local px = mouse.X - inset.X
+		local py = mouse.Y - inset.Y
+		local valid = UserInputService.MouseEnabled and mouse.X >= 0 and mouse.Y >= 0
+		if not valid then
+			return
 		end
 		for index = 1, #records do
-			setHovered(index, hit[index] == true and not modalOpen and not busy)
+			local record = records[index]
+			local ap, as = record.button.AbsolutePosition, record.button.AbsoluteSize
+			local inside = px >= ap.X and px <= ap.X + as.X and py >= ap.Y and py <= ap.Y + as.Y
+			setHovered(index, inside and not modalOpen and not busy)
 		end
 	end)
 
