@@ -15,19 +15,19 @@ return function(check: (string, boolean) -> ())
 	check("clock is 90 seconds (1:30)", TrialData.Clock.Seconds == 90)
 	check("final stretch is 20 seconds", TrialData.Clock.WarningSeconds == 20)
 	check("four waves in 1:30", #TrialData.Waves == 4)
-	check("wave 1 at 0:14", TrialData.Waves[1].at == 14)
-	check("wave 2 at 0:32", TrialData.Waves[2].at == 32)
-	check("wave 3 close call at 0:50", TrialData.Waves[3].at == 50 and TrialData.Waves[3].closeCall == true)
-	check("wave 4 last push at 1:10", TrialData.Waves[4].at == 70 and TrialData.Waves[4].closeCall ~= true)
-	check("first 14 seconds are calm", TrialData.Waves[1].at == 14 and TrialData.Waves[1].count == 3)
-	check("no wave before 14 s", TrialLogic.nextWaveAt(13.9, 1) == nil)
-	check("wave 1 at 14 s", TrialLogic.nextWaveAt(14, 1) == 1)
-	check("wave 2 at 32 s", TrialLogic.nextWaveAt(32, 2) == 2)
-	check("wave 3 at 50 s", TrialLogic.nextWaveAt(50, 3) == 3)
-	check("wave 4 at 70 s", TrialLogic.nextWaveAt(70, 4) == 4)
+	check("wave 1 at 0:12", TrialData.Waves[1].at == 12)
+	check("wave 2 at 0:30", TrialData.Waves[2].at == 30)
+	check("wave 3 close call at 0:47", TrialData.Waves[3].at == 47 and TrialData.Waves[3].closeCall == true)
+	check("wave 4 last push at 1:12", TrialData.Waves[4].at == 72 and TrialData.Waves[4].closeCall ~= true)
+	check("first 12 seconds are calm", TrialData.Waves[1].at == 12 and TrialData.Waves[1].count == 4)
+	check("no wave before 12 s", TrialLogic.nextWaveAt(11.9, 1) == nil)
+	check("wave 1 at 12 s", TrialLogic.nextWaveAt(12, 1) == 1)
+	check("wave 2 at 30 s", TrialLogic.nextWaveAt(30, 2) == 2)
+	check("wave 3 at 47 s", TrialLogic.nextWaveAt(47, 3) == 3)
+	check("wave 4 at 72 s", TrialLogic.nextWaveAt(72, 4) == 4)
 	check("no wave 5", TrialLogic.nextWaveAt(89, 5) == nil)
-	check("wave phase before first wave", TrialLogic.wavePhase(0) == 0 and TrialLogic.wavePhase(13.9) == 0)
-	check("wave phase after wave 2 starts", TrialLogic.wavePhase(32) == 2)
+	check("wave phase before first wave", TrialLogic.wavePhase(0) == 0 and TrialLogic.wavePhase(11.9) == 0)
+	check("wave phase after wave 2 starts", TrialLogic.wavePhase(30) == 2)
 	check("wave phase after wave 4 starts", TrialLogic.wavePhase(75) == 4)
 	check("final stretch starts at 1:10", TrialLogic.inFinalStretch(70) and not TrialLogic.inFinalStretch(69.9))
 	check("final stretch ends at the clock", not TrialLogic.inFinalStretch(90))
@@ -44,12 +44,12 @@ return function(check: (string, boolean) -> ())
 	-- ------------------------------------------------------------ wave counts and cap
 
 	-- Trial One waves: base list plus two extra per extra Bearer (from the extra pool).
-	local baseCounts = { 3, 5, 6, 8 }
+	local baseCounts = { 4, 6, 7, 8 }
 	local poolKinds = {
-		{ kinds = { "Moth", "Moth", "Moth" }, points = { "VentLeft", "VentRight", "Rack" } },
-		{ kinds = { "Silt", "Moth", "Silt" }, points = { "RearDoor", "WindowGapL", "FrontDoor" } },
-		{ kinds = { "Silt", "Moth", "Silt" }, points = { "WindowGapL", "VentRight", "RearDoor" } },
-		{ kinds = { "Moth", "Silt", "Silt" }, points = { "VentLeft", "RearDoor", "FrontDoor" } },
+		{ kinds = { "Moth", "Moth", "Silt", "Moth" }, points = { "VentLeft", "VentRight", "RearDoor", "Rack" } },
+		{ kinds = { "Silt", "Moth", "Silt", "Moth" }, points = { "RearDoor", "WindowGapL", "FrontDoor", "VentRight" } },
+		{ kinds = { "Silt", "Moth", "Silt", "Loam" }, points = { "WindowGapL", "VentRight", "RearDoor", "FrontDoor" } },
+		{ kinds = { "Moth", "Silt", "Silt", "Loam" }, points = { "VentLeft", "RearDoor", "FrontDoor", "FrontDoor" } },
 	}
 	local waveKindsOk = true
 	local waveCounts = { 0, 0, 0, 0 }
@@ -75,44 +75,44 @@ return function(check: (string, boolean) -> ())
 		end
 	end
 	check(
-		"waves send 3, 5, 6, 8",
-		waveCounts[1] == 3 and waveCounts[2] == 5 and waveCounts[3] == 6 and waveCounts[4] == 8
+		"waves send 4, 6, 7, 8",
+		waveCounts[1] == 4 and waveCounts[2] == 6 and waveCounts[3] == 7 and waveCounts[4] == 8
 	)
 	check("wave lists and extra pools match the plan", waveKindsOk)
-	check("solo wave 1 sends 3", TrialLogic.waveCount(1, 1) == 3)
-	check("solo wave 2 sends 5", TrialLogic.waveCount(2, 1) == 5)
-	check("solo wave 3 sends 6", TrialLogic.waveCount(3, 1) == 6)
+	check("solo wave 1 sends 4", TrialLogic.waveCount(1, 1) == 4)
+	check("solo wave 2 sends 6", TrialLogic.waveCount(2, 1) == 6)
+	check("solo wave 3 sends 7", TrialLogic.waveCount(3, 1) == 7)
 	check("solo wave 4 sends 8", TrialLogic.waveCount(4, 1) == 8)
 	check(
-		"solo run totals 22 enemies",
+		"solo run totals 25 enemies",
 		TrialLogic.waveCount(1, 1)
 				+ TrialLogic.waveCount(2, 1)
 				+ TrialLogic.waveCount(3, 1)
 				+ TrialLogic.waveCount(4, 1)
-			== 22
+			== 25
 	)
-	check("each extra Bearer adds one enemy per wave", TrialData.ExtraPerBearer == 1)
+	check("each extra Bearer adds two enemies per wave", TrialData.ExtraPerBearer == 2)
 	check(
-		"four Bearers send 6, 8, 9, 11",
-		TrialLogic.waveCount(1, 4) == 6
-			and TrialLogic.waveCount(2, 4) == 8
-			and TrialLogic.waveCount(3, 4) == 9
-			and TrialLogic.waveCount(4, 4) == 11
+		"four Bearers send 10, 12, 13, 14",
+		TrialLogic.waveCount(1, 4) == 10
+			and TrialLogic.waveCount(2, 4) == 12
+			and TrialLogic.waveCount(3, 4) == 13
+			and TrialLogic.waveCount(4, 4) == 14
 	)
 	check(
-		"four Bearer run totals 34 enemies",
+		"four Bearer run totals 49 enemies",
 		TrialLogic.waveCount(1, 4)
 				+ TrialLogic.waveCount(2, 4)
 				+ TrialLogic.waveCount(3, 4)
 				+ TrialLogic.waveCount(4, 4)
-			== 34
+			== 49
 	)
 	check(
-		"two Bearers add one enemy per wave",
-		TrialLogic.waveCount(1, 2) == 4
-			and TrialLogic.waveCount(2, 2) == 6
-			and TrialLogic.waveCount(3, 2) == 7
-			and TrialLogic.waveCount(4, 2) == 9
+		"two Bearers add two enemies per wave",
+		TrialLogic.waveCount(1, 2) == 6
+			and TrialLogic.waveCount(2, 2) == 8
+			and TrialLogic.waveCount(3, 2) == 9
+			and TrialLogic.waveCount(4, 2) == 10
 	)
 	check("unknown wave sends 0", TrialLogic.waveCount(5, 1) == 0)
 	check("alive cap is 8", TrialData.Silt.Cap == 8)

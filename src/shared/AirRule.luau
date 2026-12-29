@@ -328,7 +328,7 @@ AirRule.Sky = {
 			size = 420,
 			color = "#2E2A72",
 			tint = { 118, 96, 204 },
-			alpha = 0.24,
+			alpha = 0.3,
 			tile = 230,
 		},
 		{
@@ -337,7 +337,7 @@ AirRule.Sky = {
 			size = 300,
 			color = "#1F3A8A",
 			tint = { 70, 112, 204 },
-			alpha = 0.32,
+			alpha = 0.42,
 			tile = 170,
 		},
 		{
@@ -346,7 +346,7 @@ AirRule.Sky = {
 			size = 230,
 			color = "#3A225E",
 			tint = { 132, 90, 176 },
-			alpha = 0.36,
+			alpha = 0.46,
 			tile = 140,
 		},
 	},
@@ -367,22 +367,22 @@ AirRule.Sky = {
 		{ x = 318, y = 156, z = -282, size = 7.5, gold = true },
 		{ x = 356, y = 96, z = -288, size = 3.5 },
 	},
+	-- Round 7: the two cross links are gone, so the sky reads as one clean chain
+	-- plus the single gold accent instead of random lines over the logo.
 	links = {
 		{ a = 1, b = 2 },
 		{ a = 2, b = 3 },
 		{ a = 3, b = 4 },
 		{ a = 4, b = 5 },
 		{ a = 5, b = 6 },
-		{ a = 2, b = 4 },
-		{ a = 3, b = 5 },
 		{ a = 6, b = 7, gold = true },
 	},
 	accentStar = 6,
-	accentLink = 8,
+	accentLink = 6,
 	coldStar = { 191, 216, 255 },
 	goldStar = { 255, 200, 87 },
-	linkAlpha = 0.7,
-	goldAlpha = 0.3,
+	linkAlpha = 0.9,
+	goldAlpha = 0.58,
 }
 
 -- Resolve one space for this device. Low end phones get the same grade with

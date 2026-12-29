@@ -128,7 +128,7 @@ TextData.Cutscene = {
 		Title = "TRIAL ONE",
 		Subtitle = "NEXT STOP",
 		Footer = "FREQUENCY 9",
-		Line1 = "Four minutes. One car. Frequency 9 is listening.",
+		Line1 = "Ninety seconds. One car. Frequency 9 is listening.",
 		Line2 = "Read it all. The gold is in the fine print.",
 	},
 	Sky = {

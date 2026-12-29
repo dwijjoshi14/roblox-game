@@ -295,3 +295,20 @@ Ceilings did not move: 450 parts, 12 lights, 8 emitters, 14 beams, 4 trails,
 - `tests/performance.spec.luau` comment says the audit models train static 94;
   the live trial test measures 102 and the arena 163 / 187. The audit model for
   train static is still 8 parts light and should be reconciled.
+
+
+## Round 7 counts
+
+No part, light, emitter or texture count moved in round 7. The menu beam count
+drops by two because the sky constellation loses two cross links.
+
+| Scene | Parts | MeshParts | Lights | Emitters | Beams | Texture MiB | Result |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Menu scene (default) | 391 | 4 | 12 | 8 | 10 | 14.7 | under ceiling |
+| Menu scene (touch low tier) | 387 | 4 | 12 | 8 | 10 | 14.7 | under ceiling |
+| Trial arena (10 Silt) | 163 | 0 | 9 | 3 | 0 | 0.0 | under ceiling |
+| Trial train static | 102 | 0 | 6 | 3 | 0 | - | under ceiling |
+| Trial train (8 Loam) | 230 | 0 | 6 | 3 | 0 | 9.3 | under ceiling |
+| Cutscene set | 376 | 73 | 12 | 8 | 6 | 26.7 | under ceiling |
+
+Ceilings unchanged: 450 parts, 12 lights, 8 emitters, 14 beams, 32 MiB.

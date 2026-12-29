@@ -105,11 +105,15 @@ function MenuSky.build(stage: Instance, lowTier: boolean): Handles
 	local skyLines: { SkyLine } = {}
 	for index, link in SKY_LINKS do
 		local gold = link.gold == true
+		-- Round 7: the 2D sky lines are off. On a phone they crossed the
+		-- wordmark as random lines; the stars and the gold accent star carry
+		-- the motif, and the 3D sky keeps the one clean chain behind it.
 		local line = Instance.new("Frame")
 		line.Name = if gold then "GoldLine" else "SkyLine" .. index
+		line.Visible = false
 		line.AnchorPoint = Vector2.new(0, 0.5)
 		line.BackgroundColor3 = if gold then GOLD else STAR_CYAN
-		line.BackgroundTransparency = if gold then 0.4 else 0.62
+		line.BackgroundTransparency = if gold then 0.66 else 0.86
 		line.BorderSizePixel = 0
 		line.Size = UDim2.fromOffset(1, if gold then 2 else 1)
 		line.ZIndex = 2

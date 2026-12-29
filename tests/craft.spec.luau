@@ -112,14 +112,14 @@ check("flow hides the hub HUD on Menu route", string.find(flowSource, "setGameGu
 check("clock is 90 s", TrialData.Clock.Seconds == 90)
 check("final warning is 20 s", TrialData.Clock.WarningSeconds == 20)
 check("four waves", #TrialData.Waves == 4)
-check("wave 1 at 14 s", TrialData.Waves[1].at == 14)
-check("wave 2 at 32 s", TrialData.Waves[2].at == 32)
-check("wave 3 at 50 s", TrialData.Waves[3].at == 50)
-check("wave 4 at 70 s", TrialData.Waves[4].at == 70)
-check("wave 4 leaves 20 s", TrialData.Clock.Seconds - TrialData.Waves[4].at == 20)
+check("wave 1 at 12 s", TrialData.Waves[1].at == 12)
+check("wave 2 at 30 s", TrialData.Waves[2].at == 30)
+check("wave 3 at 47 s", TrialData.Waves[3].at == 47)
+check("wave 4 at 72 s", TrialData.Waves[4].at == 72)
+check("wave 4 leaves 18 s", TrialData.Clock.Seconds - TrialData.Waves[4].at == 18)
 check(
-	"solo enemies total 22",
-	TrialData.Waves[1].count + TrialData.Waves[2].count + TrialData.Waves[3].count + TrialData.Waves[4].count == 22
+	"solo enemies total 25",
+	TrialData.Waves[1].count + TrialData.Waves[2].count + TrialData.Waves[3].count + TrialData.Waves[4].count == 25
 )
 check("alive cap stays 8", TrialData.Silt.Cap == 8)
 check("clear purse is 120", TrialData.Purse == 120)

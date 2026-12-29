@@ -163,34 +163,38 @@ TrialData.Ambient = {
 }
 
 -- Trial One runs inside the train through the tunnel for 1:30 (90 s).
--- 0:00 to 0:14 is calm: search the car.
--- 0:14 Wave 1: 3 Moths at the vents and rack.
--- 0:31 Wave 2: 5 (3 Moths, 2 Silt under the doors).
--- 0:48 Wave 3, the close call: 6 (3 Moths, 2 Silt, 1 Loam at the broken door).
--- 1:10 Wave 4, the last push: 8 (3 Moths, 3 Silt, 2 Loam) with 20 s on the clock.
--- Four waves, 22 enemies solo. ExtraPerBearer: each extra Bearer adds one enemy
--- per wave from the extra pool (solo 22 enemies, four Bearers 34), so a full car
--- stays fair in the shorter clock. Alive cap stays 8: parts and spawn rate do not grow.
-TrialData.ExtraPerBearer = 1
+-- 0:00 to 0:12 is calm: search the car.
+-- 0:12 Wave 1: 4 (3 Moths at the vents and rack, 1 Silt at the rear door).
+-- 0:30 Wave 2: 6 (3 Moths, 3 Silt at the doors and window gap).
+-- 0:47 Wave 3, the close call: 7 (3 Moths, 3 Silt, 1 Loam at the front door).
+-- 1:12 Wave 4, the last push: 8 (3 Moths, 3 Silt, 2 Loam) with 18 s on the clock.
+-- Round 7: harder, same 1:30 clock. Waves start earlier and overlap more, every
+-- wave after the first brings two Silt or a Loam, and each extra Bearer adds two
+-- enemies per wave (ExtraPerBearer 2): solo 25 enemies (4+6+7+8) and four
+-- Bearers 49 (10+12+13+14), with each extra pool capped at its own list length.
+-- Alive cap stays 8: parts and spawn rate do not grow.
+TrialData.ExtraPerBearer = 2
 TrialData.Waves = {
 	{
-		at = 14,
-		count = 3,
+		at = 12,
+		count = 4,
 		name = "WAVE 1",
 		spawn = {
 			{ kind = "Moth", point = "VentLeft" },
 			{ kind = "Moth", point = "VentRight" },
 			{ kind = "Moth", point = "Rack" },
+			{ kind = "Silt", point = "RearDoor" },
 		},
 		extra = {
 			{ kind = "Moth", point = "VentLeft" },
 			{ kind = "Moth", point = "VentRight" },
+			{ kind = "Silt", point = "RearDoor" },
 			{ kind = "Moth", point = "Rack" },
 		},
 	},
 	{
-		at = 32,
-		count = 5,
+		at = 30,
+		count = 6,
 		name = "WAVE 2",
 		spawn = {
 			{ kind = "Moth", point = "VentLeft" },
@@ -198,16 +202,18 @@ TrialData.Waves = {
 			{ kind = "Moth", point = "VentRight" },
 			{ kind = "Silt", point = "FrontDoor" },
 			{ kind = "Moth", point = "Rack" },
+			{ kind = "Silt", point = "WindowGapL" },
 		},
 		extra = {
 			{ kind = "Silt", point = "RearDoor" },
 			{ kind = "Moth", point = "WindowGapL" },
 			{ kind = "Silt", point = "FrontDoor" },
+			{ kind = "Moth", point = "VentRight" },
 		},
 	},
 	{
-		at = 50,
-		count = 6,
+		at = 47,
+		count = 7,
 		name = "WAVE 3",
 		closeCall = true,
 		spawn = {
@@ -216,16 +222,18 @@ TrialData.Waves = {
 			{ kind = "Silt", point = "WindowGapL" },
 			{ kind = "Silt", point = "WindowGapR" },
 			{ kind = "Moth", point = "Rack" },
+			{ kind = "Silt", point = "RearDoor" },
 			{ kind = "Loam", point = "FrontDoor" },
 		},
 		extra = {
 			{ kind = "Silt", point = "WindowGapL" },
 			{ kind = "Moth", point = "VentRight" },
 			{ kind = "Silt", point = "RearDoor" },
+			{ kind = "Loam", point = "FrontDoor" },
 		},
 	},
 	{
-		at = 70,
+		at = 72,
 		count = 8,
 		name = "WAVE 4",
 		spawn = {
@@ -242,6 +250,7 @@ TrialData.Waves = {
 			{ kind = "Moth", point = "VentLeft" },
 			{ kind = "Silt", point = "RearDoor" },
 			{ kind = "Silt", point = "FrontDoor" },
+			{ kind = "Loam", point = "FrontDoor" },
 		},
 	},
 } :: { WaveDef }

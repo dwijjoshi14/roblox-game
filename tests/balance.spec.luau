@@ -10,12 +10,13 @@
 	The spec fails when the solo clear rate leaves its band, when a careless run
 	always survives, or when a four player room is hopeless or has no pressure.
 
-	Bands (from the 1:30 trial and the 8 alive cap):
-	  solo first-timer  clear 65-92%, mean health left on clears 20-60
-	  solo careless     clear 3-50% (must lose most runs; not impossible)
+	Bands (round 7: same 1:30 clock and 8 alive cap, waves start earlier and
+	bring more Silt and Loam, +2 enemies per extra Bearer):
+	  solo first-timer  clear 48-68%, mean health left on clears 20-45
+	  solo careless     clear 1-30% (must lose almost every run; not impossible)
 	  four weak         room clear >= 90%, all four standing >= 75%, health >= 25
 	  four good         room clear >= 95%, all standing >= 85%, and real pressure:
-	                    at least 0.5 hits per Bearer and mean health left <= 94
+	                    at least 1.0 hits per Bearer and mean health left <= 92
 --]]
 
 local process = require("@lune/process")
@@ -244,21 +245,21 @@ for members = 1, TrialData.MaxPlayers do
 	end
 end
 check("model wave lists match TrialLogic.waveCount", waveListsMatch)
-check("solo room sends 22 enemies and a four Bearer room sends 34", waveTotal(1) == 22 and waveTotal(4) == 34)
+check("solo room sends 25 enemies and a four Bearer room sends 49", waveTotal(1) == 25 and waveTotal(4) == 49)
 check("first-timer finds all four spots in the calm window", spotsAllFound)
 
 -- Balance bands (see the header). These fail when the game drifts.
-check("solo first-timer clears most of the time", firstSummary.clearRate >= 0.65 and firstSummary.clearRate <= 0.92)
-check("solo first-timer keeps a little health", firstSummary.avgHealthLeft >= 20 and firstSummary.avgHealthLeft <= 60)
+check("solo first-timer clears about half the time", firstSummary.clearRate >= 0.48 and firstSummary.clearRate <= 0.68)
+check("solo first-timer keeps a little health", firstSummary.avgHealthLeft >= 20 and firstSummary.avgHealthLeft <= 45)
 check(
 	"careless solo player loses most runs but is not hopeless",
-	carelessSummary.clearRate >= 0.03 and carelessSummary.clearRate <= 0.50
+	carelessSummary.clearRate >= 0.01 and carelessSummary.clearRate <= 0.30
 )
 check(
 	"four weak Bearers are not hopeless",
 	weakSummary.clearRate >= 0.90 and weakSummary.allStandingRate >= 0.75 and weakSummary.avgHealthLeft >= 25
 )
-check("four good Bearers still take hits", goodSummary.avgHitsTaken >= 0.1 and goodSummary.avgHealthLeft <= 99)
+check("four good Bearers still take hits", goodSummary.avgHitsTaken >= 1.0 and goodSummary.avgHealthLeft <= 92)
 check("four good Bearers clear reliably", goodSummary.clearRate >= 0.95 and goodSummary.allStandingRate >= 0.85)
 
 print("")

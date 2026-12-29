@@ -543,6 +543,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 	local invPanel = glassFrame(root, "InventoryPanel", CYAN)
 	invPanel.ZIndex = 6
 	invPanel.Visible = false
+	invPanel.BackgroundTransparency = 0.03
 	addBrackets(invPanel)
 	local invTitle = makeLabel(invPanel, "Title", Hud.InventoryTitle, Theme.Font.Holo, 10, CYAN)
 	invTitle.Position = UDim2.fromOffset(8, 5)
@@ -611,6 +612,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 	local modal = glassFrame(root, "Modal", GOLD)
 	modal.ZIndex = 6
 	modal.Visible = false
+	modal.BackgroundTransparency = 0.03
 	addBrackets(modal)
 	local modalContent = Instance.new("Frame")
 	modalContent.Name = "Content"
@@ -1280,9 +1282,18 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			end
 		end
 		rebuildModal()
+		-- Round 7: while a modal or the pack panel is open, the top bar, the
+		-- scenario card and the toast step out of the way, so nothing ghosts
+		-- through the panel or sits half hidden behind its edge.
+		local overlay = modal.Visible or invPanel.Visible
+		bar.Visible = not overlay
+		panel.Visible = panelOpen and not overlay
+		if overlay then
+			toast.Visible = false
+		end
 		if touchMode then
 			if touchLayer then
-				touchLayer.GroupTransparency = 1 - TrialLayout.touchControlAlpha(snapshot.phase)
+				touchLayer.GroupTransparency = if overlay then 1 else 1 - TrialLayout.touchControlAlpha(snapshot.phase)
 			end
 			local blockedNow = modal.Visible
 			if blockedNow and not controlsBlocked then

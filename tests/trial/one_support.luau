@@ -142,7 +142,13 @@ return function(check: (string, boolean) -> ())
 	check(
 		"touch controls fade low while the end card is up",
 		string.find(clientHud, "TrialLayout.touchControlAlpha(snapshot.phase)", 1, true) ~= nil
-			and string.find(clientHud, "GroupTransparency = 1 - TrialLayout.touchControlAlpha", 1, true) ~= nil
+			and string.find(
+					clientHud,
+					"GroupTransparency = if overlay then 1 else 1 - TrialLayout.touchControlAlpha",
+					1,
+					true
+				)
+				~= nil
 	)
 	check(
 		"touch buy button meets 44 point target",

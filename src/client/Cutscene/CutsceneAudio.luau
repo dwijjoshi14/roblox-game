@@ -142,10 +142,13 @@ function Audio:onCue(id: string)
 		AudioDirector.play(SOUNDS.WindowOpen)
 	elseif id == "WindowHeader" then
 		AudioDirector.play(SOUNDS.WindowType)
-	elseif id == "TollAppear" then
+	elseif id == "TollAppear" or id == "TollLine1" then
+		-- Round 7: TollLine1 shares the soft TollAppear tick. The uploaded voice
+		-- clip (CUT_VO_Toll_Line1) still says "Four minutes" and the caption now
+		-- reads "Ninety seconds", so the line is typed only. The cue stays in
+		-- CutsceneData so the timing does not move; CUT_VO_Toll_Line1 can play
+		-- again once a new recording replaces it.
 		AudioDirector.play(SOUNDS.TollAppear)
-	elseif id == "TollLine1" then
-		AudioDirector.play(SOUNDS.TollLine1)
 	elseif id == "TollLine2" then
 		AudioDirector.play(SOUNDS.TollLine2)
 	elseif id == "TollGone" then
