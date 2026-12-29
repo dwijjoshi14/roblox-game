@@ -80,12 +80,15 @@ end
 -- the record board held right of centre for the whole cycle, so a player who
 -- joins reads the whole panel at 1280 x 901 without walking or turning. The
 -- move stays small: about three studs of drift, the same eased keys, push in,
--- breath and ghost shake as before.
+-- breath and ghost shake as before. Round 23 shifts every look point 1.5 studs
+-- left and 0.1 down, with the board at scale 1.65, so the board frame sits
+-- clear of the title tagline, the save strip and the Watcher eye for the
+-- whole cycle at 1280 x 901 and 1920 x 1080.
 local CAMERA_KEYS = {
-	{ pos = Vector3.new(-7.4, 4.5, 1.9), look = Vector3.new(-7.2, 2.35, -10.9) },
-	{ pos = Vector3.new(-4.6, 4.2, 0.4), look = Vector3.new(-7.7, 2.3, -10.9) },
-	{ pos = Vector3.new(-1.8, 4.2, 0.8), look = Vector3.new(-8.0, 2.35, -10.9) },
-	{ pos = Vector3.new(-4.8, 4.5, 2.3), look = Vector3.new(-7.4, 2.35, -10.9) },
+	{ pos = Vector3.new(-7.4, 4.5, 1.9), look = Vector3.new(-8.7, 2.25, -10.9) },
+	{ pos = Vector3.new(-4.6, 4.2, 0.4), look = Vector3.new(-9.2, 2.2, -10.9) },
+	{ pos = Vector3.new(-1.8, 4.2, 0.8), look = Vector3.new(-9.5, 2.25, -10.9) },
+	{ pos = Vector3.new(-4.8, 4.5, 2.3), look = Vector3.new(-8.9, 2.25, -10.9) },
 }
 
 local function new(options: MenuSceneOptions?): MenuScene
@@ -335,6 +338,27 @@ local function new(options: MenuSceneOptions?): MenuScene
 			else
 				beatDone = true
 			end
+		end
+
+		-- Round 23: idle life on the hall wall. The wall lamps ease up from a dim
+		-- start as the hub shot settles, then breathe a hair with the drift so
+		-- the wall and the board gain a slow pool of light. The clear beat still
+		-- takes them up a shade and holds. The board wash beam sways with it.
+		if beat.result ~= "clear" then
+			local settle = Ease.inOutSine(math.clamp(elapsed / 2.8, 0, 1))
+			local swell = 0.5 + 0.5 * math.sin(elapsed * 0.17 + 0.6)
+			for _, lamp in hub.wallLamps do
+				lamp.light.Brightness = lamp.baseBrightness * (0.6 + 0.4 * settle)
+					+ (lamp.boostBrightness - lamp.baseBrightness) * 0.3 * swell * settle
+				lamp.bulb.Transparency = 0.16 - 0.04 * settle
+			end
+		end
+		for _, beam in hub.beams do
+			beam.Width1 = 2.1 + 0.4 * math.sin(elapsed * 0.21 + 0.4)
+			beam.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.84 + 0.04 * math.sin(elapsed * 0.31)),
+				NumberSequenceKeypoint.new(1, 1),
+			})
 		end
 
 		-- Watchers never freeze: the eye blinks on the shared timer and, once the

@@ -382,8 +382,10 @@ function MenuSky.apply(sky: Handles, width: number, height: number): ()
 	local ruleWidth = if isCompact
 		then math.min(180, math.floor(width * 0.3))
 		else math.clamp(math.floor(width * 0.2), 180, 320)
-	local headerHeight = serialHeight + 4 + wordHeight + 8 + 2 + 8 + taglineHeight
-	local centerY = height * (if portrait then 0.22 elseif isCompact then 0.26 else 0.25)
+	local headerHeight = serialHeight + 4 + wordHeight + 4 + 2 + 4 + taglineHeight
+	-- Round 23: on the desktop landscape layout the header sits higher, so the
+	-- tagline clears the wall boards and the record board frame below it.
+	local centerY = height * (if portrait then 0.22 elseif isCompact then 0.26 else 0.14)
 	local headerTop = math.max(8, math.floor(centerY - headerHeight / 2))
 	sky.header.Position = UDim2.fromOffset(width / 2, headerTop)
 	sky.header.Size = UDim2.fromOffset(width, headerHeight)
@@ -401,11 +403,11 @@ function MenuSky.apply(sky: Handles, width: number, height: number): ()
 		letter.TextSize = wordSize
 	end
 
-	local ruleY = wordY + wordHeight + 8
+	local ruleY = wordY + wordHeight + 4
 	sky.rule.Size = UDim2.fromOffset(ruleWidth, 2)
 	sky.rule.Position = UDim2.new(0.5, 0, 0, ruleY)
 
-	local taglineY = ruleY + 2 + 8
+	local taglineY = ruleY + 2 + 4
 	sky.tagline.Size = UDim2.new(1, 0, 0, taglineHeight)
 	sky.tagline.Position = UDim2.new(0.5, 0, 0, taglineY)
 	sky.tagline.TextSize = taglineSize
@@ -445,8 +447,10 @@ function MenuSky.apply(sky: Handles, width: number, height: number): ()
 		sky.eyeBaseW, sky.eyeBaseH = 52, 28
 		sky.eye.Position = UDim2.fromOffset(width * 0.78, height * 0.4)
 	else
+		-- Round 23: on the desktop landscape layout the eye sits higher so it
+		-- clears the record board frame in the hub's resting frame.
 		sky.eyeBaseW, sky.eyeBaseH = 64, 36
-		sky.eye.Position = UDim2.fromOffset(width - 120, height * 0.3)
+		sky.eye.Position = UDim2.fromOffset(width - 120, height * 0.17)
 	end
 	sky.eye.Size = UDim2.fromOffset(sky.eyeBaseW, sky.eyeBaseH)
 end

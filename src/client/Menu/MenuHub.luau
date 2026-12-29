@@ -29,6 +29,7 @@ local GOLD = Kit.GOLD
 local COLD_LAMP = Kit.COLD_LAMP
 local at = Kit.at
 local part = Kit.part
+local attachment = Kit.attachment
 
 -- Cold blue-white wall lamps: the clock keeps the only gold light in the hall.
 local LAMP_BASE = 0.5
@@ -44,6 +45,7 @@ export type HubHandles = {
 	doors: { { door: Part, label: TextLabel } },
 	watchers: { { head: Part, eyes: Part, baseHead: CFrame, baseEyes: CFrame, headPos: Vector3 } },
 	wallLamps: { { light: PointLight, bulb: Part, baseBrightness: number, boostBrightness: number } },
+	beams: { Beam },
 	keeper: { slip: Part, label: TextLabel, setLine: (string) -> () },
 	parts: number,
 	lights: number,
@@ -101,9 +103,11 @@ function MenuHub.build(stationSet: Instance, options: HubOptions?): HubHandles
 	-- Brass frame, dark enamel back, ticket paper and a brass header rule, hung
 	-- on the tiled hall wall between the trials board and the wall lamp.
 	-- Round 22: the board is built at BOARD_SCALE and sits where the hub camera
-	-- rests, so a player who joins reads the whole panel at 1280 x 901. The
-	-- ticket canvas stays 250 x 200 px, so the layout below is unchanged.
-	local BOARD_SCALE = 2
+	-- rests, so a player who joins reads the whole panel at 1280 x 901.
+	-- Round 23: BOARD_SCALE 1.65 and the camera look shifts 1.5 studs left, so
+	-- the frame clears the tagline, the save strip and the Watcher eye, and the
+	-- ticket canvas is 500 x 400 px on the same 250 x 200 layout ratios.
+	local BOARD_SCALE = 1.65
 	local boardX = -4.0
 	local boardY = 3.0
 	local boardZ = -10.94
@@ -144,7 +148,7 @@ function MenuHub.build(stationSet: Instance, options: HubOptions?): HubHandles
 	-- frame, the header line, a block for each trial (name, cleared count, best
 	-- time), the Marks block with the carry line, and the Patron row in a dark
 	-- enamel band so the mark reads in gold. GUI only, no new parts or lights.
-	local boardGui = addSurface(paper, 100 / BOARD_SCALE)
+	local boardGui = addSurface(paper, 200 / BOARD_SCALE)
 	local labels: { TextLabel } = {}
 	if #boardRows > 0 then
 		local rowText: { [string]: string } = {}
@@ -154,8 +158,11 @@ function MenuHub.build(stationSet: Instance, options: HubOptions?): HubHandles
 		-- Round 22: the board now hangs in the hub camera's resting frame in front
 		-- of the bright hall wall, where ink on the cream ticket washed out. The
 		-- canvas is now the board's own dark enamel ground with warm paper type
-		-- and gold rules and purse, same layout, same gold. Light type on dark
-		-- enamel reads cleanly from the 1280 x 901 join frame.
+		-- and gold rules and purse, same layout, same gold.
+		-- Round 23: the canvas is 500 x 400 px (PixelsPerStud 200 / BOARD_SCALE),
+		-- so the live Player draws the panel at 0.6 to 0.9 of the canvas and the
+		-- type stays sharp. The trial name and the best time lines moved up in
+		-- size, and the best time now sits on the cleared count line.
 		local WHITE_INK = PAPER
 		local DIM_INK = PAPER
 
@@ -209,7 +216,7 @@ function MenuHub.build(stationSet: Instance, options: HubOptions?): HubHandles
 		ground.BackgroundColor3 = Color3.fromHex("0B1D2E")
 		ground.BorderSizePixel = 0
 		ground.Position = UDim2.fromOffset(0, 0)
-		ground.Size = UDim2.fromOffset(250, 200)
+		ground.Size = UDim2.fromOffset(500, 400)
 		ground.ZIndex = 1
 		ground.Parent = boardGui
 
@@ -218,13 +225,13 @@ function MenuHub.build(stationSet: Instance, options: HubOptions?): HubHandles
 		pinstripe.Name = "RecordPinstripe"
 		pinstripe.BackgroundTransparency = 1
 		pinstripe.BorderSizePixel = 0
-		pinstripe.Position = UDim2.fromOffset(5, 5)
-		pinstripe.Size = UDim2.fromOffset(240, 190)
+		pinstripe.Position = UDim2.fromOffset(10, 10)
+		pinstripe.Size = UDim2.fromOffset(480, 380)
 		pinstripe.ZIndex = 2
 		pinstripe.Parent = boardGui
 		local stripe = Instance.new("UIStroke")
 		stripe.Color = GOLD
-		stripe.Thickness = 1.5
+		stripe.Thickness = 3
 		stripe.Transparency = 0.1
 		stripe.Parent = pinstripe
 
@@ -234,114 +241,113 @@ function MenuHub.build(stationSet: Instance, options: HubOptions?): HubHandles
 		header.Name = "RecordHeaderBand"
 		header.BackgroundColor3 = SEAL
 		header.BorderSizePixel = 0
-		header.Position = UDim2.fromOffset(10, 8)
-		header.Size = UDim2.fromOffset(230, 22)
+		header.Position = UDim2.fromOffset(20, 16)
+		header.Size = UDim2.fromOffset(460, 44)
 		header.ZIndex = 2
 		header.Parent = boardGui
 		local headerCorner = Instance.new("UICorner")
-		headerCorner.CornerRadius = UDim.new(0, 3)
+		headerCorner.CornerRadius = UDim.new(0, 6)
 		headerCorner.Parent = header
 		local headerStroke = Instance.new("UIStroke")
 		headerStroke.Color = GOLD
-		headerStroke.Thickness = 1
+		headerStroke.Thickness = 2
 		headerStroke.Transparency = 0.1
 		headerStroke.Parent = header
-		boardLabel("title", rowText.title or "", Theme.Font.Holo, GOLD, 11, 10, 8, 230, 22, Enum.TextXAlignment.Center).ZIndex =
+		boardLabel("title", rowText.title or "", Theme.Font.Holo, GOLD, 24, 20, 16, 460, 44, Enum.TextXAlignment.Center).ZIndex =
 			3
-		for _, dx in { 21, 229 } do
+		for _, dx in { 42, 458 } do
 			local pip = Instance.new("Frame")
 			pip.Name = "RecordHeaderPip"
 			pip.BackgroundColor3 = GOLD
 			pip.BackgroundTransparency = 0.1
 			pip.BorderSizePixel = 0
 			pip.AnchorPoint = Vector2.new(0.5, 0.5)
-			pip.Position = UDim2.fromOffset(dx, 19)
-			pip.Size = UDim2.fromOffset(4, 4)
+			pip.Position = UDim2.fromOffset(dx, 38)
+			pip.Size = UDim2.fromOffset(8, 8)
 			pip.Rotation = 45
 			pip.ZIndex = 3
 			pip.Parent = boardGui
 		end
 
-		-- One trial block: name left, best time right on the header line, then
-		-- the cleared count under it in large type, closed by a gold rule.
+		-- One trial block: name on its own line, then the cleared count left and
+		-- the best time right on one line, closed by a gold rule.
 		local function trialBlock(y: number, nameKey: string, name: string, countKey: string, bestKey: string)
-			boardLabel(nameKey, name, Theme.Font.Mono, DIM_INK, 8, 14, y, 132, 12, Enum.TextXAlignment.Left, 0.1)
-			local bestText = rowText[bestKey] or ""
-			boardLabel(
-				bestKey,
-				bestText,
-				Theme.Font.Mono,
-				WHITE_INK,
-				9,
-				136,
-				y - 1,
-				100,
-				12,
-				Enum.TextXAlignment.Right,
-				0.05
-			)
+			boardLabel(nameKey, name, Theme.Font.Mono, DIM_INK, 22, 28, y, 444, 28, Enum.TextXAlignment.Left, 0.05)
 			local countText = rowText[countKey] or ""
-			local countSize = if #countText > 16 then 10 else 12
 			boardLabel(
 				countKey,
 				countText,
 				Theme.Font.Holo,
 				WHITE_INK,
-				countSize,
-				14,
-				y + 12,
-				222,
-				16,
+				24,
+				28,
+				y + 30,
+				252,
+				30,
 				Enum.TextXAlignment.Left
 			)
-			rule(14, y + 32, 222, 1, GOLD, 0.7)
+			boardLabel(
+				bestKey,
+				rowText[bestKey] or "",
+				Theme.Font.Mono,
+				WHITE_INK,
+				22,
+				284,
+				y + 30,
+				188,
+				30,
+				Enum.TextXAlignment.Right,
+				0.05
+			)
+			rule(28, y + 64, 444, 2, GOLD, 0.7)
 		end
-		trialBlock(35, "trialOne", rowText.trialOne or "", "trialOneCleared", "trialOneBest")
-		trialBlock(71, "trialTwo", rowText.trialTwo or "", "trialTwoCleared", "trialTwoBest")
+		trialBlock(70, "trialOne", rowText.trialOne or "", "trialOneCleared", "trialOneBest")
+		trialBlock(142, "trialTwo", rowText.trialTwo or "", "trialTwoCleared", "trialTwoBest")
 
 		-- Marks block: the purse in large type, the carry line under it.
-		boardLabel("marks", rowText.marks or "", Theme.Font.Holo, GOLD, 14, 14, 108, 222, 18, Enum.TextXAlignment.Left)
+		boardLabel("marks", rowText.marks or "", Theme.Font.Holo, GOLD, 28, 28, 216, 444, 36, Enum.TextXAlignment.Left)
 		boardLabel(
 			"patron",
 			rowText.patron or "",
 			Theme.Font.Mono,
 			WHITE_INK,
-			8,
-			14,
-			126,
-			222,
-			11,
+			20,
+			28,
+			254,
+			444,
+			24,
 			Enum.TextXAlignment.Left,
-			0.3
+			0.2
 		)
-		rule(14, 144, 222, 1, GOLD, 0.7)
+		rule(28, 288, 444, 2, GOLD, 0.7)
 
 		-- Patron row: the mark in gold on a dark enamel band, its own object.
 		local band = Instance.new("Frame")
 		band.Name = "RecordPatronBand"
 		band.BackgroundColor3 = SEAL
 		band.BorderSizePixel = 0
-		band.Position = UDim2.fromOffset(12, 151)
-		band.Size = UDim2.fromOffset(226, 34)
+		band.Position = UDim2.fromOffset(24, 302)
+		band.Size = UDim2.fromOffset(452, 68)
 		band.ZIndex = 2
 		band.Parent = boardGui
 		local bandCorner = Instance.new("UICorner")
-		bandCorner.CornerRadius = UDim.new(0, 3)
+		bandCorner.CornerRadius = UDim.new(0, 6)
 		bandCorner.Parent = band
 		local bandStroke = Instance.new("UIStroke")
 		bandStroke.Color = GOLD
-		bandStroke.Thickness = 1
+		bandStroke.Thickness = 2
 		bandStroke.Transparency = 0.1
 		bandStroke.Parent = band
-		for _, dx in { 21, 229 } do
+
+		for _, dx in { 42, 458 } do
 			local pip = Instance.new("Frame")
 			pip.Name = "RecordPatronPip"
 			pip.BackgroundColor3 = GOLD
 			pip.BackgroundTransparency = 0.1
 			pip.BorderSizePixel = 0
 			pip.AnchorPoint = Vector2.new(0.5, 0.5)
-			pip.Position = UDim2.fromOffset(dx, 168)
-			pip.Size = UDim2.fromOffset(4, 4)
+			pip.Position = UDim2.fromOffset(dx, 336)
+			pip.Size = UDim2.fromOffset(8, 8)
 			pip.Rotation = 45
 			pip.ZIndex = 3
 			pip.Parent = boardGui
@@ -351,11 +357,11 @@ function MenuHub.build(stationSet: Instance, options: HubOptions?): HubHandles
 			rowText.patronMark or "",
 			Theme.Font.Holo,
 			GOLD,
-			10,
-			20,
-			151,
-			210,
-			34,
+			22,
+			40,
+			302,
+			420,
+			68,
 			Enum.TextXAlignment.Center
 		)
 		mark.ZIndex = 3
@@ -559,6 +565,7 @@ function MenuHub.build(stationSet: Instance, options: HubOptions?): HubHandles
 	-- Two steady cold lamps on the tiled wall beside the record board. On a
 	-- clear they come up a shade once; after a fail they are simply already on.
 	local wallLamps: { { light: PointLight, bulb: Part, baseBrightness: number, boostBrightness: number } } = {}
+	local beams: { Beam } = {}
 	for index, lx in { -0.4, 8.6 } do
 		part(parent, "WallLampArm", Vector3.new(0.16, 0.16, 0.8), at(lx, 5.5, -10.72), BRASS, Enum.Material.Metal)
 		local bulb = part(
@@ -581,6 +588,36 @@ function MenuHub.build(stationSet: Instance, options: HubOptions?): HubHandles
 			wallLamps,
 			{ light = light, bulb = bulb, baseBrightness = LAMP_BASE, boostBrightness = LAMP_BOOST }
 		)
+		-- Round 23: the wall lamp beside the board throws one soft cold wash
+		-- beam down across the board to the floor. One Beam and one hidden
+		-- anchor part, inside the beam headroom; MenuScene.update sways it.
+		if index == 1 then
+			local foot = part(
+				parent,
+				"BoardWashFoot",
+				Vector3.new(0.2, 0.2, 0.2),
+				at(-3.8, 0.08, -8.9),
+				COLD_LAMP,
+				nil,
+				{ Transparency = 1 }
+			)
+			local washBeam = Instance.new("Beam")
+			washBeam.Name = "BoardWash"
+			washBeam.Attachment0 = attachment(bulb, Vector3.new(0, 0, 0))
+			washBeam.Attachment1 = attachment(foot, Vector3.new(0, 0, 0))
+			washBeam.Width0 = 0.5
+			washBeam.Width1 = 2.2
+			washBeam.Color = ColorSequence.new(COLD_LAMP)
+			washBeam.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.86),
+				NumberSequenceKeypoint.new(1, 1),
+			})
+			washBeam.LightEmission = 0.35
+			washBeam.LightInfluence = 0
+			washBeam.FaceCamera = true
+			washBeam.Parent = parent
+			table.insert(beams, washBeam)
+		end
 	end
 
 	local parts, lights = 0, 0
@@ -597,6 +634,7 @@ function MenuHub.build(stationSet: Instance, options: HubOptions?): HubHandles
 		doors = doors,
 		watchers = watchers,
 		wallLamps = wallLamps,
+		beams = beams,
 		keeper = { slip = slip, label = slipLabel, setLine = setKeeperLine },
 		parts = parts,
 		lights = lights,

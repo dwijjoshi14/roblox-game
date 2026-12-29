@@ -598,3 +598,33 @@ touch off, this PC. Frame gaps sampled every second rendered frame:
 Desktop numbers only, not a phone run. The target is 30 fps (33.3 ms); no
 handoff sample is over budget; the worst single frame is 40.5 ms, one frame as
 the trial scene builds.
+
+## Round 23
+
+Menu scene 376 parts (one hidden 0.2 stud anchor `BoardWashFoot`), 12 lights,
+8 emitters, 11 beams (one new `BoardWash` beam), 9 textures, 12.0 MiB; menu
+touch low tier 374 / 12 / 8 / 11; trial arena 163; trial train 230; cutscene
+set 376. All within 450 / 12 / 8 / 14 / 32 MiB. No new light, emitter or
+texture, and no lighting grade value changed. GUI only besides the anchor and
+beam: the record board canvas is now 500 x 400 px (`PixelsPerStud` 121.21 on
+the 4.125 x 3.30 stud paper, was 250 x 200 at 50), the wordmark header and the
+Watcher eye moved, and the trial arrival adds two gold frames (`ArrivalSeal`,
+`ArrivalSealGlow`) with one UIGradient. The wall lamp idle update is two
+number sets per frame on the two existing lamps.
+
+Frame gaps, Studio Play desktop pane 1911 x 942, viewport 1274 x 628, touch
+off, this PC, three 12 s samples of the open hub (the camera drift, wall lamp
+idle, wash beam and board canvas all live):
+
+| Sample | Avg | p95 | p99 | Worst | Frames over 33.3 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Hub, 12 s, first | 17.64 ms | 28.21 ms | 68.03 ms | 73.58 ms | 19 of 685 |
+| Hub, 12 s, second | 18.76 ms | 49.30 ms | 68.23 ms | 81.39 ms | 36 of 644 |
+| Hub, 12 s, third | 17.88 ms | 30.87 ms | 73.19 ms | 84.53 ms | 21 of 675 |
+
+Desktop numbers only, and they include Studio's own editor rendering on the
+same PC; no phone run was made in round 23. The round 19 phone emulator table
+stands for the phone viewport (16.7 ms average, worst 20.1 ms, 2134 to 2197
+MB), and the menu diff this round is one Beam, one 0.2 stud anchor, two GUI
+frames and a larger SurfaceGui canvas with no new texture fetch.
+

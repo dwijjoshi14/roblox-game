@@ -339,6 +339,39 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 	wash.ZIndex = 40
 	wash.Active = false
 	wash.Parent = root
+	-- Round 23: the arrival seal. A thin gold rule opens from the centre of the
+	-- black and fades as the trial opens out of it, the last beat of the cutscene
+	-- handoff. Two GUI frames, no parts or lights.
+	local sealGlow = Instance.new("Frame")
+	sealGlow.Name = "ArrivalSealGlow"
+	sealGlow.AnchorPoint = Vector2.new(0.5, 0.5)
+	sealGlow.Position = UDim2.fromScale(0.5, 0.5)
+	sealGlow.Size = UDim2.new(0, 0, 0, 14)
+	sealGlow.BackgroundColor3 = GOLD
+	sealGlow.BackgroundTransparency = 1
+	sealGlow.BorderSizePixel = 0
+	sealGlow.ZIndex = 41
+	sealGlow.Visible = false
+	sealGlow.Parent = root
+	local sealFade = Instance.new("UIGradient")
+	sealFade.Rotation = 0
+	sealFade.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.5, 0),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	sealFade.Parent = sealGlow
+	local sealLine = Instance.new("Frame")
+	sealLine.Name = "ArrivalSeal"
+	sealLine.AnchorPoint = Vector2.new(0.5, 0.5)
+	sealLine.Position = UDim2.fromScale(0.5, 0.5)
+	sealLine.Size = UDim2.new(0, 0, 0, 2)
+	sealLine.BackgroundColor3 = GOLD
+	sealLine.BackgroundTransparency = 1
+	sealLine.BorderSizePixel = 0
+	sealLine.ZIndex = 42
+	sealLine.Visible = false
+	sealLine.Parent = root
 	local washSeq = 0
 	local arrivalOn = false
 	local function fadeFrom(color: Color3, from: number, dur: number)
@@ -380,6 +413,43 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			arrivalOn = true
 			local dur = if UIKit.motionEnabled() then ARRIVE_DUR else 0
 			local started = os.clock()
+			-- Round 23: the seal beat. The gold rule opens from the centre in the
+			-- black, then fades out with the wash.
+			sealLine.Visible = true
+			sealGlow.Visible = true
+			sealLine.Size = UDim2.new(0, 0, 0, 2)
+			sealGlow.Size = UDim2.new(0, 0, 0, 14)
+			sealLine.BackgroundTransparency = 0
+			sealGlow.BackgroundTransparency = 0.8
+			if dur > 0 then
+				UIKit.tween(
+					sealLine,
+					0.26,
+					{ Size = UDim2.new(0.34, 0, 0, 2), BackgroundTransparency = 0.05 },
+					Enum.EasingStyle.Quint
+				)
+				UIKit.tween(
+					sealGlow,
+					0.26,
+					{ Size = UDim2.new(0.3, 0, 0, 14), BackgroundTransparency = 0.7 },
+					Enum.EasingStyle.Quint
+				)
+				task.delay(0.3, function()
+					if myId == fadeId then
+						UIKit.tween(sealLine, 0.26, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
+						UIKit.tween(sealGlow, 0.26, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
+					end
+				end)
+				task.delay(0.58, function()
+					if myId == fadeId then
+						sealLine.Visible = false
+						sealGlow.Visible = false
+					end
+				end)
+			else
+				sealLine.Visible = false
+				sealGlow.Visible = false
+			end
 			warn(string.format("[ARR16] start=%.3f dur=%.2f", started, dur))
 			local tween = UIKit.tween(wash, dur, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
 			arrivalTween = tween
