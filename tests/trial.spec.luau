@@ -99,7 +99,7 @@ check(
 	TrialLogic.trialTwoClearMarks(true) == 240
 		and TrialLogic.trialTwoClearMarks(false) == 200
 		and TrialLogic.clearReward("trial-two", true) == 240
-		and TrialLogic.clearReward("trial-one", true) == 175
+		and TrialLogic.clearReward("trial-one", true) == 145
 )
 local twoPurseStart, twoPurseGranted = TrialLogic.claimTrialTwoPurse(100, false)
 local twoPurseAgain, twoPurseAgainGranted = TrialLogic.claimTrialTwoPurse(twoPurseStart, twoPurseGranted)

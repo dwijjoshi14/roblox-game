@@ -148,6 +148,16 @@ function FlowController.showQuiet(message: string)
 	end)
 end
 
+-- Clear the quiet line at once. Used when the screen changes to the menu or
+-- hub, so a trial line never sits on top of the menu.
+function FlowController.clearQuiet()
+	quietToken += 1
+	if quietLabel then
+		quietLabel.Text = ""
+		quietLabel.TextTransparency = 1
+	end
+end
+
 local function setGameGuiVisible(visible: boolean)
 	local playerGui = Players.LocalPlayer:FindFirstChild("PlayerGui")
 	local gameGui = playerGui and playerGui:FindFirstChild("GameUI")
@@ -234,6 +244,8 @@ function FlowController.start()
 			-- Back at the hub or the menu: the trial HUD is hidden and destroyed first,
 			-- whatever order the trial and flow messages arrived in.
 			TrialController.dismiss()
+			FlowController.clearQuiet()
+			setGameGuiVisible(false)
 			-- The menu never opens under the loading screen: wait for the boot gate.
 			FlowController.waitForBoot()
 			MenuController.open(state, function(message: string)

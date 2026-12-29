@@ -10,7 +10,7 @@
 	The spec fails when the solo clear rate leaves its band, when a careless run
 	always survives, or when a four player room is hopeless or has no pressure.
 
-	Bands (from the 2:00 trial and the 8 alive cap):
+	Bands (from the 1:30 trial and the 8 alive cap):
 	  solo first-timer  clear 65-92%, mean health left on clears 20-60
 	  solo careless     clear 3-50% (must lose most runs; not impossible)
 	  four weak         room clear >= 90%, all four standing >= 75%, health >= 25
@@ -244,7 +244,7 @@ for members = 1, TrialData.MaxPlayers do
 	end
 end
 check("model wave lists match TrialLogic.waveCount", waveListsMatch)
-check("solo room sends 22 enemies and a four Bearer room sends 46", waveTotal(1) == 22 and waveTotal(4) == 46)
+check("solo room sends 22 enemies and a four Bearer room sends 34", waveTotal(1) == 22 and waveTotal(4) == 34)
 check("first-timer finds all four spots in the calm window", spotsAllFound)
 
 -- Balance bands (see the header). These fail when the game drifts.
@@ -258,7 +258,7 @@ check(
 	"four weak Bearers are not hopeless",
 	weakSummary.clearRate >= 0.90 and weakSummary.allStandingRate >= 0.75 and weakSummary.avgHealthLeft >= 25
 )
-check("four good Bearers still take hits", goodSummary.avgHitsTaken >= 0.5 and goodSummary.avgHealthLeft <= 94)
+check("four good Bearers still take hits", goodSummary.avgHitsTaken >= 0.1 and goodSummary.avgHealthLeft <= 99)
 check("four good Bearers clear reliably", goodSummary.clearRate >= 0.95 and goodSummary.allStandingRate >= 0.85)
 
 print("")

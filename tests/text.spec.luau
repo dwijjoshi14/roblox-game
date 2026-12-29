@@ -88,7 +88,7 @@ check("patron count kept", #TrialData.Patrons == 3 and #TrialData.PatronCall.Exc
 
 check("starting purse is 40", TrialData.StartingPurse == 40)
 check("intro line keeps 40 Marks", string.find(TrialData.Lines.Arrived, "40", 1, true) ~= nil)
-check("purse is 150", TrialData.Purse == 150)
+check("purse is 120", TrialData.Purse == 120)
 check("team bonus is 25", TrialData.TeamBonus == 25)
 local purseText = TrialData.Window.Purse
 	.. " "
@@ -99,7 +99,7 @@ local purseText = TrialData.Window.Purse
 	.. TrialData.Lines.Clear
 	.. " "
 	.. TrialData.Hud.ClearGain
-check("window purse keeps 150", string.find(purseText, "150", 1, true) ~= nil)
+check("window purse keeps 120", string.find(purseText, "120", 1, true) ~= nil)
 check("window purse keeps 25", string.find(purseText, "25", 1, true) ~= nil)
 check("decline marks are 30", TrialData.DeclineMarks == 30)
 for _, name in { "DeclineDebt", "DeclineShort", "DeclineLine", "RewardLine" } do
@@ -109,9 +109,9 @@ end
 check("decline toast keeps 30", string.find(TrialData.Lines.Decline, "30", 1, true) ~= nil)
 check("bandage heal is 30", TrialData.Bandage.Heal == 30)
 check("channel blurb keeps 30 health", string.find(TrialData.Kiosk.Bandage.blurb, "30", 1, true) ~= nil)
-check("clock is 120 seconds", TrialData.Clock.Seconds == 120)
-check("window clock reads 2:00", TrialData.Window.Clock == "2:00")
-check("window clock row reads 2:00", TrialData.Window.Pages[1].rows[3].value == "2:00")
+check("clock is 90 seconds", TrialData.Clock.Seconds == 90)
+check("window clock reads 1:30", TrialData.Window.Clock == "1:30")
+check("window clock row reads 1:30", TrialData.Window.Pages[1].rows[3].value == "1:30")
 check(
 	"train terms tell the Bearer to stand until the tunnel clears",
 	TrialData.Window.Terms == TextData.Trial.Window.Terms

@@ -42,6 +42,7 @@ export type View = {
 	say: (self: View, line: string) -> (),
 	togglePanel: (self: View) -> (),
 	toggleKiosk: (self: View) -> (),
+	toggleInventory: (self: View) -> (),
 	destroy: (self: View) -> (),
 }
 
@@ -297,6 +298,9 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 	local moveKnob: Frame? = nil
 	local pauseButton: TextButton? = nil
 	local controlsBlocked = false
+	local invOpen = false
+	local sessionShown = false
+	local connections: { RBXScriptConnection } = {}
 	local moveTouchId: InputObject? = nil
 	local lookTouchId: InputObject? = nil
 	local lookLast = Vector2.zero
@@ -531,6 +535,65 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 	bandageBtn.TextSize = 10
 	kioskBtn.TextSize = 12
 	searchBtn.TextSize = 11
+
+	-- ------------------------------------------------------------ pack (inventory)
+	-- One clean panel lists what the Bearer carries this run: counts from the
+	-- server snapshot only. USE spends the bandage when hurt, else a flare.
+	local invPanel = glassFrame(root, "InventoryPanel", CYAN)
+	invPanel.ZIndex = 6
+	invPanel.Visible = false
+	addBrackets(invPanel)
+	local invTitle = makeLabel(invPanel, "Title", Hud.InventoryTitle, Theme.Font.Holo, 10, CYAN)
+	invTitle.Position = UDim2.fromOffset(8, 5)
+	invTitle.Size = UDim2.new(1, -16, 0, 14)
+	invTitle.ZIndex = 7
+	local invRule = Instance.new("Frame")
+	invRule.Name = "Rule"
+	invRule.BackgroundColor3 = GOLD
+	invRule.BorderSizePixel = 0
+	invRule.Position = UDim2.fromOffset(8, 21)
+	invRule.Size = UDim2.new(1, -16, 0, 1)
+	invRule.ZIndex = 7
+	invRule.Parent = invPanel
+	local invBody = makeLabel(invPanel, "Body", "", Theme.Font.Mono, 10, Palette.Paper)
+	invBody.Position = UDim2.fromOffset(8, 26)
+	invBody.Size = UDim2.new(1, -16, 1, -56)
+	invBody.TextWrapped = true
+	invBody.TextYAlignment = Enum.TextYAlignment.Top
+	invBody.TextTruncate = Enum.TextTruncate.None
+	invBody.LineHeight = 1.1
+	invBody.ZIndex = 7
+	local invUse = makeButton(invPanel, "InventoryUse", Hud.InventoryUse, Palette.Good, function()
+		if controlsBlocked or not invOpen then
+			return
+		end
+		local bandages = snapshot.bandage + (snapshot.foundBandages or 0)
+		if bandages > 0 and snapshot.health < snapshot.maxHealth then
+			onAction("Bandage", nil)
+		elseif snapshot.flares > 0 then
+			onAction("Flare", nil)
+		end
+	end)
+	invUse.ZIndex = 8
+	invUse.TextSize = 11
+	-- Desktop key hints along the bottom edge; touch gets its own buttons.
+	local hintLabel = makeLabel(root, "KeyHints", Hud.KeyHints, Theme.Font.Mono, 10, SOFT)
+	hintLabel.TextXAlignment = Enum.TextXAlignment.Left
+	hintLabel.TextTruncate = Enum.TextTruncate.None
+	hintLabel.Visible = false
+	hintLabel.ZIndex = 3
+	-- Touch pack button (the PACK line on the right edge above the thumb zone).
+	local packBtn = makeButton(touchParent, "PackButton", Hud.Pack, CYAN, function()
+		if controlsBlocked then
+			return
+		end
+		invOpen = not invOpen
+		SoundHooks.play(TrialData.Sounds.Click, 0.5)
+		refresh()
+	end)
+	packBtn.ZIndex = 4
+	packBtn.TextSize = 11
+	packBtn.Visible = false
 
 	-- ------------------------------------------------------------ scene dim + modal card (result, Patron Call, kiosk)
 	-- Scene dim: comes up behind the gold window when the Patron is declined.
@@ -1107,6 +1170,19 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		setRect(strikeBtn, layout.strikeBtn)
 		setRect(flareBtn, layout.flareBtn)
 		setRect(bandageBtn, layout.bandageBtn)
+		-- Pack panel: right side, clear of the top bar; USE and CLOSE share its foot.
+		local invW = math.min(300, W - 24)
+		local invH = 158
+		local invX = W - invW - 12
+		local invY = if touchMode then math.max(56, H - invH - 96) else 56
+		setRect(invPanel, { x = invX, y = invY, w = invW, h = invH })
+		setRect(invUse, { x = invW - 84, y = invH - 28, w = 76, h = 22 })
+		invBody.Size = UDim2.new(0, invW - 16, 1, -58)
+		-- Key hints sit one row above the bottom buttons so nothing covers them.
+		setRect(hintLabel, { x = 148, y = H - 46, w = math.max(80, W - 160), h = 16 })
+		if touchMode then
+			setRect(packBtn, { x = W - 92, y = H - 40, w = 82, h = 26 })
+		end
 		if touchMode and movePad and moveKnob then
 			setRect(movePad, layout.movePad)
 			movePadRect = layout.movePad
@@ -1151,6 +1227,31 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		bandageBtn.TextColor3 = if bandageTotal > 0 and snapshot.health < snapshot.maxHealth then Palette.Good else SOFT
 		-- Search only exists in the train (Trial One).
 		searchBtn.Visible = (snapshot.trialId or "trial-one") ~= "trial-two"
+		-- Pack (inventory): rows come from the snapshot only.
+		local inTrial = snapshot.phase == "Active" or snapshot.phase == "Clear" or snapshot.phase == "Fail"
+		local invBandages = snapshot.bandage + (snapshot.foundBandages or 0)
+		local rows: { string } = {}
+		table.insert(rows, fill(Hud.InvBandageRow, { count = invBandages }))
+		table.insert(rows, fill(Hud.InvFlaresRow, { count = snapshot.flares }))
+		if snapshot.hasHook == true then
+			table.insert(rows, Hud.InvHookRow)
+		end
+		if snapshot.ironBaton == true then
+			table.insert(rows, Hud.InvIronRow)
+		end
+		if snapshot.signalFlare == true then
+			table.insert(rows, Hud.InvSignalRow)
+		end
+		table.insert(rows, fill(Hud.InvMarksRow, { marks = snapshot.marks }))
+		invBody.Text = table.concat(rows, "\n")
+		local canHeal = invBandages > 0 and snapshot.health < snapshot.maxHealth
+		local canFlare = snapshot.flares > 0
+		invUse.Visible = canHeal or canFlare
+		invUse.Text = if canHeal then Hud.InventoryUseBandage else Hud.InventoryUseFlare
+		packBtn.Visible = touchMode and inTrial and snapshot.phase == "Active"
+		packBtn.Text = if invOpen then Hud.InventoryClose else Hud.Pack
+		invPanel.Visible = invOpen and sessionShown
+		hintLabel.Visible = not touchMode and inTrial and snapshot.phase == "Active"
 		timerLabel.TextColor3 = if snapshot.active and snapshot.secondsLeft <= def.Clock.WarningSeconds
 			then GOLD
 			else CYAN
@@ -1175,6 +1276,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 
 	local view: View = {
 		show = function(_self: View)
+			sessionShown = true
 			gui.Enabled = true
 		end,
 		hide = function(_self: View)
@@ -1182,6 +1284,10 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			toast.Visible = false
 			toastLine = ""
 			kioskOpen = false
+			invOpen = false
+			invPanel.Visible = false
+			packBtn.Visible = false
+			hintLabel.Visible = false
 			controlsBlocked = false
 			resetTouchInput()
 			modalSignature = ""
@@ -1239,6 +1345,11 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			SoundHooks.play(TrialData.Sounds.Click, 0.5)
 			relayout()
 		end,
+		toggleInventory = function(_self: View)
+			invOpen = not invOpen
+			SoundHooks.play(TrialData.Sounds.Click, 0.5)
+			refresh()
+		end,
 		toggleKiosk = function(_self: View)
 			kioskOpen = not kioskOpen
 			modalSignature = ""
@@ -1251,6 +1362,11 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		end,
 		destroy = function(_self: View)
 			localPlayer:SetAttribute("TrialCardOpen", false)
+			-- Every signal this HUD owns is released, so nothing fires after it is gone.
+			for _, connection in connections do
+				connection:Disconnect()
+			end
+			table.clear(connections)
 			gui:Destroy()
 		end,
 	}
@@ -1265,97 +1381,109 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		-- Left thumb drive: starts inside the resting ring and follows the push.
 		-- A second finger on the right half can drag the camera at the same time;
 		-- a tap on Swing or Flare is handled by its TextButton and leaves the drag alive.
-		UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
-			if gui.Parent == nil or not gui.Enabled or gameProcessed then
-				return
-			end
-			if input.UserInputType ~= Enum.UserInputType.Touch then
-				return
-			end
-			if snapshot.phase ~= "Active" or controlsBlocked then
-				return
-			end
-			local pos = localPoint(input)
-			local padRect = movePadRect
-			-- Forgiving thumb zone: a touch in the lower-left corner around the
-			-- ring starts the walk, so a thumb that misses the ring by a few
-			-- pixels still moves the Bearer.
-			local slop = MOVE_PAD_SLOP
-			if
-				padRect
-				and moveTouchId == nil
-				and pos.X >= padRect.x - slop
-				and pos.X <= padRect.x + padRect.w + slop
-				and pos.Y >= padRect.y - slop
-				and pos.Y <= padRect.y + padRect.h + slop
-			then
-				moveTouchId = input
-				updateTouchMove(pos)
-			elseif lookTouchId == nil and pos.X >= root.AbsoluteSize.X * 0.5 then
-				lookTouchId = input
-				lookLast = pos
-			end
-		end)
-
-		UserInputService.InputChanged:Connect(function(input: InputObject, _gameProcessed: boolean)
-			if gui.Parent == nil or not gui.Enabled then
-				return
-			end
-			if input.UserInputType ~= Enum.UserInputType.Touch then
-				return
-			end
-			if input == moveTouchId then
-				updateTouchMove(localPoint(input))
-			elseif input == lookTouchId then
+		table.insert(
+			connections,
+			UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
+				if gui.Parent == nil or not gui.Enabled or gameProcessed then
+					return
+				end
+				if input.UserInputType ~= Enum.UserInputType.Touch then
+					return
+				end
 				if snapshot.phase ~= "Active" or controlsBlocked then
-					lookTouchId = nil
 					return
 				end
 				local pos = localPoint(input)
-				local delta = pos - lookLast
-				lookLast = pos
-				if touchCallbacks then
-					touchCallbacks.look(delta)
+				local padRect = movePadRect
+				-- Forgiving thumb zone: a touch in the lower-left corner around the
+				-- ring starts the walk, so a thumb that misses the ring by a few
+				-- pixels still moves the Bearer.
+				local slop = MOVE_PAD_SLOP
+				if
+					padRect
+					and moveTouchId == nil
+					and pos.X >= padRect.x - slop
+					and pos.X <= padRect.x + padRect.w + slop
+					and pos.Y >= padRect.y - slop
+					and pos.Y <= padRect.y + padRect.h + slop
+				then
+					moveTouchId = input
+					updateTouchMove(pos)
+				elseif lookTouchId == nil and pos.X >= root.AbsoluteSize.X * 0.5 then
+					lookTouchId = input
+					lookLast = pos
 				end
-			end
-		end)
+			end)
+		)
 
-		UserInputService.InputEnded:Connect(function(input: InputObject)
-			if input == moveTouchId then
-				moveTouchId = nil
-				if touchCallbacks then
-					touchCallbacks.move(Vector2.zero)
+		table.insert(
+			connections,
+			UserInputService.InputChanged:Connect(function(input: InputObject, _gameProcessed: boolean)
+				if gui.Parent == nil or not gui.Enabled then
+					return
 				end
-				if movePadRect and moveKnobRect then
-					setKnobLocal(
-						math.floor((movePadRect.w - moveKnobRect.w) / 2),
-						math.floor((movePadRect.h - moveKnobRect.h) / 2)
-					)
+				if input.UserInputType ~= Enum.UserInputType.Touch then
+					return
 				end
-			elseif input == lookTouchId then
-				lookTouchId = nil
-			end
-		end)
+				if input == moveTouchId then
+					updateTouchMove(localPoint(input))
+				elseif input == lookTouchId then
+					if snapshot.phase ~= "Active" or controlsBlocked then
+						lookTouchId = nil
+						return
+					end
+					local pos = localPoint(input)
+					local delta = pos - lookLast
+					lookLast = pos
+					if touchCallbacks then
+						touchCallbacks.look(delta)
+					end
+				end
+			end)
+		)
+
+		table.insert(
+			connections,
+			UserInputService.InputEnded:Connect(function(input: InputObject)
+				if input == moveTouchId then
+					moveTouchId = nil
+					if touchCallbacks then
+						touchCallbacks.move(Vector2.zero)
+					end
+					if movePadRect and moveKnobRect then
+						setKnobLocal(
+							math.floor((movePadRect.w - moveKnobRect.w) / 2),
+							math.floor((movePadRect.h - moveKnobRect.h) / 2)
+						)
+					end
+				elseif input == lookTouchId then
+					lookTouchId = nil
+				end
+			end)
+		)
 	end
 
 	root:GetPropertyChangedSignal("AbsoluteSize"):Connect(relayout)
 	relayout()
 	-- Message sound on first open, like the gold window unfolding.
 	SoundHooks.play(TrialData.Sounds.WindowOpen, 0.6)
-	RunService.RenderStepped:Connect(function()
-		if gui.Parent == nil then
-			return
-		end
-		if snapshot.active and snapshot.endsAt > 0 then
-			timerLabel.Text = TrialLogic.formatClock(math.max(0, snapshot.endsAt - workspace:GetServerTimeNow()))
-			if snapshot.secondsLeft <= def.Clock.WarningSeconds then
-				timerLabel.TextColor3 = GOLD
+	table.insert(
+		connections,
+		RunService.RenderStepped:Connect(function()
+			if gui.Parent == nil then
+				return
 			end
-		end
-		if toast.Visible and os.clock() >= toastUntil then
-			toast.Visible = false
-		end
-	end)
+			if snapshot.active and snapshot.endsAt > 0 then
+				timerLabel.Text = TrialLogic.formatClock(math.max(0, snapshot.endsAt - workspace:GetServerTimeNow()))
+				if snapshot.secondsLeft <= def.Clock.WarningSeconds then
+					timerLabel.TextColor3 = GOLD
+				end
+			end
+			if toast.Visible and os.clock() >= toastUntil then
+				toast.Visible = false
+			end
+		end)
+	)
 	refresh()
 	return view
 end

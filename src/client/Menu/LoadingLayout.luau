@@ -71,21 +71,23 @@ LoadingLayout.HeadingFactor = 0.6
 -- Frame budget for the whole loading GUI. Every GuiObject the screen makes is
 -- counted against this, and the counts below are the ones LoadingScreen uses.
 LoadingLayout.FrameBudget = 130
+-- Calm title card: one hero dial, a quiet sky (2 nebula discs, 1 dust lane, 7 stars,
+-- 3 constellation links), 2 slow gears and 2 drifting pages. Every shape has a job.
 LoadingLayout.FramePlan = {
 	root = 1,
 	farLayer = 1,
 	field = 1,
-	nebula = 3,
-	dustLanes = 2,
-	stars = 12,
+	nebula = 2,
+	dustLanes = 1,
+	stars = 7,
 	goldHalo = 1,
-	constellationLines = 10,
+	constellationLines = 3,
 	shootingStar = 2,
 	midLayer = 1,
-	gears = 3,
-	gearTeeth = 6,
-	pages = 10,
-	pageRules = 3,
+	gears = 2,
+	gearTeeth = 4,
+	pages = 2,
+	pageRules = 1,
 	nearLayer = 1,
 	dial = 1,
 	clockFace = 1,
@@ -138,7 +140,7 @@ LoadingLayout.Timing = {
 	SnapAfter = 2.4, -- or at this time if the load is fast
 	SnapSeconds = 0.16,
 	SnapDegrees = 16,
-	ClockBackDegrees = 2.2, -- whole dial turns backwards, degrees per second
+	ClockBackDegrees = 0.5, -- whole dial turns backwards, degrees per second (slow)
 	WispStart = 1.5,
 	WispSeconds = 1.3,
 	StorySeconds = 2.8,

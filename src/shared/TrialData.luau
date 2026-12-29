@@ -59,8 +59,8 @@ TrialData.Site = { x = 0, y = 0, z = 0 }
 TrialData.TrainScale = { x = 1.24, y = 1.2, z = 1.26 }
 
 TrialData.Clock = {
-	Seconds = 120, -- 2:00, the ride through the tunnel to Pier Nine
-	WarningSeconds = 30, -- final 30 seconds: hold the car to the end
+	Seconds = 90, -- 1:30, the ride through the tunnel to Pier Nine
+	WarningSeconds = 20, -- final 20 seconds: hold the car to the end
 }
 
 TrialData.Health = {
@@ -158,19 +158,19 @@ TrialData.Ambient = {
 	MistSize = { 1.6, 2.6 },
 }
 
--- Trial One runs inside the train through the tunnel for 2:00.
--- 0:00 to 0:20 is calm: search the car.
--- 0:20 Wave 1: 3 Moths at the vents and rack.
--- 0:45 Wave 2: 5 (3 Moths, 2 Silt under the doors).
--- 1:18 Wave 3, the close call: 6 (3 Moths, 2 Silt, 1 Loam at the broken door).
--- 1:40 Wave 4, the last push: 8 (3 Moths, 3 Silt, 2 Loam) with 20 s on the clock.
--- TrialData.ExtraPerBearer: each extra Bearer adds two enemies per wave from the
--- extra pool (solo 22 enemies, four Bearers 46), because four Bearers bring four
--- times the damage and health. Alive cap stays 8: parts and spawn rate do not grow.
-TrialData.ExtraPerBearer = 2
+-- Trial One runs inside the train through the tunnel for 1:30 (90 s).
+-- 0:00 to 0:14 is calm: search the car.
+-- 0:14 Wave 1: 3 Moths at the vents and rack.
+-- 0:31 Wave 2: 5 (3 Moths, 2 Silt under the doors).
+-- 0:48 Wave 3, the close call: 6 (3 Moths, 2 Silt, 1 Loam at the broken door).
+-- 1:10 Wave 4, the last push: 8 (3 Moths, 3 Silt, 2 Loam) with 20 s on the clock.
+-- Four waves, 22 enemies solo. ExtraPerBearer: each extra Bearer adds one enemy
+-- per wave from the extra pool (solo 22 enemies, four Bearers 34), so a full car
+-- stays fair in the shorter clock. Alive cap stays 8: parts and spawn rate do not grow.
+TrialData.ExtraPerBearer = 1
 TrialData.Waves = {
 	{
-		at = 20,
+		at = 14,
 		count = 3,
 		name = "WAVE 1",
 		spawn = {
@@ -185,7 +185,7 @@ TrialData.Waves = {
 		},
 	},
 	{
-		at = 45,
+		at = 32,
 		count = 5,
 		name = "WAVE 2",
 		spawn = {
@@ -202,7 +202,7 @@ TrialData.Waves = {
 		},
 	},
 	{
-		at = 78,
+		at = 50,
 		count = 6,
 		name = "WAVE 3",
 		closeCall = true,
@@ -221,7 +221,7 @@ TrialData.Waves = {
 		},
 	},
 	{
-		at = 100,
+		at = 70,
 		count = 8,
 		name = "WAVE 4",
 		spawn = {
@@ -263,9 +263,10 @@ TrialData.Tool = {
 	Name = T.Search.Hook,
 }
 
--- Clear reward stays 150 plus 25 team bonus. First run also gets a starting purse once,
--- so a Tin Bandage (20 Marks) is buyable before wave 1.
-TrialData.Purse = 150
+-- Clear reward is 120 plus 25 team bonus (down from 150 with the 90 s clock).
+-- First run also gets a starting purse once, so a Tin Bandage (20 Marks) is
+-- buyable before wave 1.
+TrialData.Purse = 120
 TrialData.TeamBonus = 25
 TrialData.PurseCap = 999
 TrialData.StartingPurse = 40

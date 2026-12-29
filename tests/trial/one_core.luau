@@ -12,34 +12,34 @@ local Progress = require("../../src/shared/Progress")
 return function(check: (string, boolean) -> ())
 	-- ------------------------------------------------------------ wave timing
 
-	check("clock is 2 minutes", TrialData.Clock.Seconds == 120)
-	check("final stretch is 30 seconds", TrialData.Clock.WarningSeconds == 30)
-	check("four waves in 2:00", #TrialData.Waves == 4)
-	check("wave 1 at 0:20", TrialData.Waves[1].at == 20)
-	check("wave 2 at 0:45", TrialData.Waves[2].at == 45)
-	check("wave 3 close call at 1:18", TrialData.Waves[3].at == 78 and TrialData.Waves[3].closeCall == true)
-	check("wave 4 last push at 1:40", TrialData.Waves[4].at == 100 and TrialData.Waves[4].closeCall ~= true)
-	check("first 20 seconds are calm", TrialData.Waves[1].at == 20 and TrialData.Waves[1].count == 3)
-	check("no wave before 20 s", TrialLogic.nextWaveAt(19.9, 1) == nil)
-	check("wave 1 at 20 s", TrialLogic.nextWaveAt(20, 1) == 1)
-	check("wave 2 at 45 s", TrialLogic.nextWaveAt(45, 2) == 2)
-	check("wave 3 at 78 s", TrialLogic.nextWaveAt(78, 3) == 3)
-	check("wave 4 at 100 s", TrialLogic.nextWaveAt(100, 4) == 4)
-	check("no wave 5", TrialLogic.nextWaveAt(119, 5) == nil)
-	check("wave phase before first wave", TrialLogic.wavePhase(0) == 0 and TrialLogic.wavePhase(19.9) == 0)
-	check("wave phase after wave 2 starts", TrialLogic.wavePhase(45) == 2)
-	check("wave phase after wave 4 starts", TrialLogic.wavePhase(105) == 4)
-	check("final stretch starts at 1:30", TrialLogic.inFinalStretch(90) and not TrialLogic.inFinalStretch(89.9))
-	check("final stretch ends at the clock", not TrialLogic.inFinalStretch(120))
-	check("clock over at 2:00", TrialLogic.isClockOver(120) and not TrialLogic.isClockOver(119.9))
-	check("seconds left counts down", TrialLogic.secondsLeft(15) == 105 and TrialLogic.secondsLeft(200) == 0)
+	check("clock is 90 seconds (1:30)", TrialData.Clock.Seconds == 90)
+	check("final stretch is 20 seconds", TrialData.Clock.WarningSeconds == 20)
+	check("four waves in 1:30", #TrialData.Waves == 4)
+	check("wave 1 at 0:14", TrialData.Waves[1].at == 14)
+	check("wave 2 at 0:32", TrialData.Waves[2].at == 32)
+	check("wave 3 close call at 0:50", TrialData.Waves[3].at == 50 and TrialData.Waves[3].closeCall == true)
+	check("wave 4 last push at 1:10", TrialData.Waves[4].at == 70 and TrialData.Waves[4].closeCall ~= true)
+	check("first 14 seconds are calm", TrialData.Waves[1].at == 14 and TrialData.Waves[1].count == 3)
+	check("no wave before 14 s", TrialLogic.nextWaveAt(13.9, 1) == nil)
+	check("wave 1 at 14 s", TrialLogic.nextWaveAt(14, 1) == 1)
+	check("wave 2 at 32 s", TrialLogic.nextWaveAt(32, 2) == 2)
+	check("wave 3 at 50 s", TrialLogic.nextWaveAt(50, 3) == 3)
+	check("wave 4 at 70 s", TrialLogic.nextWaveAt(70, 4) == 4)
+	check("no wave 5", TrialLogic.nextWaveAt(89, 5) == nil)
+	check("wave phase before first wave", TrialLogic.wavePhase(0) == 0 and TrialLogic.wavePhase(13.9) == 0)
+	check("wave phase after wave 2 starts", TrialLogic.wavePhase(32) == 2)
+	check("wave phase after wave 4 starts", TrialLogic.wavePhase(75) == 4)
+	check("final stretch starts at 1:10", TrialLogic.inFinalStretch(70) and not TrialLogic.inFinalStretch(69.9))
+	check("final stretch ends at the clock", not TrialLogic.inFinalStretch(90))
+	check("clock over at 1:30", TrialLogic.isClockOver(90) and not TrialLogic.isClockOver(89.9))
+	check("seconds left counts down", TrialLogic.secondsLeft(15) == 75 and TrialLogic.secondsLeft(200) == 0)
 	check(
 		"clock text format",
-		TrialLogic.formatClock(120) == "2:00"
+		TrialLogic.formatClock(90) == "1:30"
 			and TrialLogic.formatClock(65) == "1:05"
 			and TrialLogic.formatClock(9) == "0:09"
 	)
-	check("wave 4 lands inside the final warning window", TrialData.Waves[4].at >= 90 and TrialData.Waves[4].at < 120)
+	check("wave 4 lands inside the final warning window", TrialData.Waves[4].at >= 70 and TrialData.Waves[4].at < 90)
 
 	-- ------------------------------------------------------------ wave counts and cap
 
@@ -91,28 +91,28 @@ return function(check: (string, boolean) -> ())
 				+ TrialLogic.waveCount(4, 1)
 			== 22
 	)
-	check("each extra Bearer adds two enemies per wave", TrialData.ExtraPerBearer == 2)
+	check("each extra Bearer adds one enemy per wave", TrialData.ExtraPerBearer == 1)
 	check(
-		"four Bearers send 9, 11, 12, 14",
-		TrialLogic.waveCount(1, 4) == 9
-			and TrialLogic.waveCount(2, 4) == 11
-			and TrialLogic.waveCount(3, 4) == 12
-			and TrialLogic.waveCount(4, 4) == 14
+		"four Bearers send 6, 8, 9, 11",
+		TrialLogic.waveCount(1, 4) == 6
+			and TrialLogic.waveCount(2, 4) == 8
+			and TrialLogic.waveCount(3, 4) == 9
+			and TrialLogic.waveCount(4, 4) == 11
 	)
 	check(
-		"four Bearer run totals 46 enemies",
+		"four Bearer run totals 34 enemies",
 		TrialLogic.waveCount(1, 4)
 				+ TrialLogic.waveCount(2, 4)
 				+ TrialLogic.waveCount(3, 4)
 				+ TrialLogic.waveCount(4, 4)
-			== 46
+			== 34
 	)
 	check(
-		"two Bearers add two enemies per wave",
-		TrialLogic.waveCount(1, 2) == 5
-			and TrialLogic.waveCount(2, 2) == 7
-			and TrialLogic.waveCount(3, 2) == 8
-			and TrialLogic.waveCount(4, 2) == 10
+		"two Bearers add one enemy per wave",
+		TrialLogic.waveCount(1, 2) == 4
+			and TrialLogic.waveCount(2, 2) == 6
+			and TrialLogic.waveCount(3, 2) == 7
+			and TrialLogic.waveCount(4, 2) == 9
 	)
 	check("unknown wave sends 0", TrialLogic.waveCount(5, 1) == 0)
 	check("alive cap is 8", TrialData.Silt.Cap == 8)
@@ -278,8 +278,8 @@ return function(check: (string, boolean) -> ())
 
 	-- ------------------------------------------------------------ Marks, purse, kiosk
 
-	check("clear pays 150 plus 25 team bonus", TrialLogic.clearMarks(true) == 175)
-	check("clear without team bonus pays 150", TrialLogic.clearMarks(false) == 150)
+	check("clear pays 120 plus 25 team bonus", TrialLogic.clearMarks(true) == 145)
+	check("clear without team bonus pays 120", TrialLogic.clearMarks(false) == 120)
 	check("starting purse is 40", TrialData.StartingPurse == 40)
 	check(
 		"starting purse buys a bandage before wave 1",
@@ -419,7 +419,7 @@ return function(check: (string, boolean) -> ())
 	local clear = Progress.applyBeat(paid, "TrialClear", 300)
 	check("trial clear checkpoint", clear ~= nil and clear.checkpoint == "chapter1.clear")
 	check("trial clear unlocks chapter 2", clear ~= nil and table.find(clear.unlockedChapters, 2) ~= nil)
-	check("clear keeps the Marks", clear ~= nil and clear.marks == 175)
+	check("clear keeps the Marks", clear ~= nil and clear.marks == 145)
 
 	-- Kiosk goods and Patron choice survive sanitize and a save round jump.
 	local goods = Progress.sanitize({
@@ -488,7 +488,7 @@ return function(check: (string, boolean) -> ())
 		"first clear records time, count and rewards",
 		clearOne.bestClearSeconds == 210
 			and clearOne.clearCount == 1
-			and clearOne.marks == 215
+			and clearOne.marks == 185
 			and clearOne.patronMarkHeld == true
 			and clearOne.checkpoint == "chapter1.clear"
 			and table.find(clearOne.unlockedChapters, 2) ~= nil
@@ -496,19 +496,19 @@ return function(check: (string, boolean) -> ())
 	local clearTwo = Progress.recordClear(clearOne, 240, TrialLogic.clearMarks(true), 1001)
 	check(
 		"a slower clear never worsens the best time",
-		clearTwo.bestClearSeconds == 210 and clearTwo.clearCount == 2 and clearTwo.marks == 390
+		clearTwo.bestClearSeconds == 210 and clearTwo.clearCount == 2 and clearTwo.marks == 330
 	)
 	local clearThree = Progress.recordClear(clearTwo, 185.5, TrialLogic.clearMarks(true), 1002)
 	check(
 		"a faster clear improves the best time",
-		clearThree.bestClearSeconds == 185.5 and clearThree.clearCount == 3 and clearThree.marks == 565
+		clearThree.bestClearSeconds == 185.5 and clearThree.clearCount == 3 and clearThree.marks == 475
 	)
 	local reloaded = Progress.sanitize(clearThree)
 	check(
 		"best time, clears and Patron Mark survive a rejoin round trip",
 		reloaded.bestClearSeconds == 185.5
 			and reloaded.clearCount == 3
-			and reloaded.marks == 565
+			and reloaded.marks == 475
 			and reloaded.patronMarkHeld == true
 	)
 	check(
@@ -521,17 +521,17 @@ return function(check: (string, boolean) -> ())
 	local carriedSave = Progress.sanitize({ marks = 0, purseGranted = true })
 	local runOne = Progress.recordClear(carriedSave, 230, TrialLogic.clearMarks(true), 2000)
 	local runTwo = Progress.sanitize(runOne)
-	check("earned Marks carry into the next run", runTwo.marks == 175)
+	check("earned Marks carry into the next run", runTwo.marks == 145)
 	local bandageBuy = TrialLogic.buy(runTwo.marks, TrialData.Kiosk.Bandage.id, runTwo.kiosk)
-	check("bandage buy on the carried purse works", bandageBuy.ok and bandageBuy.marks == 155)
+	check("bandage buy on the carried purse works", bandageBuy.ok and bandageBuy.marks == 125)
 	if bandageBuy.ok then
 		runTwo.marks = bandageBuy.marks
 		runTwo.kiosk.bandage = bandageBuy.bag.bandage
 	end
 	local runTwoClear = Progress.recordClear(runTwo, 225, TrialLogic.clearMarks(true), 2001)
-	check("second run adds to the carried purse", runTwoClear.marks == 330 and runTwoClear.clearCount == 2)
+	check("second run adds to the carried purse", runTwoClear.marks == 270 and runTwoClear.clearCount == 2)
 	local batonBuy = TrialLogic.buy(runTwoClear.marks, TrialData.Kiosk.IronBaton.id, runTwoClear.kiosk)
-	check("iron baton buy on the carried purse works", batonBuy.ok and batonBuy.marks == 270)
+	check("iron baton buy on the carried purse works", batonBuy.ok and batonBuy.marks == 210)
 	if batonBuy.ok then
 		runTwoClear.marks = batonBuy.marks
 		runTwoClear.kiosk.ironBaton = batonBuy.bag.ironBaton
@@ -554,7 +554,7 @@ return function(check: (string, boolean) -> ())
 		saveAttempted = true
 		return false
 	end
-	local failSafeClear = Progress.recordClear(Progress.sanitize({ marks = 0, purseGranted = true }), 205, 175, 4000)
+	local failSafeClear = Progress.recordClear(Progress.sanitize({ marks = 0, purseGranted = true }), 205, 145, 4000)
 	local saveOk = failingSave(failSafeClear)
 	check(
 		"clear state is complete even when save fails",
@@ -562,7 +562,7 @@ return function(check: (string, boolean) -> ())
 			and not saveOk
 			and failSafeClear.clearCount == 1
 			and failSafeClear.bestClearSeconds == 205
-			and failSafeClear.marks == 175
+			and failSafeClear.marks == 145
 			and failSafeClear.checkpoint == "chapter1.clear"
 	)
 
@@ -644,14 +644,14 @@ return function(check: (string, boolean) -> ())
 	check("enemy step is zero while held", TrialLogic.enemyDt(0.1, true) == 0 and TrialLogic.enemyDt(0.1, false) == 0.1)
 	check(
 		"resume continues clock from the held value",
-		math.abs(TrialLogic.secondsLeftFor(trialOneDef, heldElapsed) - 80) < 0.0001
+		math.abs(TrialLogic.secondsLeftFor(trialOneDef, heldElapsed) - 50) < 0.0001
 			and math.abs(
-					TrialLogic.secondsLeftFor(trialOneDef, TrialLogic.heldElapsed(heldElapsed, 0.1, false)) - 79.9
+					TrialLogic.secondsLeftFor(trialOneDef, TrialLogic.heldElapsed(heldElapsed, 0.1, false)) - 49.9
 				)
 				< 0.0001
 	)
 	local heldEndsAt = TrialLogic.resumeEndsAt(1000, TrialLogic.secondsLeftFor(trialOneDef, heldElapsed))
-	check("resumed end time is the held seconds from now", heldEndsAt == 1080)
+	check("resumed end time is the held seconds from now", heldEndsAt == 1050)
 	check(
 		"pause card line is world voice and not a UI label",
 		TextData.Trial.Hud.PauseLine == TextData.TrialTwo.Hud.PauseLine

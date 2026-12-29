@@ -113,10 +113,10 @@ function LoadingBuild.build(root: Frame, width: number, height: number): Handles
 	fieldGradient.Parent = field
 
 	local nebulae: { { frame: Frame, nx: number, ny: number, phase: number } } = {}
+	-- Two large soft discs only: one violet top right, one blue bottom left.
 	local nebulaSpecs = {
-		{ nx = 0.74, ny = 0.24, size = 0.7, color = VIOLET, alpha = 0.4, phase = 0.0 },
-		{ nx = 0.2, ny = 0.64, size = 0.62, color = NEBULA_BLUE, alpha = 0.38, phase = 1.7 },
-		{ nx = 0.56, ny = 0.84, size = 0.52, color = Color3.fromHex("#4A2A8A"), alpha = 0.46, phase = 3.1 },
+		{ nx = 0.74, ny = 0.24, size = 0.7, color = VIOLET, alpha = 0.34, phase = 0.0 },
+		{ nx = 0.2, ny = 0.64, size = 0.62, color = NEBULA_BLUE, alpha = 0.32, phase = 1.7 },
 	}
 	for _, spec in nebulaSpecs do
 		-- Flat nebula disc by default; the nebula gradient image tints over it once the id
@@ -143,8 +143,7 @@ function LoadingBuild.build(root: Frame, width: number, height: number): Handles
 	-- layered depth instead of a flat gradient. They drift slowly in LoadingScreen.
 	local dustLanes: { { frame: Frame, nx: number, ny: number, rot: number, phase: number } } = {}
 	local dustSpecs = {
-		{ nx = 0.4, ny = 0.3, w = 0.86, h = 0.05, rot = -16, alpha = 0.42, phase = 0.0 },
-		{ nx = 0.62, ny = 0.68, w = 0.92, h = 0.062, rot = 13, alpha = 0.48, phase = 1.3 },
+		{ nx = 0.4, ny = 0.3, w = 0.86, h = 0.05, rot = -16, alpha = 0.36, phase = 0.0 },
 	}
 	for _, spec in dustSpecs do
 		local lane = make("Frame", {
@@ -235,16 +234,10 @@ function LoadingBuild.build(root: Frame, width: number, height: number): Handles
 			height = lineHeight,
 		})
 	end
-	addLine(1, 2, 0.45)
-	addLine(2, 3, 0.65)
-	addLine(3, 4, 0.85)
-	addLine(4, 5, 1.05)
-	addLine(5, 6, 1.25)
-	addLine(6, 7, 1.45, true)
-	addLine(8, 9, 2.0)
-	addLine(9, 10, 2.2)
-	addLine(10, 11, 2.4)
-	addLine(11, 12, 2.6)
+	-- Three links only: a short chain that ends on the gold star.
+	addLine(4, 5, 0.9)
+	addLine(5, 6, 1.15)
+	addLine(6, 7, 1.4, true)
 
 	local shootingHead = make("Frame", {
 		Name = "ShootingStarHead",
@@ -282,10 +275,10 @@ function LoadingBuild.build(root: Frame, width: number, height: number): Handles
 	local gears: { Gear } = {}
 	-- Gears are sized and placed off the hero dial in LoadingPlace, so they scale
 	-- with the clock on every screen. Offsets are fractions of the dial size.
+	-- Two gears, one each side of the dial, turning very slowly.
 	local gearSpecs = {
-		{ ox = -0.42, oy = -0.36, frac = 0.54, speed = -5, phase = 0.0 },
-		{ ox = 0.44, oy = -0.16, frac = 0.4, speed = 7, phase = 1.1 },
-		{ ox = 0.3, oy = 0.46, frac = 0.46, speed = -9, phase = 2.4 },
+		{ ox = -0.42, oy = -0.36, frac = 0.54, speed = -1.6, phase = 0.0 },
+		{ ox = 0.44, oy = -0.16, frac = 0.4, speed = 2.2, phase = 1.1 },
 	}
 	for _, spec in gearSpecs do
 		local sizePx = math.max(width, height) * spec.frac * 0.5
@@ -328,7 +321,7 @@ function LoadingBuild.build(root: Frame, width: number, height: number): Handles
 	local pageCount = LoadingLayout.FramePlan.pages
 	local rulePages = LoadingLayout.FramePlan.pageRules
 	for index = 1, pageCount do
-		local depth = if index <= 4 then 1 elseif index <= 7 then 2 else 3
+		local depth = if index <= pageCount - 1 then 2 else 3
 		local wSize = if depth == 1 then 10 elseif depth == 2 then 16 else 25
 		local hSize = if depth == 1 then 13 elseif depth == 2 then 21 else 33
 		local pageAlpha = if depth == 1 then 0.86 elseif depth == 2 then 0.78 else 0.62
@@ -363,7 +356,7 @@ function LoadingBuild.build(root: Frame, width: number, height: number): Handles
 		local angle = (index / pageCount) * math.pi * 2 + 0.4
 		local startX = 0.5 + math.cos(angle) * 0.62
 		local startY = 0.5 + math.sin(angle) * 0.62
-		local speed = if depth == 1 then 5 elseif depth == 2 then 9 else 17
+		local speed = if depth == 1 then 3 elseif depth == 2 then 5 else 8
 		local toX = 0.5 - startX
 		local toY = 0.5 - startY
 		local len = math.max(0.001, math.sqrt(toX * toX + toY * toY))

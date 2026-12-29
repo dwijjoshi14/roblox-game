@@ -355,7 +355,7 @@ local function new(): LoadingScreen
 		end
 
 		-- Shooting star, one every 6.5 s.
-		local shoot = elapsed % 6.5
+		local shoot = elapsed % 11.0
 		if shoot < 0.75 then
 			local p = shoot / 0.75
 			local alpha = math.sin(p * math.pi)
@@ -416,8 +416,9 @@ local function new(): LoadingScreen
 		local push = 0.92 + 0.1 * (1 - math.exp(-elapsed * 0.1))
 		dial.Size = UDim2.fromOffset(layout.dial.size * push, layout.dial.size * push)
 		dial.Rotation = -(elapsed * TIMING.ClockBackDegrees) + snapExtra
-		hourHand.Rotation = -(elapsed * 2.5) % 360
-		minuteHand.Rotation = -(elapsed * 30) % 360
+		-- Hands sweep slowly, like a clock in a film title, not a spinner.
+		hourHand.Rotation = -(elapsed * 0.4) % 360
+		minuteHand.Rotation = -(elapsed * 4.5) % 360
 		-- Gold pulse: the halo breathes, flares on the dial snap, then lifts again
 		-- in the slow ready breath once the load is complete.
 		bloomOuter.BackgroundTransparency =

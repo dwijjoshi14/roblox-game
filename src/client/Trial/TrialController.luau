@@ -36,7 +36,6 @@ local ride = TrialRide.new()
 local started = false
 local sessionActive = false
 local sessionToken = 0
-local gameGuiHidden = false
 local lastPhase = ""
 local currentTrialId = ""
 local lastEventId = 0
@@ -52,6 +51,9 @@ local touchMode = TrialLayout.isTouch(UserInputService.TouchEnabled, UserInputSe
 local touchMove = Vector2.zero
 local touchWasMoving = false
 local touchControlsDisabled = false
+-- True after the route left the trial (Menu or hub). A late snapshot from the
+-- room that just closed must never build the trial HUD over the menu again.
+local dismissed = false
 
 local LOW_HEALTH = 35
 local FLARE_BLAST_DELAY = 0.4
@@ -101,23 +103,18 @@ local function setPart(name: string): BasePart?
 	return nil
 end
 
+-- Fold the scaffold HUD while a trial session is on screen. It is switched off
+-- for each session, not locked off forever: MenuController.open and close own
+-- the hub and menu states, so the hub UI comes back after a trial.
 local function hideGameGui()
-	if gameGuiHidden then
+	local playerGui = Players.LocalPlayer:FindFirstChild("PlayerGui")
+	if playerGui == nil then
 		return
 	end
-	gameGuiHidden = true
-	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
 	task.spawn(function()
 		local gameGui = playerGui:WaitForChild("GameUI", 20)
-		if gameGui and gameGui:IsA("ScreenGui") then
+		if sessionActive and gameGui and gameGui:IsA("ScreenGui") then
 			gameGui.Enabled = false
-			-- FlowController may switch the scaffold HUD back on after TrialStart; keep it folded
-			-- so the trial HUD never stacks on top of the server strip on a small phone.
-			gameGui:GetPropertyChangedSignal("Enabled"):Connect(function()
-				if gameGui.Enabled then
-					gameGui.Enabled = false
-				end
-			end)
 		end
 	end)
 end
@@ -255,6 +252,7 @@ function TrialController.dismiss()
 		view = nil
 	end
 	lastPhase = ""
+	dismissed = true
 end
 
 function TrialController.start()
@@ -370,6 +368,14 @@ function TrialController.start()
 		if data.closed == true or data.phase == "Idle" then
 			stopSession()
 			return
+		end
+		-- State cleanup: once dismissed (route is Menu or hub), only a fresh Active
+		-- run may open the trial UI. Late Clear, Fail or Idle snapshots are dropped.
+		if dismissed then
+			if data.phase ~= "Active" then
+				return
+			end
+			dismissed = false
 		end
 		local trialId = data.trialId or "trial-one"
 		if trialId ~= currentTrialId then
@@ -511,12 +517,27 @@ function TrialController.start()
 	end)
 
 	UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
-		if gameProcessed or not sessionActive then
+		if not sessionActive then
+			return
+		end
+		-- M1: the left mouse button swings the baton. A click on a HUD button is
+		-- marked gameProcessed, so only a click on the game view swings.
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+			if not gameProcessed then
+				sendAction("Swing", nil)
+			end
+			return
+		end
+		if gameProcessed then
 			return
 		end
 		local key = input.KeyCode
 		if key == Enum.KeyCode.F then
 			sendAction("Swing", nil)
+		elseif key == Enum.KeyCode.P or key == Enum.KeyCode.I or key == Enum.KeyCode.Backspace then
+			if view then
+				view:toggleInventory()
+			end
 		elseif key == Enum.KeyCode.G then
 			sendAction("Flare", nil)
 		elseif key == Enum.KeyCode.B then
