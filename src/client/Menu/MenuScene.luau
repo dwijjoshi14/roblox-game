@@ -289,6 +289,7 @@ local function new(options: MenuSceneOptions?): MenuScene
 
 	local connection: RBXScriptConnection? = nil
 	local elapsed = 0
+	local idleClock = 0
 	local lastSnap = 0
 	local snapUntil = -1
 	local started = false
@@ -344,21 +345,24 @@ local function new(options: MenuSceneOptions?): MenuScene
 		-- start as the hub shot settles, then breathe a hair with the drift so
 		-- the wall and the board gain a slow pool of light. The clear beat still
 		-- takes them up a shade and holds. The board wash beam sways with it.
-		if beat.result ~= "clear" then
-			local settle = Ease.inOutSine(math.clamp(elapsed / 2.8, 0, 1))
-			local swell = 0.5 + 0.5 * math.sin(elapsed * 0.17 + 0.6)
-			for _, lamp in hub.wallLamps do
-				lamp.light.Brightness = lamp.baseBrightness * (0.6 + 0.4 * settle)
-					+ (lamp.boostBrightness - lamp.baseBrightness) * 0.3 * swell * settle
-				lamp.bulb.Transparency = 0.16 - 0.04 * settle
+		-- Round 24: these writes are throttled to five a second and the beam
+		-- keeps the one transparency sequence it was built with, so the hub
+		-- loop allocates nothing per frame and touches no property every frame.
+		idleClock += dt
+		if idleClock >= 0.2 then
+			idleClock = 0
+			if beat.result ~= "clear" then
+				local settle = Ease.inOutSine(math.clamp(elapsed / 2.8, 0, 1))
+				local swell = 0.5 + 0.5 * math.sin(elapsed * 0.17 + 0.6)
+				for _, lamp in hub.wallLamps do
+					lamp.light.Brightness = lamp.baseBrightness * (0.6 + 0.4 * settle)
+						+ (lamp.boostBrightness - lamp.baseBrightness) * 0.3 * swell * settle
+					lamp.bulb.Transparency = 0.16 - 0.04 * settle
+				end
 			end
-		end
-		for _, beam in hub.beams do
-			beam.Width1 = 2.1 + 0.4 * math.sin(elapsed * 0.21 + 0.4)
-			beam.Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 0.84 + 0.04 * math.sin(elapsed * 0.31)),
-				NumberSequenceKeypoint.new(1, 1),
-			})
+			for _, beam in hub.beams do
+				beam.Width1 = 2.1 + 0.4 * math.sin(elapsed * 0.21 + 0.4)
+			end
 		end
 
 		-- Watchers never freeze: the eye blinks on the shared timer and, once the

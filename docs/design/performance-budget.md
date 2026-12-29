@@ -628,3 +628,36 @@ stands for the phone viewport (16.7 ms average, worst 20.1 ms, 2134 to 2197
 MB), and the menu diff this round is one Beam, one 0.2 stud anchor, two GUI
 frames and a larger SurfaceGui canvas with no new texture fetch.
 
+## Round 24
+
+No budget change. Baked counts are the same as round 23 (menu 376 parts, 12
+lights, 8 emitters, 11 beams, 12.0 MiB; menu touch low tier 374 / 12 / 8 / 11;
+trial arena 163; trial train 230; cutscene set 376; ceilings 450 / 12 / 8 / 14
+/ 32 MiB), and the lighting grade values are untouched. New instances: none.
+The `MenuScene.luau` hub update now throttles the wall lamp and BoardWash beam
+writes to 5 a second and stops building a `NumberSequence` every frame; the
+`TrialHud.luau` fail card adds one TextLabel (transient, inside the result
+card) and moves the clear card footer line.
+
+Hub frame gaps, Studio Play, desktop pane 1911 x 942, viewport 1274 x 628,
+touch off, this PC, 12 s sample 10 s after the dev menu opens, fresh Play per
+row. Host load: OneDrive at about 200 percent of one core, Roblox Studio about
+70 to 100 percent.
+
+| Hub state | Frames | Avg | p95 | p99 | Worst | Frames over 33.3 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Round 24 build, all on, fresh 1 | 726 | 16.66 ms | 17.72 ms | 18.11 ms | 18.49 ms | 0 |
+| Round 24 build, all on, fresh 2 | 726 | 16.66 ms | 18.05 ms | 18.64 ms | 18.82 ms | 0 |
+| Round 24 build, all on, fresh 3 | 726 | 16.64 ms | 17.72 ms | 18.25 ms | 18.66 ms | 0 |
+| Round 24 build, BoardWash beam off | 725 | 16.66 ms | 17.79 ms | 18.25 ms | 18.97 ms | 0 |
+| Round 24 build, wall lamps off | 727 | 16.64 ms | 18.02 ms | 18.38 ms | 18.99 ms | 0 |
+| Round 24 build, board canvas 250 x 200 | 725 | 16.66 ms | 17.81 ms | 18.29 ms | 18.80 ms | 0 |
+| Round 24 build, beam and lamps off | 725 | 16.67 ms | 17.90 ms | 18.32 ms | 18.79 ms | 0 |
+| Round 23 build, fresh Play, sample 1 | 726 | 16.64 ms | 17.77 ms | 18.56 ms | 19.25 ms | 0 |
+| Round 23 build, fresh Play, sample 2 | 727 | 16.64 ms | 17.85 ms | 18.37 ms | 18.75 ms | 0 |
+| Round 24 build, hub open about 15 s after loop a, same session | 581 | 20.75 ms | 40.57 ms | 83.21 ms | 84.25 ms | 154 |
+
+16.7 ms is the 60 Hz cap. On a fresh hub every row is at cap with no frame
+over 33.3 ms, and turning the round 23 items off moves p95 by 0.2 ms or less.
+Desktop numbers only; no phone run in round 24.
+

@@ -1786,7 +1786,9 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		local sealed = modalText(def.Clear.NextSealed, 0, 14, SOFT, 9)
 		sealed.AnchorPoint = Vector2.new(0, 1)
 		if wideCard then
-			sealed.Position = UDim2.new(0, 12, 1, -16)
+			-- Round 24: the line sat at -16 and the STEP THROUGH button drew over
+			-- it. It now sits in the gap above the button row.
+			sealed.Position = UDim2.new(0, 12, 1, -62)
 			sealed.Size = UDim2.new(1, -206, 0, 12)
 		else
 			sealed.Position = UDim2.new(0, 12, 1, -72)
@@ -1815,9 +1817,15 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		modalTitle(def.Clear.FailTitle, ERROR_RED)
 		modalText(def.Clear.FailLine, 36, 30, Palette.Paper, 13)
 		modalText(def.Clear.FailSub, 68, 30, SOFT)
+		-- Round 24: the fail card used to be an empty shell for a new player. One
+		-- gold line now says how far the run reached, above the best time.
+		if (snapshot.waveCount or 0) > 0 then
+			local reached = math.clamp(snapshot.wave or 0, 0, snapshot.waveCount)
+			modalText(fill(def.Clear.FailReach, { wave = reached, total = snapshot.waveCount }), 96, 14, GOLD)
+		end
 		local best = snapshot.bestTime
 		if typeof(best) == "number" and best > 0 then
-			modalText(fill(Hud.BestTime, { time = TrialLogic.formatClock(best) }), 100, 14, CYAN)
+			modalText(fill(Hud.BestTime, { time = TrialLogic.formatClock(best) }), 114, 14, CYAN)
 		end
 		local retry = makeButton(modalContent, "Retry", Hud.Retry, CYAN, function()
 			sceneCut("Retry")
