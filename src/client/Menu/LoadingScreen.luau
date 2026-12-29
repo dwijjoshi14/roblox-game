@@ -177,6 +177,12 @@ local function new(): LoadingScreen
 	local nextStoryAt = TIMING.StorySeconds
 	local storyChangedAt = 0
 	local destroyed = false
+	-- Typed progress text: the stage label types out character by character and
+	-- restarts from an empty caret when the stage word changes.
+	local typedTarget = ""
+	local typedShown = 0
+	local typedText = ""
+	local pageBase: { [Instance]: any } = {}
 
 	local snapped = false
 	local snapAt = 0
@@ -215,7 +221,22 @@ local function new(): LoadingScreen
 		-- drives them all, so the bar and the percent can never disagree.
 		shownAlpha += (targetAlpha - shownAlpha) * math.min(1, dt * 10)
 		local percent = math.floor(math.clamp(shownAlpha, 0, 1) * 100 + 0.5)
-		progressLabel.Text = LoadingLayout.progressLabel(phase, shownAlpha)
+		local wantText = LoadingLayout.progressLabel(phase, shownAlpha)
+		if wantText ~= typedTarget then
+			typedTarget = wantText
+			local count = math.floor(typedShown)
+			if typedText:sub(1, count) ~= wantText:sub(1, count) then
+				typedShown = 0
+				typedText = ""
+			end
+		end
+		if typedText ~= wantText then
+			typedShown = math.min(#wantText, typedShown + dt * 46)
+			typedText = wantText:sub(1, math.floor(typedShown))
+		end
+		local typing = typedText ~= wantText
+		progressLabel.Text = typedText
+			.. (if typing then (if math.floor(elapsed * 14) % 2 == 0 then "_" else " ") else "")
 		percentLabel.Text = tostring(percent) .. "%"
 		barFill.Size = UDim2.fromScale(shownAlpha, 1)
 		barHead.Position = UDim2.fromScale(shownAlpha, 0.5)
@@ -371,11 +392,13 @@ local function new(): LoadingScreen
 			AudioDirector.play("SFX_Loading_Dial_Snap")
 		end
 		local snapExtra = 0
+		local snapGlow = 0
 		local kickX, kickY = 0, 0
 		if snapped then
 			local k = (elapsed - snapAt) / TIMING.SnapSeconds
 			if k < 1 then
 				local inv = 1 - k
+				snapGlow = inv * inv
 				snapExtra = TIMING.SnapDegrees * inv * inv
 				kickX = math.sin(k * math.pi) * 5
 				kickY = -math.sin(k * math.pi) * 2
@@ -395,8 +418,12 @@ local function new(): LoadingScreen
 		dial.Rotation = -(elapsed * TIMING.ClockBackDegrees) + snapExtra
 		hourHand.Rotation = -(elapsed * 2.5) % 360
 		minuteHand.Rotation = -(elapsed * 30) % 360
-		bloomOuter.BackgroundTransparency = 0.86 + 0.04 * math.sin(elapsed * 1.3)
-		bloomInner.BackgroundTransparency = 0.76 + 0.04 * math.sin(elapsed * 1.7 + 1)
+		-- Gold pulse: the halo breathes, flares on the dial snap, then lifts again
+		-- in the slow ready breath once the load is complete.
+		bloomOuter.BackgroundTransparency =
+			math.clamp(0.86 + 0.04 * math.sin(elapsed * 1.3) - snapGlow * 0.24 - breath * 0.05, 0.2, 0.98)
+		bloomInner.BackgroundTransparency =
+			math.clamp(0.76 + 0.04 * math.sin(elapsed * 1.7 + 1) - snapGlow * 0.34 - breath * 0.06, 0.12, 0.98)
 
 		-- Title snap, glitch ghost copy, drawing gold rule, typewriter serial.
 		local titleAge = elapsed - TIMING.TitleSnap
@@ -487,8 +514,26 @@ local function new(): LoadingScreen
 				local dy = page.y - layout.dial.cy
 				if dx * dx + dy * dy < (layout.dial.radius * 0.35) ^ 2 then
 					respawnPage(page)
+					local held = pageBase[page.frame]
+					if held ~= nil then
+						page.frame.Size = held
+					end
+					dx = page.x - layout.dial.cx
+					dy = page.y - layout.dial.cy
 				end
-				page.frame.Position = UDim2.fromOffset(page.x, page.y)
+				-- Depth-of-field feel: far pages are small and slow, then grow as
+				-- they drift toward the lens, with a soft sideways flutter.
+				local reach = math.sqrt(dx * dx + dy * dy)
+				local farness = math.clamp(reach / math.max(1, layout.dial.radius * 2.4), 0, 1)
+				local base = pageBase[page.frame]
+				if base == nil then
+					base = page.frame.Size
+					pageBase[page.frame] = base
+				end
+				local grow = 1.34 - 0.52 * farness
+				page.frame.Size = UDim2.fromOffset(base.X.Offset * grow, base.Y.Offset * grow)
+				local flutter = math.sin(elapsed * 0.9 + page.rot * 0.0175) * 10 * (1 - farness)
+				page.frame.Position = UDim2.fromOffset(page.x + flutter * 0.6, page.y + flutter)
 				page.frame.Rotation = page.rot
 			end
 		end
@@ -569,7 +614,6 @@ local function new(): LoadingScreen
 				goldPulsed = true
 				AudioDirector.play("SFX_Loading_Gold_Pulse")
 			end
-			progressLabel.Text = LoadingLayout.progressLabel(phase, targetAlpha)
 		end,
 		readyToFade = function(): boolean
 			return elapsed >= fadeReadyAt

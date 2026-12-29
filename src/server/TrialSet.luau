@@ -279,6 +279,34 @@ function TrialSet.build(): Handles
 		addLight(lamp, "LampLight", 32, 1.45, color(190, 216, 255))
 	end
 
+	-- Warm rim lane. The cold shed lamps die wave by wave; this amber strip and
+	-- its light stay on, so the platform edge, the Silt hoods and the floor
+	-- puddle keep a warm key against the cold bay and a readable silhouette.
+	local rimStrip = newPart(
+		folder,
+		"RimStrip",
+		Vector3.new(40, 0.14, 0.2),
+		CFrame.new(0, 9.6, 9.5),
+		color(255, 190, 120),
+		Enum.Material.Neon
+	)
+	rimStrip.Transparency = 0.1
+	rimStrip.CanCollide = false
+	rimStrip.CastShadow = false
+	addLight(rimStrip, "RimLight", 36, 1.3, color(255, 186, 116))
+	local hallGlow = newPart(
+		folder,
+		"HallGlow",
+		Vector3.new(0.12, 0.3, 5.6),
+		CFrame.new(31.6, 3.2, 6),
+		color(255, 176, 104),
+		Enum.Material.Neon
+	)
+	hallGlow.Transparency = 0.15
+	hallGlow.CanCollide = false
+	hallGlow.CastShadow = false
+	addLight(hallGlow, "HallLight", 26, 0.9, color(255, 170, 100))
+
 	-- ------------------------------------------------------------ the bay
 	-- Carriage shell behind the old doorway line: interior z -13.5..-7.9, floor
 	-- top y = 0, open doorway at x -2.5..2.5. Keeps the server clamps and wave

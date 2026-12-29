@@ -76,6 +76,29 @@ local LENS: { [string]: number } = {
 local WINDOW_OPEN_AT = 1.3
 local SNAP_DEGREES = 7
 
+-- Beat kicks: the camera answers the biggest story beats with a short eased
+-- push (field of view), a shove along the view axis and a fast roll shiver
+-- that dies away. Keyed by cue id from CutsceneData, so picture, sound and
+-- light hit on the same frame. Reduce Motion skips every kick.
+type Kick = { fov: number, pos: number, roll: number, arrive: number, decay: number }
+local BEAT_KICKS: { [string]: Kick } = {
+	TrainArrive = { fov = -5.5, pos = 0.5, roll = 1.0, arrive = 0.18, decay = 2.2 },
+	BrakeHiss = { fov = 2.0, pos = 0.12, roll = 0.3, arrive = 0.2, decay = 3.0 },
+	DiveStart = { fov = -6.0, pos = 0.3, roll = 0.5, arrive = 0.35, decay = 1.6 },
+	DiveGlassNear = { fov = -3.5, pos = 0.5, roll = 0.9, arrive = 0.1, decay = 3.2 },
+	WindowOpen = { fov = -7.0, pos = 0.35, roll = 0.7, arrive = 0.12, decay = 2.4 },
+	PanelTear = { fov = -2.5, pos = 0.25, roll = 0.4, arrive = 0.12, decay = 3.4 },
+	Blackout = { fov = -2.5, pos = 0.3, roll = 0.6, arrive = 0.25, decay = 1.5 },
+	TollAppear = { fov = -3.0, pos = 0.3, roll = 0.5, arrive = 0.4, decay = 2.0 },
+	TollTip = { fov = -4.5, pos = 0.35, roll = 0.8, arrive = 0.15, decay = 2.6 },
+	GiantWake = { fov = -2.0, pos = 0.2, roll = 0.3, arrive = 0.5, decay = 1.8 },
+	GiantEyes = { fov = -2.5, pos = 0.25, roll = 0.4, arrive = 0.2, decay = 3.0 },
+	GiantRise = { fov = -4.0, pos = 0.4, roll = 0.6, arrive = 0.5, decay = 1.4 },
+	StreetFires = { fov = -3.5, pos = 0.3, roll = 0.6, arrive = 0.4, decay = 1.8 },
+	RowWave1 = { fov = -1.5, pos = 0.15, roll = 0.25, arrive = 0.3, decay = 3.0 },
+	PALine = { fov = -1.5, pos = 0.12, roll = 0.25, arrive = 0.3, decay = 3.0 },
+}
+
 local Rig = {}
 Rig.__index = Rig
 
@@ -169,6 +192,30 @@ function Rig:apply(shot: CutsceneData.Shot, t: number, clock: number): (Vector3,
 			local push = math.clamp(since / 0.12, 0, 1)
 			local settle = math.exp(-math.max(0, since - 0.12) * 2.6)
 			fov -= SNAP_DEGREES * push * settle
+		end
+	end
+	-- Beat kicks: sum every kick whose cue has fired, then add the push, the
+	-- shove along the view axis and the roll shiver.
+	if not still then
+		local kickFov, kickPos, kickRoll = 0, 0, 0
+		for _, cue in shot.cues do
+			local kick = BEAT_KICKS[cue.id]
+			if kick and t >= cue.offset then
+				local since = t - cue.offset
+				local rise = math.clamp(since / kick.arrive, 0, 1)
+				local env = rise * rise * math.exp(-math.max(0, since - kick.arrive) * kick.decay)
+				kickFov += kick.fov * env
+				kickPos += kick.pos * env
+				kickRoll += kick.roll * env * math.sin(since * 34.0)
+			end
+		end
+		if kickFov ~= 0 or kickPos ~= 0 then
+			fov += kickFov
+			local forward = look - pos
+			if forward.Magnitude > 0.001 then
+				pos += forward.Unit * kickPos
+			end
+			roll += math.rad(kickRoll)
 		end
 	end
 	if camera then

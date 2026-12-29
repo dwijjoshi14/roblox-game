@@ -310,3 +310,83 @@ Where they go: **HarbourDark splits open.** After the watcher lights rise (the e
 - New textures: screentone tile and paper tile in the shared atlas.
 - New lights: 1 backlight. New emitters: 1 eye glow (one-shot bursts). Watcher parts grow from 46 to about 106.
 - Nothing here touches `src/client/Cutscene` in this turn. The PC playtest and tune of the current 79.5 s cutscene finishes first.
+
+## 12. Craft pass 3: references and what was taken from each
+
+This pass made the loading screen, menu, cutscene beats, trial arena and trial
+train read as hand-built. Only technique was copied: no assets, no logos, no
+names from any source work.
+
+### 12.1 Roblox cinematic lighting and VFX showcases
+
+| Reference | Link | Technique taken |
+| --- | --- | --- |
+| Beyond the Dark (Vistech showcase) | https://devforum.roblox.com/t/beyond-the-dark-a-vistech-showcase/1517795 and https://create.roblox.com/docs/resources/beyond-the-dark | One dominant light motif per zone, with props lit only by its bounce. Used for the warm rim lane and hall glow in the trial arena (`RimLight`, `HallLight`) against the cold bay lamps. |
+| The Mystery of Duvall Drive (Vistech showcase) | https://devforum.roblox.com/t/the-mystery-of-duvall-drive-a-vistech-showcase/1976263 | A single strong colour key per room so silhouettes read at a glance. Used for the Silt hood contrast against the amber strip. |
+| DOORS | https://www.roblox.com/games/6516141723 | Light state as gameplay telegraph. The shed lamps still die wave by wave; the warm rim stays on so the player can always read the floor. |
+| Pressure | https://www.roblox.com/games/12411473842 | Selective highlights and flickering emergency light. Kept the lamp flicker and its brownout dip in `MenuScene`, and the wave-by-wave lamp kill in `TrialSet`. |
+| Volumetric Lighting / Fog implementation | https://devforum.roblox.com/t/new-volumetric-lighting-fog-implementation/3164737 | Beams and particles as god-rays. Kept the beam and emitter budget per scene and added no new emitters. |
+| Global Illumination Showcase | https://devforum.roblox.com/t/global-illumination-showcase/346797 | Warm practical lamps against cold fill. Used in the grand carriage: two end lamps plus cove strips against the tunnel blue. |
+| Wooded Creek realistic lighting | https://devforum.roblox.com/t/wooded-creek-realistic-lighting/413948 | Concrete property values for `Atmosphere`, `ColorCorrection` and light range. The new lights use `Shadows = false` and short ranges like the existing ones. |
+| Improve Lighting Step by Step | https://devforum.roblox.com/t/improve-lighting-step-by-step/1387033 | Contrast first, effects last: the arena pass added light contrast before any new particles. |
+| Building and Showcase Tips | https://devforum.roblox.com/t/building-and-showcase-tips-update/639045 | Restraint rule: every added carriage part has a job (depth, gear, silhouette) and no new emitters or textures. |
+
+### 12.2 Cutscene technique and camera
+
+| Reference | Link | Technique taken |
+| --- | --- | --- |
+| How to create camera cutscenes | https://devforum.roblox.com/t/how-to-create-camera-cutscenes/1629318 | Scriptable camera, one frame-driven update per shot. Already the base of `CutsceneCamera`. |
+| Smooth camera tween from multiple points | https://devforum.roblox.com/t/create-a-smooth-camera-tween-from-multiple-points/448276 | Bezier paths with eased progress. Already used for position, look and FOV. |
+| EZ Camera Shake V2 | https://devforum.roblox.com/t/ez-camera-shake-v2-an-easy-to-use-camera-shake-module/4671745 | Decaying shake impulse. Used for the new per-beat camera kicks (FOV push, shove, roll shiver) keyed to cue ids in `CutsceneCamera`. |
+| TuffCameraShake | https://devforum.roblox.com/t/tuffcamerashake-a-simple-camera-shake-module/5020461 | Shake scaled to event weight. Each kick has its own arrive time and decay. |
+| GG Camera Shake | https://devforum.roblox.com/t/gg-camera-shake-a-smooth-camera-shake-module/4731267 | Shake that settles to zero, never a strobe. The kick envelope is a rise then a decay. |
+| How to make a cinematic Roblox movie | https://www.youtube.com/watch?v=TmEzN0Ae7ys | Cuts land on settled frames with held beats and letterbox bars. Kept and reinforced with beat kicks. |
+| VFX Guide #1: Particles | https://www.youtube.com/watch?v=xzZeP65SSlA | Emit on the beat, not continuously. The cue-driven structure already does this; kicks now share the same cue id. |
+| VFX Guide #2: Trails and Beams | https://www.youtube.com/watch?v=rIXyQ4RAwws | Thin beams read as motion. Curtain and strap beams were re-scaled to the grand carriage. |
+| Complete Beginner's Guide to VFX | https://www.youtube.com/watch?v=60y0CkZj9nA | Layering light and particle and sound on one frame. The beat kicks fire on the cue frame. |
+
+### 12.3 Source work (technique only, no names or assets copied)
+
+| Reference | Link | Technique taken |
+| --- | --- | --- |
+| Omniscient Reader anime announcement and key art | https://www.crunchyroll.com/news/announcements/2024/7/7/omniscient-reader-anime-announced-aniplex-crunchyroll | Thin wide-set type on a near-black title lockup. Kept in the loading title and wordmark. |
+| Aniplex news page | https://news.aniplex.co.jp/detail.html?id=65732 | Title card restraint: one wordmark, one rule, one tagline. |
+| Official anime site | https://zendokushi-anime.com | Dark field with one gold accent. Loading screen gold pulse and rule follow it. |
+| Original webtoon art (Sleepy-C / REDICE) | https://www.webtoons.com/en/action/omniscient-reader/list?title_no=2154 | System windows as cool blue panels over faces; gold as the rare accent. Kept as our blue screen UI and gold beats. |
+| Fan animation: train carriage and dokkaebi entrance | https://www.youtube.com/watch?v=upnVXUrpetM | A carriage that feels long: repeated bays, hanging straps, deep window line. Drove the grand carriage mullions, arches, sills and inlays. |
+| Live-action VFX breakdown coverage | https://www.soompi.com/article/1760341wpp/tvxqs-omniscient-readers-viewpoint-drops-stunning-first-teaser-poster | Subway rig on a gimbal with its own sway, and a distinct tone per station. Matches `TrialRide` sway and the arena's cold/hot split. |
+| Cineplay article on the live-action set | https://cineplay.co.kr/en-us/articles/19410 | Each location has its own light temperature. Arena warm rim, carriage warm practicals. |
+
+### 12.4 UI and loading screen
+
+| Reference | Link | Technique taken |
+| --- | --- | --- |
+| Roblox loading screens guide | https://create.roblox.com/docs/players/loading-screens | Full-bleed `IgnoreGuiInset` and safe-area insets. Already in `LoadingScreen`. |
+| Game design UI/UX | https://create.roblox.com/docs/production/game-design/ui-ux-design | Motion that gives feedback: typed progress text and the gold pulse now show real load state. |
+| Adaptive design | https://create.roblox.com/docs/production/publishing/adaptive-design | Layout driven by one computed layout table; the new effects only change positions and sizes inside it. |
+| Designing UI: tips and best practices | https://devforum.roblox.com/t/designing-ui-tips-and-best-practices/3074034 | Depth with layered parallax. Pages now grow as they near the lens and flutter sideways. |
+| UI design guide | https://devforum.roblox.com/t/ui-design-guide/2975811 | Type on a fixed cadence. The progress label types at 46 characters per second and restarts cleanly on a stage change. |
+| Creator Spotlight: unroot | https://devforum.roblox.com/t/creator-spotlight-how-unroot-designs-ui-for-marbles-mermaids-and-more/3077233 | One clear focus per screen. The brass clock stays the hero; the new pulse and typing stay small. |
+
+### 12.5 What changed in this pass
+
+- **Loading screen (`LoadingScreen.luau`)**: typed progress text with a caret, gold halo
+  pulse on the dial snap and a soft ready breath, and pages that grow and flutter as they
+  drift toward the lens (depth-of-field feel). No new GUI frames.
+- **Menu (`MenuScene.luau`)**: hero camera now arcs slowly around the ghost train with a
+  very slow push in, under the existing breath and noise shake. No new parts or lights.
+- **Cutscene (`CutsceneCamera.luau`)**: per-beat camera kicks on 15 cue ids (train
+  arrival, brake hiss, dive, glass, gold window, panel tear, blackout, Toll appear and
+  tip, giant wake, eyes and rise, street fires, first watcher row, PA line). Reduce
+  Motion skips all of them.
+- **Trial train (`TrialTrain.luau`, `TrialRide.luau`, `TrialData.TrainScale`)**: the
+  carriage is 1.24 longer, 1.20 taller and 1.26 wider. New: 9 ceiling arches, 2 cove
+  light strips, 6 window mullions, 2 sills, 6 rack brackets, 2 end lamps with lights,
+  4 vestibule pilasters with 4 brass trims, 2 aisle inlays, 4 roof units, 3 roof vents,
+  4 bogie beams, 8 flanged wheels. Spawns, enemy points, kiosk, search spots and bounds
+  scale with it. Trial train scene: 176 parts with 8 Loam, 6 lights, 3 emitters
+  (was 120 parts, 4 lights; cap raised 120 to 190, scene ceiling stays 450).
+- **Trial arena (`TrialSet.luau`)**: 1 warm rim strip with a light and 1 hall glow with a
+  light. Arena scene: 112 parts with 10 Silt, 9 lights, 3 emitters.
+- **Walk input (`MoveRule.luau`, `MoveGuard.luau`, `TrialHud.luau`)**: see
+  `docs/design/walk-input-guard.md`.

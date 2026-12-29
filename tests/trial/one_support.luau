@@ -365,8 +365,8 @@ return function(check: (string, boolean) -> ())
 		loamRigs[1].body.Size.X > maxRigs[1].body.Size.X and loamRigs[1].body.Size.Y > maxRigs[1].body.Size.Y
 	)
 	check(
-		"Trial Two worst full wave stays near 111 parts",
-		loamWorstParts == T2.Budget.FullWaveParts and loamWorstParts == 117 and loamWorstParts <= 120
+		"Trial Two worst full wave stays near 119 parts",
+		loamWorstParts == T2.Budget.FullWaveParts and loamWorstParts == 119 and loamWorstParts <= 123
 	)
 
 	-- Trial Two finish: kiosk sign and bay name board lettering drawn on existing parts.
@@ -625,8 +625,10 @@ return function(check: (string, boolean) -> ())
 	)
 	check("train folder is TrialOneSet", train.folder.Name == "TrialOneSet")
 	check("platform folder is TrialTwoSet", TrialSetModule.build().folder.Name == "TrialTwoSet")
-	check("train static parts are 56", trainStats.parts == 56 and train.parts == 56)
-	check("train lights are 4", trainStats.lights == 4 and train.lights == 4)
+	-- Grand carriage: 56 first-build parts plus 54 structure, gear and bogie parts
+	-- and 2 end lamps with one light each.
+	check("train static parts are 112", trainStats.parts == 112 and train.parts == 112)
+	check("train lights are 6", trainStats.lights == 6 and train.lights == 6)
 	check("train emitters are 3", trainStats.emitters == 3 and train.emitters == 3)
 	check(
 		"train uses no meshes",
@@ -703,12 +705,12 @@ return function(check: (string, boolean) -> ())
 		"one merged glass pane per side sits behind eight pillars",
 		glassL ~= nil
 			and glassR ~= nil
-			and glassL.Size.X == 46
-			and glassL.Size.Y == 2.6
-			and glassL.Size.Z == 0.16
-			and glassR.Size.X == 46
-			and glassR.Size.Y == 2.6
-			and glassR.Size.Z == 0.16
+			and math.abs(glassL.Size.X - 46 * TrialData.TrainScale.x) < 0.01
+			and math.abs(glassL.Size.Y - 2.6 * TrialData.TrainScale.y) < 0.01
+			and math.abs(glassL.Size.Z - 0.16 * TrialData.TrainScale.z) < 0.01
+			and math.abs(glassR.Size.X - 46 * TrialData.TrainScale.x) < 0.01
+			and math.abs(glassR.Size.Y - 2.6 * TrialData.TrainScale.y) < 0.01
+			and math.abs(glassR.Size.Z - 0.16 * TrialData.TrainScale.z) < 0.01
 			and pillars == 8
 	)
 	check(
@@ -744,10 +746,10 @@ return function(check: (string, boolean) -> ())
 			or handle.label == nil
 			or handle.label.Text ~= spot.name
 			or handle.part:FindFirstChild(`Spot_{spot.id}`) == nil
-			or handle.position.X < -23.8
-			or handle.position.X > 23.8
-			or handle.position.Z < -5.8
-			or handle.position.Z > 5.8
+			or handle.position.X < -29.5
+			or handle.position.X > 29.5
+			or handle.position.Z < -7.3
+			or handle.position.Z > 7.3
 		then
 			spotsOk = false
 		end
@@ -764,7 +766,7 @@ return function(check: (string, boolean) -> ())
 	local outsideOk = #train.lamps == 4 and #train.ribs == 2 and #train.cables == 2 and #train.eyes == 3
 	for _, list in { train.lamps, train.ribs, train.cables, train.eyes } do
 		for _, part in list do
-			if math.abs(part.CFrame.Z) < 6.3 then
+			if math.abs(part.CFrame.Z) < 7.8 then
 				outsideOk = false
 			end
 		end
@@ -814,8 +816,8 @@ return function(check: (string, boolean) -> ())
 	local worstTrain = trainStats.parts + stats(trainLoamFolder).parts
 	print(`trial train full wave: parts={worstTrain} lights={trainStats.lights} emitters={trainStats.emitters}`)
 	check(
-		"train full wave (8 Loam) uses the 120 part cap",
-		worstTrain == 120 and worstTrain <= TrialData.Budget.ArenaParts
+		"train full wave (8 Loam) uses the 190 part cap",
+		worstTrain == 176 and worstTrain <= TrialData.Budget.ArenaParts
 	)
 	-- Close-up detail: six new parts (two armrests, two rack rails, a lost ticket
 	-- and a paper moth) paid for by merging six glass panes into two, plus the

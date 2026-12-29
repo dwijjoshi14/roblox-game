@@ -95,6 +95,12 @@ check("loading holds the Ready state at 100 percent", string.find(screenSource, 
 check("loading respects Reduce Motion", string.find(screenSource, "UIKit.motionEnabled()", 1, true) ~= nil)
 check("loading places the ghost", string.find(screenSource, "ghost", 1, true) ~= nil)
 check("loading has a soft fade out", string.find(screenSource, "fadeOut", 1, true) ~= nil)
+-- Craft pass: typed progress text, depth pages and the gold halo pulse.
+check("loading progress text types out", string.find(screenSource, "typedShown", 1, true) ~= nil)
+check("loading pages grow toward the lens", string.find(screenSource, "farness", 1, true) ~= nil)
+check("loading halo pulses on the dial snap", string.find(screenSource, "snapGlow", 1, true) ~= nil)
+local heroSceneSource = source("src/client/Menu/MenuScene.luau")
+check("menu hero camera arcs and pushes in", string.find(heroSceneSource, "pushIn", 1, true) ~= nil)
 for _, needle in { "wisp", "progressSegments" } do
 	check(`loading screen has no {needle}`, string.find(screenSource, needle, 1, true) == nil)
 end

@@ -59,6 +59,8 @@ local SOFT = Color3.fromRGB(150, 180, 200)
 local GOLD = Palette.StarGold
 local CYAN = Palette.CyanHolo
 local ERROR_RED = Color3.fromRGB(255, 120, 110)
+-- Extra pixels around the thumb ring that still count as a thumbstick press.
+local MOVE_PAD_SLOP = 28
 
 local function setRect(guiObject: GuiObject, r: Rect)
 	guiObject.Position = UDim2.fromOffset(r.x, r.y)
@@ -1275,13 +1277,17 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			end
 			local pos = localPoint(input)
 			local padRect = movePadRect
+			-- Forgiving thumb zone: a touch in the lower-left corner around the
+			-- ring starts the walk, so a thumb that misses the ring by a few
+			-- pixels still moves the Bearer.
+			local slop = MOVE_PAD_SLOP
 			if
 				padRect
 				and moveTouchId == nil
-				and pos.X >= padRect.x
-				and pos.X <= padRect.x + padRect.w
-				and pos.Y >= padRect.y
-				and pos.Y <= padRect.y + padRect.h
+				and pos.X >= padRect.x - slop
+				and pos.X <= padRect.x + padRect.w + slop
+				and pos.Y >= padRect.y - slop
+				and pos.Y <= padRect.y + padRect.h + slop
 			then
 				moveTouchId = input
 				updateTouchMove(pos)

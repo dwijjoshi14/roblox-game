@@ -24,6 +24,8 @@ local Anim = require(Shared:WaitForChild("Anim"))
 local Ease = require(Shared:WaitForChild("Ease"))
 local MaterialLibrary = require(Shared:WaitForChild("MaterialLibrary"))
 local DeviceTier = require(Shared:WaitForChild("DeviceTier"))
+local TrialData = require(Shared:WaitForChild("TrialData"))
+local TrainScale = TrialData.TrainScale
 
 export type Ride = {
 	start: (self: Ride, trialId: string) -> (),
@@ -284,13 +286,15 @@ function TrialRide.new(): Ride
 				})
 			end
 			-- The door curtain hangs over the torn front doorway in three soft folds.
+			-- Positions scale with the grand carriage (TrialData.TrainScale).
 			local curtain = TRAIN.Curtain
+			local SX, SY, SZ = TrainScale.x, TrainScale.y, TrainScale.z
 			for fold = 1, 3 do
-				local z = 0.9 + (fold - 1) * 1.1
+				local z = (0.9 + (fold - 1) * 1.1) * SZ
 				addSway(
 					`DoorCurtain{fold}`,
-					Vector3.new(-23.32, 6.98, z),
-					5.5,
+					Vector3.new(-23.32 * SX, 6.98 * SY, z),
+					5.5 * SY,
 					fold * 0.7,
 					curtain.Angle * 5.5,
 					curtain.Period + fold * 0.12,
@@ -305,10 +309,10 @@ function TrialRide.new(): Ride
 			for index, x in strapXs do
 				addSway(
 					`CarriageStrap{index}`,
-					Vector3.new(x, 7.02, 0),
-					strap.Length,
+					Vector3.new(x * SX, 7.02 * SY, 0),
+					strap.Length * SY,
 					index * 1.35,
-					strap.Length * math.sin(strap.Angle),
+					strap.Length * SY * math.sin(strap.Angle),
 					strap.Period + (index % 2) * 0.18,
 					0.16,
 					0.16,
@@ -318,10 +322,10 @@ function TrialRide.new(): Ride
 				-- on the same phase and period, so the two read as one piece.
 				addSway(
 					`CarriageStrapBuckle{index}`,
-					Vector3.new(x, 7.02 - strap.Length + 0.34, 0),
-					0.34,
+					Vector3.new(x * SX, (7.02 - strap.Length + 0.34) * SY, 0),
+					0.34 * SY,
 					index * 1.35,
-					strap.Length * math.sin(strap.Angle),
+					strap.Length * SY * math.sin(strap.Angle),
 					strap.Period + (index % 2) * 0.18,
 					0.38,
 					0.3,

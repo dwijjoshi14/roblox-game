@@ -356,6 +356,25 @@ check(
 	"Reduce Motion skips the gold snap push",
 	string.find(cameraSource, 'shot.id == "WindowOpens" and not still', 1, true) ~= nil
 )
+-- Craft pass: per-beat camera kicks, keyed to cue ids and skipped under Reduce Motion.
+check("camera answers big beats with kicks", string.find(cameraSource, "BEAT_KICKS", 1, true) ~= nil)
+check("beat kicks fire on the cue frame", string.find(cameraSource, "if kick and t >= cue.offset", 1, true) ~= nil)
+check(
+	"beat kicks sit in the skipped-motion block",
+	string.find(cameraSource, "if kickFov ~= 0 or kickPos ~= 0", 1, true) ~= nil
+)
+do
+	local cueIds: { [string]: boolean } = {}
+	for _, shot in CutsceneData.Shots do
+		for _, cue in shot.cues do
+			cueIds[cue.id] = true
+		end
+	end
+	for _, kickId in { "TrainArrive", "DiveStart", "WindowOpen", "Blackout", "TollTip", "GiantRise", "StreetFires" } do
+		check(`beat kick {kickId} has a cue in the data`, cueIds[kickId] == true)
+		check(`beat kick {kickId} is in the camera`, string.find(cameraSource, kickId .. " = {", 1, true) ~= nil)
+	end
+end
 check("camera knows the avatar shots", string.find(cameraSource, "AVATAR_SHOTS", 1, true) ~= nil)
 check(
 	"service sets rig.reduceMotion from UIKit",

@@ -493,10 +493,15 @@ local function new(options: MenuSceneOptions?): MenuScene
 			)
 			local kick = Vector3.new(math.noise(elapsed * 6.5, 0.3) * 0.24, math.noise(elapsed * 6.5, 7.1) * 0.2, 0)
 				* shake
+			-- Hero drift: a slow arc around the train with a very slow push in,
+			-- under the hand-held breath and the ghost shake, so the ghost train
+			-- stays the star of the frame and the shot never parks still.
+			local arc = elapsed * 0.05
+			local pushIn = 1 + 0.05 * Ease.inOutSine(Ease.wave(elapsed, 52, 0))
 			local pos = Vector3.new(
-				SITE.X - 30 + math.sin(elapsed * 0.11) * 2.2,
-				9.0 + math.sin(elapsed * 0.17) * 0.35,
-				14.8 + math.cos(elapsed * 0.09) * 1.1
+				SITE.X - 30 / pushIn + math.sin(elapsed * 0.11) * 2.2 + math.sin(arc) * 3.0,
+				9.0 + math.sin(elapsed * 0.17) * 0.35 + math.sin(arc * 0.7 + 0.6) * 0.3,
+				14.8 / pushIn + math.cos(elapsed * 0.09) * 1.1 + math.cos(arc) * 1.6
 			) + breath + kick
 			local lookAt = Vector3.new(SITE.X + 3, 6.9 + math.sin(elapsed * 0.13) * 0.3, -5.5)
 				+ Vector3.new(

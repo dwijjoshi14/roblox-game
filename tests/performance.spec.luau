@@ -143,10 +143,12 @@ trialArena.uniqueTextureCount = 0
 check("trial arena", "parts", trialArena.parts, 120)
 check("trial arena", "lights", trialArena.lights, 12)
 check("trial arena", "particle emitters", trialArena.emitters, 8)
--- Trial One train: static car plus worst case 8 Loam, same phone ceilings.
+-- Trial One train: static car plus worst case 8 Loam. The grand carriage
+-- adds structure, roof gear and bogies (cap raised from 120 to 190; the
+-- 450 parts per scene ceiling in performance-budget.md still covers it).
 local trialTrain = combineStats({ report.trialTrain, report.trialTrain.loamMax })
 trialTrain.uniqueTextureCount = report.trialTrain.uniqueTextureCount
-check("trial train", "parts", trialTrain.parts, 120)
+check("trial train", "parts", trialTrain.parts, 190)
 check("trial train", "lights", trialTrain.lights, 12)
 check("trial train", "particle emitters", trialTrain.emitters, 8)
 local cityNames = { "Water", "Viaduct", "City", "Street", "HarbourBridge", "Giant", "NightSea" }

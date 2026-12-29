@@ -30,6 +30,21 @@ local TrialData = require(Shared:WaitForChild("TrialData"))
 
 local TrialTrain = {}
 
+-- Grand carriage scale from shared/TrialData. Every part, spawn, point and
+-- bound below is authored in the first-build coordinates and scaled once in
+-- newPart and in the handle tables at the end of build(), so the map, waves,
+-- search spots and kiosk all move together with the shell.
+local TrainScale = TrialData.TrainScale
+local SX, SY, SZ = TrainScale.x, TrainScale.y, TrainScale.z
+
+local function scalePos(v: Vector3): Vector3
+	return Vector3.new(v.X * SX, v.Y * SY, v.Z * SZ)
+end
+
+local function scaleSize(v: Vector3): Vector3
+	return Vector3.new(v.X * SX, v.Y * SY, v.Z * SZ)
+end
+
 export type SpotHandle = {
 	id: string,
 	part: BasePart,
@@ -87,8 +102,8 @@ local function newPart(
 	p.CanTouch = false
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
-	p.Size = size
-	p.CFrame = cf
+	p.Size = scaleSize(size)
+	p.CFrame = CFrame.new(scalePos(cf.Position)) * cf.Rotation
 	p.Color = partColor
 	p.Material = material or Enum.Material.SmoothPlastic
 	p.Parent = parent
@@ -238,11 +253,13 @@ function TrialTrain.build(): Handles
 	local dustColor = color(116, 113, 104)
 	local dustLight = color(136, 132, 122)
 	local function floorRect(name: string, x: number, z: number, w: number, h: number, bg: Color3, alpha: number): Frame
+		-- Drawn in first-build studs; the scale keeps the seams on the real floor.
+		local sx, sz, sw, sh = x * SX, z * SZ, w * SX, h * SZ
 		return addFrame(
 			floorGui,
 			name,
-			UDim2.fromOffset(math.floor((x + 24) * floorPps + 0.5), math.floor((z + 6) * floorPps + 0.5)),
-			UDim2.fromOffset(math.max(1, math.floor(w * floorPps + 0.5)), math.max(1, math.floor(h * floorPps + 0.5))),
+			UDim2.fromOffset(math.floor((sx + 24 * SX) * floorPps + 0.5), math.floor((sz + 6 * SZ) * floorPps + 0.5)),
+			UDim2.fromOffset(math.max(1, math.floor(sw * floorPps + 0.5)), math.max(1, math.floor(sh * floorPps + 0.5))),
 			bg,
 			alpha
 		)
@@ -335,13 +352,15 @@ function TrialTrain.build(): Handles
 			0.85
 		)
 		local function glassRect(name: string, x: number, y: number, w: number, h: number, bg: Color3, alpha: number)
+			-- Drawn in first-build studs; the scale keeps the gasket on the pane edge.
+			local sx, sy, sw, sh = x * SX, y * SY, w * SX, h * SY
 			return addFrame(
 				glassGui,
 				name,
-				UDim2.fromOffset(math.floor(x * glassPps + 0.5), math.floor(y * glassPps + 0.5)),
+				UDim2.fromOffset(math.floor(sx * glassPps + 0.5), math.floor(sy * glassPps + 0.5)),
 				UDim2.fromOffset(
-					math.max(1, math.floor(w * glassPps + 0.5)),
-					math.max(1, math.floor(h * glassPps + 0.5))
+					math.max(1, math.floor(sw * glassPps + 0.5)),
+					math.max(1, math.floor(sh * glassPps + 0.5))
 				),
 				bg,
 				alpha
@@ -446,11 +465,13 @@ function TrialTrain.build(): Handles
 		bg: Color3,
 		alpha: number
 	)
+		-- Door and gap faces run along Z (width) and Y (height), so scale them so.
+		local sx, sy, sw, sh = x * SZ, y * SY, w * SZ, h * SY
 		return addFrame(
 			gui,
 			name,
-			UDim2.fromOffset(math.floor(x * sealPps + 0.5), math.floor(y * sealPps + 0.5)),
-			UDim2.fromOffset(math.max(1, math.floor(w * sealPps + 0.5)), math.max(1, math.floor(h * sealPps + 0.5))),
+			UDim2.fromOffset(math.floor(sx * sealPps + 0.5), math.floor(sy * sealPps + 0.5)),
+			UDim2.fromOffset(math.max(1, math.floor(sw * sealPps + 0.5)), math.max(1, math.floor(sh * sealPps + 0.5))),
 			bg,
 			alpha
 		)
@@ -491,6 +512,182 @@ function TrialTrain.build(): Handles
 		)
 		lamp.CastShadow = false
 		addLight(lamp, "WarmLight", 26, 1.5, color(255, 206, 140))
+	end
+
+	-- ------------------------------------------------------------ grand carriage structure
+	-- Second pass on the carriage: ceiling arches, cove light, window mullions,
+	-- sills, rack brackets, an open vestibule frame at each end and an aisle
+	-- inlay inside; roof gear and heavy bogies outside. Every part is authored
+	-- in the first-build coordinates and scaled once by newPart, so the whole
+	-- car grows together. New names avoid the Glass, LampWarm and Tunnel prefixes
+	-- that the client ride groups by.
+	local warmCove = color(255, 196, 120)
+	for index, x in { -20, -15, -10, -5, 0, 5, 10, 15, 20 } do
+		local arch = newPart(
+			folder,
+			`CeilingArch{index}`,
+			Vector3.new(0.36, 0.5, 11.6),
+			CFrame.new(x, 7.05, 0),
+			color(38, 43, 52),
+			Enum.Material.Metal
+		)
+		arch.CanCollide = false
+		arch.CastShadow = false
+	end
+	for _, side in { -1, 1 } do
+		local tag = if side < 0 then "L" else "R"
+		local cove = newPart(
+			folder,
+			`CoveLamp{tag}`,
+			Vector3.new(44, 0.12, 0.2),
+			CFrame.new(0, 6.98, side * 5.35),
+			warmCove,
+			Enum.Material.Neon
+		)
+		cove.CanCollide = false
+		cove.CastShadow = false
+		cove.Transparency = 0.15
+		for index, x in { -16, 0, 16 } do
+			local mullion = newPart(
+				folder,
+				`WindowMullion{tag}{index}`,
+				Vector3.new(0.44, 2.6, 0.34),
+				CFrame.new(x, 3.7, side * 6.02),
+				brassWorn,
+				Enum.Material.Metal
+			)
+			mullion.CanCollide = false
+			mullion.CastShadow = false
+			mullion.Reflectance = 0.18
+		end
+		local sill = newPart(
+			folder,
+			`WindowSill{tag}`,
+			Vector3.new(46, 0.14, 0.44),
+			CFrame.new(0, 2.36, side * 5.86),
+			brassWorn,
+			Enum.Material.Metal
+		)
+		sill.CanCollide = false
+		sill.CastShadow = false
+		for index, x in { -18, 0, 18 } do
+			local bracket = newPart(
+				folder,
+				`RackBracket{tag}{index}`,
+				Vector3.new(0.16, 1.45, 0.16),
+				CFrame.new(x, 6.32, side * 4.62),
+				brassWorn,
+				Enum.Material.Metal
+			)
+			bracket.CanCollide = false
+			bracket.CastShadow = false
+		end
+		-- A second warm source at each end of the car: the near lamps light the
+		-- middle, the end lamps lift the doorway and the kiosk wall.
+		local endLamp = newPart(
+			folder,
+			`EndLamp{tag}`,
+			Vector3.new(0.55, 0.16, 7.0),
+			CFrame.new(side * 19.5, 7.02, 0),
+			warm,
+			Enum.Material.Neon
+		)
+		endLamp.CastShadow = false
+		addLight(endLamp, "EndLight", 30, 1.15, color(255, 200, 132))
+		-- Vestibule pilasters: a doorway frame at each end. The aisle |z| < 2
+		-- stays open, so every spawn, spot and the kiosk remain reachable.
+		for _, zs in { -1, 1 } do
+			local ztag = if zs < 0 then "L" else "R"
+			local pillar = newPart(
+				folder,
+				`Vestibule{tag}{ztag}`,
+				Vector3.new(0.4, 6.9, 4.0),
+				CFrame.new(side * 20.9, 3.5, zs * 4.0),
+				color(48, 42, 40),
+				Enum.Material.WoodPlanks
+			)
+			pillar.CanCollide = false
+			local trim = newPart(
+				folder,
+				`VestibuleTrim{tag}{ztag}`,
+				Vector3.new(0.16, 6.9, 0.14),
+				CFrame.new(side * 20.66, 3.5, zs * 2.14),
+				brass,
+				Enum.Material.Metal
+			)
+			trim.CanCollide = false
+			trim.CastShadow = false
+		end
+	end
+	for _, zs in { -1, 1 } do
+		local ztag = if zs < 0 then "L" else "R"
+		local inlay = newPart(
+			folder,
+			`AisleInlay{ztag}`,
+			Vector3.new(42, 0.04, 0.09),
+			CFrame.new(0, 0.02, zs * 1.7),
+			brassWorn,
+			Enum.Material.Metal
+		)
+		inlay.CanCollide = false
+		inlay.CastShadow = false
+	end
+	-- Roof gear: four condenser boxes and three vents above the ceiling.
+	for index, x in { -14, -5, 5, 14 } do
+		local unit = newPart(
+			folder,
+			`RoofUnit{index}`,
+			Vector3.new(5.0, 0.9, 3.4),
+			CFrame.new(x, 8.15, 0),
+			color(40, 46, 55),
+			Enum.Material.DiamondPlate
+		)
+		unit.CanCollide = false
+	end
+	for index, x in { -19, 0, 19 } do
+		local vent = newPart(
+			folder,
+			`RoofVent{index}`,
+			Vector3.new(1.4, 0.62, 1.4),
+			CFrame.new(x, 8.9, 0),
+			brassWorn,
+			Enum.Material.Metal
+		)
+		vent.CanCollide = false
+	end
+	-- Heavy bogies under the floor: four frame beams and eight flanged wheels.
+	for index, x in { -17.5, -12.5, 12.5, 17.5 } do
+		local beam = newPart(
+			folder,
+			`BogieBeam{index}`,
+			Vector3.new(0.8, 0.9, 11.0),
+			CFrame.new(x, -1.05, 0),
+			color(28, 31, 37),
+			Enum.Material.Metal
+		)
+		beam.CanCollide = false
+	end
+	local wheelSpots = {
+		{ -18.6, -4.4 },
+		{ -18.6, 4.4 },
+		{ -16.4, -4.4 },
+		{ -16.4, 4.4 },
+		{ 16.4, -4.4 },
+		{ 16.4, 4.4 },
+		{ 18.6, -4.4 },
+		{ 18.6, 4.4 },
+	}
+	for index, spot in wheelSpots do
+		local wheel = newPart(
+			folder,
+			`BogieWheel{index}`,
+			Vector3.new(0.34, 1.6, 1.6),
+			CFrame.new(spot[1], -1.35, spot[2]) * CFrame.Angles(0, math.rad(90), 0),
+			color(52, 56, 64),
+			Enum.Material.Metal
+		)
+		wheel.Shape = Enum.PartType.Cylinder
+		wheel.CanCollide = false
 	end
 
 	-- ------------------------------------------------------------ seats, racks, poles
@@ -955,10 +1152,13 @@ function TrialTrain.build(): Handles
 	local spots: { [string]: SpotHandle } = {}
 	local spotOrder: { string } = {}
 	local spotParts: { [string]: { part: BasePart, position: Vector3 } } = {
-		rack = { part = rackL, position = Vector3.new(-12, 5.5, -5.2) },
-		seats = { part = folder:FindFirstChild("SeatBenchL") :: BasePart, position = Vector3.new(0, 0.5, -4.5) },
-		cabinet = { part = cabinet, position = Vector3.new(23.3, 1.8, 2.4) },
-		bag = { part = bag, position = Vector3.new(4.2, 0.5, -3.0) },
+		rack = { part = rackL, position = scalePos(Vector3.new(-12, 5.5, -5.2)) },
+		seats = {
+			part = folder:FindFirstChild("SeatBenchL") :: BasePart,
+			position = scalePos(Vector3.new(0, 0.5, -4.5)),
+		},
+		cabinet = { part = cabinet, position = scalePos(Vector3.new(23.3, 1.8, 2.4)) },
+		bag = { part = bag, position = scalePos(Vector3.new(4.2, 0.5, -3.0)) },
 	}
 	for _, spot in TrialData.Search.Spots do
 		local target = spotParts[spot.id]
@@ -996,22 +1196,29 @@ function TrialTrain.build(): Handles
 	return {
 		folder = folder,
 		spawns = {
-			CFrame.lookAt(Vector3.new(-9, 3.0, 0), Vector3.new(0, 3.0, 0)),
-			CFrame.lookAt(Vector3.new(-3, 3.0, 0), Vector3.new(0, 3.0, 0)),
-			CFrame.lookAt(Vector3.new(3, 3.0, 0), Vector3.new(0, 3.0, 0)),
-			CFrame.lookAt(Vector3.new(9, 3.0, 0), Vector3.new(0, 3.0, 0)),
+			CFrame.lookAt(scalePos(Vector3.new(-9, 3.0, 0)), scalePos(Vector3.new(0, 3.0, 0))),
+			CFrame.lookAt(scalePos(Vector3.new(-3, 3.0, 0)), scalePos(Vector3.new(0, 3.0, 0))),
+			CFrame.lookAt(scalePos(Vector3.new(3, 3.0, 0)), scalePos(Vector3.new(0, 3.0, 0))),
+			CFrame.lookAt(scalePos(Vector3.new(9, 3.0, 0)), scalePos(Vector3.new(0, 3.0, 0))),
 		},
 		points = {
-			FrontDoor = Vector3.new(-21.2, 0, 0),
-			RearDoor = Vector3.new(21.2, 0, 0),
-			VentLeft = Vector3.new(-10, 0, -3.2),
-			VentRight = Vector3.new(10, 0, 3.2),
-			Rack = Vector3.new(-17.5, 0, -3.2),
-			WindowGapL = Vector3.new(-2.5, 0, -3.2),
-			WindowGapR = Vector3.new(2.5, 0, 3.2),
+			FrontDoor = scalePos(Vector3.new(-21.2, 0, 0)),
+			RearDoor = scalePos(Vector3.new(21.2, 0, 0)),
+			VentLeft = scalePos(Vector3.new(-10, 0, -3.2)),
+			VentRight = scalePos(Vector3.new(10, 0, 3.2)),
+			Rack = scalePos(Vector3.new(-17.5, 0, -3.2)),
+			WindowGapL = scalePos(Vector3.new(-2.5, 0, -3.2)),
+			WindowGapR = scalePos(Vector3.new(2.5, 0, 3.2)),
 		},
-		kiosk = Vector3.new(23.3, 0, 2.4),
-		bounds = { minX = -22.0, maxX = 22.0, minZ = -5.3, maxZ = 5.3, floorY = 0, ceilY = 7.15 },
+		kiosk = scalePos(Vector3.new(23.3, 0, 2.4)),
+		bounds = {
+			minX = -22.0 * SX,
+			maxX = 22.0 * SX,
+			minZ = -5.3 * SZ,
+			maxZ = 5.3 * SZ,
+			floorY = 0,
+			ceilY = 7.15 * SY,
+		},
 		spots = spots,
 		spotOrder = spotOrder,
 		lamps = lamps,

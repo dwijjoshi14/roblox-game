@@ -52,6 +52,12 @@ TrialData.Station = T.Station
 -- The trial set is built at the origin so default character spawns land on the platform.
 TrialData.Site = { x = 0, y = 0, z = 0 }
 
+-- Trial One carriage scale: the grand carriage is 1.24 longer, 1.20 taller and
+-- 1.26 wider than the first build. TrialTrain scales every part, spawn, enemy
+-- point, kiosk and bound by these numbers; TrialRide scales its curtain and
+-- straps by the same ones. Interior: x -27.9..27.9, z -7.3..7.3, ceiling 8.58.
+TrialData.TrainScale = { x = 1.24, y = 1.2, z = 1.26 }
+
 TrialData.Clock = {
 	Seconds = 120, -- 2:00, the ride through the tunnel to Pier Nine
 	WarningSeconds = 30, -- final 30 seconds: hold the car to the end
@@ -105,7 +111,10 @@ TrialData.Flare = {
 -- Trial One arena budgets. The trial room spec fails when 8 waves worth of
 -- enemies (worst case 8 Loam = 64 parts) plus the train set pass these numbers.
 TrialData.Budget = {
-	ArenaParts = 120,
+	-- Raised from 120 to 190 for the grand carriage (56 first-build parts plus
+	-- 54 structure, gear and bogie parts, plus 8 Loam = 176). The per-scene
+	-- phone ceiling stays 450 parts, checked in tests/performance.spec.luau.
+	ArenaParts = 190,
 	ArenaLights = 12,
 	ArenaEmitters = 8,
 	SiltParts = 8,
@@ -666,7 +675,7 @@ TrialData.TrialTwo = {
 		ArenaLights = 7,
 		ArenaEmitters = 3,
 		LoamParts = 8,
-		FullWaveParts = 117,
+		FullWaveParts = 119,
 	},
 }
 

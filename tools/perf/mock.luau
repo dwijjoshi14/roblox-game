@@ -238,6 +238,9 @@ end
 if k == "X" or k == "Y" or k == "Z" then
 return rawget(t, k)
 end
+if k == "Rotation" then
+return cfNew(v3(0, 0, 0), t.R00, t.R01, t.R02, t.R10, t.R11, t.R12, t.R20, t.R21, t.R22)
+end
 if k == "LookVector" then
 return v3(-t.R02, -t.R12, -t.R22)
 end
