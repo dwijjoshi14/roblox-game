@@ -332,8 +332,10 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 	wash.Active = false
 	wash.Parent = root
 	local washSeq = 0
+	local arrivalOn = false
 	local function fadeFrom(color: Color3, from: number, dur: number)
 		washSeq += 1
+		arrivalOn = false
 		if from <= 0 then
 			wash.Visible = false
 			wash.BackgroundTransparency = 1
@@ -343,6 +345,66 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		wash.BackgroundTransparency = 1 - from
 		wash.Visible = true
 		UIKit.tween(wash, dur, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
+	end
+
+	-- Round 16: the arrival fade starts on a fixed signal (the trial HUD is shown
+	-- and no cutscene overlay is on screen) and runs for a fixed 0.55 s. It logs
+	-- its start and end clock so a capture can target the same frame.
+	local ARRIVE_DUR = 0.55
+	local fadeId = 0
+	local arrivalTween: Tween? = nil
+	local function arriveFade()
+		fadeId += 1
+		local myId = fadeId
+		local function begin()
+			if myId ~= fadeId or not gui.Enabled then
+				return
+			end
+			local old = arrivalTween
+			if old ~= nil then
+				pcall(function()
+					old:Cancel()
+				end)
+			end
+			wash.BackgroundColor3 = BLACK
+			wash.BackgroundTransparency = 0
+			wash.Visible = true
+			arrivalOn = true
+			local dur = if UIKit.motionEnabled() then ARRIVE_DUR else 0
+			local started = os.clock()
+			warn(string.format("[ARR16] start=%.3f dur=%.2f", started, dur))
+			local tween = UIKit.tween(wash, dur, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
+			arrivalTween = tween
+			tween.Completed:Connect(function(state)
+				if myId == fadeId then
+					arrivalOn = false
+					if state == Enum.PlaybackState.Completed then
+						warn(string.format("[ARR16] end=%.3f elapsed=%.3f", os.clock(), os.clock() - started))
+					end
+				end
+			end)
+		end
+		local pgui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+		local cut = if pgui ~= nil then pgui:FindFirstChild("CutsceneGui") else nil
+		if cut ~= nil then
+			local conn: RBXScriptConnection? = nil
+			conn = cut.AncestryChanged:Connect(function()
+				if cut.Parent == nil then
+					if conn ~= nil then
+						(conn :: RBXScriptConnection):Disconnect()
+					end
+					begin()
+				end
+			end)
+			task.delay(6, function()
+				if conn ~= nil and conn.Connected then
+					conn:Disconnect()
+					begin()
+				end
+			end)
+		else
+			begin()
+		end
 	end
 	local beat = Instance.new("Frame")
 	beat.Name = "AftermathBeat"
@@ -1836,8 +1898,8 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 				modalSignature = ""
 			end
 			if phaseNow == "Active" then
-				-- Retry: fade back in from the black wash.
-				if wash.Visible and wash.BackgroundTransparency < 1 then
+				-- Retry: fade back in from the black wash. The arrival fade owns the wash.
+				if not arrivalOn and wash.Visible and wash.BackgroundTransparency < 1 then
 					fadeFrom(BLACK, 1 - wash.BackgroundTransparency, 0.4)
 				end
 			elseif phaseNow == "Clear" then
@@ -1897,7 +1959,8 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			gui.Enabled = true
 			-- Round 8: the trial opens out of a short black wash, so the cut from
 			-- the cutscene (or a retry) is a fade, not a cut.
-			fadeFrom(BLACK, 1, 0.55)
+			-- Round 16: fixed 0.55 s from a fixed signal (HUD shown, cutscene gone).
+			arriveFade()
 		end,
 		hide = function(_self: View)
 			gui.Enabled = false

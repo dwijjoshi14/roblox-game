@@ -414,3 +414,7 @@ counts in the table above do not change, and the arena gains one light at run
 time. Pack open adds only transient GUI frames (Seam, LandHit) that are
 destroyed when the open ends. MenuButtons moves the primary hover fill to 40 %
 gold; no new instances.
+
+Round 16 counts: no new parts, lights, emitters, beams or GUI instances in the
+final build. The arrival fade guard is one boolean in TrialHud. The temporary
+hover debug GUI (HoverDebug16) was removed before the final build.
