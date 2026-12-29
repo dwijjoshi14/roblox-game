@@ -618,11 +618,12 @@ function LoadingBuild.build(root: Frame, width: number, height: number): Handles
 	vignetteBottomGradient.Parent = vignetteBottom
 
 	-- The small ghost: a pale rounded wisp with two dark eyes and a soft halo.
-	-- It drifts around the dial rim in LoadingScreen so the player can find it.
+	-- Round 10: larger, with larger eyes, and it floats outside the dial rim so
+	-- it no longer reads as a stray glyph on the rim.
 	local ghost = make("Frame", {
 		Name = "Ghost",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Size = UDim2.fromOffset(14, 16),
+		Size = UDim2.fromOffset(20, 22),
 		BorderSizePixel = 0,
 		BackgroundColor3 = Color3.fromHex("#DCEBFF"),
 		BackgroundTransparency = 0.22,
@@ -637,7 +638,7 @@ function LoadingBuild.build(root: Frame, width: number, height: number): Handles
 		Name = "GhostGlow",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(34, 34),
+		Size = UDim2.fromOffset(46, 46),
 		BorderSizePixel = 0,
 		BackgroundColor3 = STAR_CYAN,
 		BackgroundTransparency = 0.9,
@@ -650,8 +651,8 @@ function LoadingBuild.build(root: Frame, width: number, height: number): Handles
 		local eye = make("Frame", {
 			Name = "GhostEye" .. eyeIndex,
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(if eyeIndex == 1 then 0.34 else 0.66, 0.4),
-			Size = UDim2.fromOffset(3, 4),
+			Position = UDim2.fromScale(if eyeIndex == 1 then 0.32 else 0.68, 0.4),
+			Size = UDim2.fromOffset(4, 5),
 			BorderSizePixel = 0,
 			BackgroundColor3 = Color3.fromHex("#0B1426"),
 			ZIndex = 18,

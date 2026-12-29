@@ -140,21 +140,16 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 		local angle = (index / 12) * math.pi * 2
 		local rx = 100 + math.cos(angle) * 195
 		local rz = -150 + math.sin(angle) * 150
-		local rh = 38 + ((index * 29) % 34)
+		-- Round 10: lower and darker slabs. The tall front-left slab was hazed to
+		-- a pale parallelogram that read as a stray card at the top of the frame.
+		local rh = 30 + ((index * 29) % 20)
 		local rw = 16 + ((index * 7) % 10)
-		local slab = part(set, "FarRing", Vector3.new(rw, rh, 12), at(rx, rh / 2, rz), Color3.fromHex("#0E1626"))
+		local slab = part(set, "FarRing", Vector3.new(rw, rh, 12), at(rx, rh / 2, rz), Color3.fromHex("#0A1120"))
 		addWindowGrid(slab, 2, 3, index + 20)
 	end
-	-- Low cold city glow behind the far ring.
-	part(
-		set,
-		"CityGlow",
-		Vector3.new(320, 42, 1),
-		at(40, 16, -212),
-		Color3.fromHex("#162A52"),
-		Enum.Material.Neon,
-		{ Transparency = 0.8 }
-	)
+	-- Round 10: the low Neon "CityGlow" plane behind the far ring was removed.
+	-- Haze turned it into a flat pale card that peeked between the towers at the
+	-- top of the menu frame. The far ring, Atmosphere and Sky now carry the glow.
 
 	-- ============================================================== harbour: far quay, cranes, buoys
 	part(set, "HarbourQuay", Vector3.new(84, 1.4, 7), at(2, -0.3, -38), Color3.fromHex("#0B1220"))
@@ -227,79 +222,11 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 	local function rgb(c: { number }): Color3
 		return Color3.fromRGB(c[1], c[2], c[3])
 	end
-	local faces = {
-		Enum.NormalId.Front,
-		Enum.NormalId.Back,
-		Enum.NormalId.Left,
-		Enum.NormalId.Right,
-		Enum.NormalId.Top,
-		Enum.NormalId.Bottom,
-	}
-	-- Put the uploaded sky image on all six faces of a shell. An empty id keeps
-	-- the shell's flat colour, so the sky never breaks before an upload.
-	local function shellTexture(shell: Part, slot: string, tile: number, tint: Color3)
-		local url = MenuTextures.url(slot)
-		if url == "" then
-			return
-		end
-		for _, face in faces do
-			local tex = Instance.new("Texture")
-			tex.Name = slot .. "Face"
-			tex.Face = face
-			tex.Texture = url
-			tex.StudsPerTileU = tile
-			tex.StudsPerTileV = tile
-			tex.Color3 = tint
-			tex.Transparency = 0.05
-			tex.Parent = shell
-		end
-	end
-	local function skyShell(name: string, pos: { number }, size: number, color: string, alpha: number): Part
-		local shell = part(
-			skySpin,
-			name,
-			Vector3.new(size, size, size),
-			at(pos[1], pos[2], pos[3]),
-			Color3.fromHex(color),
-			Enum.Material.Neon
-		)
-		shell.Shape = Enum.PartType.Ball
-		shell.Transparency = alpha
-		shell.CastShadow = false
-		return shell
-	end
-
-	local dome = skyShell(sky.dome.name, sky.dome.pos, sky.dome.size, sky.dome.color, sky.dome.alpha)
-	shellTexture(dome, sky.dome.texture, sky.dome.tile, rgb(sky.dome.tint))
-	local starDome = skyShell(sky.starDome.name, sky.center, sky.starDome.size, sky.starDome.color, sky.starDome.alpha)
-	shellTexture(starDome, sky.starDome.texture, sky.starDome.tile, rgb(sky.starDome.tint))
-
-	-- Nebula shells. Low end phones keep the base dome, the star shell and one
-	-- nebula shell, and drop the rest of the depth.
-	local shellCount = if lowTier then math.min(1, #sky.shells) else #sky.shells
-	for index = 1, shellCount do
-		local spec = sky.shells[index]
-		local shell = skyShell(spec.name, spec.pos, spec.size, spec.color, spec.alpha)
-		shellTexture(shell, "Nebula", spec.tile, rgb(spec.tint))
-		if index == 1 then
-			-- Soft glow sprite on the nebula core: the luminous heart of the sky.
-			-- It rides the shell, so it costs no extra part.
-			local glow = Instance.new("BillboardGui")
-			glow.Name = "NebulaGlow"
-			glow.Size = UDim2.fromScale(spec.size * 0.8, spec.size * 0.8)
-			glow.MaxDistance = 2400
-			glow.LightInfluence = 0
-			glow.AlwaysOnTop = false
-			local glowImage = Instance.new("ImageLabel")
-			glowImage.BackgroundTransparency = 1
-			glowImage.Size = UDim2.fromScale(1, 1)
-			glowImage.Image = MenuTextures.url("Nebula")
-			glowImage.ImageColor3 = Color3.fromRGB(150, 130, 235)
-			glowImage.ImageTransparency = 0.72
-			glowImage.Parent = glow
-			glow.Parent = shell
-		end
-	end
+	-- Round 10: the sky shells are gone. A Texture on a Ball draws as a flat
+	-- quad, and the big Neon balls read as flat blue cards, or washed the whole
+	-- hall pale blue when the crane camera passed into one. The engine Sky
+	-- carries the star field; one soft glow sprite on the constellation rig
+	-- carries the nebula (NebulaGlow, below).
 
 	-- Dust lanes: dark ellipsoids that cut across the bright nebula core. They
 	-- are the layer that makes the sky read as depth, not a flat gradient.
@@ -332,6 +259,23 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 	rig.Transparency = 1
 	rig.CanCollide = false
 	rig.CastShadow = false
+	-- Soft nebula glow: the image fades at its edges, so the sky reads as glow
+	-- with no hard outline. It rides the rig, so it costs no extra part.
+	local glowSpan = sky.shells[1].size * 0.95
+	local glow = Instance.new("BillboardGui")
+	glow.Name = "NebulaGlow"
+	glow.Size = UDim2.fromScale(glowSpan, glowSpan * 0.8)
+	glow.MaxDistance = 2400
+	glow.LightInfluence = 0
+	glow.AlwaysOnTop = false
+	local glowImage = Instance.new("ImageLabel")
+	glowImage.BackgroundTransparency = 1
+	glowImage.Size = UDim2.fromScale(1, 1)
+	glowImage.Image = MenuTextures.url("Nebula")
+	glowImage.ImageColor3 = Color3.fromRGB(118, 96, 204)
+	glowImage.ImageTransparency = 0.7
+	glowImage.Parent = glow
+	glow.Parent = rig
 	local starPoints: { Attachment } = {}
 	local coldStar = rgb(sky.coldStar)
 	local goldStar = rgb(sky.goldStar)

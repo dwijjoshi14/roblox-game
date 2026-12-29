@@ -143,7 +143,8 @@ function Scene:_applyLighting()
 
 	local correction = Instance.new("ColorCorrectionEffect")
 	correction.Name = "CutsceneGrade"
-	correction.Brightness = 0
+	-- Round 10: the cutscene grade lifts brightness through AirRule like the menu.
+	correction.Brightness = air.gradeBrightness
 	correction.Contrast = air.contrast
 	correction.Saturation = air.saturation
 	correction.TintColor = rgb(air.tint)

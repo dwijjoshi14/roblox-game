@@ -93,7 +93,8 @@ function TrialGrade.apply()
 
 	local correction = Instance.new("ColorCorrectionEffect")
 	correction.Name = "TrialGrade"
-	correction.Brightness = 0
+	-- Round 10: the trial grade lifts brightness through AirRule like the menu.
+	correction.Brightness = air.gradeBrightness
 	correction.Contrast = air.contrast
 	correction.Saturation = air.saturation
 	correction.TintColor = rgb(air.tint)

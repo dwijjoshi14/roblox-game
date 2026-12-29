@@ -209,7 +209,8 @@ AirRule.Spaces = {
 		diffuse = 0.9,
 		specular = 1,
 		exposure = 0.34,
-		gradeBrightness = 0.09,
+		-- Round 10: grade lift raised from 0.09 to 0.12 after the sky cards went.
+		gradeBrightness = 0.12,
 		fogStart = 80,
 		fogEnd = 500,
 		fogColor = { 20, 34, 64 },
@@ -236,6 +237,8 @@ AirRule.Spaces = {
 		diffuse = 0.6,
 		specular = 1,
 		exposure = 0,
+		-- Round 10: the trial carriage takes the same ColorCorrection lift as the menu.
+		gradeBrightness = 0.07,
 		fogStart = 20,
 		fogEnd = 130,
 		fogColor = { 10, 20, 42 },
@@ -262,6 +265,8 @@ AirRule.Spaces = {
 		diffuse = 0.55,
 		specular = 0.9,
 		exposure = 0,
+		-- Round 10: the tunnel and the cutscene tunnel shot take a small lift.
+		gradeBrightness = 0.06,
 		fogStart = 28,
 		fogEnd = 110,
 		fogColor = { 10, 20, 46 },

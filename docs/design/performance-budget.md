@@ -347,3 +347,26 @@ keeps its 12 lights: the mid ground fill reuses the ghost train light
 | Cutscene set | 376 | 73 | 12 | 8 | 6 | 26.7 | under ceiling |
 
 Ceilings unchanged: 450 parts, 12 lights, 8 emitters, 14 beams, 32 MiB.
+
+
+## Round 10 counts
+
+The sky shells (two domes and three nebula balls) and their six-face Textures are
+gone from the menu; one soft glow sprite rides the constellation rig instead,
+and the CityGlow plane is removed. Menu drops 6 parts and 2.7 MiB of textures.
+
+| Scene | Parts | MeshParts | Lights | Emitters | Beams | Texture MiB | Result |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Menu scene (default) | 375 | 4 | 12 | 8 | 10 | 12.0 | under ceiling |
+| Menu scene (touch low tier) | 373 | 4 | 12 | 8 | 10 | 12.0 | under ceiling |
+| Trial arena (10 Silt) | 163 | 0 | 9 | 3 | 0 | 0.0 | under ceiling |
+| Trial train (8 Loam) | 230 | 0 | 6 | 3 | 0 | 9.3 | at ceiling |
+| Cutscene set | 376 | 73 | 12 | 8 | 6 | 26.7 | under ceiling |
+
+Ceilings unchanged: 450 parts, 12 lights, 8 emitters, 14 beams, 32 MiB.
+
+Studio Play frame samples (small phone emulation, this PC, 240 frames each):
+menu avg 16.7 ms / p95 17.9 ms / worst 18.5 ms, 3408 MB; Trial One wave 4 avg
+16.7 ms / p95 17.8 ms / worst 18.8 ms, 3411 MB; cutscene City avg 16.7 ms /
+p95 18.0 ms / worst 18.9 ms, 3467 MB; cutscene WindowIn avg 16.7 ms / p95
+17.9 ms / worst 19.0 ms, 3475 MB. 16.7 ms is the 60 Hz cap; no misses.

@@ -689,14 +689,16 @@ function MenuStation.build(
 		set,
 		"TitleSign",
 		Vector3.new(15, 2.8, 0.3),
-		at(4, 10.9, -9.8) * CFrame.Angles(0, math.rad(-4), 0),
+		-- Round 10: the title sign moved right over the canopy so it no longer
+		-- sits directly behind the HUD wordmark.
+		at(13, 10.9, -9.8) * CFrame.Angles(0, math.rad(-4), 0),
 		Color3.fromHex("#071129")
 	)
 	part(
 		set,
 		"TitleSignTrim",
 		Vector3.new(15.4, 0.14, 0.36),
-		at(4, 12.34, -9.8),
+		at(13, 12.34, -9.8),
 		GOLD,
 		Enum.Material.Neon,
 		{ Transparency = 0.1 }
@@ -705,7 +707,7 @@ function MenuStation.build(
 		set,
 		"TitleSignTrim",
 		Vector3.new(15.4, 0.14, 0.36),
-		at(4, 9.46, -9.8),
+		at(13, 9.46, -9.8),
 		GOLD,
 		Enum.Material.Neon,
 		{ Transparency = 0.1 }
@@ -714,7 +716,7 @@ function MenuStation.build(
 		set,
 		"TitleSignGlow",
 		Vector3.new(14.4, 0.09, 0.12),
-		at(4, 12.1, -9.58),
+		at(13, 12.1, -9.58),
 		WINDOW_WARM,
 		Enum.Material.Neon,
 		{ Transparency = 0.25 }

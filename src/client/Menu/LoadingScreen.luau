@@ -335,7 +335,7 @@ local function new(): LoadingScreen
 		local dialLayout = layout.dial
 		if motion then
 			local angle = 0.35 + elapsed * 0.24
-			local reach = dialLayout.radius * 1.08
+			local reach = dialLayout.radius * 1.45
 			ghost.Position = UDim2.fromOffset(
 				dialLayout.cx + math.cos(angle) * reach,
 				dialLayout.cy + math.sin(angle) * reach * 0.82 + math.sin(elapsed * 1.9) * 2.5
@@ -343,14 +343,14 @@ local function new(): LoadingScreen
 			ghost.Rotation = math.sin(elapsed * 1.3) * 9
 			local blink = (elapsed % 4.3) > 4.12
 			for _, eye in ghostEyes do
-				eye.Size = if blink then UDim2.fromOffset(3, 1) else UDim2.fromOffset(3, 4)
+				eye.Size = if blink then UDim2.fromOffset(4, 1) else UDim2.fromOffset(4, 5)
 			end
 		else
 			ghost.Position =
-				UDim2.fromOffset(dialLayout.cx + dialLayout.radius * 0.92, dialLayout.cy + dialLayout.radius * 0.84)
+				UDim2.fromOffset(dialLayout.cx + dialLayout.radius * 1.38, dialLayout.cy + dialLayout.radius * 1.1)
 			ghost.Rotation = 0
 			for _, eye in ghostEyes do
-				eye.Size = UDim2.fromOffset(3, 4)
+				eye.Size = UDim2.fromOffset(4, 5)
 			end
 		end
 

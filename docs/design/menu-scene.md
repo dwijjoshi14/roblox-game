@@ -63,3 +63,17 @@ and the menu lamps are 1.25/1.0/1.1/1.3 with the gold ticket window at 3.3 as
 the hero. The ghost train light `GhostGlow` keeps a 0.7 base at range 46 as
 the cool mid ground fill. Average screen brightness (0..255): default 23.3,
 platform 23.7, east wing 19.6 (round 8: 14.1 / 14.7 / 12.0).
+
+Round 10: the flat blue and pale cards in the menu frame were the sky shells, not
+lighting. `MenuBackdrop` put a Texture on six faces of big Ball shells (a Texture
+on a Ball draws as a flat quad) and three big Neon nebula balls whose flat colour
+showed between the towers; the low Neon CityGlow plane also hazed into a pale
+card. All five balls, the Textures and CityGlow are removed. The engine Sky
+carries the star field, the constellation stars and lines stay on `SkyRig`, and
+one soft NebulaGlow sprite (the uploaded Nebula image, transparency 0.7) rides
+the rig. The world MERIDIAN sign moved from x = 4 to x = 13 so it clears the HUD
+wordmark. Menu `gradeBrightness` 0.09 -> 0.12, Trial 0.07, Tunnel 0.06; the
+trial and cutscene colour correction now read `air.gradeBrightness` instead of
+0. Average screen brightness (0..255): default 27.3, platform 27.0, east wing
+24.4 (round 9: 23.3 / 23.7 / 19.6). One pale hazed Set/Terrain corner still
+shows at the top-left of the first crane key; open.

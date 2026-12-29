@@ -54,7 +54,9 @@ function Glass.buildWindow(gui: any, ui: any): ()
 
 	-- Two glass panes, hinged at the centre line.
 	local function makePane(name: string, anchorX: number, positionX: number): Frame
-		local pane = box(windowRoot, name, Color3.fromRGB(12, 20, 38), 0.1)
+		-- Round 10: near opaque panes. The old gradient let up to 32% of the
+		-- scene through at the pane edges, so the avatar bled into the header.
+		local pane = box(windowRoot, name, Color3.fromRGB(12, 20, 38), 0)
 		pane.AnchorPoint = Vector2.new(anchorX, 0.5)
 		pane.Position = UDim2.fromScale(positionX, 0.5)
 		pane.Size = UDim2.fromScale(0.005, 1)
@@ -69,9 +71,9 @@ function Glass.buildWindow(gui: any, ui: any): ()
 		})
 		gradient.Rotation = if anchorX == 1 then 0 else 180
 		gradient.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.05),
-			NumberSequenceKeypoint.new(0.6, 0.18),
-			NumberSequenceKeypoint.new(1, 0.32),
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.6, 0.04),
+			NumberSequenceKeypoint.new(1, 0.1),
 		})
 		gradient.Parent = pane
 
@@ -125,11 +127,8 @@ function Glass.buildWindow(gui: any, ui: any): ()
 	footer.TextXAlignment = Enum.TextXAlignment.Left
 	ui.footer = footer
 
-	local glyphs = label(content, "-  ❐  ✖", Theme.Font.Mono, 14, GOLD)
-	glyphs.Name = "Glyphs"
-	glyphs.Size = UDim2.new(0.28, 0, 0, 18)
-	glyphs.Position = UDim2.new(0.7, -22, 0, 12)
-	glyphs.TextXAlignment = Enum.TextXAlignment.Right
+	-- Round 10: the "- ❐ ✖" window chrome row was removed. On the ticket style
+	-- window it read as two stray marks above the header.
 
 	local header = label(content, TEXT.Window.Subtitle, Theme.Font.Holo, 34, Color3.fromRGB(255, 228, 166))
 	header.Name = "Header"
