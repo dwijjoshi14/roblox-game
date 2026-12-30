@@ -38,7 +38,7 @@ export type ButtonRecord = {
 	button: TextButton,
 	stroke: UIStroke,
 	label: TextLabel,
-	accent: Frame?,
+	accents: { Frame },
 	underline: Frame?,
 	focus: Frame,
 	glow: Frame?,
@@ -169,19 +169,27 @@ local function new(): Group
 		label.ZIndex = 14
 		label.Parent = button
 
-		local accent: Frame? = nil
+		-- Round 40: the primary bar's lone left accent read as a stray dash. Two
+		-- matched pill end caps inset from the left and right edges make it a
+		-- deliberate bracket around the centred label. Same gold at rest and hover.
+		local accents: { Frame } = {}
 		if isPrimary then
-			local bar = Instance.new("Frame")
-			bar.Name = "Accent"
-			bar.AnchorPoint = Vector2.new(0, 0.5)
-			bar.Position = UDim2.new(0, 0, 0.5, 0)
-			bar.Size = UDim2.new(0, 3, 0.5, 0)
-			bar.BackgroundColor3 = GOLD
-			bar.BackgroundTransparency = 0.1
-			bar.BorderSizePixel = 0
-			bar.ZIndex = 15
-			bar.Parent = button
-			accent = bar
+			for _, side in { "Left", "Right" } do
+				local cap = Instance.new("Frame")
+				cap.Name = "AccentCap" .. side
+				cap.AnchorPoint = if side == "Left" then Vector2.new(0, 0.5) else Vector2.new(1, 0.5)
+				cap.Position = if side == "Left" then UDim2.new(0, 7, 0.5, 0) else UDim2.new(1, -7, 0.5, 0)
+				cap.Size = UDim2.fromOffset(4, 24)
+				cap.BackgroundColor3 = GOLD
+				cap.BackgroundTransparency = 0.12
+				cap.BorderSizePixel = 0
+				cap.ZIndex = 15
+				local capCorner = Instance.new("UICorner")
+				capCorner.CornerRadius = UDim.new(1, 0)
+				capCorner.Parent = cap
+				cap.Parent = button
+				table.insert(accents, cap)
+			end
 		end
 
 		local underline: Frame? = nil
@@ -223,7 +231,7 @@ local function new(): Group
 			button = button,
 			stroke = stroke,
 			label = label,
-			accent = accent,
+			accents = accents,
 			underline = underline,
 			focus = focus,
 			glow = glow,
@@ -286,8 +294,8 @@ local function new(): Group
 			if primary then
 				record.label.TextColor3 = Color3.new(1, 1, 1)
 			end
-			if record.accent then
-				record.accent.BackgroundTransparency = 0
+			for _, cap in record.accents do
+				cap.BackgroundTransparency = 0
 			end
 			-- Round 15: the 22 % blend was too close to the rest fill to read at 1280.
 			-- Round 18: the old 40 % blend read grey. The fill is now the warm gold
@@ -303,8 +311,8 @@ local function new(): Group
 			record.stroke.Transparency = if primary then 0.12 else 0.5
 			record.stroke.Thickness = if primary then 1.5 else 1
 			record.label.TextColor3 = if primary then WARM_LIGHT else PAPER
-			if record.accent then
-				record.accent.BackgroundTransparency = 0.12
+			for _, cap in record.accents do
+				cap.BackgroundTransparency = 0.12
 			end
 			record.button.BackgroundColor3 = DEEP_PANEL
 			record.button.BackgroundTransparency = if primary then 0.12 else 0.55
@@ -324,7 +332,6 @@ local function new(): Group
 			end
 		end
 		record.focus.Visible = focusMode and selected == index and not modalOpen
-		record.label.Position = if primary and hot then UDim2.fromOffset(4, 0) else UDim2.fromOffset(0, 0)
 		local targetScale = if record.pressed then 0.96 elseif hot and primary then 1.04 else 1
 		if motion then
 			Ease.tween(record.scale, 0.12, { Scale = targetScale }, "quad", "out")

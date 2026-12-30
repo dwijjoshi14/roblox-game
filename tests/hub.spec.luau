@@ -42,7 +42,7 @@ local cleared = Progress.recordClear(started, 75, 0, 200)
 check("one clear is saved", cleared.clearCount == 1 and cleared.trialOneCleared == true)
 check("one clear records the result", cleared.lastResult == "clear")
 check("one clear board has rows", #HubLogic.boardRows(cleared, true) > 0)
-check("one clear count row", boardValue(cleared, true, "trialOneCleared") == "CLEARED 1 TIMES")
+check("one clear count row", boardValue(cleared, true, "trialOneCleared") == "CLEARED 1 TIME")
 check("one clear best row", boardValue(cleared, true, "trialOneBest") == "BEST TIME  1:15")
 check("one clear keeps Trial Two sealed count", boardValue(cleared, true, "trialTwoCleared") == "NOT YET CLEARED")
 check("one clear has no Trial Two time", boardValue(cleared, true, "trialTwoBest") == "NO BEST TIME")
@@ -59,7 +59,7 @@ check("slower board row keeps best", boardValue(slower, true, "trialOneBest") ==
 
 -- Trial Two best time follows the same rule.
 local two = Progress.recordTrialTwoClear(faster, 140, 0, 500)
-check("Trial Two clear row", boardValue(two, true, "trialTwoCleared") == "CLEARED 1 TIMES")
+check("Trial Two clear row", boardValue(two, true, "trialTwoCleared") == "CLEARED 1 TIME")
 check("Trial Two best row", boardValue(two, true, "trialTwoBest") == "BEST TIME  2:20")
 local twoSlower = Progress.recordTrialTwoClear(two, 200, 0, 600)
 check("Trial Two slower keeps best", twoSlower.trialTwoBestSeconds == 140)

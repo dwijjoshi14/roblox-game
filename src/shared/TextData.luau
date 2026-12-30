@@ -563,6 +563,7 @@ TextData.Hub = {
 		TrialOne = "TRIAL ONE: NEXT STOP",
 		TrialTwo = "TRIAL TWO: THE LONG PLATFORM",
 		Cleared = "CLEARED {count} TIMES",
+		ClearedOne = "CLEARED 1 TIME",
 		NotCleared = "NOT YET CLEARED",
 		Locked = "SEALED BEHIND TRIAL ONE",
 		Best = "BEST TIME  {time}",

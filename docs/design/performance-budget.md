@@ -1373,3 +1373,55 @@ Published with the ribbon Publish As route to MERIDIAN; fresh live join reads
 BUILD 39 at both sizes. Stills: `v39_phone_hub_s0..s4.png`,
 `v39_live_1280x901_s0..s4.png`, `v39_live_1920x1080_s0..s4.png`, and
 `v39_eye_before_*` / `v39_eye_after_*` crops for all three sizes.
+
+
+## Round 40: matched gold end caps on CONTINUE, singular clear text
+
+Stamp BUILD 40. Menu parts stay 412 (ceilings 450 / 12 / 8 / 14); touch stays
+410. The lone left accent bar on CONTINUE is replaced by two matched gold pill
+caps (4 x 24 px at base size, inset 7 px from each edge); the hover label shift
+is removed, so the label stays centred at its existing size. `CLEARED 1 TIMES`
+becomes `CLEARED 1 TIME` for single clears on the Record board and save strip.
+No part, light, emitter, beam, asset or texture is added.
+
+| Scene | Parts / 450 | Lights / 12 | Emitters / 8 | Beams / 14 | Status |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Menu scene (default) | 412 | 12 | 8 | 11 | OK |
+| Menu scene (touch low tier) | 410 | 12 | 8 | 11 | OK |
+| Trial arena (10 Silt) | 163 | 9 | 3 | 0 | OK |
+| Trial train (8 Loam) | 230 | 6 | 3 | 0 | OK |
+| Cutscene set | 376 | 12 | 8 | 6 | OK |
+| Place.rbxlx assets | - | - | - | - | 9 mesh parts, 8 SurfaceAppearances, 26 texture ids, 34.7 MiB at 512 |
+
+Accent bar measured from stills, round 39 -> round 40: 1280x901 single 7 px
+wide x 41 px tall at 0 px inset -> pair of 6 x 36 px caps at 13 px from each
+outer edge; 1920x1080 7 x 40 px at 0 px inset -> pair of 6 x 36 px at 13 px;
+568x320 5 x 24 px at 0 px inset -> pair of 4 x 24 px at 9 px. Studio Play
+readout: rest fill #061024 at 0.12, stroke 1.5, scale 1.00, caps 0.12; hover
+fill RGB 126, 104, 60 opaque, stroke 3, scale 1.04, caps 0, white label.
+
+Held: eye socket / panel luma ratio 0.46 at 1280x901, 0.45 at 1920x1080, 0.19
+at 568x320. Board panel luma 14.1; row contrast 9.5 to 9.6; headers 16 / 15
+and 19 / 18 px; rows 10 to 13 and 12 to 16 px. Tagline band 13 px high and
+218 px wide. Cold star max 2 px steps 24.6, 17.5, 29.4, 59.8, 46.4; all
+monotonic. Desktop arc body left 33 to 37 px at 1280x901 and 238 to 241 px
+at 1920x1080. Bench untouched and clean in desktop stills.
+
+Phone frame time, Studio Play, 12 s client RenderStepped sample, fresh hub:
+
+| Sample | Frames | Avg | p95 | p99 | Worst | Over 33.3 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Round 39 phone 568x320 fresh hub | 685 | 16.66 ms | 17.80 ms | 18.56 ms | 22.26 ms | 0 |
+| Round 40 phone 568x320 fresh hub | 685 | 16.66 ms | 17.72 ms | 18.20 ms | 19.07 ms | 0 |
+
+Phone probe, Studio Play viewport 568x378, Place_r40, 5 samples: GUI arc stars
+x 20..174 (154 px wide), y 41..84 (43 px tall), left 20, top 41; halo
+x 121..181, y 32..92, gap 29 px; 0 occluded of 35 star ray checks; 0 console
+errors; world arc hidden 9 of 9. Published with the ribbon Publish As route to
+MERIDIAN; fresh live join reads BUILD 40 at 1280x901 and 1920x1080. Stills:
+`v40_phone_hub_s0..s4.png`, `v40_live_1280x901_s0..s4.png`,
+`v40_live_1920x1080_s0..s4.png`, six `v40_btn_before/after_<size>.png` crops,
+and `v40_hover_compact_*` / `v40_hover_noncompact_*` Studio Play hover stills.
+Exact-size 568x320 hover still could not be captured because the Studio phone
+device is touch only and the desktop client's minimum window is 1202x901 at
+this display scale.

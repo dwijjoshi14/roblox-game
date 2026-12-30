@@ -67,7 +67,9 @@ function HubLogic.boardRows(save: any?, hasSave: boolean?): { BoardRow }
 		{ key = "trialOne", text = B.TrialOne },
 		{
 			key = "trialOneCleared",
-			text = if progress.clearCount > 0 then fill(B.Cleared, { count = progress.clearCount }) else B.NotCleared,
+			text = if progress.clearCount > 0
+				then fill(if progress.clearCount == 1 then B.ClearedOne else B.Cleared, { count = progress.clearCount })
+				else B.NotCleared,
 		},
 		{
 			key = "trialOneBest",
@@ -79,7 +81,10 @@ function HubLogic.boardRows(save: any?, hasSave: boolean?): { BoardRow }
 		{
 			key = "trialTwoCleared",
 			text = if progress.trialTwoClearCount > 0
-				then fill(B.Cleared, { count = progress.trialTwoClearCount })
+				then fill(
+					if progress.trialTwoClearCount == 1 then B.ClearedOne else B.Cleared,
+					{ count = progress.trialTwoClearCount }
+				)
 				elseif not progress.trialOneCleared then B.Locked
 				else B.NotCleared,
 		},
