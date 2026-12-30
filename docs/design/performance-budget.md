@@ -1023,3 +1023,54 @@ Studio Play phone device, 12 s client RenderStepped sample, fresh hub:
 
 Record board mat, live 1280x901 still: mean colour (32, 102, 138), luma 89.6
 (SEAL) to (24, 76, 116), luma 68.0 (#0F384C).
+
+## Round 33: phone sky zone, warm gold core, link chain (Place_r33)
+
+Counts: no new parts, lights, emitters, beams or textures. `StarDust` is 22
+GUI frames on the compact frame only. Baked counts: menu 374 / 12 / 8 / 11
+(ceilings 376 / 12 / 8 / 11), touch 372 / 12 / 8 / 11 (ceiling 374 / 12 / 8 /
+11), arena 163, train 230. Grade values untouched.
+
+Constellation, phone probe (568x378), 5 loop samples, 33 rows, 9 items per
+row: 0 occluded in every sample (0 of 297 item checks); items nx -1.354 to
+-0.548, ny -0.927 to -0.584. Box x 28.2 to 180.5, y 13.8 to 78.6. Halo edge
+180.5: gap to the phone wordmark 29 px. Left frame clearance 28 px.
+
+Arc size (star balls + halo box):
+
+| Size | Width | Height | Gap to wordmark | Left clearance |
+| --- | --- | --- | --- | --- |
+| 568x320 (probe) | 134 to 145 px per sample | 48 to 56 px | 29 px | 28 px |
+| 1280x901 (live) | 309 to 319 px | 93 to 108 px | 102 to 118 px | 35 to 9 px |
+| 1920x1080 (live) | 298 to 398 px | 87 to 138 px | 98 to 120 px | 181 to 267 px |
+
+Round 32: phone 78 to 86 x 43 to 52 px (gap 45 px, left 6 px), 1280x901 154
+to 163 x 87 to 93 px (gap 76 to 107), 1920x1080 192 to 199 x 110 to 114 px
+(gap 59 to 95). Phone per frame: 131 to 135 px wide, 47 to 48 px tall.
+
+Gold accent, live 1920x1080 still, core and ring pixels, 5x5 px average:
+round 32 core rgb(158, 163, 91) (olive, green 5 above red), ring +4/+8 px
+rgb(120, 127, 107) (pale grey-green); round 33 core rgb(162, 120, 61) (red
+42 above green), ring +4/+8 px rgb(58, 36, 46), open sky rgb(22, 20, 43) at
++14 px and rgb(21, 20, 43) at +20 px against sky rgb(23, 22, 47).
+
+Phone sky band, top 22 percent of the 587x411 capture, luma 0.2126 R +
+0.7152 G + 0.0722 B, bright = luma 64 or more:
+
+| Frame | Band mean | Band bright | Pocket mean | Pocket bright |
+| --- | ---: | ---: | ---: | ---: |
+| Round 32 phone | 26.63 to 28.19 | 3.81 to 5.98% | 33.21 to 63.24 | 10.39 to 31.85% |
+| Round 33 phone | 28.80 to 31.35 | 5.64 to 8.22% | 41.79 to 65.34 | 15.83 to 32.13% |
+
+Pocket = x 20..170, y 84..115 of the capture. The band is at most 3.2 points
+and 2.2 percent above round 32 from the bigger stars and the star dust; the
+round 30 haze (55.32, 27.32%) is not back.
+
+Studio Play phone device, 12 s client RenderStepped sample, fresh hub:
+
+| Sample | Frames | Avg | p95 | p99 | Worst | Over 33.3 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Round 32, phone 568x320 fresh hub | 685 | 16.66 ms | 17.92 ms | 18.47 ms | 20.81 ms | 0 |
+| Round 33, phone 568x320 fresh hub | 685 | 16.67 ms | 17.83 ms | 18.28 ms | 18.82 ms | 0 |
+
+0 console errors over the probe loop.

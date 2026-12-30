@@ -35,6 +35,8 @@ export type Handles = {
 	skyLines: { SkyLine },
 	skyNodes: { SkyNode },
 	motes: { Mote },
+	starDust: Frame,
+	dustDots: { Frame },
 	ruleGlint: Frame,
 	eye: Frame,
 	pupil: Frame,
@@ -47,6 +49,34 @@ export type Handles = {
 	tagline: TextLabel,
 	eyeBaseW: number,
 	eyeBaseH: number,
+}
+
+-- Round 33: phone only star dust in the top sky band: faint dots around the
+-- seven star arc so the band reads as a constellation area. GUI dots only, so
+-- the part, light and beam budgets do not move. { x, y, size px, transparency, warm }
+local PHONE_DUST = {
+	{ 0.012, 0.062, 2, 0.55, 0 },
+	{ 0.030, 0.115, 1, 0.70, 0 },
+	{ 0.018, 0.165, 2, 0.62, 1 },
+	{ 0.042, 0.205, 1, 0.68, 0 },
+	{ 0.056, 0.048, 2, 0.50, 0 },
+	{ 0.074, 0.092, 1, 0.72, 0 },
+	{ 0.090, 0.140, 2, 0.58, 0 },
+	{ 0.066, 0.188, 2, 0.64, 0 },
+	{ 0.108, 0.062, 1, 0.66, 1 },
+	{ 0.126, 0.108, 2, 0.52, 0 },
+	{ 0.118, 0.172, 1, 0.70, 0 },
+	{ 0.150, 0.060, 2, 0.60, 0 },
+	{ 0.162, 0.118, 1, 0.74, 0 },
+	{ 0.176, 0.176, 2, 0.56, 0 },
+	{ 0.198, 0.070, 2, 0.62, 0 },
+	{ 0.210, 0.132, 1, 0.66, 0 },
+	{ 0.228, 0.196, 2, 0.60, 1 },
+	{ 0.246, 0.084, 1, 0.70, 0 },
+	{ 0.262, 0.156, 2, 0.58, 0 },
+	{ 0.280, 0.104, 1, 0.68, 0 },
+	{ 0.286, 0.208, 2, 0.64, 0 },
+	{ 0.040, 0.090, 1, 0.66, 0 },
 }
 
 -- The faint constellation behind the wordmark: seven stars in one rising chain.
@@ -189,6 +219,33 @@ function MenuSky.build(stage: Instance, lowTier: boolean): Handles
 			phase = index * 1.7,
 			amp = 0.012 + (index % 3) * 0.007,
 		})
+	end
+
+	-- ------------------------------------------------------------ phone star dust
+
+	local starDust = Instance.new("Frame")
+	starDust.Name = "StarDust"
+	starDust.Size = UDim2.fromScale(1, 1)
+	starDust.BackgroundTransparency = 1
+	starDust.BorderSizePixel = 0
+	starDust.ZIndex = 2
+	starDust.Visible = false
+	starDust.Parent = stage
+	local dustDots: { Frame } = {}
+	for index, dot in PHONE_DUST do
+		local point = Instance.new("Frame")
+		point.Name = "Dust" .. index
+		point.AnchorPoint = Vector2.new(0.5, 0.5)
+		point.Size = UDim2.fromOffset(dot[3], dot[3])
+		point.BackgroundColor3 = if dot[5] == 1 then GOLD else STAR_CYAN
+		point.BackgroundTransparency = dot[4]
+		point.BorderSizePixel = 0
+		point.ZIndex = 2
+		point.Parent = starDust
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(1, 0)
+		corner.Parent = point
+		table.insert(dustDots, point)
 	end
 
 	-- ------------------------------------------------------------ the Watcher eye far off
@@ -348,6 +405,8 @@ function MenuSky.build(stage: Instance, lowTier: boolean): Handles
 		skyLines = skyLines,
 		skyNodes = skyNodes,
 		motes = motes,
+		starDust = starDust,
+		dustDots = dustDots,
 		ruleGlint = ruleGlint,
 		eye = eye,
 		pupil = pupil,
@@ -369,9 +428,13 @@ function MenuSky.apply(sky: Handles, width: number, height: number): ()
 	local portrait = height > width * 1.05
 
 	-- Header: wordmark size scales with the screen, with wide letter tracking.
-	local wordSize = math.clamp(math.floor(math.min(width * 0.088, height * 0.15)), 32, 132)
+	-- Round 33: the constellation doubled into the left sky pocket, so the
+	-- desktop wordmark gives the left sky pocket to the wider arc (95 at
+	-- 1920x1080, 63 at 1280x901); the compact phone wordmark hands the whole
+	-- top band to the arc.
+	local wordSize = math.clamp(math.floor(math.min(width * 0.0495, height * 0.15)), 32, 112)
 	if isCompact then
-		wordSize = math.clamp(math.floor(math.min(width * 0.08, height * 0.135)), 28, 56)
+		wordSize = math.clamp(math.floor(math.min(width * 0.0405, height * 0.066)), 23, 56)
 	end
 	local tracking = math.floor(wordSize * 0.18)
 	local wordHeight = math.ceil(wordSize * 1.18)
@@ -385,7 +448,9 @@ function MenuSky.apply(sky: Handles, width: number, height: number): ()
 	local headerHeight = serialHeight + 4 + wordHeight + 4 + 2 + 4 + taglineHeight
 	-- Round 23: on the desktop landscape layout the header sits higher, so the
 	-- tagline clears the wall boards and the record board frame below it.
-	local centerY = height * (if portrait then 0.22 elseif isCompact then 0.26 else 0.14)
+	-- Round 33: the compact header sits higher too, so the smaller wordmark
+	-- clears the TRIALS board header and the top band stays with the arc.
+	local centerY = height * (if portrait then 0.22 elseif isCompact then 0.20 else 0.14)
 	local headerTop = math.max(8, math.floor(centerY - headerHeight / 2))
 	sky.header.Position = UDim2.fromOffset(width / 2, headerTop)
 	sky.header.Size = UDim2.fromOffset(width, headerHeight)
@@ -439,6 +504,16 @@ function MenuSky.apply(sky: Handles, width: number, height: number): ()
 	-- Motes and the Watcher eye.
 	for _, mote in sky.motes do
 		mote.frame.Position = UDim2.fromOffset(mote.nx * width, mote.ny * height)
+	end
+	-- Round 33: the phone star dust only shows on the compact frame.
+	sky.starDust.Visible = isCompact
+	if isCompact then
+		for index, dot in PHONE_DUST do
+			local point = sky.dustDots[index]
+			if point then
+				point.Position = UDim2.fromOffset(dot[1] * width, dot[2] * height)
+			end
+		end
 	end
 	if isCompact then
 		sky.eyeBaseW, sky.eyeBaseH = 44, 24

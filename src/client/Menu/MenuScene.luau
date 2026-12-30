@@ -90,6 +90,9 @@ end
 -- drift of a few tenths of a stud, so the sky pocket at the left of the frame
 -- stays put the whole cycle. Breath, push in and the sky wobble below are
 -- smaller to match.
+-- Round 33: look point shift left on the compact phone frame (studs).
+local PHONE_HUB_YAW = 0.75
+
 local CAMERA_KEYS = {
 	{ pos = Vector3.new(-7.04, 4.46, 1.48), look = Vector3.new(-8.56, 2.32, -10.9) },
 	{ pos = Vector3.new(-6.8, 4.36, 1.66), look = Vector3.new(-8.43, 2.26, -10.9) },
@@ -652,6 +655,13 @@ local function new(options: MenuSceneOptions?): MenuScene
 			local introLook = Vector3.new(SITE.X - 42, 8.4, 8.5)
 			local camPos = introStart:Lerp(pos, introEase)
 			local camLook = introLook:Lerp(lookAt, introEase)
+			-- Round 33: on the compact phone frame the hub camera turns a touch
+			-- left, so the top-left sky band opens to the wider constellation and
+			-- the crane leg leaves it. Desktop framing is untouched.
+			local viewport = camera.ViewportSize
+			if viewport.Y < 520 and viewport.X > viewport.Y * 1.2 then
+				camLook += Vector3.new(-PHONE_HUB_YAW, 0, 0)
+			end
 			local rollCam = math.rad(math.sin(elapsed * 0.33) * 0.18 + shake * math.noise(elapsed * 7.7, 4.4) * 0.55)
 				* (0.35 + 0.65 * introEase)
 			camera.CFrame = CFrame.lookAt(camPos, camLook) * CFrame.Angles(0, 0, rollCam)

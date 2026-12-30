@@ -406,7 +406,9 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 	glow.Parent = rig
 	local starPoints: { Attachment } = {}
 	local coldStar = rgb(sky.coldStar)
-	local goldStar = rgb(sky.goldStar)
+	-- Round 33: the accent ball and gold line use the warm render tone (see
+	-- AirRule.Sky.goldBall); the palette gold stays the data colour.
+	local goldStar = rgb(sky.goldBall)
 	local nodes: { any } = sky.nodes
 	local links: { any } = sky.links
 	for index, node in nodes do
@@ -431,28 +433,34 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 	-- Round 32: 18 studs at 0.82 with a small bright core ball (14 studs,
 	-- 0.40) inside it, so the accent star reads as a lit gold core in a soft
 	-- ring instead of a flat dim disc at 568x320.
+	-- Round 33: at 1920x1080 the pale core ball read as a hard grey ring and
+	-- the gold star as an olive ball. The core now carries the warm gold glow
+	-- colour at 0.76 and the halo a deeper gold at 0.92, scaled with the arc
+	-- (24 and 32 studs), so the accent goes warm gold, warm dim, nothing.
 	local accentNode: any = nodes[sky.accentStar]
+	local goldGlow = rgb(sky.goldGlow)
+	local goldHalo = rgb(sky.goldHalo)
 	local halo = part(
 		skySpin,
 		"GoldStarHalo",
-		Vector3.new(18, 18, 18),
+		Vector3.new(32, 32, 32),
 		at(accentNode.x, accentNode.y, accentNode.z - 1),
-		goldStar,
+		goldHalo,
 		Enum.Material.Neon
 	)
 	halo.Shape = Enum.PartType.Ball
-	halo.Transparency = 0.82
+	halo.Transparency = 0.92
 	halo.CastShadow = false
 	local core = part(
 		skySpin,
 		"GoldStarCore",
-		Vector3.new(14, 14, 14),
+		Vector3.new(24, 24, 24),
 		at(accentNode.x, accentNode.y, accentNode.z - 1.5),
-		Color3.fromRGB(255, 224, 145),
+		goldGlow,
 		Enum.Material.Neon
 	)
 	core.Shape = Enum.PartType.Ball
-	core.Transparency = 0.4
+	core.Transparency = 0.76
 	core.CastShadow = false
 	for index, link in links do
 		local isGold = link.gold == true
@@ -462,8 +470,9 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 		beam.Attachment1 = starPoints[link.b]
 		-- Round 32: wider links (0.55 / 0.4 to 0.85 / 0.6, gold 0.9 / 0.55 to
 		-- 1.3 / 0.8) so the chain reads as one line at 568x320.
-		beam.Width0 = if isGold then 1.3 else 0.85
-		beam.Width1 = if isGold then 0.8 else 0.6
+		-- Round 33: the arc is twice the span, so the links scale with it.
+		beam.Width0 = if isGold then 2.8 else 1.9
+		beam.Width1 = if isGold then 1.7 else 1.3
 		beam.LightEmission = 1
 		beam.LightInfluence = 0
 		beam.FaceCamera = true

@@ -390,14 +390,18 @@ AirRule.Sky = {
 	-- Phone probe, 5 loop samples: stars nx -1.45 to -1.01, ny -0.90 to -0.62;
 	-- halo gap 45 px to the phone wordmark, 40 px at 1920x1080; star ball 6 px
 	-- inside the phone frame edge.
+	-- Round 33: the phone gets a dedicated sky zone, so the arc widens to
+	-- 2.19x (about 101 studs across) and stands 1.05x tall, moved 12 studs
+	-- right so it sits inside the clear sky band on the phone and clears the
+	-- crane leg, the 1280x901 frame edge and the wider desktop wordmark.
 	nodes = {
-		{ x = -236.5, y = 34, z = -268, size = 6 },
-		{ x = -229, y = 45, z = -270, size = 6 },
-		{ x = -221.5, y = 53, z = -272, size = 6.5 },
-		{ x = -214, y = 56, z = -274, size = 6 },
-		{ x = -206.5, y = 52, z = -276, size = 7 },
-		{ x = -199.5, y = 45, z = -278, size = 9, gold = true },
-		{ x = -194.5, y = 33, z = -280, size = 5 },
+		{ x = -244.21, y = 34.0, z = -268, size = 11 },
+		{ x = -227.79, y = 45.5, z = -270, size = 11 },
+		{ x = -211.36, y = 53.9, z = -272, size = 12 },
+		{ x = -194.94, y = 57.1, z = -274, size = 11 },
+		{ x = -178.01, y = 52.9, z = -276, size = 13 },
+		{ x = -163.24, y = 45.5, z = -278, size = 18, gold = true },
+		{ x = -152.29, y = 32.9, z = -280, size = 10 },
 	},
 	-- Round 7: the two cross links are gone, so the sky reads as one clean chain
 	-- plus the single gold accent instead of random lines over the logo.
@@ -413,6 +417,13 @@ AirRule.Sky = {
 	accentLink = 6,
 	coldStar = { 191, 216, 255 },
 	goldStar = { 255, 200, 87 },
+	-- Round 33: under the Menu grade the palette gold renders olive at
+	-- 1920x1080. The accent ball, its inner glow and its halo take these warm
+	-- render tones instead: gold ball, warm gold inner glow, deeper gold halo,
+	-- so the accent fades warm from the core out.
+	goldBall = { 255, 150, 55 },
+	goldGlow = { 255, 150, 60 },
+	goldHalo = { 255, 125, 42 },
 	linkAlpha = 0.9,
 	goldAlpha = 0.58,
 }
