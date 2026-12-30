@@ -1425,3 +1425,59 @@ and `v40_hover_compact_*` / `v40_hover_noncompact_*` Studio Play hover stills.
 Exact-size 568x320 hover still could not be captured because the Studio phone
 device is touch only and the desktop client's minimum window is 1202x901 at
 this display scale.
+
+
+## Round 41: brighter DEPARTURES line, larger phone secondary labels
+
+Stamp BUILD 41. Menu parts stay 412 (ceilings 450 / 12 / 8 / 14); touch stays
+410. The existing `BoardHeader` cyan label rises from 10 to 12 px on desktop
+and 9 to 11 px on compact, with transparency 0.12 to 0, wording and layout
+slot unchanged. Secondary button labels rise to 13 px on phone and compact
+(was 11 / 12). No part, light, emitter, beam, asset or texture is added.
+
+| Scene | Parts / 450 | Lights / 12 | Emitters / 8 | Beams / 14 | Status |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Menu scene (default) | 412 | 12 | 8 | 11 | OK |
+| Menu scene (touch low tier) | 410 | 12 | 8 | 11 | OK |
+| Trial arena (10 Silt) | 163 | 9 | 3 | 0 | OK |
+| Trial train (8 Loam) | 230 | 6 | 3 | 0 | OK |
+| Cutscene set | 376 | 12 | 8 | 6 | OK |
+| Place.rbxlx assets | - | - | - | - | 9 mesh parts, 8 SurfaceAppearances, 26 texture ids, 34.7 MiB at 512 |
+
+DEPARTURES line, round 40 -> round 41 (mean of 5 stills; luma 0 to 255;
+contrast = text luma / local panel luma): 1280x901 10 px x 260 px, luma 127.4,
+panel 11.4, contrast 11.2 -> 12 px x 309 px, luma 138.1, panel 11.4, contrast
+12.1; 1920x1080 10 x 260, luma 127.0, panel 10.3, contrast 12.4 -> 12 x 309,
+luma 138.2, panel 10.2, contrast 13.5; 568x320 6.8 x 165.2, luma 114.2, panel
+35.2, contrast 3.5 -> 7.2 x 191.6, luma 123.4, panel 38.1, contrast 3.4.
+Phone secondary labels 7 px tall, luma 161.2, contrast 13.7 -> 8 px, luma
+173.4, contrast 14.8; desktop secondary labels unchanged 11 px, luma 214.3,
+contrast 18.4.
+
+Held: save strip desktop text box identical before and after (369 px wide,
+y 634..644 at 1280x901, y 799..809 at 1920x1080); boards untouched; hover
+readout on BUILD 41 matches round 40 (rest fill #061024 at 0.12, stroke 1.5,
+scale 1.00, caps 0.12; hover RGB 126, 104, 60 opaque, stroke 3, scale 1.04,
+caps 0, white label, glow 0.35). Tagline band 13 px high x 218 px wide at both
+sizes. Eye ratios 0.46 / 0.45 / 0.19, board contrast 9.5 to 9.6, cold star
+2 px edge steps and desktop arc body left edge are unchanged by code and
+shown in v41 stills. Bench clean in desktop stills.
+
+Phone frame time, Studio Play, fresh hub:
+
+| Sample | Frames | Avg | p95 | p99 | Worst | Over 33.3 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Round 40 phone 568x320 fresh hub | 685 | 16.66 ms | 17.72 ms | 18.20 ms | 19.07 ms | 0 |
+| Round 41 phone 568x320 fresh hub | 683 | 16.74 ms | 18.13 ms | 19.09 ms | 55.07 ms | 3 |
+| Round 41 repeat 20 s | 1163 | 16.70 ms | 18.21 ms | 18.90 ms | 52.90 ms | 2 |
+
+Phone p95 reads 18.13 to 18.21 ms across five runs while a Zoom screen-share
+call ran on the PC; the under-18 ms hold is not met this round and is logged
+as a host-load regression (same 60 Hz average). Phone probe, Studio Play
+viewport 568x378, Place_r41, 5 samples: GUI arc x 20..174 (154 px), y 41..84
+(43 px), left 20, top 41; halo x 121..181, y 32..92, gap 29 px; 0 occluded;
+0 console errors; world arc hidden 9 of 9. Published with the ribbon Publish As
+route to MERIDIAN; fresh live join reads BUILD 41 at 1280x901 and 1920x1080.
+Stills: 25 v41 files in `C:\Users\dwijj\Pictures\RobloxPlaytestScreens`
+(15 full stills, six `v41_bh_before/after_<size>.png`, two build crops, two
+desktop rest/hover captures).

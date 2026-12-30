@@ -131,9 +131,9 @@ local function new(options: Options): MenuUI
 		time = MenuData.Menu.Sign.Time,
 	})
 	boardHeader.FontFace = Theme.Font.Mono
-	boardHeader.TextSize = 10
+	boardHeader.TextSize = 12
 	boardHeader.TextColor3 = CYAN
-	boardHeader.TextTransparency = 0.12
+	boardHeader.TextTransparency = 0
 	boardHeader.TextXAlignment = Enum.TextXAlignment.Center
 	boardHeader.ZIndex = 12
 	boardHeader.Parent = panel
@@ -244,7 +244,7 @@ local function new(options: Options): MenuUI
 	buildStamp.AnchorPoint = Vector2.new(1, 1)
 	buildStamp.Position = UDim2.new(1, -16, 1, -10)
 	buildStamp.Size = UDim2.fromOffset(120, 18)
-	buildStamp.Text = "BUILD 40"
+	buildStamp.Text = "BUILD 41"
 	buildStamp.FontFace = Theme.Font.Mono
 	buildStamp.TextSize = 12
 	buildStamp.TextColor3 = PAPER
@@ -338,7 +338,6 @@ local function new(options: Options): MenuUI
 		width = math.max(1, size.X)
 		height = math.max(1, size.Y)
 		local isCompact = height < 520 and width > height * 1.2
-		local isPhone = math.min(width, height) < 560 or width < 760
 
 		MenuSky.apply(sky, width, height)
 
@@ -365,7 +364,7 @@ local function new(options: Options): MenuUI
 		panelLayout.Padding = UDim.new(0, gap)
 		panel.Size = UDim2.fromOffset(columnWidth, footerHeight)
 		panel.Position = UDim2.new(0.5, 0, 1, -bottomPad)
-		boardHeader.TextSize = if isCompact then 9 else 10
+		boardHeader.TextSize = if isCompact then 11 else 12
 		saveLayout.Padding = UDim.new(0, if isCompact then 6 else 8)
 		for _, cell in saveStrip:GetChildren() do
 			if cell:IsA("TextLabel") then
@@ -375,7 +374,8 @@ local function new(options: Options): MenuUI
 		secondaryLayout.Padding = UDim.new(0, if isCompact then 6 else 8)
 
 		local primaryTextSize = if isCompact then 17 else 19
-		local secondaryTextSize = if isCompact then 11 elseif isPhone then 12 else 13
+		-- Round 41: phone and compact secondary labels use the desktop 13 px size.
+		local secondaryTextSize = 13
 		primaryRecord.button.Size = UDim2.new(1, 0, 0, primaryHeight)
 		primaryRecord.label.TextSize = primaryTextSize
 		for _, record in secondaryRecords do
