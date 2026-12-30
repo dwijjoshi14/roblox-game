@@ -105,6 +105,8 @@ type Trial = {
 	aftermathDone: boolean,
 	aftermathChoice: string,
 	aftermathGain: number,
+	-- Round 27: close card reads the plain line when no fall was carried.
+	aftermathPlain: boolean,
 	hitId: number,
 	hitX: number,
 	hitY: number,
@@ -438,6 +440,7 @@ local function send(player: Player, trial: Trial, force: boolean)
 		aftermathDone = trial.aftermathDone,
 		aftermathChoice = trial.aftermathChoice,
 		aftermathGain = trial.aftermathGain,
+		aftermathPlain = trial.aftermathPlain,
 		bestTime = if isTwo then progress.trialTwoBestSeconds else progress.bestClearSeconds,
 		clearCount = if isTwo then progress.trialTwoClearCount else progress.clearCount,
 		patronMarkHeld = progress.patronMarkHeld,
@@ -761,6 +764,7 @@ local function makeMember(player: Player, room: Room, trialId: string, def: any,
 		aftermathDone = false,
 		aftermathChoice = "",
 		aftermathGain = 0,
+		aftermathPlain = false,
 		hitId = 0,
 		hitX = 0,
 		hitY = 0,
@@ -950,11 +954,18 @@ local function clearRoom(room: Room)
 				gain = Aftermath.LedgerMarks
 				progress = Progress.applyFavor(progress, gain, os.time())
 				record.data.progress = progress
+			elseif stage == "close" then
+				-- Round 27: the fifth clear closes the count. Flat Marks, no new
+				-- state. The card line reads the saved carried fall count.
+				gain = Aftermath.CloseMarks
+				progress = Progress.applyFavor(progress, gain, os.time())
+				record.data.progress = progress
 			end
 			trial.aftermathStage = stage
 			trial.aftermathDone = false
 			trial.aftermathChoice = ""
 			trial.aftermathGain = gain
+			trial.aftermathPlain = stage == "close" and progress.patronCarried <= 0
 			-- Write the clear beat in the background. The card goes out at once even
 			-- when DataStores fail, so a bad save can never stall the result screen.
 			task.spawn(function()

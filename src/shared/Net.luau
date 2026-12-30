@@ -159,6 +159,8 @@ export type TrialSnapshot = {
 	aftermathDone: boolean?,
 	aftermathChoice: string?,
 	aftermathGain: number?,
+	-- Round 27: true when the close card reads the plain line (no carried fall).
+	aftermathPlain: boolean?,
 	-- Persisted trial record, loaded at join and shown on the result card.
 	bestTime: number?,
 	clearCount: number?,

@@ -267,6 +267,15 @@ function TrialController.dismiss()
 		view:destroy()
 		view = nil
 	end
+	-- Round 27: the trial's own effects also leave with the trial. Its hurt
+	-- desat ColorCorrectionEffect sat in Lighting for the rest of the session
+	-- after the first run, so the hub came back with one post effect more than
+	-- it started with. Destroy the effect set here and build it again on the
+	-- next start.
+	if fx then
+		fx:destroy()
+		fx = nil
+	end
 	lastPhase = ""
 	dismissed = true
 end

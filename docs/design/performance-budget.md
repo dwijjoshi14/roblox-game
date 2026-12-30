@@ -740,3 +740,44 @@ with nothing else running. OneDrive and Lenovo Vantage are not the cause. The
 stall is intermittent, on the CPU side of the frame (MicroProfiler Stats overlay in a heavy frame: CPU Time 28.85 ms, GPU Time 17.00 ms, Wall Time 26.81 ms, Jobs 1.90 ms), and not the hub content or instance growth from round 25. No fix this round.
 
 Desktop numbers only. No phone run in round 26.
+
+## Round 27: desktop after-loop stall bisect (Place_r27)
+
+Desktop Play, client viewport 1274x628, host quiet (OneDrive process 2644
+suspended, Lenovo Vantage not running). 12 s client RenderStepped samples,
+taken 15 s or more after the hub reopened after a full loop (fail, retry,
+clear Trial One, hub, clear Trial Two, hub).
+
+Run 1 saw no stall (fresh 725 frames p95 18.10 ms, after loop p95 17.99 ms,
+0 over; all toggles clean). Run 2 saw it and the bisect ran there:
+
+| Sample | Frames | Avg | p95 | p99 | Worst | Over 33.3 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Fresh hub | 726 | 16.64 ms | 17.77 ms | 18.19 ms | 24.62 ms | 0 |
+| After loop, base | 694 | 17.39 ms | 33.18 ms | 39.44 ms | 42.16 ms | 32 |
+| (a) every ScreenGui disabled | 705 | 17.14 ms | 33.25 ms | 35.48 ms | 36.20 ms | 34 |
+| (b) every SurfaceGui disabled | 701 | 17.24 ms | 33.55 ms | 36.67 ms | 37.62 ms | 37 |
+| (c) post effects off, Atmosphere density 0 | 727 | 16.64 ms | 18.07 ms | 18.57 ms | 22.89 ms | 0 |
+| (d) camera at empty sky | 661 | 18.31 ms | 37.39 ms | 40.32 ms | 41.52 ms | 102 |
+| (e) every light disabled | 688 | 17.55 ms | 33.61 ms | 35.32 ms | 38.42 ms | 38 |
+| After loop, base again | 695 | 17.38 ms | 34.18 ms | 36.89 ms | 40.77 ms | 42 |
+
+Only (c) clears the stall. Probe: only MenuDof (DepthOfFieldEffect) disabled
+726 frames p95 18.03 ms 0 over; only MenuGrade disabled p95 37.66 ms; only
+MenuBloom disabled p95 61.24 ms; only MenuAtmosphere density 0 p95 65.67 ms;
+all three menu post effects off 724 frames p95 17.88 ms 0 over; all back on
+p95 72.39 ms. The campaign names the hub DepthOfFieldEffect pass in the
+after-loop state.
+
+Fix made: TrialController.dismiss destroys the trial effect set with the
+trial, so TrialHurtDesat no longer stays in Lighting for the rest of the
+session (Lighting post effects after one loop: 4, against 3 fresh).
+
+After the fix, two full loops on Place_r27:
+
+| Run | Frames | Avg | p95 | p99 | Worst | Over 33.3 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Loop a, after loop | 717 | 16.99 ms | 31.53 ms | 33.63 ms | 36.16 ms | 9 |
+| Loop b, after loop | 716 | 17.04 ms | 31.75 ms | 34.37 ms | 38.01 ms | 18 |
+
+p95 under 33 ms in both; 0 over 33.3 ms not reached. Open item.

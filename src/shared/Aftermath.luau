@@ -16,7 +16,10 @@
 	                   Lamplighter answers: 20 Marks and one free carry, so the
 	                   next Trial Two fall is carried back at no cost. With no
 	                   mark the Tallyman closes the ledger with 5 Marks.
-	  Clear 5+ nothing yet. The next stage is left for a later round.
+	  Clear 5  close   The line closes the count. One card, no choice: the
+	                   Tallyman closes the book with a flat 25 Marks and no new
+	                   state. The line reads the carried fall count.
+	  Clear 6+ nothing. The normal clear card shows with no extra pay.
 
 	A fail is never a clear and never advances the sequence. No Roblox types, so
 	Lune checks every rule.
@@ -40,6 +43,11 @@ Aftermath.ThirdClear = 3
 Aftermath.FourthClear = 4
 Aftermath.CarryMarks = 20
 Aftermath.LedgerMarks = 5
+
+-- Round 27: the fifth clear closes the count. Flat Marks, no choice, no new
+-- state. Clear 6 and later show the normal clear card with no extra pay.
+Aftermath.FifthClear = 5
+Aftermath.CloseMarks = 25
 
 -- Short names for the hub record board mark line.
 local SHORT_NAMES: { [string]: string } = {
@@ -72,6 +80,9 @@ function Aftermath.stage(clearCount: number, markHeld: boolean?): string?
 		end
 		return "ledger"
 	end
+	if count == Aftermath.FifthClear then
+		return "close"
+	end
 	return nil
 end
 
@@ -92,6 +103,9 @@ function Aftermath.gainFor(choice: string): number
 	end
 	if choice == "ledger" then
 		return Aftermath.LedgerMarks
+	end
+	if choice == "close" then
+		return Aftermath.CloseMarks
 	end
 	return 0
 end

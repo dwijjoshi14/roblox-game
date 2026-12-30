@@ -726,6 +726,8 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 	-- Round 19: one short card, no choice, for the third clear favor, the Trial
 	-- Two Patron outcome and the kiosk Brass Flare. Same beat card, folds on its
 	-- own or on a click. kind sets which beat owns it.
+	-- Round 27: gold note makes the note the card's gold line, like the notice
+	-- card, for the fifth clear close card.
 	local function showBeatCard(
 		kind: string,
 		title: string,
@@ -733,7 +735,8 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		line: string,
 		note: string,
 		skip: string,
-		hold: number
+		hold: number,
+		gold: boolean?
 	)
 		beatKind = kind
 		beatTitle.Text = title
@@ -741,8 +744,13 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		beatName.Visible = name ~= ""
 		beatLine.Text = line
 		beatNote.Text = note
-		beatNote.TextColor3 = SOFT
-		beatNote.TextSize = 9
+		if gold == true then
+			beatNote.TextColor3 = GOLD
+			beatNote.TextSize = 11
+		else
+			beatNote.TextColor3 = SOFT
+			beatNote.TextSize = 9
+		end
 		beatNote.Position = UDim2.new(0.5, 0, 0.5, 58)
 		beatNote.Visible = note ~= ""
 		beatSkip.Text = skip
@@ -804,12 +812,32 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 	end
 	-- Round 20: one card for each clear 4 shape. carry is the Lamplighter's
 	-- answer with the mark held, ledger is the Tallyman closing with no mark.
-	local function openStageBeat(stage: string, gain: number)
+	local function openStageBeat(stage: string, gain: number, plain: boolean?)
 		if stage == "favor" then
 			openFavorBeat(gain)
 			return
 		end
 		local clear = def.Clear
+		-- Round 27: the fifth clear closes the count. One card, no choice, flat
+		-- Marks. The voice line reads the carried fall count and the note is the
+		-- gold line.
+		if stage == "close" then
+			local template = if plain == true then clear.AftermathCloseLinePlain else clear.AftermathCloseLine
+			if clear.AftermathCloseTitle == nil then
+				return
+			end
+			showBeatCard(
+				"favor",
+				clear.AftermathCloseTitle or "",
+				clear.AftermathCloseName or "",
+				fill(template or "", { gain = gain }),
+				fill(clear.AftermathCloseNote or "", { gain = gain }),
+				clear.AftermathSkip or "",
+				5.0,
+				true
+			)
+			return
+		end
 		local title = if stage == "carry" then clear.AftermathCarryTitle else clear.AftermathLedgerTitle
 		if title == nil then
 			return
@@ -2336,12 +2364,12 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 					beatPatronShown = true
 					openPatronBeat()
 				elseif
-					(stage == "favor" or stage == "carry" or stage == "ledger")
+					(stage == "favor" or stage == "carry" or stage == "ledger" or stage == "close")
 					and def.Clear.AftermathFavorTitle ~= nil
 					and not beatFavorShown
 				then
 					beatFavorShown = true
-					openStageBeat(stage, snapshot.aftermathGain or 0)
+					openStageBeat(stage, snapshot.aftermathGain or 0, snapshot.aftermathPlain)
 				end
 			elseif phaseNow == "Fail" then
 				fadeFrom(BLACK, 0.55, 0.45)

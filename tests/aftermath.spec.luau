@@ -34,7 +34,7 @@ end
 
 -- 1. One stage per clear. Clear 1 notices, clear 2 offers a Patron, clear 3
 -- counts with a second Patron, clear 4 answers the third as carry (mark held)
--- or ledger (no mark), clear 5 waits for a later round.
+-- or ledger (no mark), clear 5 closes the count, clear 6 and later show nothing.
 check("no clear has no stage", Aftermath.stage(0) == nil)
 check("bad count has no stage", (Aftermath.stage("two" :: any)) == nil)
 check("first clear notices", Aftermath.stage(1) == "notice")
@@ -44,7 +44,10 @@ check("fourth clear answers with the mark held", Aftermath.stage(4, true) == "ca
 check("fourth clear closes the ledger with no mark", Aftermath.stage(4, false) == "ledger")
 check("fourth clear with no mark argument closes the ledger", Aftermath.stage(4) == "ledger")
 check("earlier clears ignore the mark", Aftermath.stage(1, true) == "notice" and Aftermath.stage(3, true) == "favor")
-check("fifth clear waits for a later round", Aftermath.stage(5) == nil and Aftermath.stage(5, true) == nil)
+check("fifth clear closes the count", Aftermath.stage(5) == "close" and Aftermath.stage(5, true) == "close")
+check("sixth clear and later show nothing", Aftermath.stage(6) == nil and Aftermath.stage(7, true) == nil)
+check("fifth clear constants", Aftermath.FifthClear == 5 and Aftermath.CloseMarks == 25)
+check("close pays 25 flat", Aftermath.gainFor("close") == 25)
 check(
 	"fourth clear constants",
 	Aftermath.FourthClear == 4 and Aftermath.CarryMarks == 20 and Aftermath.LedgerMarks == 5
@@ -205,6 +208,11 @@ local lines = {
 	clear.AftermathLedgerName,
 	clear.AftermathLedgerLine,
 	clear.AftermathLedgerNote,
+	clear.AftermathCloseTitle,
+	clear.AftermathCloseName,
+	clear.AftermathCloseLine,
+	clear.AftermathCloseLinePlain,
+	clear.AftermathCloseNote,
 	TextData.TrialTwo.KioskMoment.FlareTitle,
 	TextData.TrialTwo.KioskMoment.FlareLine,
 	TextData.TrialTwo.Clear.AftermathSkip,
@@ -236,6 +244,16 @@ check("ledger line starts with PATRON:", string.find(clear.AftermathLedgerLine, 
 check("ledger line names 5 Marks", string.find(clear.AftermathLedgerLine, "5 Marks", 1, true) ~= nil)
 check("ledger note carries the gain", string.find(clear.AftermathLedgerNote, "{gain}", 1, true) ~= nil)
 check("neither clear 4 card offers a choice", clear.AftermathCarryChoice == nil and clear.AftermathLedgerChoice == nil)
+check("close line starts with PATRON:", string.find(clear.AftermathCloseLine, "PATRON:", 1, true) == 1)
+check("close line carries the gain", string.find(clear.AftermathCloseLine, "{gain}", 1, true) ~= nil)
+check("plain close line carries the gain", string.find(clear.AftermathCloseLinePlain, "{gain}", 1, true) ~= nil)
+check(
+	"plain close line says no fall was carried",
+	string.find(clear.AftermathCloseLinePlain, "No fall was carried", 1, true) == 1
+)
+check("close note is the gold line", string.find(clear.AftermathCloseNote, "NO CHOICE", 1, true) == 1)
+check("close note carries the gain", string.find(clear.AftermathCloseNote, "{gain}", 1, true) ~= nil)
+check("close card offers no choice", clear.AftermathCloseChoice == nil)
 check("accept beat names 50 Marks", string.find(TextData.TrialTwo.PatronCall.AcceptBeatLine, "50", 1, true) ~= nil)
 check("decline beat names 20 Marks", string.find(TextData.TrialTwo.PatronCall.DeclineBeatLine, "20", 1, true) ~= nil)
 
@@ -264,7 +282,7 @@ check(
 )
 check(
 	"client handles the fourth clear card",
-	string.find(trialHud, "openStageBeat(stage, snapshot.aftermathGain or 0)", 1, true) ~= nil
+	string.find(trialHud, "openStageBeat(stage, snapshot.aftermathGain or 0, snapshot.aftermathPlain)", 1, true) ~= nil
 )
 check(
 	"client reads the carry and ledger copy",
@@ -291,11 +309,35 @@ check(
 )
 check("server applies the choice to the save", string.find(trialService, "Progress.applyAftermath", 1, true) ~= nil)
 check("snapshot carries aftermathStage", string.find(netSource, "aftermathStage: string?", 1, true) ~= nil)
+check("snapshot carries aftermathPlain", string.find(netSource, "aftermathPlain: boolean?", 1, true) ~= nil)
+check(
+	"server pays the fifth clear close",
+	string.find(trialService, 'elseif stage == "close" then', 1, true) ~= nil
+		and string.find(
+				trialService,
+				'trial.aftermathPlain = stage == "close" and progress.patronCarried <= 0',
+				1,
+				true
+			)
+			~= nil
+)
+check(
+	"client reads the close copy",
+	string.find(trialHud, "clear.AftermathCloseTitle", 1, true) ~= nil
+		and string.find(trialHud, "clear.AftermathCloseLinePlain", 1, true) ~= nil
+		and string.find(trialHud, 'if stage == "close" then', 1, true) ~= nil
+)
 check("client opens the Patron beat", string.find(trialHud, "openPatronBeat()", 1, true) ~= nil)
 check(
 	"client opens the favor beat",
 	string.find(trialHud, "openFavorBeat(gain)", 1, true) ~= nil
-		and string.find(trialHud, "openStageBeat(stage, snapshot.aftermathGain or 0)", 1, true) ~= nil
+		and string.find(
+				trialHud,
+				"openStageBeat(stage, snapshot.aftermathGain or 0, snapshot.aftermathPlain)",
+				1,
+				true
+			)
+			~= nil
 )
 check(
 	"client opens the Trial Two outcome beat",

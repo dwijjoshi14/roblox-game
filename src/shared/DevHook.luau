@@ -34,6 +34,9 @@ export type Grant = {
 	hub: boolean?,
 	-- Round 18: lets Continue target Trial One again (clears and records stay).
 	replayTrialOne: boolean?,
+	-- Round 27: set the saved clear count and carried fall count directly.
+	clearCount: number?,
+	patronCarried: number?,
 }
 
 export type WavePlan = {
@@ -94,6 +97,17 @@ function DevHook.grantProgress(progress: any, grant: Grant?, now: number): any
 	end
 	if grant.replayTrialOne == true then
 		out.trialOneCleared = false
+	end
+	-- Round 27 dev readout: set the clear count and the carried fall count so
+	-- the fifth clear close card can be reached in one Studio run.
+	if typeof(grant.clearCount) == "number" and math.isfinite(grant.clearCount) then
+		out.clearCount = math.clamp(math.floor(grant.clearCount), 0, Progress.MaxClearCount)
+		if out.clearCount > 0 then
+			out.trialOneCleared = true
+		end
+	end
+	if typeof(grant.patronCarried) == "number" and math.isfinite(grant.patronCarried) then
+		out.patronCarried = math.clamp(math.floor(grant.patronCarried), 0, Progress.MaxClearCount)
 	end
 	return out
 end

@@ -226,6 +226,14 @@ TextData.Trial = {
 		AftermathLedgerName = "THE TALLYMAN OF THE LOWER LEDGER",
 		AftermathLedgerLine = "PATRON: No mark on your seat. I close the count with 5 Marks.",
 		AftermathLedgerNote = "NO CHOICE. THE LEDGER CLOSES WITH {gain} MARKS.",
+		-- Round 27: the fifth clear closes the count. One card, no choice, flat
+		-- Marks. The voice line reads the saved carried fall count, and the note
+		-- is the card's gold line, like the notice card.
+		AftermathCloseTitle = "THE LINE CLOSES THE COUNT",
+		AftermathCloseName = "THE TALLYMAN OF THE LOWER LEDGER",
+		AftermathCloseLine = "PATRON: The book is closed. {gain} Marks to the seat.",
+		AftermathCloseLinePlain = "No fall was carried. The book is closed. {gain} Marks to the seat.",
+		AftermathCloseNote = "NO CHOICE. THE TALLYMAN CLOSES THE COUNT WITH {gain} MARKS.",
 	},
 	-- Search spots inside the car and the items they hold.
 	Search = {
