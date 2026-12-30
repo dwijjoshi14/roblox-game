@@ -20,7 +20,7 @@ MERIDIAN is Dwij's Roblox game, a dark harbour city called Brinewick, a last tra
 
 ## Where it stands right now
 
-BUILD 44 is live and verified: a fresh live join reads BUILD 44 at 1280x901 and 1920x1080. Round 45 (BUILD 45) is done in the repo by Muse from the cloud and is NOT live yet: it needs the PC publish and live join check in docs/design/bugfix-log-round45.md before anyone calls BUILD 45 live. Next round is 46, BUILD 46.
+BUILD 44 is live and verified: a fresh live join reads BUILD 44 at 1280x901 and 1920x1080. Round 45 (BUILD 45) is done in the repo by Muse from the cloud, commit d2c364c on main, and is NOT live yet: it needs the PC publish and live join check in docs/design/bugfix-log-round45.md before anyone calls BUILD 45 live. Next round is 46, BUILD 46.
 
 Round 45 did this (full detail in docs/design/bugfix-log-round45.md):
 - Server authority and saves: closed a BootDone mid trial restart Marks farm, fixed the session lock release (nil transform cancels on Roblox, so locks survived their TTL and fast rejoins never saved), lock before profile read, Trial Two arena bounds, Trial Two start no longer destroys a live Trial One set, late joiners no longer collect the clear purse, save serialisation with generation counter, lock refresh demotion, cutscene Done minimum elapsed, per room pause with a 5 minute cap, kiosk phase check, snapshot spam cut.
