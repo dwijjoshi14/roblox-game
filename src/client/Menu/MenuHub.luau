@@ -119,7 +119,17 @@ function MenuHub.build(stationSet: Instance, options: HubOptions?): HubHandles
 		BRASS,
 		Enum.Material.Metal
 	)
-	part(parent, "RecordEnamel", Vector3.new(2.9, 2.4, 0.1) * BOARD_SCALE, at(boardX, boardY, boardZ + 0.05), SEAL)
+	-- Round 32: the enamel mat steps back from SEAL to a dark teal. The lit
+	-- SEAL mat was the largest bright saturated slab in the hub frame and the
+	-- first thing the eye went to; the ticket, gold pinstripe and brass frame
+	-- still carry the board, and SEAL stays on the small accent strips.
+	part(
+		parent,
+		"RecordEnamel",
+		Vector3.new(2.9, 2.4, 0.1) * BOARD_SCALE,
+		at(boardX, boardY, boardZ + 0.05),
+		Color3.fromHex("#0F384C")
+	)
 	local paper = part(
 		parent,
 		"RecordPaper",

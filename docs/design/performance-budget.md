@@ -977,3 +977,49 @@ Studio Play phone device, 12 s client RenderStepped sample, fresh hub:
 | Round 31, phone 568x320 fresh hub | 685 | 16.67 ms | 17.63 ms | 18.22 ms | 18.81 ms | 0 |
 
 0 frames over 33.3 ms; 0 console errors over the probe loop.
+
+## Round 32: constellation legibility, phone frame time and sky, record board mat (Place_r32)
+
+Counts: one new part (`GoldStarCore`), no new lights, emitters, beams or
+textures. Baked counts: menu 374 / 12 / 8 / 11 (ceilings 376 / 12 / 8 / 11),
+touch 372 / 12 / 8 / 11 (ceiling 374 / 12 / 8 / 11), arena 163, train 230.
+Grade values untouched.
+
+Constellation, phone probe (568x378), 5 loop samples, 35 rows, 9 items per row
+(gold star, core, halo, 5 cold stars, S7): 0 occluded in every sample; stars
+nx -1.445 to -1.006, ny -0.896 to -0.623. Halo edge -0.987: gap to the phone
+wordmark 45 px, 40 px at 1920x1080, 79 px at 1280x901; star left edge 6 px
+inside the phone frame.
+
+Arc size (star balls + halo box):
+
+| Size | Width | Height |
+| --- | --- | --- |
+| 568x320 (probe) | 78 to 86 px | 43 to 52 px |
+| 1280x901 (live) | 154 to 163 px | 87 to 93 px |
+| 1920x1080 (live) | 192 to 199 px | 110 to 114 px |
+
+Round 31 phone probe: 85 to 95 px wide, 35 to 41 px tall. Live halo gap:
+1280x901 76 to 107 px, 1920x1080 59 to 95 px (5 stills each).
+
+Phone sky band, top 22 percent of the 587x411 capture, luma 0.2126 R + 0.7152
+G + 0.0722 B, bright = luma 64 or more:
+
+| Frame | Band mean | Band bright | Pocket mean | Pocket bright |
+| --- | ---: | ---: | ---: | ---: |
+| Round 30 phone | 55.32 | 27.32% | 93.28 | 84.06% |
+| Round 31 phone | 26.25 to 27.31 | 3.08 to 5.14% | 31.72 to 62.70 | 9.03 to 31.27% |
+| Round 32 phone | 26.63 to 28.19 | 3.81 to 5.98% | 33.21 to 63.24 | 10.39 to 31.85% |
+
+Pocket = x 20..170, y 84..115 of the capture. No haze; the band is at most
+0.9 points and 0.8 percent above round 31 from the bigger stars and the
+brighter gold core.
+
+Studio Play phone device, 12 s client RenderStepped sample, fresh hub:
+
+| Sample | Frames | Avg | p95 | p99 | Worst | Over 33.3 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Round 32, phone 568x320 fresh hub | 685 | 16.66 ms | 17.92 ms | 18.47 ms | 20.81 ms | 0 |
+
+Record board mat, live 1280x901 still: mean colour (32, 102, 138), luma 89.6
+(SEAL) to (24, 76, 116), luma 68.0 (#0F384C).

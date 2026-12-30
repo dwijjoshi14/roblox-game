@@ -381,18 +381,23 @@ AirRule.Sky = {
 	-- The constellation: seven star nodes in a hook and wing shape in front of
 	-- the nebula, joined by faint cold lines. Node 6 is the gold star and the
 	-- line from node 6 to node 7 is the one gold accent line.
-	-- Round 31: the same shallow arc, narrowed to 0.43 of its old width and
-	-- moved, so it sits inside the open sky pocket left of the phone title (nx -1.42 to -0.97, ny -0.90 to -0.62 at the settled hub
-	-- camera) and clears the tower tops, the truss and the boards all loop.
-	-- Heights above the chord keep the old arc shape; z and sizes unchanged.
+	-- Round 31: the same shallow arc, narrowed and moved into the open sky
+	-- pocket left of the phone title, clear of the tower tops, the truss and
+	-- the boards all loop.
+	-- Round 32: same arc, tighter (span S1 to gold 34 to 37 studs) and deeper
+	-- (ends 6 studs lower, crown unchanged), with larger star balls and the
+	-- whole arc moved 9.5 studs left so the halo clears the 16:9 wordmark.
+	-- Phone probe, 5 loop samples: stars nx -1.45 to -1.01, ny -0.90 to -0.62;
+	-- halo gap 45 px to the phone wordmark, 40 px at 1920x1080; star ball 6 px
+	-- inside the phone frame edge.
 	nodes = {
-		{ x = -231, y = 40, z = -268, size = 4.5 },
-		{ x = -223, y = 48, z = -270, size = 4 },
-		{ x = -214, y = 54, z = -272, size = 4.5 },
-		{ x = -205, y = 56, z = -274, size = 4 },
-		{ x = -196, y = 53, z = -276, size = 5 },
-		{ x = -187, y = 46, z = -278, size = 7.5, gold = true },
-		{ x = -182, y = 36, z = -280, size = 3.5 },
+		{ x = -236.5, y = 34, z = -268, size = 6 },
+		{ x = -229, y = 45, z = -270, size = 6 },
+		{ x = -221.5, y = 53, z = -272, size = 6.5 },
+		{ x = -214, y = 56, z = -274, size = 6 },
+		{ x = -206.5, y = 52, z = -276, size = 7 },
+		{ x = -199.5, y = 45, z = -278, size = 9, gold = true },
+		{ x = -194.5, y = 33, z = -280, size = 5 },
 	},
 	-- Round 7: the two cross links are gone, so the sky reads as one clean chain
 	-- plus the single gold accent instead of random lines over the logo.
