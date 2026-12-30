@@ -139,10 +139,23 @@ local function newHarness(options: HarnessOptions): any
 				end
 				writeCount += 1
 				local updated = transform(deepCopy(saved[key]))
+				-- Round 45: real Roblox semantics. A transform returning nil
+				-- CANCELS the update; it does not delete the key. The old mock
+				-- deleted, which hid the session-lock release bug.
+				if updated == nil then
+					return deepCopy(saved[key])
+				end
 				saved[key] = deepCopy(updated)
 				return deepCopy(updated)
 			end,
 		}
+	end
+
+	local guidCount = 0
+	local httpService: any = {}
+	function httpService:GenerateGUID(_braces: boolean): string
+		guidCount += 1
+		return `guid-{guidCount}`
 	end
 
 	local runService: any = {}
@@ -221,6 +234,8 @@ local function newHarness(options: HarnessOptions): any
 			return runService
 		elseif name == "ReplicatedStorage" then
 			return replicatedStorage
+		elseif name == "HttpService" then
+			return httpService
 		end
 		error(`test env: unknown service {name}`)
 	end
@@ -487,7 +502,11 @@ do
 	h.removePlayer(player)
 	check("profile cleared on leave", h.dataService.get(player) == nil)
 	check("three writes: lock, save, unlock", h.writeCount() == 3)
-	check("session lock released on leave", h.saved["User_101_lock"] == nil)
+	local lockAfterLeave = h.saved["User_101_lock"]
+	check(
+		"session lock released on leave (expired tombstone)",
+		lockAfterLeave ~= nil and lockAfterLeave.id == "" and lockAfterLeave.expiresAt == 0
+	)
 	local stored = h.saved["User_101"]
 	check("saved data has setting", stored ~= nil and stored.settings.ReduceMotion == true)
 	check("saved data has cutscene flag", stored ~= nil and stored.cutsceneSeen == false)
@@ -496,6 +515,8 @@ do
 
 	-- Rejoining reads the saved setting back.
 	local returning = h.addPlayer(101, "Dwij")
+	-- Round 45: rejoining straight after leaving must take the lock, not fall
+	-- back to memory (the nil-release bug blocked this for the lock TTL).
 	check("hello on rejoin", #h.hellos == 2 and h.hellos[2].fallback == false)
 	local profile2 = h.net.RequestProfile.OnServerInvoke(returning)
 	check("rejoin profile loaded", profile2 ~= nil)
@@ -553,8 +574,14 @@ do
 	check("fallback keeps in memory", record ~= nil and record.data.settings.ReduceMotion == true)
 
 	h.removePlayer(player)
-	check("fallback never writes", h.writeCount() == 0)
-	check("fallback saved table empty", next(h.saved) == nil)
+	-- Round 45 lock-first load: the lock acquire and its release are the only
+	-- writes; the profile key itself is never written in fallback.
+	check("fallback never writes the profile", h.saved["User_202"] == nil)
+	local fallbackLock = h.saved["User_202_lock"]
+	check(
+		"fallback lock released after failed read",
+		fallbackLock ~= nil and fallbackLock.id == "" and fallbackLock.expiresAt == 0
+	)
 	check("fallback profile cleared", h.dataService.get(player) == nil)
 
 	local rejoined = h.addPlayer(202, "Offline")

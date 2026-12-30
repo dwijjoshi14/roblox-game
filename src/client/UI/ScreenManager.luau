@@ -37,6 +37,7 @@ export type ScreenManager = {
 	order: { string },
 	dim: Frame,
 	reduceMotion: boolean,
+	updateConnection: RBXScriptConnection?,
 	add: (self: ScreenManager, options: AddOptions) -> ScreenDef,
 	show: (self: ScreenManager, name: string, instant: boolean?) -> (),
 	hide: (self: ScreenManager, name: string, instant: boolean?) -> (),
@@ -190,6 +191,11 @@ function ScreenManagerClass.setReduceMotion(self: ScreenManager, enabled: boolea
 end
 
 function ScreenManagerClass.destroy(self: ScreenManager)
+	-- Round 45: release the render loop too, or a recreated manager leaks one.
+	if self.updateConnection then
+		self.updateConnection:Disconnect()
+		self.updateConnection = nil
+	end
 	self.gui:Destroy()
 end
 
@@ -227,7 +233,7 @@ local function newScreenManager(): ScreenManager
 	) :: ScreenManager
 
 	-- Drive onUpdate for visible screens that asked for it.
-	RunService.RenderStepped:Connect(function(deltaTime: number)
+	self.updateConnection = RunService.RenderStepped:Connect(function(deltaTime: number)
 		for _, name in self.order do
 			local screen = self.screens[name]
 			if screen.visible and screen.onUpdate then

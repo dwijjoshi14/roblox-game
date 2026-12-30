@@ -45,6 +45,8 @@ export type Handles = {
 	phoneArcGlowLayers: { Frame },
 	phoneArcGlowRadii: { number },
 	worldStars: { [number]: { billboard: BillboardGui, root: Frame } },
+	-- Round 45: cached SkySpin star parts, so update() does no tree searches.
+	spinParts: { [number]: BasePart }?,
 	dustDots: { Frame },
 	ruleGlint: Frame,
 	eye: Frame,
@@ -594,6 +596,13 @@ function MenuSky.build(stage: Instance, lowTier: boolean): Handles
 	serial.TextXAlignment = Enum.TextXAlignment.Center
 	serial.ZIndex = 6
 	serial.Parent = header
+	-- Round 45: compact-only dark text stroke, toggled in apply().
+	local serialStroke = Instance.new("UIStroke")
+	serialStroke.Name = "CompactStroke"
+	serialStroke.Color = Color3.fromHex("#05080F")
+	serialStroke.Thickness = 1
+	serialStroke.Transparency = 1
+	serialStroke.Parent = serial
 
 	local wordmark = Instance.new("Frame")
 	wordmark.Name = "Wordmark"
@@ -677,6 +686,12 @@ function MenuSky.build(stage: Instance, lowTier: boolean): Handles
 	tagline.TextXAlignment = Enum.TextXAlignment.Center
 	tagline.ZIndex = 6
 	tagline.Parent = header
+	local taglineStroke = Instance.new("UIStroke")
+	taglineStroke.Name = "CompactStroke"
+	taglineStroke.Color = Color3.fromHex("#05080F")
+	taglineStroke.Thickness = 1
+	taglineStroke.Transparency = 1
+	taglineStroke.Parent = tagline
 
 	return {
 		constellation = constellation,
@@ -752,6 +767,12 @@ function MenuSky.apply(sky: Handles, width: number, height: number): ()
 	sky.serial.Size = UDim2.new(1, 0, 0, serialHeight)
 	sky.serial.Position = UDim2.new(0.5, 0, 0, serialY)
 	sky.serial.TextSize = serialSize
+	-- Round 45: compact cyan lines over sky/boards get full strength + stroke.
+	sky.serial.TextTransparency = if isCompact then 0 else 0.15
+	local serialStroke = sky.serial:FindFirstChild("CompactStroke")
+	if serialStroke and serialStroke:IsA("UIStroke") then
+		serialStroke.Transparency = if isCompact then 0.35 else 1
+	end
 
 	local wordY = serialY + serialHeight + 4
 	sky.wordmark.Size = UDim2.new(1, 0, 0, wordHeight)
@@ -769,6 +790,10 @@ function MenuSky.apply(sky: Handles, width: number, height: number): ()
 	sky.tagline.Size = UDim2.new(1, 0, 0, taglineHeight)
 	sky.tagline.Position = UDim2.new(0.5, 0, 0, taglineY)
 	sky.tagline.TextSize = taglineSize
+	local taglineStroke = sky.tagline:FindFirstChild("CompactStroke")
+	if taglineStroke and taglineStroke:IsA("UIStroke") then
+		taglineStroke.Transparency = if isCompact then 0.35 else 1
+	end
 
 	-- Constellation motif spans the top sky band, behind the header.
 	local bandHeight = height * 0.42
@@ -878,12 +903,26 @@ function MenuSky.update(sky: Handles, elapsed: number, width: number, height: nu
 		end
 	else
 		local camera = workspace.CurrentCamera
-		local spin = workspace:FindFirstChild("SkySpin", true)
-		if camera and spin then
+		-- Round 45: resolve the SkySpin stars once and cache them; the old code
+		-- ran a recursive FindFirstChild plus six name lookups every frame.
+		if sky.spinParts == nil then
+			local spin = workspace:FindFirstChild("SkySpin", true)
+			if spin then
+				local parts: { [number]: BasePart } = {}
+				for _, index in { 1, 2, 3, 4, 5, 7 } do
+					local part = spin:FindFirstChild(`SkyStar{index}`)
+					if part and part:IsA("BasePart") then
+						parts[index] = part
+					end
+				end
+				sky.spinParts = parts
+			end
+		end
+		if camera and sky.spinParts then
 			local right = camera.CFrame.RightVector
 			for _, index in { 1, 2, 3, 4, 5, 7 } do
-				local starPart = spin:FindFirstChild(`SkyStar{index}`)
-				if starPart and starPart:IsA("BasePart") then
+				local starPart = sky.spinParts[index]
+				if starPart and starPart.Parent ~= nil then
 					local entry = sky.worldStars[index]
 					if not entry then
 						local billboard = Instance.new("BillboardGui")

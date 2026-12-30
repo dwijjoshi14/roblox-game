@@ -16,18 +16,18 @@ return function(check: (string, boolean) -> ())
 	check("final stretch is 20 seconds", TrialData.Clock.WarningSeconds == 20)
 	check("four waves in 1:30", #TrialData.Waves == 4)
 	check("wave 1 at 0:12", TrialData.Waves[1].at == 12)
-	check("wave 2 at 0:30", TrialData.Waves[2].at == 30)
-	check("wave 3 close call at 0:47", TrialData.Waves[3].at == 47 and TrialData.Waves[3].closeCall == true)
-	check("wave 4 last push at 1:12", TrialData.Waves[4].at == 72 and TrialData.Waves[4].closeCall ~= true)
+	check("wave 2 at 0:29", TrialData.Waves[2].at == 29)
+	check("wave 3 close call at 0:46", TrialData.Waves[3].at == 46 and TrialData.Waves[3].closeCall == true)
+	check("wave 4 last push at 1:10", TrialData.Waves[4].at == 70 and TrialData.Waves[4].closeCall ~= true)
 	check("first 12 seconds are calm", TrialData.Waves[1].at == 12 and TrialData.Waves[1].count == 4)
 	check("no wave before 12 s", TrialLogic.nextWaveAt(11.9, 1) == nil)
 	check("wave 1 at 12 s", TrialLogic.nextWaveAt(12, 1) == 1)
-	check("wave 2 at 30 s", TrialLogic.nextWaveAt(30, 2) == 2)
-	check("wave 3 at 47 s", TrialLogic.nextWaveAt(47, 3) == 3)
-	check("wave 4 at 72 s", TrialLogic.nextWaveAt(72, 4) == 4)
+	check("wave 2 at 29 s", TrialLogic.nextWaveAt(29, 2) == 2)
+	check("wave 3 at 46 s", TrialLogic.nextWaveAt(46, 3) == 3)
+	check("wave 4 at 70 s", TrialLogic.nextWaveAt(70, 4) == 4)
 	check("no wave 5", TrialLogic.nextWaveAt(89, 5) == nil)
 	check("wave phase before first wave", TrialLogic.wavePhase(0) == 0 and TrialLogic.wavePhase(11.9) == 0)
-	check("wave phase after wave 2 starts", TrialLogic.wavePhase(30) == 2)
+	check("wave phase after wave 2 starts", TrialLogic.wavePhase(29) == 2)
 	check("wave phase after wave 4 starts", TrialLogic.wavePhase(75) == 4)
 	check("final stretch starts at 1:10", TrialLogic.inFinalStretch(70) and not TrialLogic.inFinalStretch(69.9))
 	check("final stretch ends at the clock", not TrialLogic.inFinalStretch(90))
@@ -47,9 +47,9 @@ return function(check: (string, boolean) -> ())
 	local baseCounts = { 4, 6, 7, 8 }
 	local poolKinds = {
 		{ kinds = { "Moth", "Moth", "Silt", "Moth" }, points = { "VentLeft", "VentRight", "RearDoor", "Rack" } },
-		{ kinds = { "Silt", "Moth", "Silt", "Moth" }, points = { "RearDoor", "WindowGapL", "FrontDoor", "VentRight" } },
+		{ kinds = { "Silt", "Silt", "Silt", "Moth" }, points = { "RearDoor", "WindowGapL", "FrontDoor", "VentRight" } },
 		{ kinds = { "Silt", "Moth", "Silt", "Loam" }, points = { "WindowGapL", "VentRight", "RearDoor", "FrontDoor" } },
-		{ kinds = { "Moth", "Silt", "Silt", "Loam" }, points = { "VentLeft", "RearDoor", "FrontDoor", "FrontDoor" } },
+		{ kinds = { "Loam", "Silt", "Silt", "Loam" }, points = { "RearDoor", "RearDoor", "FrontDoor", "FrontDoor" } },
 	}
 	local waveKindsOk = true
 	local waveCounts = { 0, 0, 0, 0 }
@@ -176,11 +176,11 @@ return function(check: (string, boolean) -> ())
 
 	local Moth = TrialData.Moth
 	check(
-		"Moth numbers: 20 health, 7 damage, 0.5 s windup, 1.7 s cooldown",
+		"Moth numbers: 20 health, 8 damage, 0.5 s windup, 1.6 s cooldown",
 		Moth.Health == 20
-			and Moth.Damage == 7
+			and Moth.Damage == 8
 			and Moth.Windup == 0.5
-			and Moth.Cooldown == 1.7
+			and Moth.Cooldown == 1.6
 			and Moth.AttackRange == 3.0
 	)
 	check(

@@ -119,6 +119,10 @@ type Trial = {
 	reward: number,
 	spawn: CFrame,
 	slot: number,
+	-- Round 45: room clock when this member joined. Clear rewards only pay
+	-- members who were present for the run, not last-second joiners.
+	joinedAtElapsed: number,
+	lastBandage: number,
 }
 
 type Room = {
@@ -177,6 +181,17 @@ end
 -- the world so it never sits beside the platform. The cache is cleared so a later
 -- Trial One run builds the carriage again.
 local function removeTrainSet()
+	-- Round 45: one physical set is shared by every room. Destroying the
+	-- carriage while a Trial One room is Active would delete its enemy rigs
+	-- mid-run, so the set stays until that room ends (a later Trial Two start
+	-- or the next Trial One build tidies it).
+	for _, room in rooms do
+		if room.trialId == "trial-one" and room.phase == "Active" then
+			for _ in room.members do
+				return
+			end
+		end
+	end
 	trainHandles = nil
 	local existing = workspace:FindFirstChild("TrialOneSet")
 	if existing then
@@ -332,16 +347,6 @@ local function roomDirty(room: Room)
 	end
 end
 
-local function activeTrialCount(): number
-	local count = 0
-	for _, other in trials do
-		if other.phase == "Active" then
-			count += 1
-		end
-	end
-	return count
-end
-
 -- Solo pause holds the shared room; a room with two or more active Bearers never pauses.
 local function pauseTrial(trial: Trial)
 	local room = trial.room
@@ -412,7 +417,9 @@ local function send(player: Player, trial: Trial, force: boolean)
 		trialId = trial.trialId,
 		phase = trial.phase,
 		paused = trial.paused,
-		canPause = TrialLogic.pauseAvailable(trial.phase, activeTrialCount()),
+		-- Round 45: pause belongs to the room, not the whole server. A solo
+		-- Bearer can hold their run even while strangers run other trials.
+		canPause = TrialLogic.pauseAvailable(trial.phase, memberCount(room)),
 		secondsLeft = TrialLogic.secondsLeftFor(trial.def, room.elapsed),
 		endsAt = endsAt,
 		health = trial.health,
@@ -777,6 +784,8 @@ local function makeMember(player: Player, room: Room, trialId: string, def: any,
 		reward = 0,
 		spawn = spawn,
 		slot = slot,
+		joinedAtElapsed = room.elapsed,
+		lastBandage = -10,
 	}
 	return trial
 end
@@ -912,10 +921,15 @@ local function clearRoom(room: Room)
 	for _, trial in memberList(room) do
 		local player = trial.player
 		trial.phase = "Clear"
-		local reward = TrialLogic.clearReward(room.trialId, allStanding)
+		-- Round 45: the purse pays the run, not the last second of it. A
+		-- member who joined after the first quarter of the clock (drop-in or
+		-- fail-and-retry into a nearly finished room) still sees the clear
+		-- card, but earns no Marks, no clear count and no aftermath stage.
+		local earnedRun = trial.joinedAtElapsed <= def.Clock.Seconds * 0.25
+		local reward = if earnedRun then TrialLogic.clearReward(room.trialId, allStanding) else 0
 		trial.reward = reward
 		local record = DataService.get(player)
-		if record then
+		if record and earnedRun then
 			local progress
 			if isTwo then
 				progress = Progress.recordTrialTwoClear(record.data.progress, clearSeconds, reward, os.time())
@@ -1345,11 +1359,21 @@ local function activeTick(room: Room, dt: number)
 		keepInside(room, set)
 	else
 		-- Trial Two: falling off the platform fails that Bearer.
+		-- Round 45: the platform also has walls on the server. Clear pays on
+		-- the clock, so a Bearer who teleports or flies off the arena where no
+		-- enemy can reach them is set back on their spawn mark, the same
+		-- safety net Trial One has always had. Bounds mirror the enemy clamp
+		-- (X -27..27, Z -13..18) with room for the platform edge and carriage.
 		for _, member in memberList(room) do
 			local root = rootOf(member.player)
-			if root and root.Position.Y < -12 then
-				teleportToSpawn(member.player, member.spawn)
-				failMember(member, def.Lines.Fall)
+			if root then
+				local p = root.Position
+				if p.Y < -12 then
+					teleportToSpawn(member.player, member.spawn)
+					failMember(member, def.Lines.Fall)
+				elseif p.X < -33 or p.X > 33 or p.Z < -16 or p.Z > 21 or p.Y > 16 then
+					teleportToSpawn(member.player, member.spawn)
+				end
 			end
 		end
 		if room.phase ~= "Active" then
@@ -1434,7 +1458,6 @@ local function activeTick(room: Room, dt: number)
 end
 
 local function runTick(dt: number)
-	local activePlayers = activeTrialCount()
 	-- Leaving or dropping out ends that Bearer's run by the normal remove rule.
 	for player, trial in trials do
 		if player.Parent ~= Players then
@@ -1445,10 +1468,13 @@ local function runTick(dt: number)
 			trials[player] = nil
 		end
 	end
-	-- A shared run is never held: if a second player enters, resume at once.
+	-- A shared run is never held: if a second Bearer joins the room, resume at
+	-- once. Round 45: judged per room, and a hold is capped at five minutes so
+	-- a paused room cannot squat on the shared set forever.
 	for _, trial in trials do
-		if trial.phase == "Active" then
-			if trial.paused and activePlayers > 1 then
+		if trial.phase == "Active" and trial.paused then
+			local heldTooLong = trial.room.pausedAt > 0 and os.clock() - trial.room.pausedAt > 300
+			if memberCount(trial.room) > 1 or heldTooLong then
 				resumeTrial(trial)
 			end
 		end
@@ -1470,8 +1496,10 @@ local function runTick(dt: number)
 			updateDying(room, dt)
 		end
 	end
+	-- Round 45: send on change only. Clear/Fail cards used to resend five
+	-- times a second forever; every state change already sets dirty.
 	for player, trial in trials do
-		if trials[player] == trial and (trial.phase ~= "Active" or trial.dirty) then
+		if trials[player] == trial and trial.dirty then
 			send(player, trial, false)
 		end
 	end
@@ -1582,6 +1610,13 @@ local function handleBandage(player: Player, trial: Trial)
 	if trial.phase ~= "Active" then
 		return
 	end
+	-- Round 45: one bandage a second at most, so buy-use-buy cannot chain
+	-- heals faster than a hand could wrap one.
+	local now = os.clock()
+	if now - trial.lastBandage < 1 then
+		return
+	end
+	trial.lastBandage = now
 	local def = trial.def
 	-- The bandage found under the seats is run-only and is spent first.
 	if trial.bonusBandages > 0 then
@@ -1731,6 +1766,10 @@ local function handleBuy(player: Player, itemId: string)
 	end
 	local trial = trials[player]
 	if trial == nil then
+		return
+	end
+	-- Round 45: the kiosk serves a live run only, not the clear/fail card.
+	if trial.phase ~= "Active" then
 		return
 	end
 	local def = trial.def
@@ -1897,7 +1936,7 @@ local function togglePause(player: Player, trial: Trial)
 	if trial.paused then
 		resumeTrial(trial)
 	else
-		if not TrialLogic.pauseAvailable(trial.phase, activeTrialCount()) then
+		if not TrialLogic.pauseAvailable(trial.phase, memberCount(trial.room)) then
 			send(player, trial, true)
 			return
 		end
@@ -1985,6 +2024,10 @@ local function onAction(player: Player, action: unknown, value: unknown)
 		handlePatron(player, trial, action, value)
 	elseif action == "AftermathAccept" or action == "AftermathDecline" then
 		handleAftermath(player, trial, action)
+	else
+		-- Round 45: unrecognised actions earn no snapshot. Garbage strings at
+		-- the 30/s action limit used to pull a full state send each.
+		return
 	end
 	send(player, trial, true)
 end

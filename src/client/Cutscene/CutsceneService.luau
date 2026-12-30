@@ -106,11 +106,14 @@ function CutsceneService.play(): boolean
 		shade.Size = UDim2.fromScale(1, 1)
 		shade.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
 		shade.BorderSizePixel = 0
+		shade.Active = true
 		shade.Parent = layer
 		layer.Parent = playerGui
 		task.spawn(function()
 			local started = os.clock()
-			while layer.Parent ~= nil and os.clock() - started < 1.5 do
+			-- Round 45: the clock starts before CutsceneDone is even sent, so
+			-- the guard must cover server round trip plus HUD build on a phone.
+			while layer.Parent ~= nil and os.clock() - started < 4 do
 				local trial = playerGui:FindFirstChild("TrialGui")
 				local wash = trial and trial:FindFirstChild("SceneWash", true)
 				if wash and wash.Visible then

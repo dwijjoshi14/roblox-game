@@ -28,14 +28,18 @@ function SessionLock.decide(current: unknown, sessionId: string, now: number): D
 	if lock.id == sessionId then
 		return "Owned"
 	end
-	if lock.expiresAt <= now then
+	-- A NaN expiry is corrupt data, not a live lock: treat it as free.
+	if lock.expiresAt ~= lock.expiresAt or lock.expiresAt <= now then
 		return "Acquire"
 	end
 	return "Blocked"
 end
 
 function SessionLock.newId(userId: number): string
-	return `{userId}_{os.time()}_{math.random(100000, 999999)}`
+	-- Round 45: GUID, so two servers for one user in the same second cannot
+	-- mint the same id and both believe they own the lock.
+	local HttpService = game:GetService("HttpService")
+	return `{userId}_{HttpService:GenerateGUID(false)}`
 end
 
 -- Take or refresh the lock. Returns (ok, owned). Yields on retry.
@@ -79,7 +83,11 @@ function SessionLock.release(store: any, key: string, sessionId: string): boolea
 	local ok, err = pcall(function()
 		store:UpdateAsync(key, function(old: any)
 			if typeof(old) == "table" and (old :: any).id == sessionId then
-				return nil
+				-- Round 45: returning nil from a transform CANCELS the update on
+				-- Roblox, it does not delete the key, so the old release left the
+				-- lock held until its TTL and a fast rejoin fell back to memory.
+				-- An expired tombstone releases atomically and decide() frees it.
+				return { id = "", expiresAt = 0 }
 			end
 			return old
 		end)

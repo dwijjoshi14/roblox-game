@@ -326,6 +326,25 @@ function AudioDirector.hasCue(name: string): boolean
 	return cue ~= nil and string.gsub(cue.Id, "%s", "") ~= ""
 end
 
+-- Round 45: fade every loop bed out together for screen handoffs, instead of
+-- the hard cut stopAll makes. One-shots are short and stop at once.
+function AudioDirector.fadeOutAll(seconds: number?): ()
+	local names: { string } = {}
+	for name in loops do
+		table.insert(names, name)
+	end
+	for _, name in names do
+		AudioDirector.fadeOut(name, seconds or 0.4)
+	end
+	for sound in oneShots do
+		if sound.Parent then
+			sound:Stop()
+			sound:Destroy()
+		end
+		oneShots[sound] = nil
+	end
+end
+
 -- Stop every loop and one-shot, for example when a cutscene ends or the player leaves.
 function AudioDirector.stopAll(): ()
 	for name, handle in loops do

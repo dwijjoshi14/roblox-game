@@ -125,7 +125,19 @@ local function new(options: Options): MenuUI
 	boardHeader.Name = "BoardHeader"
 	boardHeader.LayoutOrder = 1
 	boardHeader.BackgroundTransparency = 1
-	boardHeader.Size = UDim2.new(1, 0, 0, 14)
+	-- Round 45: auto width with side padding so the compact layout can put the
+	-- same dark pill behind this line that round 44 gave the save strip. The
+	-- cyan DEPARTURES line sat straight on the bright wet floor at ~3.5
+	-- contrast on phones. Desktop keeps the clear line, same centre.
+	boardHeader.Size = UDim2.new(0, 0, 0, 14)
+	boardHeader.AutomaticSize = Enum.AutomaticSize.X
+	local boardPadding = Instance.new("UIPadding")
+	boardPadding.PaddingLeft = UDim.new(0, 6)
+	boardPadding.PaddingRight = UDim.new(0, 6)
+	boardPadding.Parent = boardHeader
+	local boardPill = Instance.new("UICorner")
+	boardPill.CornerRadius = UDim.new(1, 0)
+	boardPill.Parent = boardHeader
 	boardHeader.Text = fill(MenuData.Menu.BoardHeader, {
 		station = MenuData.Menu.Sign.Name,
 		time = MenuData.Menu.Sign.Time,
@@ -242,6 +254,12 @@ local function new(options: Options): MenuUI
 	quiet.TextXAlignment = Enum.TextXAlignment.Center
 	quiet.ZIndex = 30
 	quiet.Parent = stage
+	-- Round 45: compact-only dark text stroke for the bottom-edge lines.
+	local quietStroke = Instance.new("UIStroke")
+	quietStroke.Color = Color3.fromHex("#05080F")
+	quietStroke.Thickness = 1
+	quietStroke.Transparency = 1
+	quietStroke.Parent = quiet
 
 	-- Round 17: build stamp, text only, bottom right corner. A live screenshot
 	-- can then be tied to the build that served it.
@@ -251,7 +269,7 @@ local function new(options: Options): MenuUI
 	buildStamp.AnchorPoint = Vector2.new(1, 1)
 	buildStamp.Position = UDim2.new(1, -16, 1, -10)
 	buildStamp.Size = UDim2.fromOffset(120, 18)
-	buildStamp.Text = "BUILD 44"
+	buildStamp.Text = "BUILD 45"
 	buildStamp.FontFace = Theme.Font.Mono
 	buildStamp.TextSize = 14
 	buildStamp.TextColor3 = PAPER
@@ -259,6 +277,11 @@ local function new(options: Options): MenuUI
 	buildStamp.TextXAlignment = Enum.TextXAlignment.Right
 	buildStamp.ZIndex = 31
 	buildStamp.Parent = stage
+	local stampStroke = Instance.new("UIStroke")
+	stampStroke.Color = Color3.fromHex("#05080F")
+	stampStroke.Thickness = 1
+	stampStroke.Transparency = 1
+	stampStroke.Parent = buildStamp
 
 	local quietToken = 0
 	local function showQuiet(message: string)
@@ -372,6 +395,13 @@ local function new(options: Options): MenuUI
 		panel.Size = UDim2.fromOffset(columnWidth, footerHeight)
 		panel.Position = UDim2.new(0.5, 0, 1, -bottomPad)
 		boardHeader.TextSize = if isCompact then 11 else 12
+		if isCompact then
+			boardHeader.BackgroundColor3 = Color3.fromHex("#05080F")
+			boardHeader.BackgroundTransparency = 0.85
+		else
+			boardHeader.BackgroundTransparency = 1
+		end
+		buttons.setCompact(isCompact)
 		saveLayout.Padding = UDim.new(0, if isCompact then 6 else 8)
 		-- Round 44: compact save strip backing. The cell size, wording and row
 		-- stay; only a dark pill (4 px side pad, r 9, 0.85 transparency) sits
@@ -412,6 +442,8 @@ local function new(options: Options): MenuUI
 		-- transparency, so it reads at the same weight as the save strip.
 		buildStamp.TextSize = 14
 		buildStamp.TextTransparency = 0.2
+		quietStroke.Transparency = if isCompact then 0.35 else 1
+		stampStroke.Transparency = if isCompact then 0.35 else 1
 
 		refreshSelection()
 	end

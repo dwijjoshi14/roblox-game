@@ -183,11 +183,14 @@ local function holdBlackForCutscene()
 	shade.Size = UDim2.fromScale(1, 1)
 	shade.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
 	shade.BorderSizePixel = 0
+	shade.Active = true
 	shade.Parent = layer
 	layer.Parent = playerGui
 	task.spawn(function()
 		local started = os.clock()
-		while layer.Parent ~= nil and os.clock() - started < 1.2 do
+		-- Round 45: a black hold that overstays a frame is invisible; one that
+		-- leaves early is a world flash. Guard is generous, exit is on arrival.
+		while layer.Parent ~= nil and os.clock() - started < 4 do
 			if playerGui:FindFirstChild("CutsceneGui") ~= nil then
 				break
 			end

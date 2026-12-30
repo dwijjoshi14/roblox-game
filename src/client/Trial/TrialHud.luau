@@ -319,6 +319,8 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 	local HOVER_ROW = Color3.fromRGB(22, 44, 78)
 	local toastLine = ""
 	local toastUntil = 0
+	local lastTimerSecond = -1
+	local lastMarks = 0
 	local modalSignature = ""
 	local relayout: () -> ()
 	local refresh: () -> ()
@@ -1029,12 +1031,25 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 	healthStroke.Color = STROKE
 	healthStroke.Transparency = 0.6
 	healthStroke.Parent = healthBox
+	-- Round 45: a pale ghost of recent health behind the fill, draining toward
+	-- the real value, so a hit (and a bandage) reads as a change, not a jump.
+	local healthGhost = Instance.new("Frame")
+	healthGhost.Name = "Ghost"
+	healthGhost.BackgroundColor3 = Palette.Paper
+	healthGhost.BackgroundTransparency = 0.45
+	healthGhost.BorderSizePixel = 0
+	healthGhost.Position = UDim2.fromOffset(2, 2)
+	healthGhost.Size = UDim2.new(1, -4, 1, -4)
+	healthGhost.ZIndex = 1
+	healthGhost.Parent = healthBox
+	local ghostRatio = 1
 	local healthFill = Instance.new("Frame")
 	healthFill.Name = "Fill"
 	healthFill.BackgroundColor3 = Palette.Good
 	healthFill.BorderSizePixel = 0
 	healthFill.Position = UDim2.fromOffset(2, 2)
 	healthFill.Size = UDim2.new(1, -4, 1, -4)
+	healthFill.ZIndex = 2
 	healthFill.Parent = healthBox
 	local healthLabel =
 		makeLabel(healthBox, "Text", fill(Hud.Hp, { value = TrialData.Health.Max }), Theme.Font.Mono, 12, Palette.Paper)
@@ -1216,15 +1231,25 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 	local invPanelRect: Rect? = nil
 	local invShown = false
 	local invClosing = false
+	-- Round 45: one close path for CLOSE, P and the touch PACK button, defined
+	-- below with the open beat it has to stop.
+	local closePack: () -> ()
+	local stopPackOpen: () -> ()
 	local invUse = makeButton(invPanel, "InventoryUse", Hud.InventoryUse, Palette.Good, function()
 		if controlsBlocked or not invOpen then
 			return
 		end
+		-- Round 45: tapping USE during the open beat completes the beat first,
+		-- and a selected card is the one that gets used.
+		stopPackOpen()
 		local bandages = snapshot.bandage + (snapshot.foundBandages or 0)
-		if bandages > 0 and snapshot.health < snapshot.maxHealth then
-			onAction("Bandage", nil)
-		elseif snapshot.flares > 0 then
+		local canHeal = bandages > 0 and snapshot.health < snapshot.maxHealth
+		local canFlare = snapshot.flares > 0
+		local kind = if selectedRow then selectedRow:GetAttribute("Kind") else nil
+		if canFlare and (kind == "flare" or not canHeal) then
 			onAction("Flare", nil)
+		elseif canHeal then
+			onAction("Bandage", nil)
 		end
 	end)
 	invUse.ZIndex = 8
@@ -1233,25 +1258,20 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		if controlsBlocked or not invOpen then
 			return
 		end
-		invOpen = false
-		invClosing = true
-		if invPanelRect then
-			UIKit.tween(invPanel, 0.12, {
-				Position = UDim2.fromOffset(invPanelRect.x + 18, invPanelRect.y),
-			}, Enum.EasingStyle.Quad)
-		end
-		SoundHooks.play(TrialData.Sounds.WindowClose, 0.45)
-		refresh()
+		closePack()
 	end)
 	invClose.ZIndex = 8
 	invClose.TextSize = 10
-	-- Round 29: the pack opens as a short beat. First a slow gold build: the seam
-	-- draws down the panel for 0.5 s while the gold window hum rises under it.
-	-- Then each card drops from the seam, lands hard, dips a hair and settles.
-	-- The hum fades as the last card rests. P (or CLOSE) stops it at once.
+	-- Round 29: the pack opens as a short beat: the gold seam draws down the
+	-- panel while the gold window hum rises under it, then each card drops
+	-- from the seam, lands, dips a hair and settles. The hum fades as the last
+	-- card rests. P (or CLOSE) stops it at once.
+	-- Round 45: the beat is tightened for live play (was ~1.6-2.0 s with an
+	-- empty panel for the first half second): seam 0.16 s, cards staggered
+	-- 0.045 s, flight 0.26 s easing out, readable inside ~0.65 s.
 	local packConn: RBXScriptConnection? = nil
 	local packBase: { [Instance]: { x: number, y: number, w: number, h: number } } = {}
-	local function stopPackOpen()
+	function stopPackOpen()
 		if packConn then
 			packConn:Disconnect()
 			packConn = nil
@@ -1276,6 +1296,9 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		if seam then
 			seam:Destroy()
 		end
+		-- Round 45: the gold window hum is looped; every stop path fades it, so
+		-- closing early no longer leaves it droning until trial teardown.
+		AudioDirector.fadeOut("CUT_SFX_Gold_Window_Hum", 0.25)
 	end
 	local function startPackOpen()
 		stopPackOpen()
@@ -1289,7 +1312,9 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		local seam = Instance.new("Frame")
 		seam.Name = "Seam"
 		seam.AnchorPoint = Vector2.new(0.5, 0.5)
-		seam.Position = UDim2.new(0.5, 0, 0.5, 0)
+		-- Round 45: anchored to the rows area (which starts at y 26), not the
+		-- panel centre, so it never overshoots into the title or foot on touch.
+		seam.Position = UDim2.new(0.5, 0, 0, 26 + invRows.AbsoluteSize.Y / 2)
 		seam.Size = UDim2.fromOffset(2, 6)
 		seam.BackgroundColor3 = GOLD
 		seam.BorderSizePixel = 0
@@ -1307,8 +1332,8 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			end
 		end
 		packBase = base
-		-- Slow build, then the drop. Times in seconds from the first frame.
-		local build, stagger, flight, settle, hitTime = 0.5, 0.11, 0.42, 0.16, 0.24
+		-- Quick build, then the drop. Times in seconds from the first frame.
+		local build, stagger, flight, settle, hitTime = 0.16, 0.045, 0.26, 0.12, 0.18
 		-- The gold window hum rises through the build and fades as the cards rest.
 		AudioDirector.fadeIn("CUT_SFX_Gold_Window_Hum", build + 0.15, { Volume = 0.85 })
 		local start = os.clock()
@@ -1347,10 +1372,10 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 						row.Position = UDim2.fromOffset(math.floor(fromX), math.floor(fromY))
 						row.Rotation = 0
 					elseif t < dropEnd then
-						-- The drop: starts slow, gathers speed into the landing.
+						-- The drop: fast off the seam, easing into the landing.
 						row.Visible = true
 						local k = (t - t0) / flight
-						local e = k * k
+						local e = 1 - (1 - k) ^ 3
 						local fold = math.min(1, k * 2.2)
 						row.Size = UDim2.new(0, b.w, 0, math.floor(b.h * 0.22 + (b.h - b.h * 0.22) * fold))
 						row.Position = UDim2.fromOffset(
@@ -1366,6 +1391,9 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 						row.Size = UDim2.new(0, b.w, 0, b.h)
 						row.Rotation = 0
 						if since <= hitTime and row:FindFirstChild("LandHit") == nil then
+							-- Round 45: a soft tick as each card lands, rising a
+							-- step per card so the pack reads as dealt, not dumped.
+							AudioDirector.play(TrialData.Sounds.Click, { Volume = 0.18, Pitch = 0.9 + index * 0.07 })
 							local hit = Instance.new("Frame")
 							hit.Name = "LandHit"
 							hit.BackgroundColor3 = GOLD
@@ -1388,11 +1416,42 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 				end
 			end
 			local total = build + (#rows - 1) * stagger + flight + settle + hitTime
-			if t > math.min(2.1, total) then
+			if t > total then
 				stopPackOpen()
 			end
 		end)
 	end
+	-- Round 45: the one pack close. Slides out, then actually hides and resets
+	-- the open state. The old CLOSE handler set invClosing and nothing ever
+	-- cleared it, so the panel stayed on screen shifted right forever and
+	-- reopening showed the offset panel with no open beat.
+	local closeToken = 0
+	function closePack()
+		if not invOpen then
+			return
+		end
+		invOpen = false
+		stopPackOpen()
+		invClosing = true
+		closeToken += 1
+		local token = closeToken
+		if invPanelRect then
+			UIKit.tween(invPanel, 0.12, {
+				Position = UDim2.fromOffset(invPanelRect.x + 18, invPanelRect.y),
+			}, Enum.EasingStyle.Quad)
+		end
+		SoundHooks.play(TrialData.Sounds.WindowClose, 0.45)
+		refresh()
+		task.delay(0.14, function()
+			if token ~= closeToken or invOpen then
+				return
+			end
+			invClosing = false
+			invShown = false
+			refresh()
+		end)
+	end
+
 	-- Desktop key hints along the bottom edge; touch gets its own buttons.
 	local hintLabel = makeLabel(root, "KeyHints", Hud.KeyHints, Theme.Font.Mono, 10, SOFT)
 	hintLabel.TextXAlignment = Enum.TextXAlignment.Left
@@ -1404,9 +1463,13 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		if controlsBlocked then
 			return
 		end
-		invOpen = not invOpen
-		SoundHooks.play(TrialData.Sounds.Click, 0.5)
-		refresh()
+		if invOpen then
+			closePack()
+		else
+			invOpen = true
+			SoundHooks.play(TrialData.Sounds.Click, 0.5)
+			refresh()
+		end
 	end)
 	packBtn.ZIndex = 4
 	packBtn.TextSize = 12
@@ -2158,10 +2221,21 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		)
 		local ratio = math.clamp(snapshot.health / math.max(1, snapshot.maxHealth), 0, 1)
 		healthFill.Size = UDim2.new(ratio, -4 * ratio, 1, -4)
+		if ratio > ghostRatio then
+			ghostRatio = ratio
+			healthGhost.Size = UDim2.new(ghostRatio, -4 * ghostRatio, 1, -4)
+		end
 		healthFill.BackgroundColor3 = if ratio > 0.6 then Palette.Good elseif ratio > 0.3 then GOLD else ERROR_RED
 		healthLabel.Text = fill(Hud.Hp, { value = snapshot.health })
 		healthLabel.TextColor3 = Palette.Paper
 		waveLabel.Text = fill(Hud.Wave, { wave = snapshot.wave, total = snapshot.waveCount })
+		-- Round 45: the Marks counter pops once when it grows (search, clear,
+		-- Patron), so gains are noticed without a fly-to animation.
+		if snapshot.marks > lastMarks then
+			marksLabel.TextSize = 14
+			UIKit.tween(marksLabel, 0.25, { TextSize = 11 }, Enum.EasingStyle.Quad)
+		end
+		lastMarks = snapshot.marks
 		marksLabel.Text = fill(Hud.Marks, { marks = snapshot.marks })
 		marksLabel.TextColor3 = if snapshot.marks >= def.Kiosk.Bandage.price then CYAN else GOLD
 		flaresLabel.Text = fill(Hud.Flares, { flares = snapshot.flares })
@@ -2187,23 +2261,23 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			end
 			return string.sub(line, 1, cut - 1), string.sub(line, cut + 5)
 		end
-		local rows: { { label: string, note: string, count: string, color: Color3 } } = {}
-		local function addRow(line: string, count: string, color: Color3)
+		local rows: { { label: string, note: string, count: string, color: Color3, kind: string } } = {}
+		local function addRow(line: string, count: string, color: Color3, kind: string)
 			local label, note = splitRow(line)
-			table.insert(rows, { label = label, note = note, count = count, color = color })
+			table.insert(rows, { label = label, note = note, count = count, color = color, kind = kind })
 		end
-		addRow(fill(Hud.InvBandageRow, { count = invBandages }), "x" .. invBandages, Palette.Good)
-		addRow(fill(Hud.InvFlaresRow, { count = snapshot.flares }), "x" .. snapshot.flares, CYAN)
+		addRow(fill(Hud.InvBandageRow, { count = invBandages }), "x" .. invBandages, Palette.Good, "bandage")
+		addRow(fill(Hud.InvFlaresRow, { count = snapshot.flares }), "x" .. snapshot.flares, CYAN, "flare")
 		if snapshot.hasHook == true then
-			addRow(Hud.InvHookRow, "x1", Palette.Paper)
+			addRow(Hud.InvHookRow, "x1", Palette.Paper, "other")
 		end
 		if snapshot.ironBaton == true then
-			addRow(Hud.InvIronRow, "x1", GOLD)
+			addRow(Hud.InvIronRow, "x1", GOLD, "other")
 		end
 		if snapshot.signalFlare == true then
-			addRow(Hud.InvSignalRow, "x1", CYAN)
+			addRow(Hud.InvSignalRow, "x1", CYAN, "other")
 		end
-		addRow(fill(Hud.InvMarksRow, { marks = snapshot.marks }), tostring(snapshot.marks), GOLD)
+		addRow(fill(Hud.InvMarksRow, { marks = snapshot.marks }), tostring(snapshot.marks), GOLD, "other")
 		local sigParts = { tostring(invRowsW) }
 		for _, r in rows do
 			table.insert(sigParts, r.label .. "|" .. r.count)
@@ -2219,6 +2293,10 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			for index, r in rows do
 				local row = Instance.new("Frame")
 				row.Name = "PackRow"
+				row:SetAttribute("Kind", r.kind)
+				-- Round 45: clip card contents while the card is folded in
+				-- flight; unclipped text spilled outside the slab as stray lines.
+				row.ClipsDescendants = true
 				row.BackgroundColor3 = GLASS_DARK
 				row.BackgroundTransparency = 0.35
 				row.BorderSizePixel = 0
@@ -2276,8 +2354,8 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 				label.TextXAlignment = Enum.TextXAlignment.Left
 				label.TextTruncate = Enum.TextTruncate.AtEnd
 				label.ZIndex = 9
-				local note = makeLabel(row, "Note", r.note, Theme.Font.Mono, 8, GOLD)
-				note.TextTransparency = 0.12
+				local note = makeLabel(row, "Note", r.note, Theme.Font.Mono, 9, GOLD)
+				note.TextTransparency = 0
 				note.Position = UDim2.fromOffset(27, 15)
 				note.Size = UDim2.new(1, -70, 0, 11)
 				note.TextXAlignment = Enum.TextXAlignment.Left
@@ -2308,6 +2386,8 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 					then
 						selectedRow = row
 						hilite(true)
+						-- Round 45: selection drives USE, so refresh its label.
+						refresh()
 					end
 				end)
 				row.InputEnded:Connect(function(input: InputObject)
@@ -2323,11 +2403,20 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		local canHeal = invBandages > 0 and snapshot.health < snapshot.maxHealth
 		local canFlare = snapshot.flares > 0
 		invUse.Visible = canHeal or canFlare
-		invUse.Text = if canHeal then Hud.InventoryUseBandage else Hud.InventoryUseFlare
+		local selectedKind = if selectedRow then selectedRow:GetAttribute("Kind") else nil
+		invUse.Text = if selectedKind == "flare" and canFlare
+			then Hud.InventoryUseFlare
+			elseif canHeal then Hud.InventoryUseBandage
+			else Hud.InventoryUseFlare
 		packBtn.Visible = touchMode and inTrial and snapshot.phase == "Active"
 		packBtn.Text = if invOpen then Hud.InventoryClose else Hud.Pack
 		-- Round 8: the pack slides and scales in, and slides out before it hides.
 		local visibleNow = sessionShown and (invOpen or invClosing)
+		if invOpen and invClosing then
+			-- Reopened mid slide-out: cancel the close and replay the open beat.
+			invClosing = false
+			invShown = false
+		end
 		if invOpen and not invShown then
 			invShown = true
 			invPanel.Visible = true
@@ -2344,8 +2433,9 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 					"out"
 				)
 			end
+			-- Round 45: one WindowOpen, at the seam hit inside startPackOpen.
+			-- This used to play here as well, layering three UI sounds per open.
 			startPackOpen()
-			SoundHooks.play(TrialData.Sounds.WindowOpen, 0.45)
 		end
 		if not invOpen and packConn then
 			stopPackOpen()
@@ -2399,6 +2489,8 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 				kioskOpen = false
 				invOpen = false
 				invClosing = false
+				invShown = false
+				stopPackOpen()
 				modalSignature = ""
 			end
 			if phaseNow == "Active" then
@@ -2518,6 +2610,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			invOpen = false
 			invClosing = false
 			invShown = false
+			stopPackOpen()
 			invPanel.Visible = false
 			packBtn.Visible = false
 			hintLabel.Visible = false
@@ -2619,9 +2712,13 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			if phaseNow ~= "Active" or controlsBlocked then
 				return
 			end
-			invOpen = not invOpen
-			SoundHooks.play(TrialData.Sounds.Click, 0.5)
-			refresh()
+			if invOpen then
+				closePack()
+			else
+				invOpen = true
+				SoundHooks.play(TrialData.Sounds.Click, 0.5)
+				refresh()
+			end
 		end,
 		toggleKiosk = function(_self: View)
 			-- The kiosk never opens behind the fail or clear card.
@@ -2638,6 +2735,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			refresh()
 		end,
 		destroy = function(_self: View)
+			stopPackOpen()
 			localPlayer:SetAttribute("TrialCardOpen", false)
 			-- Every signal this HUD owns is released, so nothing fires after it is gone.
 			for _, connection in connections do
@@ -2751,10 +2849,22 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 				return
 			end
 			if snapshot.active and snapshot.endsAt > 0 then
-				timerLabel.Text = TrialLogic.formatClock(math.max(0, snapshot.endsAt - workspace:GetServerTimeNow()))
+				-- Round 45: the clock text changes once a second; do not rebuild
+				-- and reassign it every frame.
+				local left = math.max(0, snapshot.endsAt - workspace:GetServerTimeNow())
+				local whole = math.ceil(left)
+				if whole ~= lastTimerSecond then
+					lastTimerSecond = whole
+					timerLabel.Text = TrialLogic.formatClock(left)
+				end
 				if snapshot.secondsLeft <= def.Clock.WarningSeconds then
 					timerLabel.TextColor3 = GOLD
 				end
+			end
+			local ratioNow = math.clamp(snapshot.health / math.max(1, snapshot.maxHealth), 0, 1)
+			if ghostRatio > ratioNow then
+				ghostRatio = math.max(ratioNow, ghostRatio - 0.0035)
+				healthGhost.Size = UDim2.new(ghostRatio, -4 * ghostRatio, 1, -4)
 			end
 			if toast.Visible and (os.clock() >= toastUntil or beatOpen) then
 				toast.Visible = false

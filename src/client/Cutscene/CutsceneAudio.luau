@@ -174,7 +174,8 @@ function Audio:onCue(id: string)
 end
 
 function Audio:stopAll()
-	AudioDirector.stopAll()
+	-- Round 45: fade the beds into the trial arrival instead of a hard cut.
+	AudioDirector.fadeOutAll(0.4)
 end
 
 return {

@@ -24,6 +24,7 @@ local Players = game:GetService("Players")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local CutsceneData = require(Shared:WaitForChild("CutsceneData"))
 local Net = require(Shared:WaitForChild("Net"))
 
 local RateLimiter = require(script.Parent.Parent:WaitForChild("RateLimiter"))
@@ -39,6 +40,9 @@ local state: { [Player]: CutsceneState } = {}
 -- True once the client says it is listening (CutsceneReady). The profile can
 -- load after that, so the server must remember the request and answer later.
 local ready: { [Player]: boolean } = {}
+-- Round 45: when CutsceneStart was sent, so an instant CutsceneDone from a
+-- modified client cannot skip the unskippable opening.
+local startedAt: { [Player]: number } = {}
 local limitReady = RateLimiter.new(4, 10)
 local limitDone = RateLimiter.new(2, 10)
 
@@ -82,6 +86,7 @@ function CutsceneService.request(player: Player): boolean
 		return false
 	end
 	setState(player, "Playing")
+	startedAt[player] = os.clock()
 	freezeCharacter(player, true)
 	Net.CutsceneStart:FireClient(player)
 	warn(`[Open] 5 cutscene start sent: {player.Name}`)
@@ -93,6 +98,15 @@ local function onDone(player: Player)
 	if state[player] ~= "Playing" then
 		return
 	end
+	-- Round 45: the opening cannot be skipped, so Done is only believable once
+	-- most of its length has actually elapsed on the server clock. The slack
+	-- covers set build time and clock differences; a legit client always
+	-- reports later than this, never earlier.
+	local started = startedAt[player]
+	if started ~= nil and os.clock() - started < CutsceneData.Total - 10 then
+		return
+	end
+	startedAt[player] = nil
 	warn(`[Open] 6 cutscene done: {player.Name}`)
 	local record = DataService.get(player)
 	if not record then
@@ -159,6 +173,7 @@ function CutsceneService.start()
 		freezeCharacter(player, false)
 		state[player] = nil
 		ready[player] = nil
+		startedAt[player] = nil
 	end)
 end
 

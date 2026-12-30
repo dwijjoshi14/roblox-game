@@ -10,6 +10,7 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+local HapticService = game:GetService("HapticService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Net = require(Shared:WaitForChild("Net"))
@@ -131,8 +132,38 @@ local function hideGameGui()
 	end)
 end
 
+-- Round 45: when the local swing animation was predicted, so the server echo
+-- of that same swing does not restart it.
+local predictedSwingAt = -10
+
 local function sendAction(action: string, value: string?)
+	-- Round 45: local swing prediction. The baton moves on the input frame
+	-- instead of a server round trip later, which matters most on phones.
+	-- A rejected swing (cooldown, paused) shows one phantom swing; the server
+	-- still owns every number.
+	if action == "Swing" and sessionActive and hands then
+		predictedSwingAt = os.clock()
+		local handsNow = hands :: TrialHands.Hands
+		handsNow:onEvent(TrialData.Events.Swing, nil)
+	end
 	Net.TrialAction:FireServer(action, value)
+end
+
+-- Round 45: short touch haptic pulse for hurt/kill/flare on phones.
+local function hapticPulse(power: number, seconds: number)
+	if not touchMode or reduceMotionOn then
+		return
+	end
+	pcall(function()
+		if HapticService:IsMotorSupported(Enum.UserInputType.Touch, Enum.VibrationMotor.Large) then
+			HapticService:SetMotor(Enum.UserInputType.Touch, Enum.VibrationMotor.Large, power)
+			task.delay(seconds, function()
+				pcall(function()
+					HapticService:SetMotor(Enum.UserInputType.Touch, Enum.VibrationMotor.Large, 0)
+				end)
+			end)
+		end
+	end)
 end
 
 -- Tunnel and carriage beds run under the whole Trial One ride.
@@ -251,7 +282,8 @@ local function stopSession()
 	tunnelOn = false
 	sealOn = false
 	mothOn = false
-	AudioDirector.stopAll()
+	-- Round 45: beds fade into the menu instead of cutting to silence.
+	AudioDirector.fadeOutAll(0.4)
 	lastEventId = 0
 	lastFlareId = 0
 	lastPhase = ""
@@ -479,7 +511,21 @@ function TrialController.start()
 				(body :: TrialBody.Body):onEvent(data.event, data)
 			end
 			if hands then
-				(hands :: TrialHands.Hands):onEvent(data.event, data)
+				-- Round 45: skip the hands restart when this echo is the swing
+				-- already predicted locally; effects/body still play in full.
+				local isSwingEcho = data.event == TrialData.Events.Swing
+					or data.event == TrialData.Events.Hit
+					or data.event == TrialData.Events.Kill
+				if not (isSwingEcho and os.clock() - predictedSwingAt < 0.3) then
+					(hands :: TrialHands.Hands):onEvent(data.event, data)
+				end
+			end
+			if data.event == TrialData.Events.Hurt then
+				hapticPulse(0.7, 0.12)
+			elseif data.event == TrialData.Events.Kill then
+				hapticPulse(0.45, 0.08)
+			elseif data.event == TrialData.Events.Flare then
+				hapticPulse(0.55, 0.15)
 			end
 			if enemyAnim then
 				(enemyAnim :: TrialEnemyAnim.EnemyAnim):onEvent(data.event, data)

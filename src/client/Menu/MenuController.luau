@@ -39,7 +39,7 @@ local function setGameGui(visible: boolean)
 	end
 end
 
-local function close()
+local function close(restoreGameGui: boolean?)
 	if not open then
 		return
 	end
@@ -61,14 +61,18 @@ local function close()
 	if openVeil then
 		openVeil:Destroy()
 	end
-	setGameGui(true)
+	-- Round 45: on the trial-bound exit the scaffold GameUI stays hidden; it
+	-- used to flash for the frames before TrialStart hid it again.
+	if restoreGameGui ~= false then
+		setGameGui(true)
+	end
 end
 
 -- Exit transition: a soft dark veil eases over the menu, the menu closes and the
 -- next screen starts under it, then the veil lifts. Reduce Motion skips the veil.
 local function exitThroughVeil(message: string, handler: ((string) -> ())?)
 	if not UIKit.motionEnabled() then
-		close()
+		close(false)
 		if handler then
 			handler(message)
 		end
@@ -91,17 +95,29 @@ local function exitThroughVeil(message: string, handler: ((string) -> ())?)
 	shade.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
 	shade.BackgroundTransparency = 1
 	shade.BorderSizePixel = 0
+	-- Round 45: veils take input, so nothing under the cover can be blind-clicked.
+	shade.Active = true
 	shade.Parent = layer
 	layer.Parent = playerGui
 	veil = layer
 	local closing = Ease.tween(shade, 0.16, { BackgroundTransparency = 0 }, "quad", "in")
 	closing.Completed:Wait()
-	close()
+	close(false)
 	if handler then
 		handler(message)
 	end
-	-- Let the next screen take its first frame under the dark before it lifts.
-	task.wait(0.22)
+	-- Round 45: lift on readiness, not only on a timer. The trial HUD and the
+	-- cutscene arrive from the server, so on a slow round trip the old fixed
+	-- 0.22 s could lift onto bare world. 0.22 s stays the minimum; the guard
+	-- keeps a lost handoff from holding black forever.
+	local started = os.clock()
+	while os.clock() - started < 2.5 do
+		local arrived = playerGui:FindFirstChild("TrialGui") ~= nil or playerGui:FindFirstChild("CutsceneGui") ~= nil
+		if arrived and os.clock() - started >= 0.22 then
+			break
+		end
+		task.wait()
+	end
 	local opening = Ease.tween(shade, 0.55, { BackgroundTransparency = 1 }, "quad", "out")
 	opening.Completed:Wait()
 	if veil == layer then
@@ -170,6 +186,7 @@ function MenuController.open(snapshot: Net.FlowSnapshot, resultHandler: ((string
 		shade.Size = UDim2.fromScale(1, 1)
 		shade.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
 		shade.BorderSizePixel = 0
+		shade.Active = true
 		shade.Parent = layer
 		local sealGlow = Instance.new("Frame")
 		sealGlow.Name = "SealGlow"

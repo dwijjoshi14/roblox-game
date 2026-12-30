@@ -1638,3 +1638,32 @@ As route to MERIDIAN (place 72188282576032, `persistedToCloud` true); fresh
 live join reads BUILD 44 at 1280x901 and 1920x1080 (`v44_live_*`,
 `v44_build_*`). The 1920 Trials board -0.3 is the weakest item for round 45.
 Stills: 54 v44 files in `C:\Users\dwijj\Pictures\RobloxPlaytestScreens`.
+
+## Round 45
+
+Cloud round (repo only, no Studio): server authority/save fixes, Trial One
+difficulty tuning, pack opening rebuild, transition and phone contrast fixes.
+No new parts, lights, emitters, beams, meshes, textures or assets; every
+change is code or GUI. Counts from `scripts/check.sh` performance budget,
+identical to round 44:
+
+| Scene | Parts | Lights | Emitters | Beams | Verdict |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Menu scene (default) | 406 | 12 | 8 | 11 | OK |
+| Menu scene (touch low tier) | 404 | 12 | 8 | 11 | OK |
+| Trial arena (10 Silt) | 163 | 9 | 3 | 0 | OK |
+| Trial train (8 Loam) | 230 | 6 | 3 | 0 | OK |
+| Cutscene set | 373 | 12 | 8 | 6 | OK |
+| Place.rbxlx assets | - | - | - | - | 9 mesh parts, 8 SurfaceAppearances, 26 texture ids, 34.7 MiB at 512 |
+
+`build/Place.rbxlx` 1,368,336 bytes (round 44: 1,348,005; growth is code).
+Per-frame work removed: MenuSky recursive FindFirstChild + 6 name lookups,
+TrialEffects GetChildren + name match (now 2 Hz rescan), HUD timer text
+rebuild (now per second), menu hover poll on touch-only, Clear/Fail snapshot
+resend at 5/s, garbage-action snapshot sends. No phone frame times, contrast
+samples or live join were measured this round; those stay PC steps in
+`bugfix-log-round45.md`. The 1920 Trials board 8.5 vs 8.8 was judged
+measurement noise from code (static text, LightInfluence 0, identical panel
+luma); remeasure at fixed elapsed time, median of N, next PC round.
+`bash scripts/check.sh` exit 0, ALL CHECKS PASSED. BUILD 45 is stamped in
+code but not live; BUILD 44 remains live until the PC publish.

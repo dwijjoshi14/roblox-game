@@ -63,6 +63,7 @@ export type Group = {
 		parent: Instance
 	) -> ButtonRecord,
 	refresh: () -> (),
+	setCompact: (on: boolean) -> (),
 	setFocusMode: (on: boolean) -> (),
 	setModal: (open: boolean) -> (),
 	setBusy: (busy: boolean) -> (),
@@ -78,6 +79,8 @@ local function new(): Group
 	local focusMode = false
 	local modalOpen = false
 	local busy = false
+	-- Round 45: compact phone layout deepens the secondary rest fill.
+	local compact = false
 	-- Round 18: the readout clock. Only read while Config.HoverReadout is true.
 	local readoutNext = 0
 
@@ -87,6 +90,7 @@ local function new(): Group
 		focusMode = false,
 		add = nil :: any,
 		refresh = function() end,
+		setCompact = function(_on: boolean) end,
 		setFocusMode = function(_on: boolean) end,
 		setModal = function(_open: boolean) end,
 		setBusy = function(_isBusy: boolean) end,
@@ -315,7 +319,9 @@ local function new(): Group
 				cap.BackgroundTransparency = 0.12
 			end
 			record.button.BackgroundColor3 = DEEP_PANEL
-			record.button.BackgroundTransparency = if primary then 0.12 else 0.55
+			-- Round 45: secondary rest fill 0.55 -> 0.25 on compact phones,
+			-- where the bright floor washed the PAPER label out. Desktop same.
+			record.button.BackgroundTransparency = if primary then 0.12 elseif compact then 0.25 else 0.55
 			if record.glow then
 				record.glow.BackgroundTransparency = 0.9
 			end
@@ -392,7 +398,9 @@ local function new(): Group
 	-- polling the mouse and the last hub's buttons every frame for the rest of
 	-- the Play session.
 	local hoverConnection = RunService.RenderStepped:Connect(function()
-		if #records == 0 then
+		-- Round 45: no pointer, no poll. Touch-only phones skip the per-frame
+		-- mouse/inset reads entirely.
+		if #records == 0 or not UserInputService.MouseEnabled then
 			return
 		end
 		local mouse = UserInputService:GetMouseLocation()
@@ -453,6 +461,12 @@ local function new(): Group
 
 	group.add = add
 	group.refresh = refresh
+	group.setCompact = function(on: boolean)
+		if compact ~= on then
+			compact = on
+			refresh()
+		end
+	end
 	group.setFocusMode = function(on: boolean)
 		focusMode = on
 		group.focusMode = on

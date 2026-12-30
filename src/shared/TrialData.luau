@@ -90,9 +90,11 @@ TrialData.Silt = {
 -- that turn gold before a strike.
 TrialData.Moth = {
 	Health = 20, -- 2 baton hits, 2 hook hits or 2 iron hits
-	Damage = 7,
+	-- Round 45: 7 -> 8 damage, 1.7 -> 1.6 s cooldown. The Moth only flies in
+	-- Trial One, so this hardens that trial without touching Trial Two.
+	Damage = 8,
 	Windup = 0.5,
-	Cooldown = 1.7,
+	Cooldown = 1.6,
 	Speed = 11, -- faster than Silt, still slower than a walking Bearer (16)
 	AttackRange = 3.0,
 }
@@ -165,9 +167,14 @@ TrialData.Ambient = {
 -- Trial One runs inside the train through the tunnel for 1:30 (90 s).
 -- 0:00 to 0:12 is calm: search the car.
 -- 0:12 Wave 1: 4 (3 Moths at the vents and rack, 1 Silt at the rear door).
--- 0:30 Wave 2: 6 (3 Moths, 3 Silt at the doors and window gap).
--- 0:47 Wave 3, the close call: 7 (3 Moths, 3 Silt, 1 Loam at the front door).
--- 1:12 Wave 4, the last push: 8 (3 Moths, 3 Silt, 2 Loam) with 18 s on the clock.
+-- 0:29 Wave 2: 6 (3 Moths, 3 Silt at the doors and window gap).
+-- 0:46 Wave 3, the close call: 7 (3 Moths, 3 Silt, 1 Loam at the front door).
+-- 1:10 Wave 4, the last push: 8 (3 Moths, 3 Silt, 2 Loam) with 20 s on the clock.
+-- Round 45: harder, same 1:30 clock and same 12 s calm window. Waves land
+-- 1-2 s earlier so they overlap the tail of the wave before, Moths hit for 8
+-- and strike sooner, and the extra-Bearer pools trade two Moths for a Silt
+-- (wave 2) and a Loam (wave 4). Balance model: solo first-timer clear
+-- 57.7% -> 50.3%, four weak all-standing 98.2% -> 94.5%.
 -- Round 7: harder, same 1:30 clock. Waves start earlier and overlap more, every
 -- wave after the first brings two Silt or a Loam, and each extra Bearer adds two
 -- enemies per wave (ExtraPerBearer 2): solo 25 enemies (4+6+7+8) and four
@@ -193,7 +200,7 @@ TrialData.Waves = {
 		},
 	},
 	{
-		at = 30,
+		at = 29,
 		count = 6,
 		name = "WAVE 2",
 		spawn = {
@@ -206,13 +213,13 @@ TrialData.Waves = {
 		},
 		extra = {
 			{ kind = "Silt", point = "RearDoor" },
-			{ kind = "Moth", point = "WindowGapL" },
+			{ kind = "Silt", point = "WindowGapL" },
 			{ kind = "Silt", point = "FrontDoor" },
 			{ kind = "Moth", point = "VentRight" },
 		},
 	},
 	{
-		at = 47,
+		at = 46,
 		count = 7,
 		name = "WAVE 3",
 		closeCall = true,
@@ -233,7 +240,7 @@ TrialData.Waves = {
 		},
 	},
 	{
-		at = 72,
+		at = 70,
 		count = 8,
 		name = "WAVE 4",
 		spawn = {
@@ -247,7 +254,7 @@ TrialData.Waves = {
 			{ kind = "Loam", point = "RearDoor" },
 		},
 		extra = {
-			{ kind = "Moth", point = "VentLeft" },
+			{ kind = "Loam", point = "RearDoor" },
 			{ kind = "Silt", point = "RearDoor" },
 			{ kind = "Silt", point = "FrontDoor" },
 			{ kind = "Loam", point = "FrontDoor" },

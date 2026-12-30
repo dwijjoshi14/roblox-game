@@ -312,6 +312,10 @@ function TrialEffects.new(): Effects
 	local gutterActive = false
 	local stunRings: { StunRing } = {}
 	local loamSteps: { [Model]: LoamStep } = {}
+	-- Round 45: cached Loam models, rescanned twice a second instead of a
+	-- GetChildren + name match over the whole set every frame.
+	local loamModels: { Model } = {}
+	local loamScanAt = 0
 	local dustIndex = 0
 	local damageIndex = 0
 	local elapsedFx = 0
@@ -636,11 +640,21 @@ function TrialEffects.new(): Effects
 			local set = setFolder(activeTrialId)
 			if set == nil then
 				loamSteps = {}
+				loamModels = {}
 			else
+				if os.clock() >= loamScanAt then
+					loamScanAt = os.clock() + 0.5
+					local found: { Model } = {}
+					for _, child in set:GetChildren() do
+						if child:IsA("Model") and string.match(child.Name, "^Loam%d+$") ~= nil then
+							table.insert(found, child :: Model)
+						end
+					end
+					loamModels = found
+				end
 				local alive: { [Model]: boolean } = {}
-				for _, child in set:GetChildren() do
-					if child:IsA("Model") and string.match(child.Name, "^Loam%d+$") ~= nil then
-						local model = child :: Model
+				for _, model in loamModels do
+					if model.Parent ~= nil then
 						alive[model] = true
 						local pos = model:GetPivot().Position
 						local step = loamSteps[model]

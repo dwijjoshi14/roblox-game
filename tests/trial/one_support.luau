@@ -89,7 +89,7 @@ return function(check: (string, boolean) -> ())
 			and string.find(clientController, "view:hide()", 1, true) ~= nil
 			and string.find(clientController, "fx:stop()", 1, true) ~= nil
 			and string.find(clientController, "TrialGrade.restore()", 1, true) ~= nil
-			and string.find(clientController, "AudioDirector.stopAll()", 1, true) ~= nil
+			and string.find(clientController, "AudioDirector.fadeOutAll(0.4)", 1, true) ~= nil
 	)
 	check(
 		"client reuses HUD and effects after returning",
@@ -175,7 +175,8 @@ return function(check: (string, boolean) -> ())
 	)
 	check(
 		"server owns solo pause, freezes the tick and rebuilds the held end time",
-		string.find(serverSource, "local function activeTrialCount", 1, true) ~= nil
+		-- Round 45: pause is judged per room, not server-wide.
+		string.find(serverSource, "memberCount(room)", 1, true) ~= nil
 			and string.find(serverSource, "local function pauseTrial", 1, true) ~= nil
 			and string.find(serverSource, "local function resumeTrial", 1, true) ~= nil
 			and string.find(serverSource, "TrialLogic.pauseAvailable", 1, true) ~= nil
@@ -192,7 +193,7 @@ return function(check: (string, boolean) -> ())
 			and string.find(serverSource, "togglePause(player, trial)", 1, true) ~= nil
 			and string.find(serverSource, "if trial ~= nil and trial.paused then", 1, true) ~= nil
 			and string.find(serverSource, "trial.lastSwing += now - trial.pausedAt", 1, true) ~= nil
-			and string.find(serverSource, "if trial.paused and activePlayers > 1 then", 1, true) ~= nil
+			and string.find(serverSource, "memberCount(trial.room) > 1 or heldTooLong", 1, true) ~= nil
 			and string.find(serverSource, "resumeTrial(trial)", 1, true) ~= nil
 	)
 	check(

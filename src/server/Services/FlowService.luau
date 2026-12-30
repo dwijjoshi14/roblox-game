@@ -153,6 +153,13 @@ end
 -- A live DataStore load can take longer than the client boot. Keep waiting
 -- while the player is here, so the route is always sent once the profile lands.
 local function onBootDone(player: Player)
+	-- Round 45: BootDone is a boot handshake, not a state reset. A client that
+	-- fires it mid-trial must not be dropped back to Menu, where Continue would
+	-- restart the trial with fresh spots and full health (a Marks farm).
+	local current = state[player]
+	if current ~= nil and current ~= "Booting" then
+		return
+	end
 	warn(`[Open] 1 boot done: {player.Name}`)
 	local record = DataService.waitFor(player)
 	while not record and player.Parent == Players do
@@ -218,12 +225,14 @@ local function onContinue(player: Player, requestedMode: unknown): Net.ContinueP
 		setState(player, "Menu")
 		return payload(player, "Continue", true, TextData.Hub.PlatformLine, "platform", nil)
 	end
+	-- Round 45: claim the state before the yielding save, so a second Continue
+	-- during the save cannot also pass the Menu check and restart the trial.
+	setState(player, "Playing")
 	DataService.touch(player)
 	local saved = saveRecord(player)
 	if not saved then
 		message = MenuData.Quiet.SaveFailed
 	end
-	setState(player, "Playing")
 	FlowSignals.TrialRequested:Fire(player, trialId)
 	return payload(player, if continuing then "Continue" else "Enter", saved, message, "trial", trialId)
 end
@@ -240,9 +249,10 @@ local function onCutsceneCompleted(player: Player)
 		record.data.progress = beat
 		record.data.hasSave = true
 	end
+	-- Round 45: same state-before-save guard as onContinue.
+	setState(player, "Playing")
 	DataService.touch(player)
 	local saved = saveRecord(player)
-	setState(player, "Playing")
 	local start = payload(
 		player,
 		"Continue",

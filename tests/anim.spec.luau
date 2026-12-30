@@ -232,7 +232,7 @@ check(
 )
 check(
 	"controller still restores on stop",
-	has(controller, "TrialGrade.restore()") and has(controller, "AudioDirector.stopAll()")
+	has(controller, "TrialGrade.restore()") and has(controller, "AudioDirector.fadeOutAll(0.4)")
 )
 
 local body = read("src/client/Trial/TrialBody.luau")
