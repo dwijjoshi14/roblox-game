@@ -23,6 +23,7 @@ the place file the Rojo build produces.
 | 45 agent skills (local, re-create with `./scripts/install-skills.sh`) | `.agents/skills/` |
 | Game code (Rojo) | [src/](src/) |
 | Design docs (writing, cutscene, menu, sound) | [docs/design/](docs/design/) |
+| Handovers (Buffy work order, Muse state) | [docs/handover-buffy.md](docs/handover-buffy.md), [docs/handover-muse.md](docs/handover-muse.md) |
 | Pure Luau tests (Lune) | [tests/](tests/) |
 
 ## Layout

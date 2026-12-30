@@ -117,3 +117,5 @@ After that, in rough order:
 ## Handing back
 
 When Dwij says hand it back, Buffy needs: the latest round number and BUILD, the commit SHA, this file updated, and the last weakest item. The plan file plans/roblox-game.md should also be brought up to date with every Muse round.
+
+Handed back 2026-12-30 after round 45: Buffy's work order is `docs/handover-buffy.md` (state of play, PC steps to land BUILD 45, Dwij's 10x brief by category, round 46 to 49 sequence, hand-back checklist). Latest round 45, BUILD 45 in repo (commits d2c364c, b51b76c), BUILD 44 still live, weakest item the shared physical set.
