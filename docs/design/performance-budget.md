@@ -1319,3 +1319,57 @@ no flicker or z-fighting seen. Published with the ribbon Publish As route to
 MERIDIAN; fresh live join reads BUILD 38 at both sizes. Stills:
 `v38_phone_hub_s0..s4.png`, `v38_live_1280x901_s0..s4.png`,
 `v38_live_1920x1080_s0..s4.png`.
+
+
+## Round 39: housed Watcher eye, brighter wordmark tagline
+
+Stamp BUILD 39. Menu parts stay 412 (ceilings 450 / 12 / 8 / 14); touch stays
+410. The eye gains a dark socket housing, inner well, clipped upper lid
+contour and two-layer soft brow shadow, all GUI frames; the opaque `#124A70`
+iris and 2 px cyan ring are unchanged. The desktop wordmark tagline rises
+12 to 15 px and 0.1 to 0 transparency. No part, light, emitter, beam, asset
+or texture is added.
+
+| Scene | Parts / 450 | Lights / 12 | Emitters / 8 | Beams / 14 | Status |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Menu scene (default) | 412 | 12 | 8 | 11 | OK |
+| Menu scene (touch low tier) | 410 | 12 | 8 | 11 | OK |
+| Trial arena (10 Silt) | 163 | 9 | 3 | 0 | OK |
+| Trial train (8 Loam) | 230 | 6 | 3 | 0 | OK |
+| Cutscene set | 376 | 12 | 8 | 6 | OK |
+| Place.rbxlx assets | - | - | - | - | 9 mesh parts, 8 SurfaceAppearances, 26 texture ids, 34.7 MiB at 512 |
+
+Eye pixel measurements, before -> after, live s0 stills:
+
+| Size | Socket px | Socket luma | Socket / panel | Panel luma | Iris px | Iris luma | Brow strip luma |
+| --- | --- | ---: | --- | ---: | --- | ---: | ---: |
+| 1280x901 | 100x58 -> 102x60 | 21.6 -> 10.8 | 0.90 -> 0.44 | 24.1 -> 24.7 | 32x33 -> 32x33 | 64.9 -> 64.9 | 17.1 -> 7.8 |
+| 1920x1080 | 99x63 -> 102x64 | 29.4 -> 13.8 | 1.04 -> 0.49 | 28.2 -> 28.4 | 33x33 -> 33x33 | 64.9 -> 64.9 | 30.5 -> 11.3 |
+| 568x320 | 46x26 -> 47x29 | 44.3 -> 20.0 | 0.48 -> 0.19 | 91.6 -> 107.5 | 22x22 -> 20x22 | 64.8 -> 65.0 | 167.5 -> 50.4 |
+
+Lid arc luma measures 80.7 at 1280x901 and 80.9 at 1920x1080. Tagline text
+band height 11 -> 13 px and width 179 -> 218 px at both desktop sizes.
+
+Boards held: panel luma 14.1; row contrast 9.5 at 1280 and 9.5 to 9.6 at
+1920; header heights 16 / 15 px and 19 / 18 px; row heights 10 to 12 px and
+13 to 16 px. Cold star edge max 2 px steps 24.6 and 17.5 at 1920x1080, 27.8
+at 1280x901, 59.3 and 48.7 at 568x320; all monotonic, no edge or ring.
+
+Phone frame time, Studio Play, 12 s client RenderStepped sample, fresh hub:
+
+| Sample | Frames | Avg | p95 | p99 | Worst | Over 33.3 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Round 38 phone 568x320 fresh hub | 685 | 16.67 ms | 17.72 ms | 18.28 ms | 26.23 ms | 0 |
+| Round 39 phone 568x320 fresh hub | 685 | 16.66 ms | 17.80 ms | 18.56 ms | 22.26 ms | 0 |
+
+Phone probe, Studio Play viewport 568x378, Place_r39, 5 samples: GUI arc
+stars x 20..174 (154 px wide), y 41..84 (43 px tall); left 20 px, top 41 px;
+halo x 121..181, y 32..92; gap 29 px; 0 occluded of 35 star ray checks;
+0 console errors; world arc hidden 9 of 9 named parts. Desktop arc bright
+body left 33 to 37 px at 1280x901 and 239 to 241 px at 1920x1080; outer left
+with rim about 23 to 27 px and 226 to 228 px. Bench stills at both sizes show
+steady slats, gaps, arm posts, trim and sheen; no flicker or z-fighting seen.
+Published with the ribbon Publish As route to MERIDIAN; fresh live join reads
+BUILD 39 at both sizes. Stills: `v39_phone_hub_s0..s4.png`,
+`v39_live_1280x901_s0..s4.png`, `v39_live_1920x1080_s0..s4.png`, and
+`v39_eye_before_*` / `v39_eye_after_*` crops for all three sizes.

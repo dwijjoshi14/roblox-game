@@ -48,6 +48,8 @@ export type Handles = {
 	dustDots: { Frame },
 	ruleGlint: Frame,
 	eye: Frame,
+	browSoft: Frame,
+	browShadow: Frame,
 	iris: Frame,
 	irisGlow: Frame,
 	pupil: Frame,
@@ -422,12 +424,16 @@ function MenuSky.build(stage: Instance, lowTier: boolean): Handles
 
 	-- ------------------------------------------------------------ the Watcher eye far off
 
+	-- Round 39: the Watcher eye becomes a housed eye. The capsule is a dark
+	-- socket with a muted steel rim, an inner well, a clipped upper lid contour
+	-- and a soft two-layer brow shadow above. GUI frames only; the opaque
+	-- #124A70 iris and its 2 px cyan ring are unchanged.
 	local eye = Instance.new("Frame")
 	eye.Name = "WatcherEye"
 	eye.AnchorPoint = Vector2.new(0.5, 0.5)
 	eye.Size = UDim2.fromOffset(64, 36)
-	eye.BackgroundColor3 = Color3.fromHex("#07111F")
-	eye.BackgroundTransparency = 0.25
+	eye.BackgroundColor3 = Color3.fromHex("03080F")
+	eye.BackgroundTransparency = 0.06
 	eye.BorderSizePixel = 0
 	eye.ZIndex = 4
 	eye.Parent = stage
@@ -435,10 +441,75 @@ function MenuSky.build(stage: Instance, lowTier: boolean): Handles
 	eyeCorner.CornerRadius = UDim.new(1, 0)
 	eyeCorner.Parent = eye
 	local eyeStroke = Instance.new("UIStroke")
-	eyeStroke.Color = STAR_CYAN
-	eyeStroke.Thickness = 1
-	eyeStroke.Transparency = 0.4
+	eyeStroke.Color = Color3.fromHex("3F5F7C")
+	eyeStroke.Thickness = 2
+	eyeStroke.Transparency = 0.12
 	eyeStroke.Parent = eye
+
+	local socketInner = Instance.new("Frame")
+	socketInner.Name = "SocketInner"
+	socketInner.AnchorPoint = Vector2.new(0.5, 0.5)
+	socketInner.Position = UDim2.fromScale(0.5, 0.5)
+	socketInner.Size = UDim2.fromScale(0.84, 0.7)
+	socketInner.BackgroundColor3 = Color3.fromHex("01040A")
+	socketInner.BackgroundTransparency = 0.08
+	socketInner.BorderSizePixel = 0
+	socketInner.ZIndex = 4
+	socketInner.Parent = eye
+	local socketInnerCorner = Instance.new("UICorner")
+	socketInnerCorner.CornerRadius = UDim.new(1, 0)
+	socketInnerCorner.Parent = socketInner
+
+	local lidClip = Instance.new("Frame")
+	lidClip.Name = "LidClip"
+	lidClip.AnchorPoint = Vector2.new(0.5, 0.5)
+	lidClip.Position = UDim2.fromScale(0.5, 0.27)
+	lidClip.Size = UDim2.fromScale(0.94, 0.55)
+	lidClip.BackgroundTransparency = 1
+	lidClip.BorderSizePixel = 0
+	lidClip.ClipsDescendants = true
+	lidClip.ZIndex = 4
+	lidClip.Parent = eye
+	local lidArc = Instance.new("Frame")
+	lidArc.Name = "LidContour"
+	lidArc.AnchorPoint = Vector2.new(0.5, 0.5)
+	lidArc.Position = UDim2.fromScale(0.5, 0.892)
+	lidArc.Size = UDim2.fromScale(0.94, 1.7)
+	lidArc.BackgroundTransparency = 1
+	lidArc.BorderSizePixel = 0
+	lidArc.ZIndex = 4
+	lidArc.Parent = lidClip
+	local lidArcCorner = Instance.new("UICorner")
+	lidArcCorner.CornerRadius = UDim.new(1, 0)
+	lidArcCorner.Parent = lidArc
+	local lidStroke = Instance.new("UIStroke")
+	lidStroke.Color = Color3.fromHex("6E9AB8")
+	lidStroke.Thickness = 2
+	lidStroke.Transparency = 0.3
+	lidStroke.Parent = lidArc
+
+	local browSoft = Instance.new("Frame")
+	browSoft.Name = "BrowShadowSoft"
+	browSoft.AnchorPoint = Vector2.new(0.5, 0.5)
+	browSoft.BackgroundColor3 = Color3.fromHex("01040A")
+	browSoft.BackgroundTransparency = 0.68
+	browSoft.BorderSizePixel = 0
+	browSoft.ZIndex = 3
+	browSoft.Parent = stage
+	local browSoftCorner = Instance.new("UICorner")
+	browSoftCorner.CornerRadius = UDim.new(1, 0)
+	browSoftCorner.Parent = browSoft
+	local browShadow = Instance.new("Frame")
+	browShadow.Name = "BrowShadow"
+	browShadow.AnchorPoint = Vector2.new(0.5, 0.5)
+	browShadow.BackgroundColor3 = Color3.fromHex("01040A")
+	browShadow.BackgroundTransparency = 0.4
+	browShadow.BorderSizePixel = 0
+	browShadow.ZIndex = 3
+	browShadow.Parent = stage
+	local browShadowCorner = Instance.new("UICorner")
+	browShadowCorner.CornerRadius = UDim.new(1, 0)
+	browShadowCorner.Parent = browShadow
 
 	-- Round 35: the Watcher eye gets a visible iris ring and a soft warm inner
 	-- glow, so it reads as an eye at a glance instead of an empty dark pill.
@@ -602,7 +673,7 @@ function MenuSky.build(stage: Instance, lowTier: boolean): Handles
 	tagline.Text = MenuData.Tagline
 	tagline.FontFace = Theme.Font.Mono
 	tagline.TextColor3 = CYAN
-	tagline.TextTransparency = 0.1
+	tagline.TextTransparency = 0
 	tagline.TextXAlignment = Enum.TextXAlignment.Center
 	tagline.ZIndex = 6
 	tagline.Parent = header
@@ -624,6 +695,8 @@ function MenuSky.build(stage: Instance, lowTier: boolean): Handles
 		worldStars = worldStars,
 		ruleGlint = ruleGlint,
 		eye = eye,
+		browSoft = browSoft,
+		browShadow = browShadow,
 		iris = iris,
 		irisGlow = irisGlow,
 		pupil = pupil,
@@ -660,7 +733,7 @@ function MenuSky.apply(sky: Handles, width: number, height: number): ()
 	local wordHeight = math.ceil(wordSize * 1.18)
 	local serialSize = if isCompact then 10 else 12
 	local serialHeight = serialSize + 4
-	local taglineSize = if isCompact then 10 else 12
+	local taglineSize = if isCompact then 10 elseif portrait then 13 else 15
 	local taglineHeight = taglineSize + 5
 	local ruleWidth = if isCompact
 		then math.min(180, math.floor(width * 0.3))
@@ -777,6 +850,14 @@ function MenuSky.apply(sky: Handles, width: number, height: number): ()
 		sky.eye.Position = UDim2.fromOffset(width - 120, height * 0.17)
 	end
 	sky.eye.Size = UDim2.fromOffset(sky.eyeBaseW, sky.eyeBaseH)
+	local eyeW = sky.eyeBaseW
+	local eyeH = sky.eyeBaseH
+	local eyeX = sky.eye.Position.X.Offset
+	local eyeY = sky.eye.Position.Y.Offset
+	sky.browSoft.Position = UDim2.fromOffset(eyeX, math.floor(eyeY - eyeH * 0.52))
+	sky.browSoft.Size = UDim2.fromOffset(math.floor(eyeW * 1.28), math.floor(eyeH * 0.78))
+	sky.browShadow.Position = UDim2.fromOffset(eyeX, math.floor(eyeY - eyeH * 0.5))
+	sky.browShadow.Size = UDim2.fromOffset(math.floor(eyeW * 1.08), math.floor(eyeH * 0.52))
 end
 
 -- The small live details: drifting motes, constellation drift, gold-rule glint,
