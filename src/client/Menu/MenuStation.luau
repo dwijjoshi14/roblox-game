@@ -28,6 +28,7 @@ local TRIM_DARK = Kit.TRIM_DARK
 local STEEL = Kit.STEEL
 local BRASS = Kit.BRASS
 local BRASS_LIGHT = Kit.BRASS_LIGHT
+local SEAL = Kit.SEAL
 local WATER = Kit.WATER
 local TOWER_DARK = Kit.TOWER_DARK
 local WINDOW_WARM = Kit.WINDOW_WARM
@@ -569,10 +570,157 @@ function MenuStation.build(
 	signTime.Parent = signGui
 
 	-- ============================================================== destination boards
+	-- Round 38: the Route Board and Trials Board use the Record board language:
+	-- dark enamel ground, gold pinstripe and seal header band on a sharper 96
+	-- pixels-per-stud SurfaceGui, with Holo headers and names over Mono rows.
+	-- Parts, lights, emitters and beams do not change.
+	local BOARD_PPS = 96
+	local BOARD_GROUND = Color3.fromHex("050A12")
+	local BOARD_INK = Color3.fromHex("FFFFFF")
+	local BOARD_KICKER = "//  DESTINATIONS"
+
+	local function addBoardCanvas(
+		parent: Part,
+		widthPx: number,
+		heightPx: number,
+		titleMain: string,
+		kicker: string?
+	): SurfaceGui
+		local gui = addSurface(parent, Enum.NormalId.Back, BOARD_PPS, 0)
+		local ground = Instance.new("Frame")
+		ground.Name = "BoardGround"
+		ground.BackgroundColor3 = BOARD_GROUND
+		ground.BorderSizePixel = 0
+		ground.Size = UDim2.fromOffset(widthPx, heightPx)
+		ground.ZIndex = 1
+		ground.Parent = gui
+		local pinstripe = Instance.new("Frame")
+		pinstripe.Name = "BoardPinstripe"
+		pinstripe.BackgroundTransparency = 1
+		pinstripe.BorderSizePixel = 0
+		pinstripe.Position = UDim2.fromOffset(8, 8)
+		pinstripe.Size = UDim2.fromOffset(widthPx - 16, heightPx - 16)
+		pinstripe.ZIndex = 2
+		pinstripe.Parent = gui
+		local stripe = Instance.new("UIStroke")
+		stripe.Color = GOLD
+		stripe.Thickness = 2
+		stripe.Transparency = 0.1
+		stripe.Parent = pinstripe
+		local header = Instance.new("Frame")
+		header.Name = "BoardHeaderBand"
+		header.BackgroundColor3 = SEAL
+		header.BorderSizePixel = 0
+		header.Position = UDim2.fromOffset(14, 12)
+		header.Size = UDim2.fromOffset(widthPx - 28, 68)
+		header.ZIndex = 2
+		header.Parent = gui
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 6)
+		corner.Parent = header
+		local headerStroke = Instance.new("UIStroke")
+		headerStroke.Color = GOLD
+		headerStroke.Thickness = 2
+		headerStroke.Transparency = 0.1
+		headerStroke.Parent = header
+		local title = Instance.new("TextLabel")
+		title.Name = "BoardTitle"
+		title.BackgroundTransparency = 1
+		title.Text = titleMain
+		title.FontFace = Theme.Font.Holo
+		title.TextColor3 = GOLD
+		title.TextYAlignment = Enum.TextYAlignment.Center
+		title.ZIndex = 3
+		title.Parent = header
+		if kicker then
+			title.Position = UDim2.fromOffset(36, 0)
+			title.Size = UDim2.fromOffset(142, 68)
+			title.TextSize = 36
+			title.TextXAlignment = Enum.TextXAlignment.Left
+			local sub = Instance.new("TextLabel")
+			sub.Name = "BoardKicker"
+			sub.BackgroundTransparency = 1
+			sub.Text = kicker
+			sub.FontFace = Theme.Font.Mono
+			sub.TextColor3 = GOLD
+			sub.TextTransparency = 0.04
+			sub.TextYAlignment = Enum.TextYAlignment.Center
+			sub.TextXAlignment = Enum.TextXAlignment.Right
+			sub.TextSize = 15
+			sub.Position = UDim2.fromOffset(178, 0)
+			sub.Size = UDim2.fromOffset(widthPx - 246, 68)
+			sub.ZIndex = 3
+			sub.Parent = header
+		else
+			title.Position = UDim2.fromOffset(20, 0)
+			title.Size = UDim2.fromOffset(widthPx - 68, 68)
+			title.TextSize = 38
+			title.TextXAlignment = Enum.TextXAlignment.Center
+		end
+		local pipInset = if kicker then 36 else 44
+		for _, dx in { pipInset, widthPx - pipInset } do
+			local pip = Instance.new("Frame")
+			pip.Name = "BoardHeaderPip"
+			pip.BackgroundColor3 = GOLD
+			pip.BackgroundTransparency = 0.1
+			pip.BorderSizePixel = 0
+			pip.AnchorPoint = Vector2.new(0.5, 0.5)
+			pip.Position = UDim2.fromOffset(dx, 46)
+			pip.Size = UDim2.fromOffset(7, 7)
+			pip.Rotation = 45
+			pip.ZIndex = 3
+			pip.Parent = gui
+		end
+		return gui
+	end
+
+	local function boardRule(parent: SurfaceGui, x: number, y: number, width: number): ()
+		local bar = Instance.new("Frame")
+		bar.Name = "BoardRule"
+		bar.BackgroundColor3 = GOLD
+		bar.BackgroundTransparency = 0.58
+		bar.BorderSizePixel = 0
+		bar.Position = UDim2.fromOffset(x, y)
+		bar.Size = UDim2.fromOffset(width, 2)
+		bar.ZIndex = 2
+		bar.Parent = parent
+	end
+
+	local function boardText(
+		parent: Instance,
+		name: string,
+		text: string,
+		font: Font,
+		color: Color3,
+		size: number,
+		x: number,
+		y: number,
+		width: number,
+		height: number,
+		align: Enum.TextXAlignment,
+		transparency: number
+	): TextLabel
+		local label = Instance.new("TextLabel")
+		label.Name = name
+		label.BackgroundTransparency = 1
+		label.Text = text
+		label.FontFace = font
+		label.TextColor3 = color
+		label.TextTransparency = transparency
+		label.TextSize = size
+		label.TextXAlignment = align
+		label.TextYAlignment = Enum.TextYAlignment.Center
+		label.Position = UDim2.fromOffset(x, y)
+		label.Size = UDim2.fromOffset(width, height)
+		label.ZIndex = 3
+		label.Parent = parent
+		return label
+	end
+
 	-- Left board: the Harbor Line route, with Pier Nine and Marlow Street.
 	local routeX = -15.5
 	local routeBoard =
-		part(set, "RouteBoard", Vector3.new(4.8, 3.2, 0.14), at(routeX, 3.6, -10.98), Color3.fromHex("#071129"))
+		part(set, "RouteBoard", Vector3.new(4.8, 3.2, 0.14), at(routeX, 3.6, -10.98), Color3.fromHex("0F384C"))
 	part(set, "RouteFrame", Vector3.new(4.96, 3.36, 0.1), at(routeX, 3.6, -11.02), BRASS, Enum.Material.Metal)
 	part(
 		set,
@@ -583,75 +731,120 @@ function MenuStation.build(
 		Enum.Material.Metal,
 		{ Transparency = 0.15 }
 	)
-	local routeGui = addSurface(routeBoard, Enum.NormalId.Back, 60, 0)
+	local routeW = 461
+	local routeH = 307
+	local routeGui = addBoardCanvas(routeBoard, routeW, routeH, MenuData.Menu.RouteBoard.Title, nil)
 	routeGui.Name = "RouteText"
-	local routeTitle = Instance.new("TextLabel")
-	routeTitle.BackgroundTransparency = 1
-	routeTitle.Position = UDim2.fromOffset(10, 8)
-	routeTitle.Size = UDim2.new(1, -20, 0, 24)
-	routeTitle.Text = MenuData.Menu.RouteBoard.Title
-	routeTitle.FontFace = Theme.Font.Mono
-	routeTitle.TextColor3 = GOLD
-	routeTitle.TextXAlignment = Enum.TextXAlignment.Left
-	routeTitle.TextSize = 14
-	routeTitle.Parent = routeGui
 	for index, row in MenuData.Menu.RouteBoard.Rows do
-		local label = Instance.new("TextLabel")
-		label.BackgroundTransparency = 1
-		label.Position = UDim2.fromOffset(10, 44 + (index - 1) * 30)
-		label.Size = UDim2.new(1, -20, 0, 24)
-		label.Text = row
-		label.FontFace = Theme.Font.Mono
-		label.TextColor3 = if index == 1 then WINDOW_WARM else PAPER
-		label.TextTransparency = if index == 1 then 0.05 else 0.22
-		label.TextXAlignment = Enum.TextXAlignment.Left
-		label.TextSize = 12
-		label.Parent = routeGui
+		local name, detail = string.match(row, "^(.-)  +(.*)$")
+		local rowY = 94 + (index - 1) * 64
+		boardText(
+			routeGui,
+			`RouteName{index}`,
+			name or row,
+			Theme.Font.Holo,
+			if index == 1 then WINDOW_WARM else BOARD_INK,
+			28,
+			24,
+			rowY - 2,
+			routeW - 48,
+			36,
+			Enum.TextXAlignment.Left,
+			0
+		)
+		if detail then
+			boardText(
+				routeGui,
+				`RouteDetail{index}`,
+				detail,
+				Theme.Font.Mono,
+				if index == 1 then GOLD else BOARD_INK,
+				20,
+				24,
+				rowY + 2,
+				routeW - 48,
+				32,
+				Enum.TextXAlignment.Right,
+				0
+			)
+		end
+		boardRule(routeGui, 24, rowY + 50, routeW - 48)
 	end
 
-	-- Right board: the Trials as destinations on the Harbor Line.
+	-- Middle board: the Trials as destinations on the Harbor Line.
 	local trialX = -9.4
 	local trialBoard =
-		part(set, "TrialsBoard", Vector3.new(4.2, 3.2, 0.14), at(trialX, 3.6, -10.98), Color3.fromHex("#071129"))
+		part(set, "TrialsBoard", Vector3.new(4.2, 3.2, 0.14), at(trialX, 3.6, -10.98), Color3.fromHex("0F384C"))
 	part(set, "TrialsFrame", Vector3.new(4.36, 3.36, 0.1), at(trialX, 3.6, -11.02), BRASS, Enum.Material.Metal)
 	part(
 		set,
 		"TrialsHeader",
 		Vector3.new(4.3, 0.3, 0.18),
 		at(trialX, 5.34, -10.96),
-		BRASS_LIGHT,
+		GOLD,
 		Enum.Material.Metal,
-		{ Transparency = 0.1 }
+		{ Transparency = 0.15 }
 	)
-	local trialGui = addSurface(trialBoard, Enum.NormalId.Back, 60, 0)
+	local trialW = 403
+	local trialH = 307
+	local trialGui = addBoardCanvas(trialBoard, trialW, trialH, "TRIALS", BOARD_KICKER)
 	trialGui.Name = "TrialsText"
-	local trialTitle = Instance.new("TextLabel")
-	trialTitle.BackgroundTransparency = 1
-	trialTitle.Position = UDim2.fromOffset(10, 8)
-	trialTitle.Size = UDim2.new(1, -20, 0, 24)
-	trialTitle.Text = "TRIALS  //  DESTINATIONS"
-	trialTitle.FontFace = Theme.Font.Mono
-	trialTitle.TextColor3 = GOLD
-	trialTitle.TextXAlignment = Enum.TextXAlignment.Left
-	trialTitle.TextSize = 12
-	trialTitle.Parent = trialGui
 	local trialRows = {
 		TextData.Hub.Board.TrialOne,
 		TextData.Hub.Board.TrialTwo,
 		string.upper(tostring(TextData.Progress.Station2)) .. "  //  HARBOR LINE",
 	}
 	for index, row in trialRows do
-		local label = Instance.new("TextLabel")
-		label.BackgroundTransparency = 1
-		label.Position = UDim2.fromOffset(10, 44 + (index - 1) * 30)
-		label.Size = UDim2.new(1, -14, 0, 24)
-		label.Text = row
-		label.FontFace = Theme.Font.Mono
-		label.TextColor3 = if index == 3 then WINDOW_WARM else PAPER
-		label.TextTransparency = if index == 3 then 0.05 else 0.18
-		label.TextXAlignment = Enum.TextXAlignment.Left
-		label.TextSize = 10
-		label.Parent = trialGui
+		local rowY = 94 + (index - 1) * 64
+		if index < 3 then
+			local name, detail = string.match(row, "^(.-):%s+(.*)$")
+			boardText(
+				trialGui,
+				`TrialName{index}`,
+				name or row,
+				Theme.Font.Holo,
+				BOARD_INK,
+				24,
+				24,
+				rowY - 2,
+				trialW - 48,
+				36,
+				Enum.TextXAlignment.Left,
+				0
+			)
+			if detail then
+				boardText(
+					trialGui,
+					`TrialDetail{index}`,
+					detail,
+					Theme.Font.Mono,
+					BOARD_INK,
+					17,
+					24,
+					rowY + 4,
+					trialW - 48,
+					28,
+					Enum.TextXAlignment.Right,
+					0.04
+				)
+			end
+		else
+			boardText(
+				trialGui,
+				"TrialRow3",
+				row,
+				Theme.Font.Mono,
+				WINDOW_WARM,
+				19,
+				24,
+				rowY - 2,
+				trialW - 48,
+				36,
+				Enum.TextXAlignment.Left,
+				0
+			)
+		end
+		boardRule(trialGui, 24, rowY + 50, trialW - 48)
 	end
 
 	-- ============================================================== the brass clock

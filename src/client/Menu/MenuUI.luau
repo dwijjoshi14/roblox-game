@@ -133,7 +133,7 @@ local function new(options: Options): MenuUI
 	boardHeader.FontFace = Theme.Font.Mono
 	boardHeader.TextSize = 10
 	boardHeader.TextColor3 = CYAN
-	boardHeader.TextTransparency = 0.3
+	boardHeader.TextTransparency = 0.12
 	boardHeader.TextXAlignment = Enum.TextXAlignment.Center
 	boardHeader.ZIndex = 12
 	boardHeader.Parent = panel
@@ -198,7 +198,7 @@ local function new(options: Options): MenuUI
 		cell.FontFace = Theme.Font.Mono
 		cell.TextSize = 11
 		cell.TextColor3 = PAPER
-		cell.TextTransparency = 0.3
+		cell.TextTransparency = 0.12
 		cell.TextYAlignment = Enum.TextYAlignment.Center
 		cell.ZIndex = 12
 		cell.Parent = saveStrip
@@ -244,7 +244,7 @@ local function new(options: Options): MenuUI
 	buildStamp.AnchorPoint = Vector2.new(1, 1)
 	buildStamp.Position = UDim2.new(1, -16, 1, -10)
 	buildStamp.Size = UDim2.fromOffset(120, 18)
-	buildStamp.Text = "BUILD 37"
+	buildStamp.Text = "BUILD 38"
 	buildStamp.FontFace = Theme.Font.Mono
 	buildStamp.TextSize = 12
 	buildStamp.TextColor3 = PAPER
@@ -369,7 +369,7 @@ local function new(options: Options): MenuUI
 		saveLayout.Padding = UDim.new(0, if isCompact then 6 else 8)
 		for _, cell in saveStrip:GetChildren() do
 			if cell:IsA("TextLabel") then
-				cell.TextSize = if isCompact then 9 else 11
+				cell.TextSize = if isCompact then 9 else 12
 			end
 		end
 		secondaryLayout.Padding = UDim.new(0, if isCompact then 6 else 8)

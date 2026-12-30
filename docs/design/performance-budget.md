@@ -1265,3 +1265,57 @@ sizes show steady slats, gaps, arm posts, trim and sheen; no flicker or
 z-fighting seen. Fresh live join reads BUILD 37 at both sizes. Stills:
 `v37_phone_hub_s0..s4.png`, `v37_live_1280x901_s0..s4.png`,
 `v37_live_1920x1080_s0..s4.png`.
+
+
+## Round 38: designed Route and Trials boards, brighter save strip
+
+Stamp BUILD 38. Menu parts stay 412 (ceilings 450 / 12 / 8 / 14); touch stays
+410. The two destination boards move from PixelsPerStud 60 to 96 with enamel
+ground, gold pinstripe, seal header band and Holo/Mono stepped type. The
+footer departures line and save cells lift from 0.3 to 0.12 transparency and
+desktop save cells rise 11 to 12 px. No part, light, emitter, beam, asset or
+texture is added.
+
+| Scene | Parts / 450 | Lights / 12 | Emitters / 8 | Beams / 14 | Status |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Menu scene (default) | 412 | 12 | 8 | 11 | OK |
+| Menu scene (touch low tier) | 410 | 12 | 8 | 11 | OK |
+| Trial arena (10 Silt) | 163 | 9 | 3 | 0 | OK |
+| Trial train (8 Loam) | 230 | 6 | 3 | 0 | OK |
+| Cutscene set | 376 | 12 | 8 | 6 | OK |
+| Place.rbxlx assets | - | - | - | - | 9 mesh parts, 8 SurfaceAppearances, 26 texture ids, 34.7 MiB at 512 |
+
+Board text luma against panel luma, live s0 stills:
+
+| Size | Board | Panel before -> after | Row mean before -> after | Contrast before -> after | Header px before -> after | Row px before -> after |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 1280x901 | Route | 17.8 -> 14.1 | 124.0 -> 133.9 | 7.0 -> 9.5 | 9 -> 16 | 8 -> 11-12 |
+| 1280x901 | Trials | 20.2 -> 14.1 | 124.0 -> 133.9 | 6.1 -> 9.5 | 9 -> 15 | 7-8 -> 10-12 |
+| 1920x1080 | Route | 16.7 -> 14.1 | 123.9 -> 135.3 | 7.4 -> 9.6 | 11 -> 19 | 9-10 -> 13-16 |
+| 1920x1080 | Trials | 19.0 -> 14.1 | 124.2 -> 134.6 | 6.5 -> 9.5 | 10 -> 18 | 8-9 -> 13-15 |
+
+Mono detail rows are 7 to 9 px on screen after the change; header luma
+contrast is 6.4 to 7.9 before and 9.6 to 9.8 after. The Record board row
+glyph luma is about 144; new left-board rows average 134 to 135.
+
+Phone frame time, Studio Play, 12 s client RenderStepped sample, fresh hub:
+
+| Sample | Frames | Avg | p95 | p99 | Worst | Over 33.3 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Round 37 phone 568x320 fresh hub | 685 | 16.66 ms | 17.75 ms | 18.41 ms | 22.19 ms | 0 |
+| Round 38 phone 568x320 fresh hub | 685 | 16.67 ms | 17.72 ms | 18.28 ms | 26.23 ms | 0 |
+
+Held round 37: cold star 2 px edge max steps 24.7 and 17.6 at 1920x1080,
+26.1 at 1280x901, 59.3 and 47.4 at 568x320; all monotonic with no edge or ring.
+Gold star halo, Watcher iris `#124A70` with 2 px cyan ring and round 36 bench
+are unchanged. Phone probe, Studio Play viewport 568x378, Place_r38, 5
+samples: GUI arc stars x 20..174 (154 px wide), y 41..84 (43 px tall); left
+20 px, top 41 px; halo x 121..181, y 32..92; wordmark left 210: gap 29 px;
+0 occluded of 35 star ray checks; 0 console errors; world arc hidden 9 of 9
+named parts. Desktop arc bright body left 33 to 37 px at 1280x901 and 238 to
+240 px at 1920x1080; soft rim outer left about 23 to 27 px and 225 to 227 px.
+Bench stills at both sizes show steady slats, gaps, arm posts, trim and sheen;
+no flicker or z-fighting seen. Published with the ribbon Publish As route to
+MERIDIAN; fresh live join reads BUILD 38 at both sizes. Stills:
+`v38_phone_hub_s0..s4.png`, `v38_live_1280x901_s0..s4.png`,
+`v38_live_1920x1080_s0..s4.png`.
