@@ -36,6 +36,11 @@ export type Handles = {
 	skyNodes: { SkyNode },
 	motes: { Mote },
 	starDust: Frame,
+	phoneArc: Frame,
+	phoneArcLines: { SkyLine },
+	phoneArcNodes: { SkyNode },
+	phoneArcHalo: Frame,
+	phoneArcCore: Frame,
 	dustDots: { Frame },
 	ruleGlint: Frame,
 	eye: Frame,
@@ -77,6 +82,28 @@ local PHONE_DUST = {
 	{ 0.280, 0.104, 1, 0.68, 0 },
 	{ 0.286, 0.208, 2, 0.64, 0 },
 	{ 0.040, 0.090, 1, 0.66, 0 },
+}
+
+-- Round 34: the compact phone gets its own GUI constellation so the arc
+-- reads 150 to 180 px wide at 568x320 with a clear left and top margin. Same
+-- hook and wing shape as the sky arc, drawn in GUI frames: 0 parts, 0 beams.
+-- Base layout is at 568 px width: outer star box x 20..174 (154 px), y 41..83.
+local PHONE_ARC_NODES = {
+	{ 27, 77, 7 },
+	{ 54, 67, 7 },
+	{ 80, 56, 7.5 },
+	{ 105, 48, 7 },
+	{ 130, 49, 8 },
+	{ 151, 62, 11 },
+	{ 168, 77, 6 },
+}
+local PHONE_ARC_LINKS: { { a: number, b: number, gold: boolean? } } = {
+	{ a = 1, b = 2 },
+	{ a = 2, b = 3 },
+	{ a = 3, b = 4 },
+	{ a = 4, b = 5 },
+	{ a = 5, b = 6 },
+	{ a = 6, b = 7, gold = true },
 }
 
 -- The faint constellation behind the wordmark: seven stars in one rising chain.
@@ -248,6 +275,73 @@ function MenuSky.build(stage: Instance, lowTier: boolean): Handles
 		table.insert(dustDots, point)
 	end
 
+	-- ------------------------------------------------------------ phone GUI arc
+
+	local phoneArc = Instance.new("Frame")
+	phoneArc.Name = "PhoneArc"
+	phoneArc.Size = UDim2.fromScale(1, 1)
+	phoneArc.BackgroundTransparency = 1
+	phoneArc.BorderSizePixel = 0
+	phoneArc.ZIndex = 3
+	phoneArc.Visible = false
+	phoneArc.Parent = stage
+
+	local phoneArcLines: { SkyLine } = {}
+	for index, link in PHONE_ARC_LINKS do
+		local gold = link.gold == true
+		local line = Instance.new("Frame")
+		line.Name = if gold then "PhoneGoldLine" else "PhoneLine" .. index
+		line.AnchorPoint = Vector2.new(0, 0.5)
+		line.BackgroundColor3 = if gold then Color3.fromRGB(255, 166, 70) else STAR_CYAN
+		line.BackgroundTransparency = if gold then 0.12 else 0.38
+		line.BorderSizePixel = 0
+		line.Size = UDim2.fromOffset(1, if gold then 3 else 2)
+		line.ZIndex = 4
+		line.Parent = phoneArc
+		table.insert(phoneArcLines, { frame = line, a = link.a, b = link.b, gold = gold })
+	end
+
+	local phoneArcHalo = Instance.new("Frame")
+	phoneArcHalo.Name = "PhoneGoldHalo"
+	phoneArcHalo.AnchorPoint = Vector2.new(0.5, 0.5)
+	phoneArcHalo.BackgroundColor3 = Color3.fromRGB(255, 125, 42)
+	phoneArcHalo.BackgroundTransparency = 0.86
+	phoneArcHalo.BorderSizePixel = 0
+	phoneArcHalo.ZIndex = 5
+	phoneArcHalo.Parent = phoneArc
+	local haloCorner = Instance.new("UICorner")
+	haloCorner.CornerRadius = UDim.new(1, 0)
+	haloCorner.Parent = phoneArcHalo
+
+	local phoneArcCore = Instance.new("Frame")
+	phoneArcCore.Name = "PhoneGoldCore"
+	phoneArcCore.AnchorPoint = Vector2.new(0.5, 0.5)
+	phoneArcCore.BackgroundColor3 = Color3.fromRGB(255, 150, 60)
+	phoneArcCore.BackgroundTransparency = 0.72
+	phoneArcCore.BorderSizePixel = 0
+	phoneArcCore.ZIndex = 6
+	phoneArcCore.Parent = phoneArc
+	local coreCorner = Instance.new("UICorner")
+	coreCorner.CornerRadius = UDim.new(1, 0)
+	coreCorner.Parent = phoneArcCore
+
+	local phoneArcNodes: { SkyNode } = {}
+	for index, node in PHONE_ARC_NODES do
+		local isGold = index == 6
+		local star = Instance.new("Frame")
+		star.Name = if isGold then "PhoneGoldStar" else `PhoneStar{index}`
+		star.AnchorPoint = Vector2.new(0.5, 0.5)
+		star.BackgroundColor3 = if isGold then Color3.fromRGB(255, 150, 55) else STAR_CYAN
+		star.BackgroundTransparency = if isGold then 0 else 0.04
+		star.BorderSizePixel = 0
+		star.ZIndex = 7
+		star.Parent = phoneArc
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(1, 0)
+		corner.Parent = star
+		table.insert(phoneArcNodes, { frame = star, halo = nil, nx = node[1], ny = node[2] })
+	end
+
 	-- ------------------------------------------------------------ the Watcher eye far off
 
 	local eye = Instance.new("Frame")
@@ -407,6 +501,11 @@ function MenuSky.build(stage: Instance, lowTier: boolean): Handles
 		motes = motes,
 		starDust = starDust,
 		dustDots = dustDots,
+		phoneArc = phoneArc,
+		phoneArcLines = phoneArcLines,
+		phoneArcNodes = phoneArcNodes,
+		phoneArcHalo = phoneArcHalo,
+		phoneArcCore = phoneArcCore,
 		ruleGlint = ruleGlint,
 		eye = eye,
 		pupil = pupil,
@@ -432,7 +531,10 @@ function MenuSky.apply(sky: Handles, width: number, height: number): ()
 	-- desktop wordmark gives the left sky pocket to the wider arc (95 at
 	-- 1920x1080, 63 at 1280x901); the compact phone wordmark hands the whole
 	-- top band to the arc.
-	local wordSize = math.clamp(math.floor(math.min(width * 0.0495, height * 0.15)), 32, 112)
+	-- Round 34: desktop wordmark grows back to about 36 percent of frame width
+	-- (76 at 1280x901, 115 at 1920x1080; round 33: 63 / 95) with the same
+	-- centre and a clear gap to the narrower arc.
+	local wordSize = math.clamp(math.floor(math.min(width * 0.060, height * 0.16)), 32, 132)
 	if isCompact then
 		wordSize = math.clamp(math.floor(math.min(width * 0.0405, height * 0.066)), 23, 56)
 	end
@@ -506,13 +608,41 @@ function MenuSky.apply(sky: Handles, width: number, height: number): ()
 		mote.frame.Position = UDim2.fromOffset(mote.nx * width, mote.ny * height)
 	end
 	-- Round 33: the phone star dust only shows on the compact frame.
+	-- Round 34: on the compact frame the GUI arc takes over from the faint
+	-- desktop motif and the world arc (hidden in MenuScene).
 	sky.starDust.Visible = isCompact
+	sky.constellation.Visible = not isCompact
+	sky.phoneArc.Visible = isCompact
 	if isCompact then
+		local arcScale = width / 568
 		for index, dot in PHONE_DUST do
 			local point = sky.dustDots[index]
 			if point then
 				point.Position = UDim2.fromOffset(dot[1] * width, dot[2] * height)
 			end
+		end
+		local phonePts: { { x: number, y: number } } = {}
+		for index, node in PHONE_ARC_NODES do
+			local px = node[1] * arcScale
+			local py = node[2] * arcScale
+			phonePts[index] = { x = px, y = py }
+			local star = sky.phoneArcNodes[index]
+			star.frame.Position = UDim2.fromOffset(px, py)
+			star.frame.Size = UDim2.fromOffset(node[3] * 2 * arcScale, node[3] * 2 * arcScale)
+		end
+		local gold = phonePts[6]
+		sky.phoneArcHalo.Position = UDim2.fromOffset(gold.x, gold.y)
+		sky.phoneArcHalo.Size = UDim2.fromOffset(44 * arcScale, 44 * arcScale)
+		sky.phoneArcCore.Position = UDim2.fromOffset(gold.x, gold.y)
+		sky.phoneArcCore.Size = UDim2.fromOffset(28 * arcScale, 28 * arcScale)
+		for _, link in sky.phoneArcLines do
+			local a = phonePts[link.a]
+			local b = phonePts[link.b]
+			local dx = b.x - a.x
+			local dy = b.y - a.y
+			link.frame.Position = UDim2.fromOffset(a.x, a.y)
+			link.frame.Rotation = math.deg(math.atan2(dy, dx))
+			link.frame.Size = UDim2.fromOffset(math.max(1, math.sqrt(dx * dx + dy * dy)), if link.gold then 3 else 2)
 		end
 	end
 	if isCompact then

@@ -31,6 +31,8 @@ export type BackdropHandles = {
 	fogSheets: { FogSheet },
 	rainRig: Part,
 	skySpin: Model,
+	skyArcParts: { BasePart },
+	skyArcBeams: { Beam },
 	ghost: Model,
 	ghostBody: Part,
 	ghostLight: PointLight,
@@ -405,6 +407,8 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 	glow.StudsOffset = Vector3.new(-414, -48, -10)
 	glow.Parent = rig
 	local starPoints: { Attachment } = {}
+	local skyArcParts: { BasePart } = {}
+	local skyArcBeams: { Beam } = {}
 	local coldStar = rgb(sky.coldStar)
 	-- Round 33: the accent ball and gold line use the warm render tone (see
 	-- AirRule.Sky.goldBall); the palette gold stays the data colour.
@@ -424,6 +428,7 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 		star.Shape = Enum.PartType.Ball
 		star.Transparency = if isGold then 0.02 else 0.1
 		star.CastShadow = false
+		table.insert(skyArcParts, star)
 		table.insert(
 			starPoints,
 			attachment(rig, Vector3.new(node.x - sky.center[1], node.y - sky.center[2], node.z - sky.center[3]))
@@ -451,6 +456,7 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 	halo.Shape = Enum.PartType.Ball
 	halo.Transparency = 0.92
 	halo.CastShadow = false
+	table.insert(skyArcParts, halo)
 	local core = part(
 		skySpin,
 		"GoldStarCore",
@@ -462,6 +468,7 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 	core.Shape = Enum.PartType.Ball
 	core.Transparency = 0.76
 	core.CastShadow = false
+	table.insert(skyArcParts, core)
 	for index, link in links do
 		local isGold = link.gold == true
 		local beam = Instance.new("Beam")
@@ -479,6 +486,7 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 		beam.Color = ColorSequence.new(if isGold then goldStar else coldStar)
 		beam.Transparency = NumberSequence.new(if isGold then sky.goldAlpha else sky.linkAlpha)
 		beam.Parent = skySpin
+		table.insert(skyArcBeams, beam)
 	end
 
 	-- ============================================================== fog, rain, splashes, drips
@@ -728,6 +736,8 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 		fogSheets = fogSheets,
 		rainRig = rainRig,
 		skySpin = skySpin,
+		skyArcParts = skyArcParts,
+		skyArcBeams = skyArcBeams,
 		ghost = ghost,
 		ghostBody = ghostBody,
 		ghostLight = ghostLight,

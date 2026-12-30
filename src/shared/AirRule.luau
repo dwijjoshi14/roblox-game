@@ -319,7 +319,11 @@ AirRule.Sky = {
 	-- Round 31: yaw 0.00015 (0.5 degrees over the loop) and tilt 0.010, so the
 	-- sky drift adds under 0.03 of frame motion to the small left sky pocket
 	-- now that the camera no longer pans.
-	drift = { yaw = 0.00015, tilt = 0.010, tiltSpeed = 0.05, bob = 0.8, bobSpeed = 0.11 },
+	-- Round 34: yaw 0.00002 (0.06 degrees over the loop) and tilt 0.001. The
+	-- arc sits 440 studs from the sky pivot, so the old yaw and tilt drift still
+	-- moved it 15 px sideways at 1280x901 across the loop. The soft bob and the
+	-- camera y crane drift stay.
+	drift = { yaw = 0.00002, tilt = 0.001, tiltSpeed = 0.05, bob = 0.8, bobSpeed = 0.11 },
 	-- Deep base dome: one big shell in cold indigo, carrying the nebula image.
 	dome = {
 		name = "SkyDome",
@@ -394,14 +398,18 @@ AirRule.Sky = {
 	-- 2.19x (about 101 studs across) and stands 1.05x tall, moved 12 studs
 	-- right so it sits inside the clear sky band on the phone and clears the
 	-- crane leg, the 1280x901 frame edge and the wider desktop wordmark.
+	-- Round 34: the arc narrows 10 percent about x = -198 and moves 2.75 studs
+	-- right so the 1280x901 left clearance holds at 20 px or more through the
+	-- loop and the larger desktop wordmark keeps a clear gap to the gold halo.
+	-- The phone uses its own GUI arc (MenuSky).
 	nodes = {
-		{ x = -244.21, y = 34.0, z = -268, size = 11 },
-		{ x = -227.79, y = 45.5, z = -270, size = 11 },
-		{ x = -211.36, y = 53.9, z = -272, size = 12 },
-		{ x = -194.94, y = 57.1, z = -274, size = 11 },
-		{ x = -178.01, y = 52.9, z = -276, size = 13 },
-		{ x = -163.24, y = 45.5, z = -278, size = 18, gold = true },
-		{ x = -152.29, y = 32.9, z = -280, size = 10 },
+		{ x = -236.84, y = 34.0, z = -268, size = 11 },
+		{ x = -222.06, y = 45.5, z = -270, size = 11 },
+		{ x = -207.27, y = 53.9, z = -272, size = 12 },
+		{ x = -192.50, y = 57.1, z = -274, size = 11 },
+		{ x = -177.26, y = 52.9, z = -276, size = 13 },
+		{ x = -163.97, y = 45.5, z = -278, size = 18, gold = true },
+		{ x = -154.11, y = 32.9, z = -280, size = 10 },
 	},
 	-- Round 7: the two cross links are gone, so the sky reads as one clean chain
 	-- plus the single gold accent instead of random lines over the logo.
@@ -424,8 +432,10 @@ AirRule.Sky = {
 	goldBall = { 255, 150, 55 },
 	goldGlow = { 255, 150, 60 },
 	goldHalo = { 255, 125, 42 },
-	linkAlpha = 0.9,
-	goldAlpha = 0.58,
+	-- Round 34: the desktop beams at 0.9 / 0.58 transparency barely read, so
+	-- the arc looked like separate discs. 0.55 / 0.22 draws the chain clearly.
+	linkAlpha = 0.55,
+	goldAlpha = 0.22,
 }
 
 -- Resolve one space for this device. Low end phones get the same grade with

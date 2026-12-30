@@ -1074,3 +1074,49 @@ Studio Play phone device, 12 s client RenderStepped sample, fresh hub:
 | Round 33, phone 568x320 fresh hub | 685 | 16.67 ms | 17.83 ms | 18.28 ms | 18.82 ms | 0 |
 
 0 console errors over the probe loop.
+
+## Round 34: steady left clearance, larger desktop wordmark, phone GUI arc
+
+Stamp BUILD 34. No budget change. Baked counts are the same as round 33: menu
+374 parts, 12 lights, 8 emitters, 11 beams, 9 textures, 12.0 MiB (ceilings
+376 / 12 / 8 / 11); menu touch low tier 372 / 12 / 8 / 11 (ceilings 374 / 12 /
+8 / 11); trial arena 163; trial train 230; cutscene set 376; Place assets 26
+texture ids, 34.7 MiB at 512. The phone arc is GUI only (7 star frames, 6 link
+frames, one halo, one core); the world arc is hidden on the compact frame with
+a local transparency change and its 6 beams are disabled, with no instance
+change. The desktop link transparency and the camera/sky drift trim add no
+instances.
+
+Live join stills, fresh join, 5 stills 14 s apart per size:
+
+| Size | Arc width | Arc height | Left clearance, s0 to s4 | Min left | Gap to wordmark | Wordmark box |
+| --- | --- | --- | --- | ---: | ---: | --- |
+| 1280x901 | 293 to 295 px | 103 to 110 px | 22 to 25 px (diff 3) | 21 px | 87 to 90 px | x 404..874 (471 px) |
+| 1920x1080 | 350 to 352 px | 131 to 134 px | 223 to 226 px (diff 3) | 223 px | 35 to 36 px | x 610..1309 (700 px) |
+
+Round 33: 1280x901 left 35 to 9 px (diff 26), wordmark 445..833; 1920x1080
+wordmark 670..1250; gap 98 to 120 and 98 to 120 px. Round 34 wordmark width is
+36.8% of frame at 1280x901 and 36.5% at 1920x1080 (round 33: 30.4% / 30.3%).
+0 stars occluded in all 10 stills. The wordmark bottom y 145 / 182 clears the
+TRIALS board header top y about 228 / 268.
+
+Phone probe, Studio Play viewport 568x378, Place_r34, 5 samples: GUI arc stars
+x 20..174 (154 px wide), y 41..84 (43 px tall); left 20 px, top 41 px; halo
+x 129..173; wordmark left 210: gap 37 px; 0 occluded of 35 star ray checks
+(all rays "no hit"); 0 console errors. World arc hidden 9 of 9 parts on phone.
+
+Phone sky band, top 22 percent of the 587x411 capture, luma 0.2126 R + 0.7152
+G + 0.0722 B, bright = luma 64 or more: mean 28.57 to 31.20, bright 5.03 to
+7.09 percent (round 33: 28.80 to 31.35, 5.64 to 8.22 percent).
+
+Studio Play phone device, 12 s client RenderStepped sample, fresh hub:
+
+| Sample | Frames | Avg | p95 | p99 | Worst | Over 33.3 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Round 33 phone 568x320 fresh hub | 685 | 16.67 ms | 17.83 ms | 18.28 ms | 18.82 ms | 0 |
+| Round 34 phone 568x320 fresh hub | 685 | 16.67 ms | 17.59 ms | 17.89 ms | 18.38 ms | 0 |
+
+Desktop link chain fix: linkAlpha 0.9 to 0.55, goldAlpha 0.58 to 0.22; beams
+visible as one chain in the round 34 stills at both sizes. 0 console errors in
+the probe loop. Stills: `v34_phone_hub_s0..s4.png`,
+`v34_live_1280x901_s0..s4.png`, `v34_live_1920x1080_s0..s4.png`.

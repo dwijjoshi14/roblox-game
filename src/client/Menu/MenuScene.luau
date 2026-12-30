@@ -93,12 +93,20 @@ end
 -- Round 33: look point shift left on the compact phone frame (studs).
 local PHONE_HUB_YAW = 0.75
 
+-- Round 34: all four keys hold the same x and the same yaw (look x is pos x
+-- minus 1.52), so the left sky clearance stays steady over the whole loop.
+-- Position y and z still drift and push in; there is still no camera pan.
 local CAMERA_KEYS = {
-	{ pos = Vector3.new(-7.04, 4.46, 1.48), look = Vector3.new(-8.56, 2.32, -10.9) },
-	{ pos = Vector3.new(-6.8, 4.36, 1.66), look = Vector3.new(-8.43, 2.26, -10.9) },
-	{ pos = Vector3.new(-6.74, 4.42, 1.72), look = Vector3.new(-8.31, 2.26, -10.9) },
-	{ pos = Vector3.new(-6.92, 4.44, 1.54), look = Vector3.new(-8.4, 2.29, -10.9) },
+	{ pos = Vector3.new(-7.0, 4.46, 1.48), look = Vector3.new(-8.52, 2.32, -10.9) },
+	{ pos = Vector3.new(-7.0, 4.36, 1.48), look = Vector3.new(-8.52, 2.26, -10.9) },
+	{ pos = Vector3.new(-7.0, 4.42, 1.48), look = Vector3.new(-8.52, 2.26, -10.9) },
+	{ pos = Vector3.new(-7.0, 4.44, 1.48), look = Vector3.new(-8.52, 2.29, -10.9) },
 }
+-- Round 34: the four keys hold the same x, yaw and z (1.48), so the camera
+-- no longer turns or slides toward the left arc over the loop. It still moves
+-- up and down in y, breathes and pushes in a little. The look point x also
+-- follows the camera x so the yaw holds at the loop start value.
+local CAMERA_YAW = (CAMERA_KEYS[1].look.X - CAMERA_KEYS[1].pos.X) / (CAMERA_KEYS[1].look.Z - CAMERA_KEYS[1].pos.Z)
 
 local function new(options: MenuSceneOptions?): MenuScene
 	local lowTier = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
@@ -130,6 +138,8 @@ local function new(options: MenuSceneOptions?): MenuScene
 	local fogSheets = backdrop.fogSheets
 	local rainRig = backdrop.rainRig
 	local skySpin = backdrop.skySpin
+	local skyArcParts = backdrop.skyArcParts
+	local skyArcBeams = backdrop.skyArcBeams
 	local ghost = backdrop.ghost
 	local ghostBody = backdrop.ghostBody
 	local ghostLight = backdrop.ghostLight
@@ -313,6 +323,7 @@ local function new(options: MenuSceneOptions?): MenuScene
 	local beatElapsed = 0
 	local beatDone = beat.result == "none"
 	local watcherTrack: { any } = {}
+	local phoneArcHidden: boolean? = nil
 
 	local function placeHand(hand: Part, length: number, angleDegrees: number, zOffset: number)
 		local radians = math.rad(angleDegrees)
@@ -614,8 +625,11 @@ local function new(options: MenuSceneOptions?): MenuScene
 
 		-- Slow drift camera with handheld breathing and the ghost shake.
 		if camera then
+			-- Round 34: the sideways breath drops from 0.10 to 0.025 studs and the
+			-- sideways sway below from 0.12 to 0.03, so the left arc clearance
+			-- changes by less than 4 px across the loop at 1280x901.
 			local breath = Vector3.new(
-				math.sin(elapsed * 0.47) * 0.1,
+				math.sin(elapsed * 0.47) * 0.025,
 				math.sin(elapsed * 0.63 + 1) * 0.07,
 				math.sin(elapsed * 0.39 + 2) * 0.08
 			)
@@ -636,9 +650,9 @@ local function new(options: MenuSceneOptions?): MenuScene
 			local posRel = keyA.pos:Lerp(keyB.pos, segT)
 			local lookRel = keyA.look:Lerp(keyB.look, segT)
 			local pos = Vector3.new(
-				SITE.X + posRel.X / pushIn + math.sin(arc) * 0.12,
+				SITE.X + posRel.X / pushIn + math.sin(arc) * 0.03,
 				posRel.Y / pushIn + math.sin(arc * 0.7 + 0.6) * 0.25,
-				SITE.Z + posRel.Z * pushIn + math.cos(arc) * 0.9
+				SITE.Z + posRel.Z * pushIn + math.cos(arc) * 0.02
 			) + breath + kick
 			local lookAt = Vector3.new(SITE.X + lookRel.X, lookRel.Y, SITE.Z + lookRel.Z)
 				+ Vector3.new(
@@ -646,6 +660,7 @@ local function new(options: MenuSceneOptions?): MenuScene
 					math.noise(elapsed * 5.1, 8.4) * 0.3 * shake,
 					0
 				)
+			lookAt = Vector3.new(pos.X + CAMERA_YAW * (lookAt.Z - pos.Z), lookAt.Y, lookAt.Z)
 
 			-- The reveal: start behind the gold window gate and push through it into the
 			-- platform. A low camera path, 42 to 55 degrees of view, ease out cubic.
@@ -659,13 +674,27 @@ local function new(options: MenuSceneOptions?): MenuScene
 			-- left, so the top-left sky band opens to the wider constellation and
 			-- the crane leg leaves it. Desktop framing is untouched.
 			local viewport = camera.ViewportSize
-			if viewport.Y < 520 and viewport.X > viewport.Y * 1.2 then
+			local compactPhone = viewport.Y < 520 and viewport.X > viewport.Y * 1.2
+			if compactPhone then
 				camLook += Vector3.new(-PHONE_HUB_YAW, 0, 0)
+			end
+			-- Round 34: the compact phone shows its own GUI arc, so the shared
+			-- world arc is hidden there and shown again on desktop.
+			if phoneArcHidden ~= compactPhone then
+				phoneArcHidden = compactPhone
+				for _, piece in skyArcParts do
+					piece.LocalTransparencyModifier = if compactPhone then 1 else 0
+				end
+				for _, beam in skyArcBeams do
+					beam.Enabled = not compactPhone
+				end
 			end
 			local rollCam = math.rad(math.sin(elapsed * 0.33) * 0.18 + shake * math.noise(elapsed * 7.7, 4.4) * 0.55)
 				* (0.35 + 0.65 * introEase)
 			camera.CFrame = CFrame.lookAt(camPos, camLook) * CFrame.Angles(0, 0, rollCam)
-			camera.FieldOfView = 42 + 13 * introEase + math.sin(elapsed * 0.07) * 0.4 * introEase
+			-- Round 34: the 0.4 degree FOV breathe is off: it changed the arc scale by
+			-- about 4 px at 1280x901 and pushed the loop start and end clearance apart.
+			camera.FieldOfView = 42 + 13 * introEase
 			rainRig.CFrame = CFrame.new(camPos + Vector3.new(0, 6, 0))
 		end
 	end
