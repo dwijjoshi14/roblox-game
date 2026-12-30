@@ -1836,7 +1836,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		modalText(def.Clear.FailSub, 68, 30, SOFT)
 		-- Round 24: the fail card used to be an empty shell for a new player. One
 		-- gold line now says how far the run reached, above the best time.
-		if (snapshot.waveCount or 0) > 0 then
+		if def.Clear.FailReach and (snapshot.waveCount or 0) > 0 then
 			local reached = math.clamp(snapshot.wave or 0, 0, snapshot.waveCount)
 			modalText(fill(def.Clear.FailReach, { wave = reached, total = snapshot.waveCount }), 96, 14, GOLD)
 		end

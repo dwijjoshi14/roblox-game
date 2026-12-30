@@ -434,6 +434,11 @@ TextData.TrialTwo = {
 		FailTitle = "TRIAL FAILED",
 		FailLine = "The count closes over you.",
 		FailSub = "Walk back to the platform. The line will wait.",
+		-- Round 26: the Trial Two fail card had no reach line, and the shared
+		-- fail card asks for one, so a fail here showed nothing. One gold line
+		-- now says how far the count got, the same shape as the Trial One line
+		-- and short enough for a narrow portrait card on one line.
+		FailReach = "The count stopped at wave {wave} of {total}.",
 		NextSealed = "The count ends here. For now.",
 		AftermathSkip = "CLICK TO SKIP",
 	},

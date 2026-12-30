@@ -702,3 +702,41 @@ hub content; on a fresh Play the hub holds 60 fps (p95 17.7 to 18.1 ms, 0 over
 
 Desktop numbers only. No phone run in round 25.
 
+## Round 26 host load test
+
+Same shape for every sample, one Play per sample, all in one session
+(`r26test.py`): Play, dev grant and dev menu gives an early hub, a 12 s sample
+14 s after that hub opens (fresh hub), ENTER THE LINE, Trial One to the fail
+card, retry, clear, hub, CONTINUE, Trial Two, clear, decline, hub, a 12 s
+sample 15 s after the hub opens (after loop). Session 90 to 110 s. Desktop
+pane 1911 x 942, viewport 1274 x 628. The place was the BUILD 25 build
+(`Place_r25`); the hub code in BUILD 26 is the same. Frame times from a
+`RenderStepped` monitor in the client.
+
+Host busy: OneDrive running (measured 225 percent of one core at the start of
+the round) and Lenovo Vantage processes running. Host quiet: OneDrive process
+2644 suspended (CPU 0, 0 s gained over 4 s) and the LenovoVantage processes
+stopped. The OneDrive tray Pause syncing menu could not be used (the tray
+overflow flyout did not stay open for the click harness), so the process was
+suspended instead. OneDrive was resumed after the test.
+
+| Sample | Frames | Avg | p95 | p99 | Worst | Over 33.3 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Host busy, fresh hub | 727 | 16.64 ms | 17.99 ms | 18.42 ms | 21.33 ms | 0 |
+| Host busy, hub 15 s after the loop | 543 | 22.28 ms | 41.89 ms | 42.60 ms | 43.75 ms | 271 |
+| Host quiet, fresh hub | 726 | 16.64 ms | 17.79 ms | 18.21 ms | 18.65 ms | 0 |
+| Host quiet, hub 15 s after the loop, run 1 | 717 | 16.85 ms | 30.10 ms | 31.42 ms | 36.23 ms | 1 |
+| Host quiet, after loop, run 2 (a build and check ran beside it) | 643 | 18.91 ms | 52.19 ms | 71.71 ms | 84.99 ms | 46 |
+| Host quiet, after loop, run 3 (nothing else running) | 585 | 20.79 ms | 62.01 ms | 93.83 ms | 100.57 ms | 62 |
+| Host quiet, after loop, run 4 (MicroProfiler on for part of the sample) | 680 | 17.75 ms | 30.63 ms | 72.17 ms | 89.19 ms | 25 |
+| Host quiet, after loop, run 5 (MicroProfiler on, heavy window) | 600 | 20.27 ms | 65.67 ms | 73.78 ms | 78.49 ms | 60 |
+| Host quiet, after loop, run 6 (MicroProfiler on for part of the sample) | 707 | 17.05 ms | 31.08 ms | 36.01 ms | 40.12 ms | 29 |
+
+The fresh hub is the same busy and quiet (avg 16.64 ms both, 0 over 33.3 ms).
+After the loop the host-busy sample is heavy. With the host quiet six runs
+read p95 30.10, 31.08, 30.63, 52.19, 62.01 and 65.67 ms with 1, 29, 25, 46, 62
+and 60 frames over 33.3 ms: four of six still show the stall, including run 3
+with nothing else running. OneDrive and Lenovo Vantage are not the cause. The
+stall is intermittent, on the CPU side of the frame (MicroProfiler Stats overlay in a heavy frame: CPU Time 28.85 ms, GPU Time 17.00 ms, Wall Time 26.81 ms, Jobs 1.90 ms), and not the hub content or instance growth from round 25. No fix this round.
+
+Desktop numbers only. No phone run in round 26.
