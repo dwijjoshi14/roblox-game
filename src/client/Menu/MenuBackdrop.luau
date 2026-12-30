@@ -373,10 +373,13 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 	rig.CastShadow = false
 	-- Soft nebula glow: the image fades at its edges, so the sky reads as glow
 	-- with no hard outline. It rides the rig, so it costs no extra part.
-	local glowSpan = sky.shells[1].size * 0.95
+	-- Round 30: one billboard, one nebula image. A smaller, denser sprite that
+	-- sits inside the sky band instead of a huge faint one centred above the
+	-- frame. glowSpan stays the reference so the phone tier scales the same.
+	local glowSpan = sky.shells[1].size
 	local glow = Instance.new("BillboardGui")
 	glow.Name = "NebulaGlow"
-	glow.Size = UDim2.fromScale(glowSpan, glowSpan * 0.8)
+	glow.Size = UDim2.fromScale(glowSpan * 0.55, glowSpan * 0.38)
 	glow.MaxDistance = 2400
 	glow.LightInfluence = 0
 	glow.AlwaysOnTop = false
@@ -384,13 +387,13 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 	glowImage.BackgroundTransparency = 1
 	glowImage.Size = UDim2.fromScale(1, 1)
 	glowImage.Image = MenuTextures.url("Nebula")
-	glowImage.ImageColor3 = Color3.fromRGB(118, 96, 204)
-	glowImage.ImageTransparency = 0.62
+	glowImage.ImageColor3 = Color3.fromRGB(150, 124, 246)
+	glowImage.ImageTransparency = 0.3
 	glowImage.Parent = glow
-	-- Round 29: the glow sits behind the far skyline in the hub top band (the
-	-- hub camera looks at x about -40, y about 90 at z -300), so the dark far
-	-- mass is silhouetted against it. Same billboard, no new part.
-	glow.StudsOffset = Vector3.new(-235, -40, 0)
+	-- Round 30: the glow centre sits in the top band of the hub frame at the
+	-- left of centre (nx about -0.7 to 0.3 over the camera pan), so the far dark
+	-- mass is silhouetted against a glow that reads. Same billboard, no new part.
+	glow.StudsOffset = Vector3.new(-360, -70, 0)
 	glow.Parent = rig
 	local starPoints: { Attachment } = {}
 	local coldStar = rgb(sky.coldStar)

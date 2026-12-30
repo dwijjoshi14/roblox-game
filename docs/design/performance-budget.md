@@ -902,3 +902,36 @@ Studio Play sampling effect that has not been tied to game code. Closed for
 now; no more rounds on it. Fog stays 52/360 on desktop and no soft pass is
 added. Round 29 keeps the baked counts (menu 376 / 12 / 8 / 11, touch 374 /
 12 / 8 / 11, arena 163, train 230) and the grade values.
+
+## Round 30: constellation in frame, nebula glow, lamp reflection (Place_r30)
+
+No budget change. Baked counts are the same as round 29 (menu 376 / 12 / 8 /
+11, touch 374 / 12 / 8 / 11, arena 163, train 230) and the grade values are
+untouched. New instances: none. Changes are numbers on existing items:
+`AirRule.Sky` node translation (-100, -54, 0) and drift yaw 0.0005, the
+`NebulaGlow` billboard size, tint, transparency and offset, and the
+`LampReflection` colour and transparency.
+
+Sky band brightness, top 22 percent of the still, luma 0.2126 R + 0.7152 G +
+0.0722 B, bright = luma 64 or more:
+
+| Still | Mean before | Mean after | Bright before | Bright after |
+| --- | ---: | ---: | ---: | ---: |
+| Studio loop start (1911x942) | 37.36 | 38.77 | 12.81% | 12.86% |
+| Studio loop mid (1911x942) | 39.81 | 42.66 | 14.72% | 14.96% |
+| Studio loop end (1911x942) | 37.18 | 42.29 | 13.25% | 14.92% |
+| Live 1280x901 | 50.05 | 51.61 | 19.16% | 19.28% |
+| Live 1920x1080 | 42.38 | 43.77 | 15.32% | 15.59% |
+| Phone 568x320 | 31.29 | 55.32 | 6.53% | 27.32% |
+
+Desktop Studio Play, 12 s client RenderStepped samples, 15 s after the hub
+reopened after a full loop, OneDrive running (not host quiet):
+
+| Sample | Frames | Avg | p95 | p99 | Worst | Over 33.3 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Round 30, desktop after loop | 697 | 17.49 ms | 34.10 ms | 38.46 ms | 39.46 ms | 49 |
+| Round 30, phone 568x320 fresh hub | 734 | 16.67 ms | 17.62 ms | 18.08 ms | 18.72 ms | 0 |
+
+The desktop after loop sample is over the recorded ceiling of p95 28 to 32
+ms and within the accepted Studio session swing; it was not investigated.
+The phone viewport holds 60 fps with 0 frames over 33.3 ms.

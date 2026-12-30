@@ -313,9 +313,10 @@ AirRule.Sky = {
 	-- Pivot of the slow drift. The whole sky model turns around this point.
 	center = { 200, 130, -300 },
 	-- Radians per second around Y, a small tilt wobble and a soft bob in studs.
-	-- Round 29: slower yaw so the one constellation shape stays in the hub frame
-	-- for the whole 56 s loop instead of sliding out of it.
-	drift = { yaw = 0.002, tilt = 0.018, tiltSpeed = 0.05, bob = 0.8, bobSpeed = 0.11 },
+	-- Round 30: yaw 0.0005 (1.6 degrees over the 56 s loop), so the sky drift no
+	-- longer carries the constellation across the frame; the camera pan is the
+	-- only large move and the stars stay inside the frame with a margin.
+	drift = { yaw = 0.0005, tilt = 0.018, tiltSpeed = 0.05, bob = 0.8, bobSpeed = 0.11 },
 	-- Deep base dome: one big shell in cold indigo, carrying the nebula image.
 	dome = {
 		name = "SkyDome",
@@ -377,17 +378,19 @@ AirRule.Sky = {
 	-- The constellation: seven star nodes in a hook and wing shape in front of
 	-- the nebula, joined by faint cold lines. Node 6 is the gold star and the
 	-- line from node 6 to node 7 is the one gold accent line.
-	-- Round 29: the seven stars now sit on one shallow arc across the top band of
-	-- the hub camera (x -104 to 18, y 80 to 100, z -268 to -280), so the chain
-	-- reads as one shape over the far skyline instead of scattered points.
+	-- Round 30: the same shallow arc, moved as one piece by (-100, -54, 0) so
+	-- all seven stars and the gold halo sit inside the hub frame with a margin
+	-- (before, the arc sat at the top edge and the gold star was cut off at the
+	-- top right). Spacing, z and sizes are unchanged; only the arc's place in
+	-- the frame moved.
 	nodes = {
-		{ x = -104, y = 84, z = -268, size = 4.5 },
-		{ x = -82, y = 92, z = -270, size = 4 },
-		{ x = -60, y = 98, z = -272, size = 4.5 },
-		{ x = -38, y = 100, z = -274, size = 4 },
-		{ x = -16, y = 97, z = -276, size = 5 },
-		{ x = 4, y = 90, z = -278, size = 7.5, gold = true },
-		{ x = 18, y = 80, z = -280, size = 3.5 },
+		{ x = -204, y = 30, z = -268, size = 4.5 },
+		{ x = -182, y = 38, z = -270, size = 4 },
+		{ x = -160, y = 44, z = -272, size = 4.5 },
+		{ x = -138, y = 46, z = -274, size = 4 },
+		{ x = -116, y = 43, z = -276, size = 5 },
+		{ x = -96, y = 36, z = -278, size = 7.5, gold = true },
+		{ x = -82, y = 26, z = -280, size = 3.5 },
 	},
 	-- Round 7: the two cross links are gone, so the sky reads as one clean chain
 	-- plus the single gold accent instead of random lines over the logo.

@@ -353,15 +353,20 @@ function MenuStation.build(
 			dust.Parent = bulb
 		end
 	end
+	-- Round 30: the floor reflection under each lamp read as a stray pale slab
+	-- when its lamp sat outside the hub frame (bottom left). It keeps the same
+	-- part; it is fainter and shifts toward the wet floor tone so it reads as a
+	-- glint on wet stone, not a grey board.
+	local reflectionTone = COLD_LAMP:Lerp(Color3.fromRGB(26, 40, 66), 0.6)
 	for index, lx in lampXs do
 		part(
 			set,
 			"LampReflection",
 			Vector3.new(0.55, 0.02, 4.2 - (index % 2) * 0.8),
 			at(lx, 0.036, -2.8),
-			COLD_LAMP,
+			reflectionTone,
 			Enum.Material.Neon,
-			{ Transparency = 0.6 }
+			{ Transparency = 0.82 }
 		)
 	end
 
