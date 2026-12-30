@@ -378,6 +378,21 @@ check(
 			)
 			~= nil
 )
+-- Round 28b: the Trial One clear card speaks in the Keeper voice and its
+-- footer is a gold line.
+check(
+	"trial one clear line is the Keeper voice",
+	string.find(TextData.Trial.Clear.Line, "KEEPER:", 1, true) == 1 and #TextData.Trial.Clear.Line <= 72
+)
+check(
+	"clear card footer is a gold line",
+	string.find(
+		fs.readFile("src/client/Trial/TrialHud.luau"),
+		"modalText(def.Clear.NextSealed, 0, 14, GOLD, 9)",
+		1,
+		true
+	) ~= nil
+)
 check(
 	"Trial Two Patron Call carries the beat lines",
 	TrialData.TrialTwo.PatronCall.AcceptBeatTitle == TextData.TrialTwo.PatronCall.AcceptBeatTitle

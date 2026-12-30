@@ -157,7 +157,7 @@ Current = what shipped before this pass. New = what `TextData` ships now. Number
 | Where it shows | Current line | New line |
 | --- | --- | --- |
 | Clear title | `TRIAL CLEARED` | unchanged |
-| Clear line | `Next stop: Pier Nine.` | `Next stop: Pier Nine. Keep your ticket.` |
+| Clear line | `Next stop: Pier Nine.` | `KEEPER: Ticket kept. Pier Nine is your next stop.` |
 | Clear purse line | `Purse paid: 150 Marks, plus 25 for every Bearer still standing.` | `Paid in full: 150 Marks, and 25 for every Bearer standing.` |
 | Clear gain | `+{gain} MARKS  (150 purse + 25 team bonus)` | unchanged |
 | Clear accept card | `PATRON: {name}. The Debt stays hidden until your next trial.` | `PATRON: {name}. Your Debt stays hidden.` |

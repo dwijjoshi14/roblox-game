@@ -821,3 +821,32 @@ on three runs and p95 28.0 to 28.2 ms with 0 or 1 over on two later runs.
 Floor about 17.8 ms p95, ceiling about 28.2 ms p95 with 1 frame over 33.3 ms.
 The fresh hub stays at p95 18.0 to 18.1 ms. Open item: where the swing comes
 from.
+
+## Round 28b: far look settled, after-loop floor and ceiling (Place_r28)
+
+Desktop Play, client viewport 1274x628, 12 s samples, host quiet (OneDrive
+process 2644 suspended, no Lenovo Vantage addins), 15 s or more after a loop.
+
+Fog test: FogStart 44, FogEnd 300, FogColor (30, 52, 96) on desktop, no new
+pass. After loop, loop a: 710 frames, avg 17.17 ms, p95 29.29 ms, p99 30.95
+ms, worst 32.13 ms, 0 over 33.3 ms. Bar to keep it was p95 under 22 ms with
+0 over on two loops. Not met, so the fog stays 52/360 on the AirRule colour
+and the soft far look stays traded for frame time.
+
+Swing test, three after-loop samples in a row in one Play session:
+
+| Sample | Frames | Avg | p95 | p99 | Worst | Over 33.3 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Fresh hub | 724 | 16.66 ms | 18.13 ms | 19.06 ms | 31.34 ms | 0 |
+| After loop, sample 1 | 717 | 16.83 ms | 18.27 ms | 20.20 ms | 37.16 ms | 7 |
+| After loop, sample 2 | 721 | 16.76 ms | 18.16 ms | 19.55 ms | 43.00 ms | 5 |
+| After loop, sample 3 | 720 | 16.78 ms | 18.14 ms | 19.40 ms | 43.99 ms | 7 |
+
+The three samples inside one session do not swing (p95 18.14 to 18.27 ms).
+The over-33.3 ms frames are 5 to 7 isolated Studio hitches (worst 37 to 44 ms).
+Across sessions the same build reads p95 about 18 ms on some sessions and
+about 28 ms on others. Recorded floor and ceiling for the hub after a loop
+with no DoF: floor p95 about 18.1 ms (5 to 7 frames over 33.3 ms), ceiling
+p95 about 28.2 ms (0 to 1 frame over 33.3 ms). Fresh hub stays at p95 18.0 to
+18.1 ms with 0 over. The swing is session to session in Studio Play, not the
+hub content.

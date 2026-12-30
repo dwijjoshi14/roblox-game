@@ -187,7 +187,7 @@ TextData.Trial = {
 	},
 	Clear = {
 		Title = "TRIAL CLEARED",
-		Line = "Next stop: Pier Nine. Keep your ticket.",
+		Line = "KEEPER: Ticket kept. Pier Nine is your next stop.",
 		PurseLine = "Paid in full: 120 Marks, and 25 for every Bearer standing.",
 		FailTitle = "TRIAL FAILED",
 		FailLine = "The dark keeps your seat.",

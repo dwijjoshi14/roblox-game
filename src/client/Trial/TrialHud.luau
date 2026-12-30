@@ -1831,7 +1831,8 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		-- Round 20: the sealed line sits beside the button on a wide card and
 		-- above it on a narrow card.
 		local wideCard = (modalRect and modalRect.w or 320) >= 480
-		local sealed = modalText(def.Clear.NextSealed, 0, 14, SOFT, 9)
+		-- Round 28b: the clear card footer is a gold line, like every other card.
+		local sealed = modalText(def.Clear.NextSealed, 0, 14, GOLD, 9)
 		sealed.AnchorPoint = Vector2.new(0, 1)
 		if wideCard then
 			-- Round 24: the line sat at -16 and the STEP THROUGH button drew over

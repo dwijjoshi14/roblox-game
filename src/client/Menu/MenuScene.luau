@@ -228,7 +228,11 @@ local function new(options: MenuSceneOptions?): MenuScene
 	-- (Size 3: after loop p95 29.27 ms, 2 over), a wider MenuBloom (Size 44:
 	-- p95 29.44 ms) and the old DoF (p95 33 ms). Each one costs the hub again
 	-- after a loop, while the fresh hub is free. With the fog alone the hub
-	-- after a loop reads p95 18.0 to 18.6 ms with 0 over on every run.
+	-- after a loop swings p95 18.1 ms to 28.2 ms; see performance-budget round 28.
+	-- Round 28b: fog 44/300 with a stronger far colour was tried and dropped:
+	-- after a loop it read p95 29.29 ms against a 22 ms bar. The soft far look
+	-- is traded for frame time and stays traded; the fog stays 52/360 on the
+	-- AirRule night colour.
 	if air.dof then
 		Lighting.FogStart = math.min(air.fogStart, 52)
 		Lighting.FogEnd = math.min(air.fogEnd, 360)
