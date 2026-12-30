@@ -850,3 +850,55 @@ with no DoF: floor p95 about 18.1 ms (5 to 7 frames over 33.3 ms), ceiling
 p95 about 28.2 ms (0 to 1 frame over 33.3 ms). Fresh hub stays at p95 18.0 to
 18.1 ms with 0 over. The swing is session to session in Studio Play, not the
 hub content.
+
+## Round 29: after-loop record closed for now (Place_r29, BUILD 29)
+
+Desktop Studio Play, client viewport 1274x628 unless marked, 12 s client
+RenderStepped samples, 15 s or more after the hub reopened after a loop.
+Host quiet unless marked: OneDrive process 2644 suspended, no Lenovo Vantage
+addins. Round 29 desktop sample had OneDrive running and was not recorded as
+host quiet.
+
+| Round | Sample | Frames | Avg | p95 | p99 | Worst | Over 33.3 ms |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 24 | Loop a, after loop | 581 | 20.75 ms | 40.57 ms | 83.21 ms | 84.25 ms | 154 |
+| 25 | Loop a, after loop | 536 | 22.60 ms | 73.50 ms | 88.46 ms | 99.83 ms | 89 |
+| 25 | Loop b, after loop | 543 | 22.28 ms | 65.90 ms | 78.23 ms | 84.39 ms | 91 |
+| 25 | Loop a2, after loop | 587 | 20.87 ms | 67.18 ms | 80.58 ms | 88.33 ms | 69 |
+| 26 | Host busy, after loop | 543 | 22.28 ms | 41.89 ms | 42.60 ms | 43.75 ms | 271 |
+| 26 | Host quiet, run 1 | 717 | 16.85 ms | 30.10 ms | 31.42 ms | 36.23 ms | 1 |
+| 26 | Host quiet, run 2 (build ran beside it) | 643 | 18.91 ms | 52.19 ms | 71.71 ms | 84.99 ms | 46 |
+| 26 | Host quiet, run 3 | 585 | 20.79 ms | 62.01 ms | 93.83 ms | 100.57 ms | 62 |
+| 26 | Host quiet, run 4 | 680 | 17.75 ms | 30.63 ms | 72.17 ms | 89.19 ms | 25 |
+| 26 | Host quiet, run 5 | 600 | 20.27 ms | 65.67 ms | 73.78 ms | 78.49 ms | 60 |
+| 26 | Host quiet, run 6 | 707 | 17.05 ms | 31.08 ms | 36.01 ms | 40.12 ms | 29 |
+| 27 | After loop, base (DoF build) | 694 | 17.39 ms | 33.18 ms | 39.44 ms | 42.16 ms | 32 |
+| 27 | After loop, base again | 695 | 17.38 ms | 34.18 ms | 36.89 ms | 40.77 ms | 42 |
+| 27 | After loop, only MenuDof disabled | 726 | 16.64 ms | 18.03 ms | 18.40 ms | 18.75 ms | 0 |
+| 27 | After fix, loop a | 717 | 16.99 ms | 31.53 ms | 33.63 ms | 36.16 ms | 9 |
+| 27 | After fix, loop b | 716 | 17.04 ms | 31.75 ms | 34.37 ms | 38.01 ms | 18 |
+| 28 | Fog 52/360 only | 731 | 16.66 ms | 18.02 ms | 18.49 ms | 18.71 ms | 0 |
+| 28 | Fog 52/360 only | 731 | 16.66 ms | 17.81 ms | 18.26 ms | 19.21 ms | 0 |
+| 28 | Fog 52/360 only | 731 | 16.66 ms | 18.61 ms | 23.09 ms | 29.41 ms | 0 |
+| 28 | Fog + BlurEffect Size 4 | 729 | 16.68 ms | 19.24 ms | 25.91 ms | 44.71 ms | 1 |
+| 28 | Fog + BlurEffect Size 4 | 717 | 17.06 ms | 28.15 ms | 31.47 ms | 136.80 ms | 5 |
+| 28 | Fog + BlurEffect Size 4 | 715 | 17.03 ms | 26.76 ms | 31.38 ms | 76.69 ms | 3 |
+| 28 | Fog + BlurEffect Size 4 | 702 | 17.21 ms | 29.16 ms | 30.70 ms | 31.70 ms | 0 |
+| 28 | Fog + BlurEffect Size 3 | 703 | 17.16 ms | 29.27 ms | 31.03 ms | 62.69 ms | 2 |
+| 28 | Fog + MenuBloom Size 44 | 709 | 17.03 ms | 29.44 ms | 30.40 ms | 31.27 ms | 0 |
+| 28 | Final build (fog only), loop a | 718 | 16.94 ms | 28.20 ms | 30.14 ms | 34.65 ms | 1 |
+| 28 | Final build (fog only), loop b | 720 | 16.78 ms | 28.02 ms | 30.65 ms | 31.36 ms | 0 |
+| 28b | Fog 44/300 | 710 | 17.17 ms | 29.29 ms | 30.95 ms | 32.13 ms | 0 |
+| 28b | Drift, sample 1 | 717 | 16.83 ms | 18.27 ms | 20.20 ms | 37.16 ms | 7 |
+| 28b | Drift, sample 2 | 721 | 16.76 ms | 18.16 ms | 19.55 ms | 43.00 ms | 5 |
+| 28b | Drift, sample 3 | 720 | 16.78 ms | 18.14 ms | 19.40 ms | 43.99 ms | 7 |
+| 29 | Loop a, after loop, phone device 568x320 | 731 | 16.66 ms | 17.64 ms | 18.06 ms | 18.43 ms | 0 |
+| 29 | Loop b, after loop, desktop, OneDrive running | 663 | 18.41 ms | 35.19 ms | 41.24 ms | 45.64 ms | 105 |
+
+The recorded floor after a loop with no DoF is p95 about 18 ms and the
+ceiling about 28 to 32 ms, the phone viewport holds 60 fps, and the round 29
+desktop sample read heavier again with OneDrive running, so the swing is a
+Studio Play sampling effect that has not been tied to game code. Closed for
+now; no more rounds on it. Fog stays 52/360 on desktop and no soft pass is
+added. Round 29 keeps the baked counts (menu 376 / 12 / 8 / 11, touch 374 /
+12 / 8 / 11, arena 163, train 230) and the grade values.

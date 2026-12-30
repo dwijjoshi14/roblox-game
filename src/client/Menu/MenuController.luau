@@ -56,6 +56,11 @@ local function close()
 	AudioDirector.fadeOut("MUS_Menu_Theme_01", 0.6)
 	AudioDirector.fadeOut("CUT_Amb_Rain_Loop", 0.6)
 	AudioDirector.fadeOut("CUT_Amb_Train_Loop", 0.6)
+	local gui = Players.LocalPlayer:FindFirstChild("PlayerGui")
+	local openVeil = gui and gui:FindFirstChild("MenuOpenVeil")
+	if openVeil then
+		openVeil:Destroy()
+	end
 	setGameGui(true)
 end
 
@@ -148,6 +153,53 @@ function MenuController.open(snapshot: Net.FlowSnapshot, resultHandler: ((string
 	onResult = resultHandler
 	setGameGui(false)
 
+	-- Round 29: the loading screen used to hand over to the hub with no cover,
+	-- so the hub appeared on one frame. The hub now opens under a black cover
+	-- that holds 0.22 s, draws the gold seal rule (2 px, 0.26 s), then lifts in
+	-- 0.55 s, the same rule the trial arrival uses. Reduce Motion skips it.
+	local veilLayer: ScreenGui? = nil
+	local playerGui = Players.LocalPlayer:FindFirstChild("PlayerGui")
+	if playerGui and UIKit.motionEnabled() then
+		local layer = Instance.new("ScreenGui")
+		layer.Name = "MenuOpenVeil"
+		layer.ResetOnSpawn = false
+		layer.IgnoreGuiInset = true
+		layer.DisplayOrder = 60
+		local shade = Instance.new("Frame")
+		shade.Name = "Shade"
+		shade.Size = UDim2.fromScale(1, 1)
+		shade.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+		shade.BorderSizePixel = 0
+		shade.Parent = layer
+		local sealGlow = Instance.new("Frame")
+		sealGlow.Name = "SealGlow"
+		sealGlow.AnchorPoint = Vector2.new(0.5, 0.5)
+		sealGlow.Position = UDim2.fromScale(0.5, 0.5)
+		sealGlow.Size = UDim2.new(0, 0, 0, 14)
+		sealGlow.BackgroundColor3 = Color3.fromRGB(255, 200, 87)
+		sealGlow.BackgroundTransparency = 0.7
+		sealGlow.BorderSizePixel = 0
+		sealGlow.Parent = layer
+		local sealFade = Instance.new("UIGradient")
+		sealFade.Rotation = 0
+		sealFade.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.5, 0),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		sealFade.Parent = sealGlow
+		local sealRule = Instance.new("Frame")
+		sealRule.Name = "Rule"
+		sealRule.AnchorPoint = Vector2.new(0.5, 0.5)
+		sealRule.Position = UDim2.fromScale(0.5, 0.5)
+		sealRule.Size = UDim2.new(0, 0, 0, 2)
+		sealRule.BackgroundColor3 = Color3.fromRGB(255, 200, 87)
+		sealRule.BorderSizePixel = 0
+		sealRule.Parent = layer
+		layer.Parent = playerGui
+		veilLayer = layer
+	end
+
 	local newScene = MenuScene.new({
 		hasSave = snapshot.hasSave == true,
 		progress = snapshot.progress,
@@ -169,6 +221,40 @@ function MenuController.open(snapshot: Net.FlowSnapshot, resultHandler: ((string
 			choose("Continue")
 		end,
 	})
+
+	if veilLayer ~= nil then
+		local layer: ScreenGui = veilLayer
+		veilLayer = nil
+		task.spawn(function()
+			task.wait(0.22)
+			if layer.Parent == nil then
+				return
+			end
+			local shade = layer:FindFirstChild("Shade")
+			local sealRule = layer:FindFirstChild("Rule")
+			local sealGlow = layer:FindFirstChild("SealGlow")
+			if sealRule and sealGlow then
+				-- The seal rule: 2 px gold opens from the centre to 34 percent of the
+				-- width in 0.26 s, with a 14 px soft gold halo behind it.
+				Ease.tween(sealGlow, 0.26, { Size = UDim2.new(0.34, 0, 0, 14) }, "quad", "out")
+				local draw = Ease.tween(sealRule, 0.26, { Size = UDim2.new(0.34, 0, 0, 2) }, "quad", "out")
+				draw.Completed:Wait()
+			end
+			if shade then
+				if sealGlow then
+					Ease.tween(sealGlow, 0.55, { BackgroundTransparency = 1 }, "quad", "out")
+				end
+				if sealRule then
+					Ease.tween(sealRule, 0.55, { BackgroundTransparency = 1 }, "quad", "out")
+				end
+				local lift = Ease.tween(shade, 0.55, { BackgroundTransparency = 1 }, "quad", "out")
+				lift.Completed:Wait()
+			end
+			pcall(function()
+				layer:Destroy()
+			end)
+		end)
+	end
 end
 
 function MenuController.close()

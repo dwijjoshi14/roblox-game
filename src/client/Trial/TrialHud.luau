@@ -1238,7 +1238,6 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		if invPanelRect then
 			UIKit.tween(invPanel, 0.12, {
 				Position = UDim2.fromOffset(invPanelRect.x + 18, invPanelRect.y),
-				Size = UDim2.fromOffset(invPanelRect.w - 22, invPanelRect.h - 12),
 			}, Enum.EasingStyle.Quad)
 		end
 		SoundHooks.play(TrialData.Sounds.WindowClose, 0.45)
@@ -1246,11 +1245,12 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 	end)
 	invClose.ZIndex = 8
 	invClose.TextSize = 10
-	-- Round 15: the pack opens with a read. A gold seam splits the panel, the
-	-- cards fan out from the seam with a short stagger, and each card lands
-	-- with its own small gold hit. The whole open finishes in 1.6 s or less,
-	-- and P (or CLOSE) stops it at once. One gold accent, no beam.
+	-- Round 29: the pack opens as a short beat. First a slow gold build: the seam
+	-- draws down the panel for 0.5 s while the gold window hum rises under it.
+	-- Then each card drops from the seam, lands hard, dips a hair and settles.
+	-- The hum fades as the last card rests. P (or CLOSE) stops it at once.
 	local packConn: RBXScriptConnection? = nil
+	local packBase: { [Instance]: { x: number, y: number, w: number, h: number } } = {}
 	local function stopPackOpen()
 		if packConn then
 			packConn:Disconnect()
@@ -1258,13 +1258,20 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		end
 		for _, row in invRows:GetChildren() do
 			if row:IsA("Frame") then
+				row.Visible = true
 				row.Rotation = 0
+				local b0 = packBase[row]
+				if b0 then
+					row.Position = UDim2.fromOffset(b0.x, b0.y)
+					row.Size = UDim2.new(0, b0.w, 0, b0.h)
+				end
 				local hit = row:FindFirstChild("LandHit")
 				if hit then
 					hit:Destroy()
 				end
 			end
 		end
+		packBase = {}
 		local seam = invPanel:FindFirstChild("Seam")
 		if seam then
 			seam:Destroy()
@@ -1283,7 +1290,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		seam.Name = "Seam"
 		seam.AnchorPoint = Vector2.new(0.5, 0.5)
 		seam.Position = UDim2.new(0.5, 0, 0.5, 0)
-		seam.Size = UDim2.fromOffset(2, 10)
+		seam.Size = UDim2.fromOffset(2, 6)
 		seam.BackgroundColor3 = GOLD
 		seam.BorderSizePixel = 0
 		seam.ZIndex = 12
@@ -1299,41 +1306,70 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 				}
 			end
 		end
-		local sweep, stagger, flight, hitTime = 0.2, 0.09, 0.55, 0.26
+		packBase = base
+		-- Slow build, then the drop. Times in seconds from the first frame.
+		local build, stagger, flight, settle, hitTime = 0.5, 0.11, 0.42, 0.16, 0.24
+		-- The gold window hum rises through the build and fades as the cards rest.
+		AudioDirector.fadeIn("CUT_SFX_Gold_Window_Hum", build + 0.15, { Volume = 0.85 })
 		local start = os.clock()
+		local humDownAt = build + (#rows - 1) * stagger + flight + settle
+		local humDown = false
+		local openHit = false
 		packConn = RunService.Heartbeat:Connect(function()
 			local t = os.clock() - start
+			if not openHit and t >= build then
+				openHit = true
+				SoundHooks.play(TrialData.Sounds.WindowOpen, 0.55)
+			end
 			if seam.Parent then
-				local grow = math.clamp(t / sweep, 0, 1)
-				local split = math.clamp((t - sweep) / 0.18, 0, 1)
-				seam.Size = UDim2.fromOffset(2 + split * 10, 10 + grow * (invRows.AbsoluteSize.Y + 4))
-				seam.BackgroundTransparency = math.clamp((t - 0.4) / 0.2, 0, 1)
+				local grow = math.clamp(t / build, 0, 1)
+				-- Slow start, even pull: the seam eases down the panel.
+				local ease = grow * grow * (3 - 2 * grow)
+				seam.Size = UDim2.fromOffset(2 + ease * 4, 6 + ease * (invRows.AbsoluteSize.Y + 2))
+				seam.BackgroundTransparency = math.clamp((t - build) / 0.24, 0, 1)
+			end
+			if not humDown and t >= humDownAt then
+				humDown = true
+				AudioDirector.fadeOut("CUT_SFX_Gold_Window_Hum", 0.4)
 			end
 			local area = invRows.AbsoluteSize
 			for index, row in rows do
 				local b = base[row]
 				if row.Parent ~= nil and row:IsA("Frame") and b ~= nil then
-					local t0 = sweep + (index - 1) * stagger
-					local k = math.clamp((t - t0) / flight, 0, 1)
-					if k < 1 then
-						local e = 1 - (1 - k) ^ 3
-						local fromX = (area.X - b.w) / 2
-						local fromY = area.Y * 0.45
-						local tilt = (if index % 2 == 0 then 1 else -1) * (9 + index * 2)
-						row.Rotation = tilt * (1 - e)
+					local t0 = build + (index - 1) * stagger
+					local dropEnd = t0 + flight
+					local fromX = (area.X - b.w) / 2
+					local fromY = area.Y * 0.5
+					if t < t0 then
+						-- Still folded at the seam: small, centred, edge on.
+						row.Visible = false
+						row.Size = UDim2.new(0, b.w, 0, math.max(4, math.floor(b.h * 0.22)))
+						row.Position = UDim2.fromOffset(math.floor(fromX), math.floor(fromY))
+						row.Rotation = 0
+					elseif t < dropEnd then
+						-- The drop: starts slow, gathers speed into the landing.
+						row.Visible = true
+						local k = (t - t0) / flight
+						local e = k * k
+						local fold = math.min(1, k * 2.2)
+						row.Size = UDim2.new(0, b.w, 0, math.floor(b.h * 0.22 + (b.h - b.h * 0.22) * fold))
 						row.Position = UDim2.fromOffset(
 							math.floor(fromX + (b.x - fromX) * e),
 							math.floor(fromY + (b.y - fromY) * e)
 						)
-					else
 						row.Rotation = 0
-						row.Position = UDim2.fromOffset(b.x, b.y)
-						local since = t - (t0 + flight)
-						if since >= 0 and since <= hitTime and row:FindFirstChild("LandHit") == nil then
+					else
+						local since = t - dropEnd
+						-- Weight: land 2 px low, then settle back into the rest line.
+						local dip = if since < settle then 1 - since / settle else 0
+						row.Position = UDim2.fromOffset(b.x, b.y + math.floor(dip * 2 + 0.5))
+						row.Size = UDim2.new(0, b.w, 0, b.h)
+						row.Rotation = 0
+						if since <= hitTime and row:FindFirstChild("LandHit") == nil then
 							local hit = Instance.new("Frame")
 							hit.Name = "LandHit"
 							hit.BackgroundColor3 = GOLD
-							hit.BackgroundTransparency = 0.55
+							hit.BackgroundTransparency = 0.62
 							hit.BorderSizePixel = 0
 							hit.Size = UDim2.fromScale(1, 1)
 							hit.ZIndex = 11
@@ -1351,8 +1387,8 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 					end
 				end
 			end
-			local total = sweep + (#rows - 1) * stagger + flight + hitTime
-			if t > math.min(1.6, total) then
+			local total = build + (#rows - 1) * stagger + flight + settle + hitTime
+			if t > math.min(2.1, total) then
 				stopPackOpen()
 			end
 		end)
@@ -2193,6 +2229,18 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 				local rowCorner = Instance.new("UICorner")
 				rowCorner.CornerRadius = UDim.new(0, 3)
 				rowCorner.Parent = row
+				-- Round 29: every pack card carries one gold line down its left edge, the
+				-- same gold accent the reward cards use. It is 2 px wide, so it fits on
+				-- one card at 568 x 320 without moving any text.
+				local cardRule = Instance.new("Frame")
+				cardRule.Name = "GoldRule"
+				cardRule.BackgroundColor3 = GOLD
+				cardRule.BackgroundTransparency = 0.2
+				cardRule.BorderSizePixel = 0
+				cardRule.Position = UDim2.fromOffset(0, 4)
+				cardRule.Size = UDim2.new(0, 2, 1, -8)
+				cardRule.ZIndex = 10
+				cardRule.Parent = row
 				local rowStroke = Instance.new("UIStroke")
 				rowStroke.Color = GOLD
 				rowStroke.Thickness = 1
@@ -2228,7 +2276,8 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 				label.TextXAlignment = Enum.TextXAlignment.Left
 				label.TextTruncate = Enum.TextTruncate.AtEnd
 				label.ZIndex = 9
-				local note = makeLabel(row, "Note", r.note, Theme.Font.Mono, 8, SOFT)
+				local note = makeLabel(row, "Note", r.note, Theme.Font.Mono, 8, GOLD)
+				note.TextTransparency = 0.12
 				note.Position = UDim2.fromOffset(27, 15)
 				note.Size = UDim2.new(1, -70, 0, 11)
 				note.TextXAlignment = Enum.TextXAlignment.Left
@@ -2283,12 +2332,17 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			invShown = true
 			invPanel.Visible = true
 			if invPanelRect then
-				invPanel.Position = UDim2.fromOffset(invPanelRect.x + 18, invPanelRect.y)
-				invPanel.Size = UDim2.fromOffset(invPanelRect.w - 22, invPanelRect.h - 12)
-				UIKit.tween(invPanel, 0.18, {
-					Position = UDim2.fromOffset(invPanelRect.x, invPanelRect.y),
-					Size = UDim2.fromOffset(invPanelRect.w, invPanelRect.h),
-				}, Enum.EasingStyle.Back)
+				-- Round 29: the pack panel rises into place with one even slide. No
+				-- scale, no Back overshoot: the old pop read cheap.
+				invPanel.Position = UDim2.fromOffset(invPanelRect.x, invPanelRect.y + 16)
+				invPanel.Size = UDim2.fromOffset(invPanelRect.w, invPanelRect.h)
+				Ease.tween(
+					invPanel,
+					0.36,
+					{ Position = UDim2.fromOffset(invPanelRect.x, invPanelRect.y) },
+					"quint",
+					"out"
+				)
 			end
 			startPackOpen()
 			SoundHooks.play(TrialData.Sounds.WindowOpen, 0.45)

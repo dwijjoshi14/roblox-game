@@ -174,14 +174,17 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 	-- ============================================================== city glow: three layers
 
 	local windowGridId = textures.WindowGrid
-	local function facadeTexture(body: Part, studsU: number, studsV: number)
+	-- Round 29: the facade grid takes a brightness so the near blocks can sit back
+	-- as dark mass with a few dim windows instead of a wall of lit panes.
+	local function facadeTexture(body: Part, studsU: number, studsV: number, grain: number?)
 		local tex = Instance.new("Texture")
 		tex.Name = "WindowGrid"
 		tex.Face = Enum.NormalId.Back
 		tex.Texture = windowGridId
 		tex.StudsPerTileU = studsU
 		tex.StudsPerTileV = studsV
-		tex.Color3 = Color3.new(2.2, 2.05, 1.8)
+		local g = grain or 1
+		tex.Color3 = Color3.new(2.2 * g, 2.05 * g, 1.8 * g)
 		tex.Parent = body
 	end
 
@@ -210,7 +213,7 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 			Color3.fromHex("#0A0F1C")
 		)
 		if windowGridId ~= "" then
-			facadeTexture(body, spec.w * 0.5, spec.h * 0.62)
+			facadeTexture(body, spec.w * 0.5, spec.h * 0.62, 0.42)
 		else
 			addWindowGrid(body, 4, 5, index + 2, true)
 		end
@@ -233,7 +236,11 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 		local z = -126 - (index % 2) * 22
 		local tower = part(set, "MidTower", Vector3.new(w, h, w), at(spec.x, h / 2, z), CHARCOAL_DARK)
 		part(set, "MidTowerRoof", Vector3.new(w * 0.6, 3, w * 0.6), at(spec.x, h + 1.5, z), CHARCOAL_DARK)
-		addWindowGrid(tower, 3, 4, index, true)
+		-- Round 29: every other mid tower stays dark, so the mid layer reads as
+		-- shapes, not a field of lit windows.
+		if index % 2 == 1 then
+			addWindowGrid(tower, 3, 4, index, true)
+		end
 	end
 
 	-- Far ring: twelve low contrast slabs in haze.
@@ -248,8 +255,9 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 		local rz = -260 + math.sin(angle) * 130
 		local rh = 30 + ((index * 29) % 20)
 		local rw = 16 + ((index * 7) % 10)
-		local slab = part(set, "FarRing", Vector3.new(rw, rh, 12), at(rx, rh / 2, rz), Color3.fromHex("#0A1120"))
-		addWindowGrid(slab, 2, 3, index + 20)
+		-- Round 29: the far ring is a pure dark silhouette against the nebula; no
+		-- window grid on the far slabs.
+		part(set, "FarRing", Vector3.new(rw, rh, 12), at(rx, rh / 2, rz), Color3.fromHex("#0A1120"))
 	end
 	-- Round 10: the low Neon "CityGlow" plane behind the far ring was removed.
 	-- Haze turned it into a flat pale card that peeked between the towers at the
@@ -377,8 +385,12 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 	glowImage.Size = UDim2.fromScale(1, 1)
 	glowImage.Image = MenuTextures.url("Nebula")
 	glowImage.ImageColor3 = Color3.fromRGB(118, 96, 204)
-	glowImage.ImageTransparency = 0.7
+	glowImage.ImageTransparency = 0.62
 	glowImage.Parent = glow
+	-- Round 29: the glow sits behind the far skyline in the hub top band (the
+	-- hub camera looks at x about -40, y about 90 at z -300), so the dark far
+	-- mass is silhouetted against it. Same billboard, no new part.
+	glow.StudsOffset = Vector3.new(-235, -40, 0)
 	glow.Parent = rig
 	local starPoints: { Attachment } = {}
 	local coldStar = rgb(sky.coldStar)

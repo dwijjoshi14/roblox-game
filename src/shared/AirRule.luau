@@ -313,7 +313,9 @@ AirRule.Sky = {
 	-- Pivot of the slow drift. The whole sky model turns around this point.
 	center = { 200, 130, -300 },
 	-- Radians per second around Y, a small tilt wobble and a soft bob in studs.
-	drift = { yaw = 0.01, tilt = 0.018, tiltSpeed = 0.05, bob = 0.8, bobSpeed = 0.11 },
+	-- Round 29: slower yaw so the one constellation shape stays in the hub frame
+	-- for the whole 56 s loop instead of sliding out of it.
+	drift = { yaw = 0.002, tilt = 0.018, tiltSpeed = 0.05, bob = 0.8, bobSpeed = 0.11 },
 	-- Deep base dome: one big shell in cold indigo, carrying the nebula image.
 	dome = {
 		name = "SkyDome",
@@ -375,14 +377,17 @@ AirRule.Sky = {
 	-- The constellation: seven star nodes in a hook and wing shape in front of
 	-- the nebula, joined by faint cold lines. Node 6 is the gold star and the
 	-- line from node 6 to node 7 is the one gold accent line.
+	-- Round 29: the seven stars now sit on one shallow arc across the top band of
+	-- the hub camera (x -104 to 18, y 80 to 100, z -268 to -280), so the chain
+	-- reads as one shape over the far skyline instead of scattered points.
 	nodes = {
-		{ x = 36, y = 176, z = -250, size = 4.5 },
-		{ x = 96, y = 206, z = -256, size = 4 },
-		{ x = 152, y = 184, z = -262, size = 4.5 },
-		{ x = 208, y = 214, z = -268, size = 4 },
-		{ x = 262, y = 192, z = -274, size = 5 },
-		{ x = 318, y = 156, z = -282, size = 7.5, gold = true },
-		{ x = 356, y = 96, z = -288, size = 3.5 },
+		{ x = -104, y = 84, z = -268, size = 4.5 },
+		{ x = -82, y = 92, z = -270, size = 4 },
+		{ x = -60, y = 98, z = -272, size = 4.5 },
+		{ x = -38, y = 100, z = -274, size = 4 },
+		{ x = -16, y = 97, z = -276, size = 5 },
+		{ x = 4, y = 90, z = -278, size = 7.5, gold = true },
+		{ x = 18, y = 80, z = -280, size = 3.5 },
 	},
 	-- Round 7: the two cross links are gone, so the sky reads as one clean chain
 	-- plus the single gold accent instead of random lines over the logo.
