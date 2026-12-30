@@ -1481,3 +1481,56 @@ route to MERIDIAN; fresh live join reads BUILD 41 at 1280x901 and 1920x1080.
 Stills: 25 v41 files in `C:\Users\dwijj\Pictures\RobloxPlaytestScreens`
 (15 full stills, six `v41_bh_before/after_<size>.png`, two build crops, two
 desktop rest/hover captures).
+
+
+## Round 42: brighter phone save strip, larger phone BUILD stamp
+
+Stamp BUILD 42. Menu parts stay 412 (ceilings 450 / 12 / 8 / 14); touch stays
+410. Compact (phone) save cells rise from 9 px to 11 px and from 0.12 to 0
+transparency; desktop cells stay 12 px / 0.12 and the strip box is unchanged
+(369 x 11 px at the same y). Compact BUILD stamp rises from 12 px / 0.35 to
+14 px / 0.20; desktop stamp stays 12 px / 0.35. No part, light, emitter, beam,
+asset or texture is added.
+
+| Scene | Parts / 450 | Lights / 12 | Emitters / 8 | Beams / 14 | Status |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Menu scene (default) | 412 | 12 | 8 | 11 | OK |
+| Menu scene (touch low tier) | 410 | 12 | 8 | 11 | OK |
+| Trial arena (10 Silt) | 163 | 9 | 3 | 0 | OK |
+| Trial train (8 Loam) | 230 | 6 | 3 | 0 | OK |
+| Cutscene set | 376 | 12 | 8 | 6 | OK |
+| Place.rbxlx assets | - | - | - | - | 9 mesh parts, 8 SurfaceAppearances, 26 texture ids, 34.7 MiB at 512 |
+
+Phone save strip, 568x320, 5 stills, fixed local panel band: round 41 5.8 px
+high x 203.0 px wide, text luma 154.8, panel 27.2, contrast 5.69 -> round 42
+7.4 x 238.8, text luma 171.9, panel 27.1, contrast 6.33. Phone BUILD stamp
+8.0 x 44.0, luma 128.5, panel 7.0, contrast 18.3 -> 9.0 x 54.0, luma 147.6,
+panel 7.7, contrast 19.1. Desktop save strip box round 41 = round 42: x
+456..824 y 634..644 at 1280x901; x 776..1144 y 799..809 at 1920x1080.
+
+Clean phone frame time with no call or screen share active (Chrome idle,
+Teams background), Studio Play 568x378, 12 s client RenderStepped samples:
+
+| Run | Frames | Avg | p95 | p99 | Worst | Over 33.3 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 685 | 16.67 ms | 17.77 ms | 18.30 ms | 18.77 ms | 0 |
+| 2 | 686 | 16.67 ms | 18.09 ms | 18.60 ms | 20.35 ms | 0 |
+| 3 | 685 | 16.67 ms | 17.70 ms | 18.06 ms | 18.82 ms | 0 |
+| 4 | 685 | 16.67 ms | 18.08 ms | 18.59 ms | 19.15 ms | 0 |
+| 5 | 685 | 16.67 ms | 17.77 ms | 18.25 ms | 18.56 ms | 0 |
+
+Median p95 17.77 ms; 3 of 5 runs under 18 ms, 2 just over (18.08, 18.09).
+Round 40 read 17.72, so the round 41 rise was the screen share, not the GUI
+text pass. Held round 41: DEPARTURES 12 px x 309 px, contrast 12.1 at
+1280x901 and 13.5 at 1920x1080 (re-measured on v42 stills); secondary labels
+13 px; tagline 13 x 218 px; hover readout identical (rest `#061024` at 0.12,
+stroke 1.5, scale 1.00, caps 0.12; hover RGB 126, 104, 60 opaque, stroke 3,
+scale 1.04, caps 0, white label, glow 0.35); phone arc 154 x 43 px left 20
+top 41, halo gap 29 px, 0 occluded, 0 console errors, world arc hidden 9 of
+9; eye ratios 0.46 / 0.45 / 0.19, board contrast 9.5 to 9.6, cold star steps
+and desktop arc left edge held by unchanged scene code and v42 stills; bench
+clean in desktop stills. Published with the ribbon Publish As route to
+MERIDIAN; fresh live join reads BUILD 42 at 1280x901 and 1920x1080. Stills:
+23 v42 files (`v42_phone_hub_s0..s4`, `v42_live_1280x901_s0..s4`,
+`v42_live_1920x1080_s0..s4`, two build crops, four save/stamp before/after
+crops, two desktop rest/hover captures).

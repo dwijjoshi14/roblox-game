@@ -244,7 +244,7 @@ local function new(options: Options): MenuUI
 	buildStamp.AnchorPoint = Vector2.new(1, 1)
 	buildStamp.Position = UDim2.new(1, -16, 1, -10)
 	buildStamp.Size = UDim2.fromOffset(120, 18)
-	buildStamp.Text = "BUILD 41"
+	buildStamp.Text = "BUILD 42"
 	buildStamp.FontFace = Theme.Font.Mono
 	buildStamp.TextSize = 12
 	buildStamp.TextColor3 = PAPER
@@ -366,9 +366,12 @@ local function new(options: Options): MenuUI
 		panel.Position = UDim2.new(0.5, 0, 1, -bottomPad)
 		boardHeader.TextSize = if isCompact then 11 else 12
 		saveLayout.Padding = UDim.new(0, if isCompact then 6 else 8)
+		-- Round 42: compact save cells leave 9 px and 0.12 transparency; the
+		-- desktop cells, cell order, wording and count stay as they are.
 		for _, cell in saveStrip:GetChildren() do
 			if cell:IsA("TextLabel") then
-				cell.TextSize = if isCompact then 9 else 12
+				cell.TextSize = if isCompact then 11 else 12
+				cell.TextTransparency = if isCompact then 0 else 0.12
 			end
 		end
 		secondaryLayout.Padding = UDim.new(0, if isCompact then 6 else 8)
@@ -385,6 +388,9 @@ local function new(options: Options): MenuUI
 		end
 		quiet.Position = UDim2.new(0.5, 0, 1, -8)
 		quiet.TextSize = if isCompact then 10 else 12
+		-- Round 42: compact build stamp leaves 8 px / 0.35 transparency; desktop stays.
+		buildStamp.TextSize = if isCompact then 14 else 12
+		buildStamp.TextTransparency = if isCompact then 0.2 else 0.35
 
 		refreshSelection()
 	end
