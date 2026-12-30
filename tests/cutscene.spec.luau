@@ -314,6 +314,28 @@ for _, path in clientFiles do
 end
 local serviceSource = fs.readFile("src/client/Cutscene/CutsceneService.luau")
 check("client loops every shot from data", string.find(serviceSource, "CutsceneData.Shots", 1, true) ~= nil)
+-- Round 46: the trial-bound handoff keeps the scaffold GameUI off under CutsceneHold.
+check(
+	"cutscene holds an opaque cover for the trial arrival",
+	string.find(serviceSource, 'Name = "CutsceneHold"', 1, true) ~= nil
+)
+check(
+	"trial-bound cleanup does not restore the scaffold HUD",
+	string.find(serviceSource, "local trialBound = playedToEnd and not photoMode", 1, true) ~= nil
+		and string.find(serviceSource, "if showHud and not trialBound then", 1, true) ~= nil
+)
+check(
+	"hold guard forces the scaffold GameUI off",
+	string.find(serviceSource, "local function keepHudOff()", 1, true) ~= nil
+		and string.find(serviceSource, "keepHudOff()", 1, true) ~= nil
+		and string.find(
+				serviceSource,
+				"Round 46 rule: scaffold GameUI stays off under the cover (menu veil and cutscene handoff).",
+				1,
+				true
+			)
+			~= nil
+)
 -- Cues every client file needs to see are checked lightly: the client either
 -- names the cue or the cue is handled by another module (scene, UI or audio).
 local unhandled: { string } = {}

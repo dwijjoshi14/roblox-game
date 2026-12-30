@@ -1711,3 +1711,29 @@ clear card painted the full +145 on that +0 run: fixed in `clearView` with
 `ClearGainLate`, test added, `stylua src tests` clean, `bash scripts/check.sh`
 exit 0 ALL CHECKS PASSED; not yet seen on screen or live. BUILD 45 is live;
 the card fix and the republish are round 46 work.
+
+## Round 46 (BUILD 46)
+
+No budget number moved. Counts identical to round 45 (menu 406 parts, touch
+404, lights 12, emitters 8, beams 11, trial arena 163, trial train 230,
+cutscene set 373, city subset 165). `build/Place.rbxlx` 1,370,424 bytes (round
+45: 1,368,336; growth is code). Changes are one HUD flag rule, a scaffold
+GameUI guard (no new instances), and one Studio-only dev hook (`late`, no
+instance). No new parts, lights, emitters, beams, textures or GUI instances.
+
+Per-frame work: `holdForTrialArrival` now calls `keepHudOff()` (one
+FindFirstChild on PlayerGui and an Enabled read) on each hold loop frame while
+CutsceneHold is up, at most 4 s; nothing runs after the hold is removed.
+
+Cutscene handoff to trial, phone viewport 568 x 378, BUILD 46: normal 0.10 s
+hold (6 frames), slow-start 2.63 s hold (158 frames, stand-in TrialGui
+delaying the wash), GameUI-on frames 0 in both windows, cover transparency
+0.00 every frame (round 45: 0.70 s / 43 frames, GameUI on 42 frames). Menu
+exit veil 0.98 s / 59 frames / 21 fully dark / 0 GameUI frames. Late-join
+clear card on screen: Trial One +0 (marks 780 -> 780, clears 1 -> 1) and
+Trial Two +0 via Studio-only `late` hook (marks 985 -> 985, clears 1 -> 1),
+both read `+0 MARKS  (joined late, no purse)`. BUILD 46 published to place
+72188282576032 (`persistedToCloud: true`, title `MERIDIAN - Roblox Studio`);
+fresh live joins read BUILD 46 at 1280x901 and 1920x1080 (`v46_live_*`). No
+phone frame-time runs this round. `bash scripts/check.sh` exit 0, ALL CHECKS
+PASSED.

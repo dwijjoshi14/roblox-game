@@ -228,6 +228,23 @@ check(
 	string.find(controllerSource, "if not UIKit.motionEnabled() then", 1, true) ~= nil
 )
 check("exit veil covers and lifts", string.find(controllerSource, "exitThroughVeil", 1, true) ~= nil)
+-- Round 46: the menu veil and the cutscene trial handoff hold the scaffold
+-- GameUI off under their cover with the same rule.
+local cutsceneServiceSource = source("src/client/Cutscene/CutsceneService.luau")
+local hudHoldRule = "-- Round 46 rule: scaffold GameUI stays off under the cover (menu veil and cutscene handoff)."
+check(
+	"menu exit veil keeps the scaffold GameUI off under the veil",
+	string.find(controllerSource, "close(false)", 1, true) ~= nil
+		and string.find(controllerSource, "if restoreGameGui ~= false then", 1, true) ~= nil
+		and string.find(controllerSource, hudHoldRule, 1, true) ~= nil
+)
+check(
+	"cutscene trial handoff keeps the scaffold GameUI off the same way",
+	string.find(cutsceneServiceSource, "holdForTrialArrival()", 1, true) ~= nil
+		and string.find(cutsceneServiceSource, "if showHud and not trialBound then", 1, true) ~= nil
+		and string.find(cutsceneServiceSource, "local function keepHudOff()", 1, true) ~= nil
+		and string.find(cutsceneServiceSource, hudHoldRule, 1, true) ~= nil
+)
 check(
 	"platform result stays on the platform",
 	string.find(controllerSource, 'result.target == "platform"', 1, true) ~= nil

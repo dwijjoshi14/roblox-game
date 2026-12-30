@@ -2176,6 +2176,28 @@ function TrialService._devClear(player: Player): (boolean, string)
 	return true, "clear next tick"
 end
 
+-- Studio only: mark the caller as a late join (after the first quarter of the
+-- clock) so the +0 clear card can be checked on Trial Two, which is always a
+-- fresh solo room and has no real late join. Test session only, no save edit.
+function TrialService._devLateJoin(player: Player): (boolean, string)
+	if not DevHook.enabled() then
+		return false, "dev hook is off"
+	end
+	local trial = trials[player]
+	if trial == nil or trial.phase ~= "Active" or trial.room == nil then
+		return false, "no active trial"
+	end
+	local room = trial.room
+	if room.phase ~= "Active" then
+		return false, "room is not active"
+	end
+	trial.joinedAtElapsed = room.def.Clock.Seconds
+	return true, "marked late join"
+end
+
+DevHook.register("late", function(player: Player, _arg: any): (boolean, string)
+	return TrialService._devLateJoin(player)
+end)
 DevHook.register("wave", function(player: Player, wave: any): (boolean, string)
 	return TrialService._devJumpWave(player, if typeof(wave) == "number" then wave else 0)
 end)

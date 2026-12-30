@@ -109,11 +109,22 @@ function CutsceneService.play(): boolean
 		shade.Active = true
 		shade.Parent = layer
 		layer.Parent = playerGui
+		-- Round 46 guard: the scaffold GameUI stays off under the hold, the same
+		-- rule as the menu exit veil. If anything switches it on while the hold
+		-- covers the handoff, switch it off again before the next frame draws.
+		local function keepHudOff()
+			local gameGui = playerGui:FindFirstChild("GameUI")
+			if gameGui and gameGui:IsA("ScreenGui") and gameGui.Enabled then
+				gameGui.Enabled = false
+			end
+		end
+		keepHudOff()
 		task.spawn(function()
 			local started = os.clock()
 			-- Round 45: the clock starts before CutsceneDone is even sent, so
 			-- the guard must cover server round trip plus HUD build on a phone.
 			while layer.Parent ~= nil and os.clock() - started < 4 do
+				keepHudOff()
 				local trial = playerGui:FindFirstChild("TrialGui")
 				local wash = trial and trial:FindFirstChild("SceneWash", true)
 				if wash and wash.Visible then
@@ -133,7 +144,9 @@ function CutsceneService.play(): boolean
 				ui:destroy()
 			end)
 		end
-		if playedToEnd and not photoMode then
+		-- Round 46 rule: scaffold GameUI stays off under the cover (menu veil and cutscene handoff).
+		local trialBound = playedToEnd and not photoMode
+		if trialBound then
 			holdForTrialArrival()
 		end
 		if audio then
@@ -152,7 +165,10 @@ function CutsceneService.play(): boolean
 		if unlockControls then
 			pcall(unlockControls)
 		end
-		if showHud then
+		-- Round 46: a trial-bound end keeps the scaffold GameUI off, the same rule
+		-- as MenuController.close(false) under the menu exit veil. TrialStart keeps
+		-- it off too. Only a cutscene that stops early or a photo pose restores it.
+		if showHud and not trialBound then
 			pcall(showHud)
 		end
 	end

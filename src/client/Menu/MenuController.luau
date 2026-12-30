@@ -63,6 +63,7 @@ local function close(restoreGameGui: boolean?)
 	end
 	-- Round 45: on the trial-bound exit the scaffold GameUI stays hidden; it
 	-- used to flash for the frames before TrialStart hid it again.
+	-- Round 46 rule: scaffold GameUI stays off under the cover (menu veil and cutscene handoff).
 	if restoreGameGui ~= false then
 		setGameGui(true)
 	end
