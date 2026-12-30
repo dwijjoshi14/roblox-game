@@ -139,7 +139,8 @@ emitters / 11 beams, touch 374 / 12 / 8 / 11, arena 163, train 230.
 Two full loops (a, b) on Place_r27 with no console errors. Stills in
 `C:\Users\dwijj\Pictures\RobloxPlaytestScreens`: `v27_loopa_*`, `v27_loopb_*`
 (desktop hub and card stills), `v27_clear5_*` (the new card), and the live
-stills `v27_live_1280x901.png`, `v27_live_1920x1080.png`.
+stills `v27_live_1280x901.png`, `v27_live_1920x1080.png`, `v27_live_natural.png`
+(a live join after the publish read the stamp BUILD 27 at 1280x901).
 
 ## Weakest thing left
 
