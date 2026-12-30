@@ -1059,6 +1059,11 @@ return function(check: (string, boolean) -> ())
 			and string.find(clientHud, "ClearGainSolo", 1, true) ~= nil
 	)
 	check(
+		"HUD shows zero clear reward for a late join",
+		string.find(clientHud, "Hud.ClearGainLate", 1, true) ~= nil
+			and string.find(clientHud, "if gain <= 0 then", 1, true) ~= nil
+	)
+	check(
 		"HUD shows hook and found bandage in the modal signature",
 		string.find(clientHud, "snapshot.hasHook", 1, true) ~= nil
 			and string.find(clientHud, "snapshot.foundBandages", 1, true) ~= nil

@@ -370,6 +370,7 @@ TextData.Trial = {
 		DeclineCardLine = "{term} {short}",
 		ClearGain = "+{gain} MARKS  (120 purse + 25 team bonus)",
 		ClearGainSolo = "+{gain} MARKS  (120 purse, no team bonus)",
+		ClearGainLate = "+0 MARKS  (joined late, no purse)",
 	},
 	-- Server toast templates read by TrialService.
 	Service = {
@@ -548,6 +549,7 @@ TextData.TrialTwo = {
 		DeclineCardName = "{name}  -{cost} Marks",
 		DeclineCardLine = "A free seat. {cost} Marks. No debt at your back.",
 		ClearGain = "+{gain} MARKS  (200 purse + 40 team bonus)",
+		ClearGainLate = "+0 MARKS  (joined late, no purse)",
 	},
 	Service = {
 		ClearToast = "Trial cleared. +{reward} Marks.",

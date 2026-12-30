@@ -1790,13 +1790,21 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		-- The server pays the reward: 150 plus 25 only when every Bearer still stands.
 		local full = TrialLogic.clearReward(snapshot.trialId, true)
 		local gain = full
-		if typeof(snapshot.reward) == "number" and snapshot.reward > 0 then
+		if typeof(snapshot.reward) == "number" then
 			gain = snapshot.reward
 		end
-		local gainTemplate = if gain < full and Hud.ClearGainSolo ~= nil then Hud.ClearGainSolo else Hud.ClearGain
+		-- Round 45 PC proof: a late join clears with reward 0. Treat a server
+		-- reward of 0 as real so the card never promises the full purse.
+		local gainText
+		if gain <= 0 then
+			gainText = Hud.ClearGainLate
+		else
+			local gainTemplate = if gain < full and Hud.ClearGainSolo ~= nil then Hud.ClearGainSolo else Hud.ClearGain
+			gainText = fill(gainTemplate, { gain = gain })
+		end
 		-- Round 20: one compact summary. The gain sits on the left and the best
 		-- time on the right of the same row, so the Patron list keeps the room.
-		local gainLabel = modalText(fill(gainTemplate, { gain = gain }), 46, 14, GOLD)
+		local gainLabel = modalText(gainText, 46, 14, GOLD)
 		gainLabel.TextWrapped = false
 		local best = snapshot.bestTime
 		if typeof(best) == "number" and best > 0 then

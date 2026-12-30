@@ -1667,3 +1667,47 @@ measurement noise from code (static text, LightInfluence 0, identical panel
 luma); remeasure at fixed elapsed time, median of N, next PC round.
 `bash scripts/check.sh` exit 0, ALL CHECKS PASSED. BUILD 45 is stamped in
 code but not live; BUILD 44 remains live until the PC publish.
+
+PC proof (after publish, 30 Dec 2026). Live joins read BUILD 45 at 1280x901
+and 1920x1080. Phone 568x320 stills (`v45_phone_hub_s0..s4`): save strip box
+246 x 18, contrast 6.43 (text 170.1, panel 26.5, h 7.00 w 246.0; round 44
+6.52, 171.5, 26.3, h 7.00 w 238.8); stamp 14 px / 0.2, h 9.00 w 54.0, contrast
+18.56 (round 44 19.15; text 144.7, panel 7.8); phone arc 154 x 43 left 20 top
+41, gap 29, 0 occluded, world arc hidden 9 of 9; wordmark 148 x 28. DEPARTURES
+pill box 198 x 14, `#05080F` 0.85, 6 px side pad, contrast 9.67 (text 138.1,
+panel 14.3). Secondary buttons rest fill 0.25. Serial, Tagline, Quiet and
+BuildStamp carry a 1 px `#05080F` stroke at 0.35; Serial transparency 0.00.
+Desktop save strip box 369 x 11 at both sizes; hover readout identical.
+MenuExitVeil 0.96 s (58 frames, 21 fully dark), 0 GameUI frames while up.
+Cutscene handoff 0.70 s (43 frames): dark cover 0.00 both ends, TrialGui
+SceneWash 1.00 at +0.70 s, luma 10.7 -> 24.6 -> 54.6, no world flash; GameUI
+Enabled 42 frames behind the opaque hold (residual). Pack: P, CLOSE, P, P,
+touch PACK, touch CLOSE, and wave-1 combat open all pass, 0 console errors.
+
+Clean phone frame time (Studio Play 568x378, 12 s RenderStepped, no call or
+screen share):
+
+| Run | Frames | Avg | p95 | p99 | Worst | Over 33.3 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 685 | 16.67 ms | 17.83 ms | 18.30 ms | 18.58 ms | 0 |
+| 2 | 685 | 16.67 ms | 17.72 ms | 18.25 ms | 18.73 ms | 0 |
+| 3 | 685 | 16.66 ms | 17.67 ms | 17.94 ms | 18.81 ms | 0 |
+
+Median p95 17.72 ms, 3 of 3 runs under 18 ms, 0 frames over 33.3 ms, 0
+console errors each.
+
+1920 Trials board, 9-frame live burst at fixed elapsed (6.00..12.19 s), boxes
+(724,372)-(1054,505): panel median 14.8; old >90 mean-row median 8.62
+(per-frame 8.33..8.79); glyph core p90 contrast 9.71 (per-frame 9.67..9.74),
+p85 9.67. Still sweep: v43 8.77 / 9.71, v44 8.70 / 9.71, v45 8.76 / 9.71.
+Glyph core is identical across rounds; 8.5 vs 8.8 is noise in the old edge
+metric. No repaint.
+
+Two-player Studio local server test: Trial Two beside a live Trial One kept
+the carriage (TrialOneSet 102 parts, timer running); solo pause in Trial One
+froze its timer 84 -> 84 while Trial Two ran 264 -> 261, auto-resumed at the
+300 s cap; late join at 29 s paid +0 (marks 880 -> 880, clears 1 -> 1). The
+clear card painted the full +145 on that +0 run: fixed in `clearView` with
+`ClearGainLate`, test added, `stylua src tests` clean, `bash scripts/check.sh`
+exit 0 ALL CHECKS PASSED; not yet seen on screen or live. BUILD 45 is live;
+the card fix and the republish are round 46 work.
