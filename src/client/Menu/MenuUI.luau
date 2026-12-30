@@ -155,6 +155,13 @@ local function new(options: Options): MenuUI
 	saveLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	saveLayout.Padding = UDim.new(0, 8)
 	saveLayout.Parent = saveStrip
+	-- Round 44: the compact phone strip gets a subtle dark pill behind the text,
+	-- because the wet floor now draws behind it. Desktop keeps the clear strip.
+	local savePadding = Instance.new("UIPadding")
+	savePadding.Parent = saveStrip
+	local savePill = Instance.new("UICorner")
+	savePill.CornerRadius = UDim.new(1, 0)
+	savePill.Parent = saveStrip
 
 	local saveCells: { string } = {}
 	if options.hasSave then
@@ -244,7 +251,7 @@ local function new(options: Options): MenuUI
 	buildStamp.AnchorPoint = Vector2.new(1, 1)
 	buildStamp.Position = UDim2.new(1, -16, 1, -10)
 	buildStamp.Size = UDim2.fromOffset(120, 18)
-	buildStamp.Text = "BUILD 43"
+	buildStamp.Text = "BUILD 44"
 	buildStamp.FontFace = Theme.Font.Mono
 	buildStamp.TextSize = 14
 	buildStamp.TextColor3 = PAPER
@@ -366,6 +373,19 @@ local function new(options: Options): MenuUI
 		panel.Position = UDim2.new(0.5, 0, 1, -bottomPad)
 		boardHeader.TextSize = if isCompact then 11 else 12
 		saveLayout.Padding = UDim.new(0, if isCompact then 6 else 8)
+		-- Round 44: compact save strip backing. The cell size, wording and row
+		-- stay; only a dark pill (4 px side pad, r 9, 0.85 transparency) sits
+		-- under the text to hold the round 42 panel luma on the drawn floor.
+		if isCompact then
+			saveStrip.BackgroundColor3 = Color3.fromHex("#05080F")
+			saveStrip.BackgroundTransparency = 0.85
+			savePadding.PaddingLeft = UDim.new(0, 4)
+			savePadding.PaddingRight = UDim.new(0, 4)
+		else
+			saveStrip.BackgroundTransparency = 1
+			savePadding.PaddingLeft = UDim.new(0, 0)
+			savePadding.PaddingRight = UDim.new(0, 0)
+		end
 		-- Round 42: compact save cells leave 9 px and 0.12 transparency; the
 		-- desktop cells, cell order, wording and count stay as they are.
 		for _, cell in saveStrip:GetChildren() do

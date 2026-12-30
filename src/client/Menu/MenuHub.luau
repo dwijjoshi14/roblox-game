@@ -428,7 +428,8 @@ function MenuHub.build(stationSet: Instance, options: HubOptions?): HubHandles
 			parent,
 			`NoticePaper{index}`,
 			Vector3.new(1.15, 1.45, 0.04),
-			at(spec.x, spec.y, -10.87) * CFrame.Angles(0, 0, math.rad(if index == 1 then -2 else 3)),
+			-- Round 44: the sheet back sits on the wall face at z -11.1 (was 0.21 off).
+			at(spec.x, spec.y, -11.08) * CFrame.Angles(0, 0, math.rad(if index == 1 then -2 else 3)),
 			PAPER
 		)
 		local gui = addSurface(sheet, 90)
@@ -501,11 +502,12 @@ function MenuHub.build(stationSet: Instance, options: HubOptions?): HubHandles
 	local kx = 14.2
 	part(parent, "KioskBody", Vector3.new(4.4, 2.6, 2.4), at(kx, 1.3, -10.1), CHARCOAL_DARK)
 	part(parent, "KioskRoof", Vector3.new(5.0, 0.3, 3.0), at(kx, 3.35, -10.0), Color3.fromHex("#0B0F18"))
+	-- Round 44: the rule hangs under the roof front lip (touches roof at y 3.2).
 	part(
 		parent,
 		"KioskRule",
 		Vector3.new(4.6, 0.12, 0.08),
-		at(kx, 2.95, -8.48),
+		at(kx, 3.14, -8.54),
 		GOLD,
 		Enum.Material.Neon,
 		{ Transparency = 0.1 }
@@ -530,8 +532,10 @@ function MenuHub.build(stationSet: Instance, options: HubOptions?): HubHandles
 	end
 	part(parent, "KioskCounter", Vector3.new(4.7, 0.24, 0.85), at(kx, 1.14, -8.5), Kit.STEEL, Enum.Material.Metal)
 	part(parent, "KioskShelf", Vector3.new(4.2, 0.12, 0.45), at(kx, 1.4, -9.06), Kit.STEEL, Enum.Material.Metal)
+	-- Round 44: the sign stands on the kiosk roof at its front lip (was floating
+	-- 0.16 above the roof and 1.2 behind it, with nothing under it).
 	local kioskSign =
-		part(parent, "KioskSign", Vector3.new(3.2, 0.72, 0.12), at(kx, 4.02, -9.72), Color3.fromHex("#071129"))
+		part(parent, "KioskSign", Vector3.new(3.2, 0.72, 0.12), at(kx, 3.86, -8.56), Color3.fromHex("#071129"))
 	local signGui = addSurface(kioskSign, 70)
 	local kioskWord = "THE " .. tostring(TextData.TrialTwo.Hud.Kiosk)
 	addLabel(

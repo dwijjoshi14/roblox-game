@@ -646,12 +646,15 @@ function TrialTrain.build(): Handles
 		)
 		unit.CanCollide = false
 	end
-	for index, x in { -19, 0, 19 } do
+	-- Round 44: the vents sat at x -19, 0, 19, 1.15 studs (real scale) above the
+	-- roof with nothing under them. They now stand on top of the condenser
+	-- boxes (box top 8.6, vent half height 0.31).
+	for index, x in { -14, -5, 14 } do
 		local vent = newPart(
 			folder,
 			`RoofVent{index}`,
 			Vector3.new(1.4, 0.62, 1.4),
-			CFrame.new(x, 8.9, 0),
+			CFrame.new(x, 8.91, 0),
 			brassWorn,
 			Enum.Material.Metal
 		)
@@ -720,11 +723,13 @@ function TrialTrain.build(): Handles
 		MaterialLibrary.applyFace(back, "wet_cloth", backFace, color(72, 98, 128))
 	end
 	-- Worn brass armrests along the aisle edge of both benches.
+	-- Round 44: both armrests sat 0.29 studs above the bench tops (bench top 0.5,
+	-- armrest half height 0.07). They now rest on the bench aisle edge.
 	local armrestL = newPart(
 		folder,
 		"ArmrestL",
 		Vector3.new(20, 0.14, 0.32),
-		CFrame.new(0, 0.86, -3.62),
+		CFrame.new(0, 0.57, -3.62),
 		brassWorn,
 		Enum.Material.Metal
 	)
@@ -736,7 +741,7 @@ function TrialTrain.build(): Handles
 		folder,
 		"ArmrestR",
 		Vector3.new(20, 0.14, 0.32),
-		CFrame.new(0, 0.86, 3.62),
+		CFrame.new(0, 0.57, 3.62),
 		brassWorn,
 		Enum.Material.Metal
 	)

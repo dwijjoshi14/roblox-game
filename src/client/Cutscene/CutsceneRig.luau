@@ -288,9 +288,11 @@ function CutsceneRig.build(scene: any)
 		table.insert(scene.steamEmitters, steam)
 	end
 
-	-- Light shafts: four thin cones kept in reserve, shown per shot.
+	-- Light shafts: three thin cones kept in reserve, shown per shot. Round 44:
+	-- the pool drops from four to three; the fourth shaft was never placed by any
+	-- shot (Tunnel uses all three) and sat clear at the origin for the full set.
 	scene.shafts = {}
-	for index = 1, 4 do
+	for index = 1, 3 do
 		local beam = newPart(model, "Shaft" .. index, Color3.fromRGB(255, 232, 196), 1, Vector3.new(1, 1, 1))
 		beam.Material = Enum.Material.Neon
 		beam.Shape = Enum.PartType.Block

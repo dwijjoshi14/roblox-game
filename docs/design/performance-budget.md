@@ -1582,3 +1582,59 @@ reads BUILD 43 at 1280x901 and 1920x1080. Stills: 46 v43 files in
 1280x901 / 1920x1080, live 568x320 rest/hover, live hover 1280/1920, desktop
 rest/hover, menu clean/gui 2:1, three shot pair sheets, 18 City/Arrival/Dive
 before/after frames, two build crops, publish snapshot).
+
+## Round 44
+
+Budget table after round 44 (menu 406, touch 404, cutscene set 374 -> 373; no
+new light, emitter, beam, mesh, texture or asset; assets held at 9 mesh parts,
+8 SurfaceAppearances, 26 texture ids, 34.7 MiB):
+
+| Scene | Parts | Lights | Emitters | Beams | Verdict |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Menu scene (default) | 406 | 12 | 8 | 11 | OK |
+| Menu scene (touch low tier) | 404 | 12 | 8 | 11 | OK |
+| Trial arena (10 Silt) | 163 | 9 | 3 | 0 | OK |
+| Trial train (8 Loam) | 230 | 6 | 3 | 0 | OK |
+| Cutscene set | 373 | 12 | 8 | 6 | OK |
+| Place.rbxlx assets | - | - | - | - | 9 mesh parts, 8 SurfaceAppearances, 26 texture ids, 34.7 MiB at 512 |
+
+Cutscene: -1 part (`Shaft4` removed from the rig shaft pool). Menu: 3 rbxmx
+templates set to `Transparency = 0`; NoticePaper, KioskRule and KioskSign sat
+on the wall and kiosk. Trial One: RoofVent x3, ArmrestL/R, TrenchWall,
+ShedLamp and KioskSign placed on their supports (floats 17 -> 13 in Trial One,
+8 -> 2 in Trial Two; hidden 5 and 4 by design).
+
+Phone save strip, Studio small phone 568x320 stills (`v44_phone_hub_s0..s4`):
+compact-only pill `#05080F` at 0.85 with 4 px side padding. Strip contrast
+5.83 -> 6.52 (samples 6.2, 6.8, 6.5, 6.6, 6.5), text luma 171.6 -> 171.5,
+panel luma 29.4 -> 26.3; cells 11 px at transparency 0. Phone BUILD stamp
+14 px / 0.2, h 9.0 w 54.0, contrast 19.15. Phone GUI arc 154 x 43 at left 20
+top 41, gap 29, 0 occluded, world arc hidden 9 of 9. Desktop save strip box
+369 x 11 unchanged; desktop BUILD stamp 12.0 x 78.0, contrast 19.96 (1280) /
+21.93 (1920).
+
+Hold metrics on `v44_live_*` (same script as the v42 / v43 re-runs): boards
+1280 Route 8.5, Trials 8.6; 1920 Route 8.8, Trials 8.5 (v43 8.5 / 8.6 / 8.8 /
+8.8; 1920 Trials -0.3). Eye socket ratios 1280 0.21, 1920 0.27, phone 0.15.
+Cold star edge steps s3 / s4: 1280 51.6 / 51.6, 1920 79.4 / 82.5, phone 48.2 /
+49.8. Desktop arc left at 1280 body [35, 34, 34, 35, 35], soft rim [24, 31,
+31, 27, 34], clearance >= 24 px. The reconstructed script reads lower in
+absolute terms than the round 40 record; the v42 / v43 / v44 comparison on the
+same script is the evidence.
+
+Clean phone frame time (Studio Play 568x378, 12 s RenderStepped, no call or
+screen share):
+
+| Run | Frames | Avg | p95 | p99 | Worst | Over 33.3 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 685 | 16.66 ms | 18.08 ms | 18.41 ms | 18.92 ms | 0 |
+| 2 | 685 | 16.67 ms | 17.89 ms | 18.36 ms | 19.38 ms | 0 |
+| 3 | 685 | 16.67 ms | 17.85 ms | 18.40 ms | 18.91 ms | 0 |
+
+Median p95 17.89 ms, 3 of 3 runs under 19 ms, 0 frames over 33.3 ms.
+`stylua src tests` clean; `bash scripts/check.sh` exit 0, ALL CHECKS PASSED.
+Hover readout identical; 0 console errors. Published with the ribbon Publish
+As route to MERIDIAN (place 72188282576032, `persistedToCloud` true); fresh
+live join reads BUILD 44 at 1280x901 and 1920x1080 (`v44_live_*`,
+`v44_build_*`). The 1920 Trials board -0.3 is the weakest item for round 45.
+Stills: 54 v44 files in `C:\Users\dwijj\Pictures\RobloxPlaytestScreens`.

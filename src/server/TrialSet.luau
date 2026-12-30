@@ -218,7 +218,8 @@ function TrialSet.build(): Handles
 		newPart(folder, "RailsB", Vector3.new(80, 0.18, 0.18), CFrame.new(0, -2.2, -13.2), steel, Enum.Material.Metal)
 	railB.CanCollide = false
 	local trenchWall =
-		newPart(folder, "TrenchWall", Vector3.new(80, 7, 0.8), CFrame.new(0, -0.6, -18.0), color(24, 28, 36))
+		-- Round 44: the retaining wall now meets the track bed back edge (z -17.4).
+		newPart(folder, "TrenchWall", Vector3.new(80, 7, 0.8), CFrame.new(0, -0.6, -17.8), color(24, 28, 36))
 	trenchWall.CanCollide = false
 	MaterialLibrary.applyMaterial(trenchWall, "soot_stone", color(92, 108, 132))
 	local tunnelMouth =
@@ -279,7 +280,10 @@ function TrialSet.build(): Handles
 			folder,
 			`ShedLamp{i}`,
 			Vector3.new(4.2, 0.24, 0.8),
-			CFrame.new(x, 11.2, 2.2),
+			-- Round 44: lamps hung at y 11.2 with nothing above them (0.88 under
+			-- the roof, 0.23 under the beams). They now sit on the roof underside
+			-- (roof bottom 12.2, lamp half height 0.12).
+			CFrame.new(x, 12.08, 2.2),
 			coldWhite,
 			Enum.Material.Neon
 		)
@@ -392,7 +396,9 @@ function TrialSet.build(): Handles
 		Enum.Material.Neon
 	)
 	local kioskSign =
-		newPart(folder, "KioskSign", Vector3.new(3.6, 0.9, 0.14), CFrame.new(24, 4.0, 11), cyan, Enum.Material.Neon)
+		-- Round 44: the sign floats 0.25 above the kiosk roof. It now sits on the
+		-- roof top (3.3) at the front lip (z 11).
+		newPart(folder, "KioskSign", Vector3.new(3.6, 0.9, 0.14), CFrame.new(24, 3.75, 11), cyan, Enum.Material.Neon)
 	newPart(folder, "KioskShelf", Vector3.new(4.8, 0.15, 0.8), CFrame.new(24, 1.4, 10.2), steel)
 	-- Kiosk sign lettering on both faces of the neon board: dark glass field,
 	-- cyan line name and gold KIOSK, drawn on the sign part that already exists.
