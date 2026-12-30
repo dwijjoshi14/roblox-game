@@ -872,6 +872,8 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			5.0
 		)
 	end
+	-- Round 28: the kiosk card gets the Keeper's voice line and a gold note, in
+	-- place of the purchase toast that only repeated the line.
 	local function openBrassBeat()
 		local moment = def.KioskMoment
 		if moment == nil then
@@ -882,9 +884,10 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			moment.FlareTitle or "",
 			"",
 			moment.FlareLine or "",
-			def.Lines.BuySignal or "",
+			moment.FlareNote or "",
 			def.Clear.AftermathSkip or "",
-			3.4
+			3.6,
+			moment.FlareNote ~= nil
 		)
 	end
 	-- Any click, tap or key skips the notice beat: live only while a notice shows.

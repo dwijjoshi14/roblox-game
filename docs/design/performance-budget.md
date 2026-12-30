@@ -781,3 +781,43 @@ After the fix, two full loops on Place_r27:
 | Loop b, after loop | 716 | 17.04 ms | 31.75 ms | 34.37 ms | 38.01 ms | 18 |
 
 p95 under 33 ms in both; 0 over 33.3 ms not reached. Open item.
+
+## Round 28: hub DepthOfFieldEffect replaced by fog, after-loop swing (Place_r28)
+
+Desktop Play, client viewport 1274x628, 12 s client RenderStepped samples,
+15 s or more after the hub reopened after a full loop. Host quiet (OneDrive
+process 2644 suspended; Lenovo Vantage addins still ran in some samples).
+
+DoF diagnostic on Place_r27: fresh hub MenuDof on 725 frames p95 17.86 ms;
+after loop base 695 frames p95 33.36 ms 35 over; Far and Near 0 with the
+effect on 725 frames p95 17.93 ms 0 over; effect disabled 726 frames p95
+18.18 ms; values put back 682 frames p95 34.51 ms 79 over. The DoF numbers
+and the Lighting values were identical fresh and after the loop.
+
+Place_r28, fog 80/500 replaced by 52/360 on desktop, no DoF:
+
+| Run | Frames | Avg | p95 | p99 | Worst | Over 33.3 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| After loop (fog only) | 731 | 16.66 ms | 18.02 ms | 18.49 ms | 18.71 ms | 0 |
+| After loop (fog only) | 731 | 16.66 ms | 17.81 ms | 18.26 ms | 19.21 ms | 0 |
+| After loop (fog only) | 731 | 16.66 ms | 18.61 ms | 23.09 ms | 29.41 ms | 0 |
+| After loop, fog + BlurEffect Size 4 | 729 | 16.68 ms | 19.24 ms | 25.91 ms | 44.71 ms | 1 |
+| After loop, fog + BlurEffect Size 4 | 717 | 17.06 ms | 28.15 ms | 31.47 ms | 136.80 ms | 5 |
+| After loop, fog + BlurEffect Size 4 | 715 | 17.03 ms | 26.76 ms | 31.38 ms | 76.69 ms | 3 |
+| After loop, fog + BlurEffect Size 4 | 702 | 17.21 ms | 29.16 ms | 30.70 ms | 31.70 ms | 0 |
+| After loop, fog + BlurEffect Size 3 | 703 | 17.16 ms | 29.27 ms | 31.03 ms | 62.69 ms | 2 |
+| After loop, fog + MenuBloom Size 44 | 709 | 17.03 ms | 29.44 ms | 30.40 ms | 31.27 ms | 0 |
+| After loop, final build, loop a | 718 | 16.94 ms | 28.20 ms | 30.14 ms | 34.65 ms | 1 |
+| After loop, final build, loop b | 720 | 16.78 ms | 28.02 ms | 30.65 ms | 31.36 ms | 0 |
+| Fresh hub, before loop b | 724 | 16.66 ms | 18.06 ms | 18.75 ms | 19.80 ms | 0 |
+
+Final build: fog 52/360 only. No DoF, no BlurEffect, default MenuBloom. The
+soft far look from the DoF is traded for frame time; fog, haze and closer fog
+do not soften the far city, and every extra blur pass costs the hub again
+after a loop.
+
+After-loop swing: the same final build reads p95 17.8 to 18.6 ms with 0 over
+on three runs and p95 28.0 to 28.2 ms with 0 or 1 over on two later runs.
+Floor about 17.8 ms p95, ceiling about 28.2 ms p95 with 1 frame over 33.3 ms.
+The fresh hub stays at p95 18.0 to 18.1 ms. Open item: where the swing comes
+from.

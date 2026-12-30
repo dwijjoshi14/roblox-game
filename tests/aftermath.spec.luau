@@ -215,6 +215,7 @@ local lines = {
 	clear.AftermathCloseNote,
 	TextData.TrialTwo.KioskMoment.FlareTitle,
 	TextData.TrialTwo.KioskMoment.FlareLine,
+	TextData.TrialTwo.KioskMoment.FlareNote,
 	TextData.TrialTwo.Clear.AftermathSkip,
 	TextData.TrialTwo.PatronCall.AcceptBeatTitle,
 	TextData.TrialTwo.PatronCall.AcceptBeatLine,
@@ -344,6 +345,39 @@ check(
 	string.find(trialHud, 'openOutcomeBeat(snapshot.patronChosen or "none")', 1, true) ~= nil
 )
 check("client opens the Brass Flare card", string.find(trialHud, "openBrassBeat()", 1, true) ~= nil)
+-- Round 28: the kiosk card has the Keeper's voice and a gold note, and the hub
+-- no longer pays for a DepthOfFieldEffect pass.
+check(
+	"kiosk card has the Keeper voice line",
+	string.find(TextData.TrialTwo.KioskMoment.FlareLine, "KEEPER:", 1, true) == 1
+)
+check(
+	"kiosk note is a gold line and not the old toast",
+	type(TextData.TrialTwo.KioskMoment.FlareNote) == "string"
+		and TextData.TrialTwo.KioskMoment.FlareNote ~= TextData.TrialTwo.KioskMoment.FlareLine
+		and string.find(TextData.TrialTwo.KioskMoment.FlareNote, "flare", 1, true) ~= nil
+)
+check(
+	"client passes the kiosk gold note",
+	string.find(trialHud, "moment.FlareNote", 1, true) ~= nil
+		and string.find(trialHud, "moment.FlareNote ~= nil", 1, true) ~= nil
+)
+check(
+	"menu hub has no DepthOfFieldEffect",
+	string.find(fs.readFile("src/client/Menu/MenuScene.luau"), 'Instance.new("DepthOfFieldEffect")', 1, true) == nil
+		and string.find(fs.readFile("src/client/Menu/MenuScene.luau"), 'effect.Name = "MenuDof"', 1, true) == nil
+)
+check(
+	"menu hub adds no blur pass and keeps the tight far fog",
+	string.find(fs.readFile("src/client/Menu/MenuScene.luau"), 'Instance.new("BlurEffect")', 1, true) == nil
+		and string.find(
+				fs.readFile("src/client/Menu/MenuScene.luau"),
+				"Lighting.FogEnd = math.min(air.fogEnd, 360)",
+				1,
+				true
+			)
+			~= nil
+)
 check(
 	"Trial Two Patron Call carries the beat lines",
 	TrialData.TrialTwo.PatronCall.AcceptBeatTitle == TextData.TrialTwo.PatronCall.AcceptBeatTitle

@@ -389,9 +389,12 @@ TextData.TrialTwo = {
 		Kiosk = "KIOSK",
 	},
 	-- Round 19: the kiosk Brass Flare purchase gets one short card.
+	-- Round 28: the card had no voice and its note repeated its line. Now the
+	-- Keeper speaks and the note is the card's gold line.
 	KioskMoment = {
 		FlareTitle = "BRASS FLARE",
-		FlareLine = "One extra flare waits for you each trial.",
+		FlareLine = "KEEPER: One flare kept in your coat for the next dark walk.",
+		FlareNote = "The brass is yours now. One more flare at every dark walk.",
 	},
 	Kiosk = {
 		Bandage = {

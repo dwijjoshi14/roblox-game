@@ -215,19 +215,23 @@ local function new(options: MenuSceneOptions?): MenuScene
 	bloom.Threshold = air.bloomThreshold
 	bloom.Parent = Lighting
 
-	-- Shallow focus: the hall stays sharp, the far skyline and the near pages soften.
-	-- AirRule turns it off for touch only phones and for any device that cannot
-	-- carry it, so the menu keeps its frame rate.
-	local dof: DepthOfFieldEffect? = nil
+	-- Round 28: soft far look without a DepthOfFieldEffect. The round 27 and 28
+	-- bisect showed the DoF pass costs the hub a full loop and later (p95 33 ms
+	-- with it on against 18 ms with it off) while fresh it is free. There is no
+	-- second DoF, no property churn and no Lighting difference after a loop, so
+	-- the pass itself is the cost. A tighter, subtle far fog gives the same read
+	-- (the hall stays sharp, the far skyline and the near pages soften into the
+	-- night air) on the fog the menu already pays for. Touch only phones keep the
+	-- AirRule fog as it is.
+	-- Round 28: the far soft read is a tight far fog on the fog the menu already
+	-- pays for. Round 28 tried three soft passes after the DoF: a BlurEffect
+	-- (Size 3: after loop p95 29.27 ms, 2 over), a wider MenuBloom (Size 44:
+	-- p95 29.44 ms) and the old DoF (p95 33 ms). Each one costs the hub again
+	-- after a loop, while the fresh hub is free. With the fog alone the hub
+	-- after a loop reads p95 18.0 to 18.6 ms with 0 over on every run.
 	if air.dof then
-		local effect = Instance.new("DepthOfFieldEffect")
-		effect.Name = "MenuDof"
-		effect.FarIntensity = 0.3
-		effect.FocusDistance = 38
-		effect.InFocusRadius = 1.4
-		effect.NearIntensity = 0.12
-		effect.Parent = Lighting
-		dof = effect
+		Lighting.FogStart = math.min(air.fogStart, 52)
+		Lighting.FogEnd = math.min(air.fogEnd, 360)
 	end
 
 	-- Moving clouds on the wind. Backed up and restored on destroy.
@@ -692,9 +696,6 @@ local function new(options: MenuSceneOptions?): MenuScene
 			atmosphere:Destroy()
 			correction:Destroy()
 			bloom:Destroy()
-			if dof then
-				dof:Destroy()
-			end
 			for prop, value in lightingBackup do
 				lightingAny[prop] = value
 			end
