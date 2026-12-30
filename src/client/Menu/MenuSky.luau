@@ -24,6 +24,7 @@ local GOLD = Palette.StarGold
 local CYAN = Palette.CyanHolo
 local PAPER = Palette.Paper
 local STAR_CYAN = Color3.fromHex("#BFD8FF")
+local STAR_WHITE = Color3.fromHex("#F2F8FF")
 local DEEP_SPACE = Color3.fromHex("#03060F")
 
 export type SkyLine = { frame: Frame, a: number, b: number, gold: boolean }
@@ -43,6 +44,7 @@ export type Handles = {
 	phoneArcCore: Frame,
 	phoneArcGlowLayers: { Frame },
 	phoneArcGlowRadii: { number },
+	worldStars: { [number]: { billboard: BillboardGui, root: Frame } },
 	dustDots: { Frame },
 	ruleGlint: Frame,
 	eye: Frame,
@@ -131,6 +133,49 @@ local SKY_LINKS: { { a: number, b: number, gold: boolean? } } = {
 }
 
 local MenuSky = {}
+
+-- Round 37: soft cold star. Nested round frames follow the same cumulative
+-- alpha profile as the gold halo: target = alphaTotal * (1 - radius^2)^2 from
+-- the rim (radius 1, alpha 0) to the core (radius 0.08). A small white diamond
+-- sits on the upper-left shoulder as the glint. GUI frames only.
+local function addStarGlow(parent: Frame, prefix: string, levels: number, alphaTotal: number, spread: number): Frame
+	local previous = 0
+	for index = 1, levels do
+		local t = (index - 1) / (levels - 1)
+		local radius = 1 - t * 0.92
+		local target = alphaTotal * (1 - radius * radius) ^ 2
+		local stepAlpha = math.clamp(1 - (1 - target) / (1 - previous), 0, 0.9)
+		previous = target
+		local layer = Instance.new("Frame")
+		layer.Name = `{prefix}Soft{index}`
+		layer.AnchorPoint = Vector2.new(0.5, 0.5)
+		layer.Position = UDim2.fromScale(0.5, 0.5)
+		layer.Size = UDim2.fromScale(radius * spread, radius * spread)
+		layer.BackgroundColor3 = STAR_CYAN:Lerp(STAR_WHITE, t * t)
+		layer.BackgroundTransparency = 1 - stepAlpha
+		layer.BorderSizePixel = 0
+		layer.ZIndex = parent.ZIndex
+		layer.Parent = parent
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(1, 0)
+		corner.Parent = layer
+	end
+	local glint = Instance.new("Frame")
+	glint.Name = `{prefix}Glint`
+	glint.AnchorPoint = Vector2.new(0.5, 0.5)
+	glint.Position = UDim2.fromScale(0.36, 0.34)
+	glint.Size = UDim2.fromScale(0.16, 0.16)
+	glint.Rotation = 45
+	glint.BackgroundColor3 = STAR_WHITE
+	glint.BackgroundTransparency = 0.05
+	glint.BorderSizePixel = 0
+	glint.ZIndex = parent.ZIndex + 1
+	glint.Parent = parent
+	local glintCorner = Instance.new("UICorner")
+	glintCorner.CornerRadius = UDim.new(0.25, 0)
+	glintCorner.Parent = glint
+	return glint
+end
 
 function MenuSky.build(stage: Instance, lowTier: boolean): Handles
 	-- Vertical scrim: the sky stays visible behind the wordmark, while the lower
@@ -355,15 +400,25 @@ function MenuSky.build(stage: Instance, lowTier: boolean): Handles
 		star.Name = if isGold then "PhoneGoldStar" else `PhoneStar{index}`
 		star.AnchorPoint = Vector2.new(0.5, 0.5)
 		star.BackgroundColor3 = if isGold then Color3.fromRGB(255, 150, 55) else STAR_CYAN
-		star.BackgroundTransparency = if isGold then 1 else 0.04
+		star.BackgroundTransparency = 1
 		star.BorderSizePixel = 0
 		star.ZIndex = 7
 		star.Parent = phoneArc
 		local corner = Instance.new("UICorner")
 		corner.CornerRadius = UDim.new(1, 0)
 		corner.Parent = star
+		-- Round 37: the cold phone star keeps its box for the arc geometry and
+		-- carries soft nested circles plus a small glint.
+		if not isGold then
+			addStarGlow(star, `PhoneStar{index}`, 20, 0.82, 1.6)
+		end
 		table.insert(phoneArcNodes, { frame = star, halo = nil, nx = node[1], ny = node[2] })
 	end
+
+	-- Round 37: the desktop cold stars are BillboardGui soft stars built on
+	-- first use on the real SkyStar parts, so the centres and beam ends match.
+	-- See MenuSky.update; they are enabled only on the desktop frame.
+	local worldStars: { [number]: { billboard: BillboardGui, root: Frame } } = {}
 
 	-- ------------------------------------------------------------ the Watcher eye far off
 
@@ -406,8 +461,8 @@ function MenuSky.build(stage: Instance, lowTier: boolean): Handles
 	iris.AnchorPoint = Vector2.new(0.5, 0.5)
 	iris.Position = UDim2.fromScale(0.5, 0.5)
 	iris.Size = UDim2.fromOffset(22, 22)
-	iris.BackgroundColor3 = Color3.fromHex("#0B1D33")
-	iris.BackgroundTransparency = 0.1
+	iris.BackgroundColor3 = Color3.fromHex("#124A70")
+	iris.BackgroundTransparency = 0
 	iris.BorderSizePixel = 0
 	iris.ZIndex = 4
 	iris.Parent = eye
@@ -416,8 +471,8 @@ function MenuSky.build(stage: Instance, lowTier: boolean): Handles
 	irisCorner.Parent = iris
 	local irisStroke = Instance.new("UIStroke")
 	irisStroke.Color = STAR_CYAN
-	irisStroke.Thickness = 1
-	irisStroke.Transparency = 0.45
+	irisStroke.Thickness = 2
+	irisStroke.Transparency = 0.1
 	irisStroke.Parent = iris
 
 	local pupil = Instance.new("Frame")
@@ -566,6 +621,7 @@ function MenuSky.build(stage: Instance, lowTier: boolean): Handles
 		phoneArcCore = phoneArcCore,
 		phoneArcGlowLayers = phoneGlowLayers,
 		phoneArcGlowRadii = phoneGlowRadii,
+		worldStars = worldStars,
 		ruleGlint = ruleGlint,
 		eye = eye,
 		iris = iris,
@@ -734,6 +790,51 @@ function MenuSky.update(sky: Handles, elapsed: number, width: number, height: nu
 		local x = (mote.nx + math.sin(elapsed * mote.speed + mote.phase) * mote.amp) * width
 		local y = (mote.ny + math.cos(elapsed * mote.speed * 0.8 + mote.phase) * mote.amp * 0.8) * height
 		mote.frame.Position = UDim2.fromOffset(x, y)
+	end
+	if sky.phoneArc.Visible then
+		for _, entry in sky.worldStars do
+			entry.billboard.Enabled = false
+		end
+	else
+		local camera = workspace.CurrentCamera
+		local spin = workspace:FindFirstChild("SkySpin", true)
+		if camera and spin then
+			local right = camera.CFrame.RightVector
+			for _, index in { 1, 2, 3, 4, 5, 7 } do
+				local starPart = spin:FindFirstChild(`SkyStar{index}`)
+				if starPart and starPart:IsA("BasePart") then
+					local entry = sky.worldStars[index]
+					if not entry then
+						local billboard = Instance.new("BillboardGui")
+						billboard.Name = `SkyStarSoft{index}`
+						billboard.AlwaysOnTop = true
+						billboard.LightInfluence = 0
+						billboard.MaxDistance = 2400
+						billboard.Size = UDim2.fromOffset(48, 48)
+						billboard.Adornee = starPart
+						billboard.Parent = starPart
+						local root = Instance.new("Frame")
+						root.Name = `WorldStar{index}`
+						root.AnchorPoint = Vector2.new(0.5, 0.5)
+						root.Position = UDim2.fromScale(0.5, 0.5)
+						root.Size = UDim2.fromScale(1, 1)
+						root.BackgroundTransparency = 1
+						root.BorderSizePixel = 0
+						root.ZIndex = 2
+						root.Parent = billboard
+						addStarGlow(root, `WorldStar{index}`, 20, 0.82, 1)
+						entry = { billboard = billboard, root = root }
+						sky.worldStars[index] = entry
+					end
+					entry.billboard.Enabled = true
+					local pos = starPart.Position
+					local vp = camera:WorldToViewportPoint(pos)
+					local vpRight = camera:WorldToViewportPoint(pos + right * (starPart.Size.X * 0.5))
+					local radius = math.max(4, (Vector2.new(vpRight.X, vpRight.Y) - Vector2.new(vp.X, vp.Y)).Magnitude)
+					entry.billboard.Size = UDim2.fromOffset(radius * 2, radius * 2)
+				end
+			end
+		end
 	end
 	sky.constellation.Position = UDim2.fromOffset(math.sin(elapsed * 0.06) * 8, math.cos(elapsed * 0.05) * 4)
 	local halo = sky.skyNodes[#sky.skyNodes].halo

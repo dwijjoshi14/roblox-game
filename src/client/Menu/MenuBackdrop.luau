@@ -415,6 +415,10 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 	local goldStar = rgb(sky.goldBall)
 	local nodes: { any } = sky.nodes
 	local links: { any } = sky.links
+	-- Round 37: the cold star balls are kept for the beam attachments and the
+	-- arc geometry but drawn clear. MenuSky draws each cold star as a soft GUI
+	-- point with a glint, with the same centre and footprint; the gold star
+	-- keeps its world glow. No new part, light, emitter or beam.
 	for index, node in nodes do
 		local isGold = node.gold == true
 		local star = part(
@@ -426,7 +430,7 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 			Enum.Material.Neon
 		)
 		star.Shape = Enum.PartType.Ball
-		star.Transparency = if isGold then 0.02 else 0.1
+		star.Transparency = 1
 		star.CastShadow = false
 		table.insert(skyArcParts, star)
 		table.insert(

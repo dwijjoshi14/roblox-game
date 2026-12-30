@@ -1215,3 +1215,53 @@ Bench check: 10 live stills at both sizes show steady slats, gaps, two wood
 tones, brass trim, arm posts and sheen; no flicker or z-fighting seen. Fresh
 live join reads BUILD 36 at both sizes. Stills: `v36_phone_hub_s0..s4.png`,
 `v36_live_1280x901_s0..s4.png`, `v36_live_1920x1080_s0..s4.png`.
+
+
+## Round 37: soft cold constellation stars, clearer Watcher iris
+
+Stamp BUILD 37. Menu parts stay 412 (ceilings 450 / 12 / 8 / 14); touch stays
+410. The six cold stars become BillboardGui soft points on desktop and nested
+GUI layers on phone: 20 round frames plus one glint each, with the same
+cumulative alpha profile as the gold halo. World cold star balls stay for
+beam attachments and are set clear. No part, light, emitter, beam, asset or
+texture is added. Watcher iris fill is brighter with a 2 px cyan ring.
+
+| Scene | Parts / 450 | Lights / 12 | Emitters / 8 | Beams / 14 | Status |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Menu scene (default) | 412 | 12 | 8 | 11 | OK |
+| Menu scene (touch low tier) | 410 | 12 | 8 | 11 | OK |
+| Trial arena (10 Silt) | 163 | 9 | 3 | 0 | OK |
+| Trial train (8 Loam) | 230 | 6 | 3 | 0 | OK |
+| Cutscene set | 376 | 12 | 8 | 6 | OK |
+| Place.rbxlx assets | - | - | - | - | 9 mesh parts, 8 SurfaceAppearances, 26 texture ids, 34.7 MiB at 512 |
+
+Round 36 baseline: menu 412, touch 410, lights/emitters/beams unchanged.
+Phone frame time, Studio Play, 12 s client RenderStepped sample, fresh hub:
+
+| Sample | Frames | Avg | p95 | p99 | Worst | Over 33.3 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Round 36 phone 568x320 fresh hub | 685 | 16.67 ms | 17.86 ms | 18.28 ms | 18.60 ms | 0 |
+| Round 37 phone 568x320 fresh hub | 685 | 16.66 ms | 17.75 ms | 18.41 ms | 22.19 ms | 0 |
+
+Star edge 2 px falloff, outward to sky: 1920x1080 S4 luminance 137, 140, 137,
+128, 112, 96, 80, 55, 40, 28, 22, 20, 20 (max step 24.7); S3 max step 17.0.
+1280x901 S4 142, 127, 113, 90, 71, 40, 27, 20, 20 (max step 30.9).
+568x320 S4 215, 200, 144, 108, 61, 28, 23, 23 (max step 55.8 over about
+12 px); S3 189, 177, 151, 103, 68, 38, 22, 23 (max step 48.4). All profiles
+fall monotonically with no hard edge or ring.
+
+Gold halo is unchanged and still reads soft; radial numbers from round 36 hold
+(max 2 px step 12 at 1920, 12 at 1280, 22 on phone). Phone probe, Studio Play
+viewport 568x378, Place_r37, 5 samples: GUI arc stars x 20..174 (154 px wide),
+y 41..84 (43 px tall); left 20 px, top 41 px; halo x 121..181, y 32..92;
+wordmark left 210: gap 29 px; 0 occluded of 35 star ray checks; 0 console
+errors; world arc hidden 9 of 9 named parts.
+
+Live join stills, fresh join, 5 stills 14 s apart per size. Arc bright body:
+1280 left 33 to 38 px, width 274 px; 1920 left 238 to 241 px, width 324 px;
+soft rim adds about 10 px (1280) and 13 px (1920) each side, holding the
+round 36 outer bounds and left clearance above 20 px. Bench stills at both
+sizes show steady slats, gaps, arm posts, trim and sheen; no flicker or
+z-fighting seen. Fresh live join reads BUILD 37 at both sizes. Stills:
+`v37_phone_hub_s0..s4.png`, `v37_live_1280x901_s0..s4.png`,
+`v37_live_1920x1080_s0..s4.png`.
