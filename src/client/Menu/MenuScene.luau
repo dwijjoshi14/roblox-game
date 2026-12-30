@@ -84,11 +84,17 @@ end
 -- left and 0.1 down, with the board at scale 1.65, so the board frame sits
 -- clear of the title tagline, the save strip and the Watcher eye for the
 -- whole cycle at 1280 x 901 and 1920 x 1080.
+-- Round 31: the 27 degree pan swept the sky across the whole frame and carried
+-- the constellation behind the tower tops and across the phone title. The four
+-- keys now hold the loop start framing (yaw about -7 degrees) with a small
+-- drift of a few tenths of a stud, so the sky pocket at the left of the frame
+-- stays put the whole cycle. Breath, push in and the sky wobble below are
+-- smaller to match.
 local CAMERA_KEYS = {
-	{ pos = Vector3.new(-7.4, 4.5, 1.9), look = Vector3.new(-8.7, 2.25, -10.9) },
-	{ pos = Vector3.new(-4.6, 4.2, 0.4), look = Vector3.new(-9.2, 2.2, -10.9) },
-	{ pos = Vector3.new(-1.8, 4.2, 0.8), look = Vector3.new(-9.5, 2.25, -10.9) },
-	{ pos = Vector3.new(-4.8, 4.5, 2.3), look = Vector3.new(-8.9, 2.25, -10.9) },
+	{ pos = Vector3.new(-7.04, 4.46, 1.48), look = Vector3.new(-8.56, 2.32, -10.9) },
+	{ pos = Vector3.new(-6.8, 4.36, 1.66), look = Vector3.new(-8.43, 2.26, -10.9) },
+	{ pos = Vector3.new(-6.74, 4.42, 1.72), look = Vector3.new(-8.31, 2.26, -10.9) },
+	{ pos = Vector3.new(-6.92, 4.44, 1.54), look = Vector3.new(-8.4, 2.29, -10.9) },
 }
 
 local function new(options: MenuSceneOptions?): MenuScene
@@ -617,7 +623,7 @@ local function new(options: MenuSceneOptions?): MenuScene
 			-- along the hall wall and eases back, keeping the record board in frame
 			-- the whole cycle (round 22). No two segments move at one speed.
 			local arc = elapsed * 0.05
-			local pushIn = 1 + 0.05 * Ease.inOutSine(Ease.wave(elapsed, 56, 0))
+			local pushIn = 1 + 0.015 * Ease.inOutSine(Ease.wave(elapsed, 56, 0))
 			local loopSeconds = 56
 			local segment = (elapsed % loopSeconds) / loopSeconds * 4
 			local keyIndex = math.floor(segment) + 1
@@ -627,7 +633,7 @@ local function new(options: MenuSceneOptions?): MenuScene
 			local posRel = keyA.pos:Lerp(keyB.pos, segT)
 			local lookRel = keyA.look:Lerp(keyB.look, segT)
 			local pos = Vector3.new(
-				SITE.X + posRel.X / pushIn + math.sin(arc) * 0.8,
+				SITE.X + posRel.X / pushIn + math.sin(arc) * 0.12,
 				posRel.Y / pushIn + math.sin(arc * 0.7 + 0.6) * 0.25,
 				SITE.Z + posRel.Z * pushIn + math.cos(arc) * 0.9
 			) + breath + kick
@@ -649,7 +655,7 @@ local function new(options: MenuSceneOptions?): MenuScene
 			local rollCam = math.rad(math.sin(elapsed * 0.33) * 0.18 + shake * math.noise(elapsed * 7.7, 4.4) * 0.55)
 				* (0.35 + 0.65 * introEase)
 			camera.CFrame = CFrame.lookAt(camPos, camLook) * CFrame.Angles(0, 0, rollCam)
-			camera.FieldOfView = 42 + 13 * introEase + math.sin(elapsed * 0.07) * 1.2 * introEase
+			camera.FieldOfView = 42 + 13 * introEase + math.sin(elapsed * 0.07) * 0.4 * introEase
 			rainRig.CFrame = CFrame.new(camPos + Vector3.new(0, 6, 0))
 		end
 	end

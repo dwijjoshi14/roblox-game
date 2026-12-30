@@ -99,9 +99,11 @@ local function addWindowGrid(body: Part, cols: number, rows: number, seed: numbe
 				pane.Position = UDim2.fromScale(cx, cy)
 				pane.Size = UDim2.fromScale(paneW, paneH)
 				pane.BackgroundColor3 = lit
+				-- Round 31: the near block panes (not rich) step back from 0.22 to
+				-- 0.40 so the warm window stacks stop competing with the title.
 				pane.BackgroundTransparency = if rich
 					then 0.12 + ((key * 3) % 5) * 0.05
-					else 0.22 + ((key * 3) % 5) * 0.05
+					else 0.40 + ((key * 3) % 5) * 0.05
 				pane.BorderSizePixel = 0
 				pane.ZIndex = 2
 				pane.Parent = gui
@@ -297,7 +299,9 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 			{ Shape = Enum.PartType.Ball, Transparency = 0.25 }
 		)
 	end
-	crane(1, -34, -38, 1)
+	-- Round 31: crane 1 moved from x = -34 to x = -24 (boom turned left) so its
+	-- legs sit behind the phone wordmark instead of across the left sky pocket.
+	crane(1, -24, -38, -1)
 	crane(2, -10, -39, -1)
 	crane(3, 20, -38, 1)
 
@@ -387,13 +391,18 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 	glowImage.BackgroundTransparency = 1
 	glowImage.Size = UDim2.fromScale(1, 1)
 	glowImage.Image = MenuTextures.url("Nebula")
-	glowImage.ImageColor3 = Color3.fromRGB(150, 124, 246)
-	glowImage.ImageTransparency = 0.3
+	-- Round 31: pulled back from 0.30 to 0.44 and dimmed, so the phone sky band
+	-- sits between the round 29 and round 30 readings instead of washed out.
+	glowImage.ImageColor3 = Color3.fromRGB(140, 116, 228)
+	glowImage.ImageTransparency = 0.44
 	glowImage.Parent = glow
 	-- Round 30: the glow centre sits in the top band of the hub frame at the
-	-- left of centre (nx about -0.7 to 0.3 over the camera pan), so the far dark
-	-- mass is silhouetted against a glow that reads. Same billboard, no new part.
-	glow.StudsOffset = Vector3.new(-360, -70, 0)
+	-- left of centre, so the far dark mass is silhouetted against a glow that
+	-- reads. Same billboard, no new part.
+	-- Round 31: the settled hub camera moves the visible sky to the left
+	-- pocket, so the glow centre moves with it (behind the constellation, at
+	-- nx about -1.0, ny about -0.65) and stays behind the stars in depth.
+	glow.StudsOffset = Vector3.new(-414, -48, -10)
 	glow.Parent = rig
 	local starPoints: { Attachment } = {}
 	local coldStar = rgb(sky.coldStar)

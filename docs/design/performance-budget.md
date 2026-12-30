@@ -935,3 +935,45 @@ reopened after a full loop, OneDrive running (not host quiet):
 The desktop after loop sample is over the recorded ceiling of p95 28 to 32
 ms and within the accepted Studio session swing; it was not investigated.
 The phone viewport holds 60 fps with 0 frames over 33.3 ms.
+
+## Round 31: constellation clear for the loop, nebula pull-back, near window panes (Place_r31)
+
+Budget goes down in parts: the truss row at x = -8 is gone (3 parts), the
+lamp at x = -12 moved to -16.5 (same count), crane 1 moved (same count), the
+arc and the glow and the window panes are numbers on existing items. No new
+instances. Baked counts: menu 373 / 12 / 8 / 11 (ceilings 376 / 12 / 8 / 11),
+touch 371 / 12 / 8 / 11 (ceiling 374 / 12 / 8 / 11), arena 163, train 230.
+Grade values untouched.
+
+Constellation, Studio Play phone probe (568x378), 5 samples across the loop,
+35 rows: 0 stars occluded, 7 of 7 in frame at every sample, star nx -1.409 to
+-0.897, ny -0.897 to -0.644, halo disc to phone wordmark gap 0.110 (21 px),
+18 px to the frame edge. Live join 1280x901 and 1920x1080, 5 stills each: 7
+of 7 stars on open sky, halo to wordmark gap 31 to 53 px (1280x901) and 25 px
+or more (1920x1080).
+
+Phone sky band, top 22 percent of the 587x411 capture, luma 0.2126 R + 0.7152
+G + 0.0722 B, bright = luma 64 or more:
+
+| Frame | Band mean | Band bright | Pocket mean | Pocket bright |
+| --- | ---: | ---: | ---: | ---: |
+| Round 29 phone | 31.29 | 6.53% | 33.62 | 7.76% |
+| Round 30 phone | 55.32 | 27.32% | 93.28 | 84.06% |
+| Round 31 phone, sample 0 | 27.16 | 5.14% | 55.29 | 31.27% |
+| Round 31 phone, sample 1 | 27.31 | 5.09% | 58.96 | 31.14% |
+| Round 31 phone, sample 2 | 26.91 | 4.22% | 62.70 | 30.67% |
+| Round 31 phone, sample 3 | 26.25 | 3.44% | 51.77 | 26.37% |
+| Round 31 phone, sample 4 | 25.98 | 3.08% | 31.72 | 9.03% |
+
+Pocket = x 20..170, y 84..115 of the capture (sky between the arc and the
+title). The full band sits below round 29 because the pulled-back glow is now
+in the pocket behind the arc, below the band, and the lamp globe left the
+frame. The haze of round 30 is gone.
+
+Studio Play phone device, 12 s client RenderStepped sample, fresh hub:
+
+| Sample | Frames | Avg | p95 | p99 | Worst | Over 33.3 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Round 31, phone 568x320 fresh hub | 685 | 16.67 ms | 17.63 ms | 18.22 ms | 18.81 ms | 0 |
+
+0 frames over 33.3 ms; 0 console errors over the probe loop.

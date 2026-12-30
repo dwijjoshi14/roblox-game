@@ -257,9 +257,16 @@ function MenuStation.build(
 	)
 	part(set, "RoofRidge", Vector3.new(54, 0.14, 0.5), at(5, 8.86, -6.4), TRIM_DARK, Enum.Material.Metal)
 
-	-- Trusses: five post, tie and diagonal brace rows along the open front.
-	local lampXs = { -12, 2, 16 }
-	for _, lx in { -18, -8, 2, 12, 22 } do
+	-- Trusses: post, tie and diagonal brace rows along the open front.
+	-- Round 31: the row at x = -8 crossed the constellation in the left sky
+	-- pocket at the settled hub framing and the row at x = -18 put its brace
+	-- across the same pocket, so the -8 row is gone and the -18 row moved to
+	-- -21 (the canopy edge). Rows at 2, 12 and 22 are unchanged.
+	-- Round 31: the leftmost lamp moves from x = -12 to x = -16.5 so its halo
+	-- globe leaves the left sky pocket. It sat 8 studs from the camera and read
+	-- as a dull grey ball across the pocket at phone size.
+	local lampXs = { -16.5, 2, 16 }
+	for _, lx in { -21, 2, 12, 22 } do
 		part(set, "TrussPost", Vector3.new(0.34, 8.6, 0.34), at(lx, 4.3, -1.45), CHARCOAL_DARK, Enum.Material.Metal)
 		part(set, "TrussTie", Vector3.new(0.24, 0.24, 9.9), at(lx, 8.28, -6.45), CHARCOAL_DARK, Enum.Material.Metal)
 		local from = Vector3.new(SITE.X + lx, 6.5, SITE.Z - 11.1)
