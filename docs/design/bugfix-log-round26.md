@@ -166,10 +166,11 @@ player who failed Trial Two got an errored card and no reach line at all.
 - Publish: **not done.** Round 25 published through File > Publish As... on
   Studio 0.751.0.7511605. At 19:58 the Studio on this PC auto-updated to
   0.751.0.7511608 ("Restart to update"), and in that build the File menu has
-  only About Roblox Studio, Studio Settings and Exit. Publish As... is not in
-  the File, Edit, View, Plugins, Test, Window or Help menu, not on the Home
-  ribbon, not in the tab menu, and not in the Studio MCP tools (save_place
-  never publishes). The attempt stopped there. The place 72188282576032 still
+  only About Roblox Studio, Studio Settings and Exit. Publish As... was not
+  found in the File, Edit, View or Plugins menu, not on the Home ribbon and
+  not in the Studio MCP tools (save_place never publishes). The Window, Help
+  and Test menus and the place tab menu were not fully checked. The attempt
+  stopped there. The place 72188282576032 still
   serves BUILD 25: a fresh live join at 20:18 (Player 0.751.0.7511608) read
   BUILD 25 in the bottom right corner (`v20_live_after_1920x1080.png` in the
   round's temp folder), and no BUILD 26 live still exists.
