@@ -10,10 +10,8 @@
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local AirRule = require(Shared:WaitForChild("AirRule"))
 local Kit = require(script.Parent:WaitForChild("MenuKit"))
-local MenuTextures = require(script.Parent:WaitForChild("MenuTextures"))
 
 local CHARCOAL_DARK = Kit.CHARCOAL_DARK
-local STEEL = Kit.STEEL
 local WINDOW_WARM = Kit.WINDOW_WARM
 local COLD_LAMP = Kit.COLD_LAMP
 local FOG_COLOR = Kit.FOG_COLOR
@@ -193,13 +191,17 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 	end
 
 	-- Near layer: six blocks on the far shore with lit window grids.
+	-- Round 43: the row moved off the centre and right into one receding cluster
+	-- behind the record board and the quay lamp. The wordmark and the left sky
+	-- pocket now sit on open night sky and water, so no lit pane or block edge
+	-- cuts behind the letters or beside the route board.
 	local nearSpecs = {
-		{ x = -16, z = -54, w = 13, h = 26, d = 12 },
-		{ x = 6, z = -68, w = 14, h = 36, d = 13 },
-		{ x = 30, z = -60, w = 14, h = 28, d = 13 },
-		{ x = 54, z = -68, w = 15, h = 42, d = 14 },
-		{ x = 82, z = -60, w = 15, h = 32, d = 12 },
-		{ x = 110, z = -70, w = 14, h = 38, d = 13 },
+		{ x = 18, z = -58, w = 13, h = 26, d = 12 },
+		{ x = 34, z = -66, w = 15, h = 32, d = 12 },
+		{ x = 52, z = -74, w = 14, h = 42, d = 13 },
+		{ x = 74, z = -66, w = 15, h = 30, d = 14 },
+		{ x = 96, z = -76, w = 14, h = 38, d = 13 },
+		{ x = 116, z = -72, w = 14, h = 28, d = 13 },
 	}
 	for index, spec in nearSpecs do
 		local body = part(
@@ -217,22 +219,24 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 			Color3.fromHex("#0A0F1C")
 		)
 		if windowGridId ~= "" then
-			facadeTexture(body, spec.w * 0.5, spec.h * 0.62, 0.42)
+			facadeTexture(body, spec.w * 0.5, spec.h * 0.62, 0.34)
 		else
 			addWindowGrid(body, 4, 5, index + 2, true)
 		end
 	end
 
 	-- Mid layer: eight slimmer towers with a lit window grid each.
+	-- Round 43: the three towers that stood behind the wordmark (x -36, -12, 14)
+	-- moved right into the same right-hand skyline cluster as the near layer.
 	local midSpecs = {
-		{ x = -36, h = 46 },
-		{ x = -12, h = 58 },
-		{ x = 14, h = 42 },
-		{ x = 40, h = 64 },
-		{ x = 66, h = 50 },
-		{ x = 92, h = 70 },
-		{ x = 118, h = 54 },
-		{ x = 146, h = 62 },
+		{ x = 48, h = 46 },
+		{ x = 66, h = 58 },
+		{ x = 84, h = 42 },
+		{ x = 102, h = 64 },
+		{ x = 120, h = 50 },
+		{ x = 138, h = 70 },
+		{ x = 156, h = 54 },
+		{ x = 174, h = 62 },
 	}
 	for index, spec in midSpecs do
 		local h = spec.h
@@ -261,7 +265,11 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 		local rw = 16 + ((index * 7) % 10)
 		-- Round 29: the far ring is a pure dark silhouette against the nebula; no
 		-- window grid on the far slabs.
-		part(set, "FarRing", Vector3.new(rw, rh, 12), at(rx, rh / 2, rz), Color3.fromHex("#0A1120"))
+		-- Round 43: only the slabs on the right half are built. The left and
+		-- centre slabs sat behind the wordmark and the open sky pocket.
+		if rx >= 55 then
+			part(set, "FarRing", Vector3.new(rw, rh, 12), at(rx, rh / 2, rz), Color3.fromHex("#0A1120"))
+		end
 	end
 	-- Round 10: the low Neon "CityGlow" plane behind the far ring was removed.
 	-- Haze turned it into a flat pale card that peeked between the towers at the
@@ -269,43 +277,9 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 
 	-- ============================================================== harbour: far quay, cranes, buoys
 	part(set, "HarbourQuay", Vector3.new(84, 1.4, 7), at(2, -0.3, -38), Color3.fromHex("#0B1220"))
-	local function crane(index: number, cx: number, cz: number, dir: number)
-		local dark = Color3.fromHex("#0E1726")
-		part(set, `Crane{index}LegL`, Vector3.new(0.8, 17.6, 0.8), at(cx - 2.0, 9.2, cz), dark, Enum.Material.Metal)
-		part(set, `Crane{index}LegR`, Vector3.new(0.8, 17.6, 0.8), at(cx + 2.0, 9.2, cz), dark, Enum.Material.Metal)
-		part(set, `Crane{index}Beam`, Vector3.new(5.8, 0.6, 0.9), at(cx, 18.1, cz), dark, Enum.Material.Metal)
-		part(
-			set,
-			`Crane{index}Boom`,
-			Vector3.new(17, 0.5, 0.8),
-			at(cx + dir * 4.6, 19.3, cz) * CFrame.Angles(0, 0, math.rad(12) * dir),
-			dark,
-			Enum.Material.Metal
-		)
-		part(set, `Crane{index}Cabin`, Vector3.new(1.8, 1.6, 1.8), at(cx + dir * 1.4, 17.0, cz + 0.5), dark)
-		part(
-			set,
-			`Crane{index}Hook`,
-			Vector3.new(0.3, 2.2, 0.3),
-			at(cx + dir * 10.4, 19.5, cz),
-			STEEL,
-			Enum.Material.Metal
-		)
-		part(
-			set,
-			`Crane{index}Beacon`,
-			Vector3.new(0.35, 0.35, 0.35),
-			at(cx + dir * 12.7, 21.3, cz),
-			COLD_LAMP,
-			Enum.Material.Neon,
-			{ Shape = Enum.PartType.Ball, Transparency = 0.25 }
-		)
-	end
-	-- Round 31: crane 1 moved from x = -34 to x = -24 (boom turned left) so its
-	-- legs sit behind the phone wordmark instead of across the left sky pocket.
-	crane(1, -24, -38, -1)
-	crane(2, -10, -39, -1)
-	crane(3, 20, -38, 1)
+	-- Round 43: the three harbour cranes are gone. Their legs and booms crossed
+	-- the open left sky pocket and the wordmark, and crane 3 cluttered the quay
+	-- lamp and Watcher eye. The far quay and buoys still carry the harbour edge.
 
 	-- Two cold buoys out on the water.
 	for index, spec in { { -36, -16 }, { 4, -23 } } do
@@ -343,8 +317,8 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 	-- Round 10: the sky shells are gone. A Texture on a Ball draws as a flat
 	-- quad, and the big Neon balls read as flat blue cards, or washed the whole
 	-- hall pale blue when the crane camera passed into one. The engine Sky
-	-- carries the star field; one soft glow sprite on the constellation rig
-	-- carries the nebula (NebulaGlow, below).
+	-- carries the star field; the soft NebulaGlow ball stack below carries the
+	-- nebula glow.
 
 	-- Dust lanes: dark ellipsoids that cut across the bright nebula core. They
 	-- are the layer that makes the sky read as depth, not a flat gradient.
@@ -377,35 +351,39 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 	rig.Transparency = 1
 	rig.CanCollide = false
 	rig.CastShadow = false
-	-- Soft nebula glow: the image fades at its edges, so the sky reads as glow
-	-- with no hard outline. It rides the rig, so it costs no extra part.
-	-- Round 30: one billboard, one nebula image. A smaller, denser sprite that
-	-- sits inside the sky band instead of a huge faint one centred above the
-	-- frame. glowSpan stays the reference so the phone tier scales the same.
-	local glowSpan = sky.shells[1].size
-	local glow = Instance.new("BillboardGui")
-	glow.Name = "NebulaGlow"
-	glow.Size = UDim2.fromScale(glowSpan * 0.55, glowSpan * 0.38)
-	glow.MaxDistance = 2400
-	glow.LightInfluence = 0
-	glow.AlwaysOnTop = false
-	local glowImage = Instance.new("ImageLabel")
-	glowImage.BackgroundTransparency = 1
-	glowImage.Size = UDim2.fromScale(1, 1)
-	glowImage.Image = MenuTextures.url("Nebula")
-	-- Round 31: pulled back from 0.30 to 0.44 and dimmed, so the phone sky band
-	-- sits between the round 29 and round 30 readings instead of washed out.
-	glowImage.ImageColor3 = Color3.fromRGB(140, 116, 228)
-	glowImage.ImageTransparency = 0.44
-	glowImage.Parent = glow
-	-- Round 30: the glow centre sits in the top band of the hub frame at the
-	-- left of centre, so the far dark mass is silhouetted against a glow that
-	-- reads. Same billboard, no new part.
-	-- Round 31: the settled hub camera moves the visible sky to the left
-	-- pocket, so the glow centre moves with it (behind the constellation, at
-	-- nx about -1.0, ny about -0.65) and stays behind the stars in depth.
-	glow.StudsOffset = Vector3.new(-414, -48, -10)
-	glow.Parent = rig
+	-- Round 43: the nebula glow was one large BillboardGui ImageLabel carrying the
+	-- Nebula texture, which has no alpha fade: an opaque blue-violet card with
+	-- hard straight edges. With the old left and centre towers gone, the card
+	-- edge read as a seam across the sky behind the wordmark. The glow is now 14
+	-- nested Neon balls named NebulaGlow1..14 (same method as the gold star halo below): a smooth
+	-- cumulative alpha falloff to zero at the rim, so the blue pool behind the
+	-- constellation has no edge. Same place, size and palette as the card.
+	local nebulaLayers = 14
+	local nebulaAlpha = 0.40
+	local nebulaOuter = 232
+	local nebulaInner = 0.12
+	local nebulaCore = Color3.fromHex("#4A48B4")
+	local nebulaRim = Color3.fromHex("#1E2668")
+	local nebulaPrev = 0
+	for index = 1, nebulaLayers do
+		local t = (index - 1) / (nebulaLayers - 1)
+		local radius = 1 - t * (1 - nebulaInner)
+		local target = nebulaAlpha * (1 - radius * radius) ^ 2
+		local stepAlpha = math.clamp(1 - (1 - target) / (1 - nebulaPrev), 0, 0.9)
+		nebulaPrev = target
+		local size = nebulaOuter * radius
+		local layer = part(
+			skySpin,
+			`NebulaGlow{index}`,
+			Vector3.new(size, size, size),
+			at(sky.center[1] - 414, sky.center[2] - 48, sky.center[3] - 10),
+			nebulaCore:Lerp(nebulaRim, t),
+			Enum.Material.Neon
+		)
+		layer.Shape = Enum.PartType.Ball
+		layer.Transparency = 1 - stepAlpha
+		layer.CastShadow = false
+	end
 	local starPoints: { Attachment } = {}
 	local skyArcParts: { BasePart } = {}
 	local skyArcBeams: { Beam } = {}

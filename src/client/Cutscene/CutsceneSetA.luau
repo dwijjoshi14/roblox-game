@@ -103,17 +103,20 @@ function M.buildCity(scene: any)
 			)
 			table.insert(towers, { x = x, z = z, w = width, d = depth, h = height, district = district })
 			-- Lit window bands on the face toward the harbour.
-			local bands = 2 + math.floor(CutsceneSet.rand() * 3)
+			-- Round 43: one or two shorter, dimmer bands in the upper half of each
+			-- tower. The old 2 to 4 long bands reached down to the waterline and
+			-- read as loose glowing bars across the harbour.
+			local bands = 1 + math.floor(CutsceneSet.rand() * 2)
 			local warm = CutsceneSet.rand() > 0.35
 			local color = if warm then Color3.fromRGB(255, 196, 108) else Color3.fromRGB(156, 214, 255)
 			for band = 1, bands do
-				local y = 8 + (height - 14) * (band / (bands + 1)) + CutsceneSet.rand() * 4
+				local y = height * (0.52 + 0.34 * (band / (bands + 1)))
 				local strip = CutsceneSet.newPart(
 					"TowerLights",
-					Vector3.new(width * (0.5 + CutsceneSet.rand() * 0.3), 0.7 + CutsceneSet.rand() * 0.8, 0.2),
+					Vector3.new(width * (0.34 + CutsceneSet.rand() * 0.24), 0.5 + CutsceneSet.rand() * 0.5, 0.2),
 					CutsceneSet.lc(x, y, z + depth / 2 + 0.15),
 					color,
-					{ material = Enum.Material.Neon, transparency = 0.1, parent = scene.root }
+					{ material = Enum.Material.Neon, transparency = 0.35, parent = scene.root }
 				)
 				scene:_addDistrictPart(district, strip)
 			end
@@ -133,21 +136,24 @@ function M.buildCity(scene: any)
 	-- masts with red beacons, and a clock tower with the baked Blender top.
 	local warmLit = Color3.fromRGB(255, 198, 112)
 	local coolLit = Color3.fromRGB(170, 214, 255)
+	-- Round 43: smaller, dimmer window panes set in three columns and kept above
+	-- the tower base, so each tower reads as one building with a window grid
+	-- instead of a row of large bright boxes sitting on the water.
 	for index, t in towers do
 		local faceZ = t.z + t.d / 2 + 0.2
 		local rows = 2 + (index % 2)
-		for c = 1, 2 do
-			local wx = t.x + (c - 1.5) * (t.w * 0.4)
+		for c = 1, 3 do
+			local wx = t.x + (c - 2) * (t.w * 0.26)
 			for r = 1, rows do
-				if CutsceneSet.rand() > 0.4 then
-					local wy = 6 + (t.h - 12) * (r / (rows + 0.6))
+				if CutsceneSet.rand() > 0.5 then
+					local wy = 15 + (t.h - 20) * (r / (rows + 0.4))
 					local lit = if CutsceneSet.rand() > 0.3 then warmLit else coolLit
 					local pane = CutsceneSet.newPart(
 						"WindowGrid",
-						Vector3.new(t.w * 0.22, 1.6, 0.25),
+						Vector3.new(t.w * 0.11, 0.9, 0.25),
 						CutsceneSet.lc(wx, wy, faceZ),
 						lit,
-						{ material = Enum.Material.Neon, transparency = 0.22, parent = scene.root }
+						{ material = Enum.Material.Neon, transparency = 0.38, parent = scene.root }
 					)
 					scene:_addDistrictPart(t.district, pane)
 				end
@@ -306,14 +312,16 @@ function M.buildCity(scene: any)
 		shell.Shape = Enum.PartType.Ball
 		return shell
 	end
-	local dome = skyShell("SkyDome", { -160, 160, -470 }, 470, Color3.fromHex("#070D1E"), 0.12)
-	skyFaces(dome, nebulaUrl, 240, Color3.fromRGB(140, 160, 235))
-	local starDome = skyShell("SkyStarDome", { -160, 160, -470 }, 446, Color3.fromHex("#050A16"), 0.78)
-	skyFaces(starDome, starUrl, 170, Color3.fromRGB(205, 220, 255))
-	local shellA = skyShell("SkyNebulaCore", { -120, 184, -500 }, 250, Color3.fromHex("#1A1F4A"), 0.55)
-	skyFaces(shellA, nebulaUrl, 120, Color3.fromRGB(120, 110, 230))
-	local shellB = skyShell("SkyNebulaBlue", { -236, 142, -496 }, 200, Color3.fromHex("#0D2148"), 0.6)
-	skyFaces(shellB, nebulaUrl, 100, Color3.fromRGB(90, 150, 240))
+	-- Round 43: the two inner nebula ball shells are gone, and the dome and the
+	-- star shell grew into full sky domes (radius 235/223 to 850/840, centred
+	-- at z = -700). The City camera now stands inside both, so no ball rim
+	-- crosses the frame. At the old size the star shell rim showed inside the
+	-- City frame as a black planet disc with a bright edge. Tiles are scaled to
+	-- the far interior wall so the star and nebula grain keep their old size.
+	local dome = skyShell("SkyDome", { -160, 160, -700 }, 1700, Color3.fromHex("#070D1E"), 0.12)
+	skyFaces(dome, nebulaUrl, 800, Color3.fromRGB(140, 160, 235))
+	local starDome = skyShell("SkyStarDome", { -160, 160, -700 }, 1680, Color3.fromHex("#050A16"), 0.78)
+	skyFaces(starDome, starUrl, 580, Color3.fromRGB(205, 220, 255))
 	local laneA = skyShell("SkyDustLane1", { -160, 178, -446 }, 60, Color3.fromHex("#050912"), 0.6)
 	laneA.Size = Vector3.new(360, 34, 30)
 	laneA.CFrame = CutsceneSet.lc(-160, 178, -446) * CFrame.Angles(0, math.rad(12), math.rad(-16))
@@ -385,8 +393,6 @@ function M.buildCity(scene: any)
 	local skyNames = {
 		SkyDome = true,
 		SkyStarDome = true,
-		SkyNebulaCore = true,
-		SkyNebulaBlue = true,
 		SkyDustLane1 = true,
 		SkyDustLane2 = true,
 		SkyRig = true,
@@ -522,10 +528,13 @@ function M.buildStation(scene: any)
 	end
 
 	-- Station sign: name and clock, readable in the platform shot.
+	-- Round 43: the sign hung in open air at x = 52, 16 studs left of the canopy
+	-- (which spans x 68 to 132), and floated across the Dive shot. It now hangs
+	-- under the canopy, top edge on the canopy underside at y = 47.95.
 	local sign = CutsceneSet.newPart(
 		"StationSign",
 		Vector3.new(16, 3.6, 0.25),
-		CutsceneSet.lc(52, 46.2, -14.9),
+		CutsceneSet.lc(80, 46.15, -14.2),
 		Color3.fromRGB(12, 14, 20),
 		{ material = Enum.Material.SmoothPlastic, parent = scene.root }
 	)
@@ -576,9 +585,10 @@ function M.buildStation(scene: any)
 				{ material = Enum.Material.Metal, parent = scene.root }
 			)
 		end
+		-- Round 43: smaller lantern so its glow reads as a lamp, not a white slab.
 		local bulb = CutsceneSet.newPart(
 			"LampBulb",
-			Vector3.new(1.6, 0.35, 0.8),
+			Vector3.new(1.0, 0.24, 0.55),
 			CutsceneSet.lc(x, bulbY, bulbZ),
 			Color3.fromRGB(255, 214, 160),
 			{ material = Enum.Material.Neon, parent = scene.root }

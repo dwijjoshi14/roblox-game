@@ -160,12 +160,15 @@ function MenuStation.build(
 		nil,
 		{ Transparency = 0.5 }
 	)
+	-- Round 43: a loose sheet on the lit floor at centre read as a white glowing
+	-- tile under the PRIMARY button. Moved left, out of the lamp pool, and
+	-- toned down so it reads as paper on wet concrete.
 	part(
 		set,
 		"LoosePaper",
 		Vector3.new(0.95, 0.025, 0.62),
-		at(-9.4, 0.045, -7.2) * CFrame.Angles(0, math.rad(18), 0),
-		PAPER
+		at(-14.2, 0.045, -6.4) * CFrame.Angles(0, math.rad(24), 0),
+		Color3.fromHex("#B4AFA2")
 	)
 	part(
 		set,
@@ -224,13 +227,19 @@ function MenuStation.build(
 
 	-- ============================================================== waiting hall shell
 	-- Tiled back wall and the right end wall; the left side is open to the harbour.
+	-- Round 43: the hall back wall stays open above the boards. The hub camera
+	-- looks past the quay to the harbour sky and the constellation arc; a
+	-- full-height tiled wall would hide the arc. The wall shell part stays and
+	-- is drawn clear on purpose.
 	MenuTextures.bakedPart(
 		set,
 		"StationWall",
 		"StationTileAlbedo",
 		Vector3.new(52, 9, 0.6),
 		at(5, 4.5, -11.4),
-		Color3.fromHex("#1A2030")
+		Color3.fromHex("#1A2030"),
+		nil,
+		{ Transparency = 1 }
 	)
 	part(set, "SideWallR", Vector3.new(0.6, 9, 9.8), at(30.85, 4.5, -6.5), Color3.fromHex("#141B2C"))
 
@@ -488,13 +497,14 @@ function MenuStation.build(
 		{ Transparency = 0.82, Reflectance = 0.35 }
 	)
 
-	-- Rubbish bin against the hall wall between the record board and the clock
-	-- (round 22: moved clear of the record board's face).
+	-- Rubbish bin between the record board and the quay lamp.
+	-- Round 43: moved 1.4 studs left (x 1.8 to 0.4) so it stands whole inside
+	-- the 16:9 frame instead of being sliced by the right screen edge.
 	part(
 		set,
 		"BinBody",
 		Vector3.new(1.4, 0.9, 0.9),
-		at(1.8, 0.7, -10.5) * CFrame.Angles(0, 0, math.rad(90)),
+		at(0.4, 0.7, -10.5) * CFrame.Angles(0, 0, math.rad(90)),
 		CHARCOAL_DARK,
 		Enum.Material.Metal,
 		{ Shape = Enum.PartType.Cylinder }
@@ -503,12 +513,12 @@ function MenuStation.build(
 		set,
 		"BinRim",
 		Vector3.new(0.12, 1.04, 1.04),
-		at(1.8, 1.44, -10.5) * CFrame.Angles(0, 0, math.rad(90)),
+		at(0.4, 1.44, -10.5) * CFrame.Angles(0, 0, math.rad(90)),
 		BRASS,
 		Enum.Material.Metal,
 		{ Shape = Enum.PartType.Cylinder, Transparency = 0.15 }
 	)
-	part(set, "BinSlot", Vector3.new(0.5, 0.22, 0.1), at(1.8, 1.12, -10.04), Color3.fromHex("#03060F"))
+	part(set, "BinSlot", Vector3.new(0.5, 0.22, 0.1), at(0.4, 1.12, -10.04), Color3.fromHex("#03060F"))
 
 	-- Station sign on a post at the hall mouth: MARLOW STREET and 21:07.
 	local signX = -18.5
@@ -845,6 +855,13 @@ function MenuStation.build(
 			)
 		end
 		boardRule(trialGui, 24, rowY + 50, trialW - 48)
+	end
+
+	-- Round 43: the Route and Trials boards are free-standing brass sign frames
+	-- on the quay, so each gets two legs down to the wet floor. Same board
+	-- parts, labels and sizes; four new parts ground them.
+	for _, postX in { routeX - 2.05, routeX + 2.05, trialX - 1.75, trialX + 1.75 } do
+		part(set, "BoardPost", Vector3.new(0.16, 2.0, 0.16), at(postX, 1.0, -11.0), BRASS, Enum.Material.Metal)
 	end
 
 	-- ============================================================== the brass clock

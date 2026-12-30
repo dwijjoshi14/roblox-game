@@ -141,6 +141,10 @@ function MenuTextures.bakedPart(
 	p.CFrame = cf
 	p.Color = color
 	p.Material = material or Enum.Material.SmoothPlastic
+	-- Round 43: the exported templates carry Transparency = 1, which kept the
+	-- wet platform, station wall shell, kiosk shutter and east concourse
+	-- invisible. Reset it so a baked part draws unless the caller overrides it.
+	p.Transparency = 0
 	if props then
 		for key, value in props do
 			(p :: any)[key] = value

@@ -1534,3 +1534,51 @@ MERIDIAN; fresh live join reads BUILD 42 at 1280x901 and 1920x1080. Stills:
 23 v42 files (`v42_phone_hub_s0..s4`, `v42_live_1280x901_s0..s4`,
 `v42_live_1920x1080_s0..s4`, two build crops, four save/stamp before/after
 crops, two desktop rest/hover captures).
+
+## Round 43
+
+Budget table after round 43 (menu 412 -> 406, touch 410 -> 404, cutscene set
+376 -> 374; no new light, emitter, beam, mesh, texture or asset):
+
+| Scene | Parts | Lights | Emitters | Beams | Verdict |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Menu scene (default) | 406 | 12 | 8 | 11 | OK |
+| Menu scene (touch low tier) | 404 | 12 | 8 | 11 | OK |
+| Trial arena (10 Silt) | 163 | 9 | 3 | 0 | OK |
+| Trial train (8 Loam) | 230 | 6 | 3 | 0 | OK |
+| Cutscene set | 374 | 12 | 8 | 6 | OK |
+| Place.rbxlx assets | - | - | - | - | 9 mesh parts, 8 SurfaceAppearances, 26 texture ids, 34.7 MiB at 512 |
+
+Menu: -21 harbour cranes, -5 left/centre FarRing slabs, +4 BoardPost, +2
+WallLampPost, +14 NebulaGlow balls. Cutscene: -2 inner nebula shells.
+
+Desktop BUILD stamp, live stills 5 per size: round 42 12 px / 0.35 read 11.0 x
+67.0 px, text luma 119.7, panel 7.2, contrast 16.56 at 1280x901 and 1920x1080
+-> round 43 14 px / 0.2 reads 12.0 x 78.0 px, text luma 158.7, panel 7.9
+(1280) / 7.2 (1920), contrast 19.98 / 21.96.
+
+Phone 568x320 stills (`v43_phone_hub_s0..s4`): GUI arc 154 x 43 px at left 20
+top 41, halo gap 29 px, 0 occluded, world arc hidden 9 of 9; SaveCell 11 px at
+transparency 0; stamp 14 px at 0.2, h 9.0 w 54.0, luma 145.6, contrast 18.5.
+Phone save strip contrast slipped from 6.33 to 5.83: text luma 171.9 -> 171.6
+held, panel luma 27.1 -> 29.4 because the wet concrete Platform now draws
+behind the strip. That slip is the weakest item for round 44.
+
+Clean phone frame time (Studio Play 568x378, 12 s RenderStepped, no call or
+screen share):
+
+| Run | Frames | Avg | p95 | p99 | Worst | Over 33.3 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 685 | 16.67 ms | 17.69 ms | 18.14 ms | 18.91 ms | 0 |
+| 2 | 685 | 16.67 ms | 17.99 ms | 18.53 ms | 18.75 ms | 0 |
+| 3 | 685 | 16.67 ms | 17.72 ms | 18.25 ms | 19.19 ms | 0 |
+
+Median p95 17.72 ms, 3 of 3 runs under 18 ms. Hover readout identical (rest
+`#061024` at 0.12, stroke 1.5, scale 1.00, caps 0.12; hover RGB 126, 104, 60
+opaque, stroke 3, scale 1.04, caps 0, white label, glow 0.35); 0 console
+errors. Published with the ribbon Publish As route to MERIDIAN; fresh live join
+reads BUILD 43 at 1280x901 and 1920x1080. Stills: 46 v43 files in
+`C:\Users\dwijj\Pictures\RobloxPlaytestScreens` (5 phone hub, 5 + 5 live
+1280x901 / 1920x1080, live 568x320 rest/hover, live hover 1280/1920, desktop
+rest/hover, menu clean/gui 2:1, three shot pair sheets, 18 City/Arrival/Dive
+before/after frames, two build crops, publish snapshot).

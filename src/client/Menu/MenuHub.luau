@@ -577,6 +577,16 @@ function MenuHub.build(stationSet: Instance, options: HubOptions?): HubHandles
 	local wallLamps: { { light: PointLight, bulb: Part, baseBrightness: number, boostBrightness: number } } = {}
 	local beams: { Beam } = {}
 	for index, lx in { -0.4, 8.6 } do
+		-- Round 43: the hall back wall stays open, so each wall lamp now gets a
+		-- slim post from the floor up to the bulb instead of hanging in the air.
+		part(
+			parent,
+			"WallLampPost",
+			Vector3.new(0.14, 5.34, 0.14),
+			at(lx, 2.67, -10.5),
+			CHARCOAL_DARK,
+			Enum.Material.Metal
+		)
 		part(parent, "WallLampArm", Vector3.new(0.16, 0.16, 0.8), at(lx, 5.5, -10.72), BRASS, Enum.Material.Metal)
 		local bulb = part(
 			parent,

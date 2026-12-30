@@ -244,11 +244,11 @@ local function new(options: Options): MenuUI
 	buildStamp.AnchorPoint = Vector2.new(1, 1)
 	buildStamp.Position = UDim2.new(1, -16, 1, -10)
 	buildStamp.Size = UDim2.fromOffset(120, 18)
-	buildStamp.Text = "BUILD 42"
+	buildStamp.Text = "BUILD 43"
 	buildStamp.FontFace = Theme.Font.Mono
-	buildStamp.TextSize = 12
+	buildStamp.TextSize = 14
 	buildStamp.TextColor3 = PAPER
-	buildStamp.TextTransparency = 0.35
+	buildStamp.TextTransparency = 0.2
 	buildStamp.TextXAlignment = Enum.TextXAlignment.Right
 	buildStamp.ZIndex = 31
 	buildStamp.Parent = stage
@@ -388,9 +388,10 @@ local function new(options: Options): MenuUI
 		end
 		quiet.Position = UDim2.new(0.5, 0, 1, -8)
 		quiet.TextSize = if isCompact then 10 else 12
-		-- Round 42: compact build stamp leaves 8 px / 0.35 transparency; desktop stays.
-		buildStamp.TextSize = if isCompact then 14 else 12
-		buildStamp.TextTransparency = if isCompact then 0.2 else 0.35
+		-- Round 43: the desktop build stamp matches the phone style, 14 px at 0.2
+		-- transparency, so it reads at the same weight as the save strip.
+		buildStamp.TextSize = 14
+		buildStamp.TextTransparency = 0.2
 
 		refreshSelection()
 	end

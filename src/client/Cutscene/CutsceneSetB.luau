@@ -16,7 +16,9 @@ function M.buildTrainExterior(scene: any)
 	model.Parent = scene.root
 	scene.trainModel = model
 
-	local bodyColor = Color3.fromRGB(34, 36, 44)
+	-- Round 43: a touch lighter than the night, so the arriving train body reads
+	-- under the platform lamps instead of merging with the background.
+	local bodyColor = Color3.fromRGB(48, 52, 64)
 	local stripeColor = Color3.fromRGB(156, 88, 54)
 	local windowColor = Color3.fromRGB(168, 126, 82)
 
@@ -201,7 +203,7 @@ function M.buildTrainExterior(scene: any)
 	end
 
 	-- Nose of car A, at x = 40, facing +X.
-	add("Nose", Vector3.new(4.6, 8.6, 10.4), 42.2, 44.6, 0, Color3.fromRGB(28, 30, 38))
+	add("Nose", Vector3.new(4.6, 8.6, 10.4), 42.2, 44.6, 0, Color3.fromRGB(60, 64, 78))
 	local shield =
 		add("Windshield", Vector3.new(1.2, 2.6, 9.0), 44.2, 47.4, 0, Color3.fromRGB(84, 128, 170), Enum.Material.Neon)
 	shield.Transparency = 0.35
