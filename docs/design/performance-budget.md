@@ -1120,3 +1120,51 @@ Desktop link chain fix: linkAlpha 0.9 to 0.55, goldAlpha 0.58 to 0.22; beams
 visible as one chain in the round 34 stills at both sizes. 0 console errors in
 the probe loop. Stills: `v34_phone_hub_s0..s4.png`,
 `v34_live_1280x901_s0..s4.png`, `v34_live_1920x1080_s0..s4.png`.
+
+
+## Round 35: soft gold star halo, phone glow layers, Watcher iris
+
+Stamp BUILD 35. Menu parts rise 22: the two flat gold halo/core balls are
+replaced by 24 nested Neon glow balls (32 studs outer, 3.2 studs inner,
+cumulative alpha `0.94 * (1 - radius^2)^2`); the gold star part stays clear
+for arc geometry. The phone glow is 48 nested GUI circles (radius 30 px to
+1.2 px) and adds 0 parts; the 24 balls hide with the rest of the world arc on
+the compact frame. The Watcher eye adds two GUI frames (IrisGlow, Iris).
+
+| Scene | Parts / 450 | Lights / 12 | Emitters / 8 | Beams / 14 | Status |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Menu scene (default) | 396 | 12 | 8 | 11 | OK |
+| Menu scene (touch low tier) | 394 | 12 | 8 | 11 | OK |
+| Trial arena (10 Silt) | 163 | 9 | 3 | 0 | OK |
+| Trial train (8 Loam) | 230 | 6 | 3 | 0 | OK |
+| Cutscene set | 376 | 12 | 8 | 6 | OK |
+| Place.rbxlx assets | - | - | - | - | 9 mesh parts, 8 SurfaceAppearances, 26 texture ids, 34.7 MiB at 512 |
+
+Round 34 baseline: menu 374, touch 372, lights/emitters/beams unchanged.
+Phone frame time, Studio Play, 12 s client RenderStepped sample, fresh hub:
+
+| Sample | Frames | Avg | p95 | p99 | Worst | Over 33.3 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Round 34 phone 568x320 fresh hub | 685 | 16.67 ms | 17.59 ms | 17.89 ms | 18.38 ms | 0 |
+| Round 35 phone 568x320 fresh hub | 685 | 16.67 ms | 17.90 ms | 18.49 ms | 18.87 ms | 0 |
+
+Halo radial profile (2 px steps from centre to sky, max per-channel step):
+1920x1080 upward max 12, sky 16,18,44; 1280x901 upward max 12, sky 16,18,44;
+phone leftward max 21, sky 18,21,62. Full RGB tables are in
+`bugfix-log-round35.md`.
+
+Phone probe, Studio Play viewport 568x378, Place_r35, 5 samples: GUI arc stars
+x 20..174 (154 px wide), y 41..84 (43 px tall); left 20 px, top 41 px; halo
+x 121..181, y 32..92; wordmark left 210: gap 29 px; 0 occluded of 35 star ray
+checks; 0 console errors; world arc hidden 9 of 9 named parts.
+
+Live join stills, fresh join, 5 stills 14 s apart per size:
+
+| Size | Arc width | Arc height | Left clearance, s0 to s4 | Min left | Gap to wordmark | Wordmark box |
+| --- | --- | --- | --- | ---: | ---: | --- |
+| 1280x901 | 293 to 295 px | 103 to 111 px | 25, 20, 24, 24, 25 px (diff 5) | 20 px | 87 to 90 px | x 404..874 (471 px) |
+| 1920x1080 | 350 to 351 px | 131 to 134 px | 224 to 226 px (diff 2) | 224 px | 35 to 36 px | x 610..1309 (700 px) |
+
+Fresh live join reads BUILD 35 at both sizes. Stills:
+`v35_phone_hub_s0..s4.png`, `v35_live_1280x901_s0..s4.png`,
+`v35_live_1920x1080_s0..s4.png`.

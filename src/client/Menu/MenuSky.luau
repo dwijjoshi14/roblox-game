@@ -41,9 +41,13 @@ export type Handles = {
 	phoneArcNodes: { SkyNode },
 	phoneArcHalo: Frame,
 	phoneArcCore: Frame,
+	phoneArcGlowLayers: { Frame },
+	phoneArcGlowRadii: { number },
 	dustDots: { Frame },
 	ruleGlint: Frame,
 	eye: Frame,
+	iris: Frame,
+	irisGlow: Frame,
 	pupil: Frame,
 	header: Frame,
 	serial: TextLabel,
@@ -301,29 +305,48 @@ function MenuSky.build(stage: Instance, lowTier: boolean): Handles
 		table.insert(phoneArcLines, { frame = line, a = link.a, b = link.b, gold = gold })
 	end
 
-	local phoneArcHalo = Instance.new("Frame")
-	phoneArcHalo.Name = "PhoneGoldHalo"
-	phoneArcHalo.AnchorPoint = Vector2.new(0.5, 0.5)
-	phoneArcHalo.BackgroundColor3 = Color3.fromRGB(255, 125, 42)
-	phoneArcHalo.BackgroundTransparency = 0.86
-	phoneArcHalo.BorderSizePixel = 0
-	phoneArcHalo.ZIndex = 5
-	phoneArcHalo.Parent = phoneArc
-	local haloCorner = Instance.new("UICorner")
-	haloCorner.CornerRadius = UDim.new(1, 0)
-	haloCorner.Parent = phoneArcHalo
-
-	local phoneArcCore = Instance.new("Frame")
-	phoneArcCore.Name = "PhoneGoldCore"
-	phoneArcCore.AnchorPoint = Vector2.new(0.5, 0.5)
-	phoneArcCore.BackgroundColor3 = Color3.fromRGB(255, 150, 60)
-	phoneArcCore.BackgroundTransparency = 0.72
-	phoneArcCore.BorderSizePixel = 0
-	phoneArcCore.ZIndex = 6
-	phoneArcCore.Parent = phoneArc
-	local coreCorner = Instance.new("UICorner")
-	coreCorner.CornerRadius = UDim.new(1, 0)
-	coreCorner.Parent = phoneArcCore
+	-- Round 35: the phone gold glow is 48 nested circles, same smooth falloff
+	-- as the world glow. Outer circle radius 30 px, inner radius 1.2 px, so
+	-- no ring edge shows; the gold star frame below stays for the arc geometry
+	-- and is drawn clear.
+	local phoneGlowLayers: { Frame } = {}
+	local phoneGlowRadii: { number } = {}
+	local phoneGlowR = 30
+	local phoneGlowN = 48
+	local phoneGlowA = 0.9
+	local phoneGlowLast = 0
+	local phoneHaloOuter: Frame? = nil
+	local phoneHaloInner: Frame? = nil
+	for index = 1, phoneGlowN do
+		local t = (index - 1) / (phoneGlowN - 1)
+		local radius = phoneGlowR * (1 - t * 0.96)
+		local target = phoneGlowA * (1 - (radius / phoneGlowR) ^ 2) ^ 2
+		local stepAlpha = math.clamp(1 - (1 - target) / (1 - phoneGlowLast), 0, 0.9)
+		phoneGlowLast = target
+		local layer = Instance.new("Frame")
+		layer.Name = if index == 1
+			then "PhoneGoldHalo"
+			elseif index == phoneGlowN then "PhoneGoldCore"
+			else `PhoneGlow{index}`
+		layer.AnchorPoint = Vector2.new(0.5, 0.5)
+		layer.BackgroundColor3 = Color3.fromRGB(255, 125, 42):Lerp(Color3.fromRGB(255, 178, 88), t * t)
+		layer.BackgroundTransparency = 1 - stepAlpha
+		layer.BorderSizePixel = 0
+		layer.ZIndex = 5
+		layer.Parent = phoneArc
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(1, 0)
+		corner.Parent = layer
+		table.insert(phoneGlowLayers, layer)
+		table.insert(phoneGlowRadii, radius)
+		if index == 1 then
+			phoneHaloOuter = layer
+		elseif index == phoneGlowN then
+			phoneHaloInner = layer
+		end
+	end
+	local phoneArcHalo: Frame = phoneHaloOuter :: Frame
+	local phoneArcCore: Frame = phoneHaloInner :: Frame
 
 	local phoneArcNodes: { SkyNode } = {}
 	for index, node in PHONE_ARC_NODES do
@@ -332,7 +355,7 @@ function MenuSky.build(stage: Instance, lowTier: boolean): Handles
 		star.Name = if isGold then "PhoneGoldStar" else `PhoneStar{index}`
 		star.AnchorPoint = Vector2.new(0.5, 0.5)
 		star.BackgroundColor3 = if isGold then Color3.fromRGB(255, 150, 55) else STAR_CYAN
-		star.BackgroundTransparency = if isGold then 0 else 0.04
+		star.BackgroundTransparency = if isGold then 1 else 0.04
 		star.BorderSizePixel = 0
 		star.ZIndex = 7
 		star.Parent = phoneArc
@@ -361,6 +384,41 @@ function MenuSky.build(stage: Instance, lowTier: boolean): Handles
 	eyeStroke.Thickness = 1
 	eyeStroke.Transparency = 0.4
 	eyeStroke.Parent = eye
+
+	-- Round 35: the Watcher eye gets a visible iris ring and a soft warm inner
+	-- glow, so it reads as an eye at a glance instead of an empty dark pill.
+	local irisGlow = Instance.new("Frame")
+	irisGlow.Name = "IrisGlow"
+	irisGlow.AnchorPoint = Vector2.new(0.5, 0.5)
+	irisGlow.Position = UDim2.fromScale(0.5, 0.5)
+	irisGlow.Size = UDim2.fromOffset(18, 18)
+	irisGlow.BackgroundColor3 = GOLD
+	irisGlow.BackgroundTransparency = 0.78
+	irisGlow.BorderSizePixel = 0
+	irisGlow.ZIndex = 4
+	irisGlow.Parent = eye
+	local irisGlowCorner = Instance.new("UICorner")
+	irisGlowCorner.CornerRadius = UDim.new(1, 0)
+	irisGlowCorner.Parent = irisGlow
+
+	local iris = Instance.new("Frame")
+	iris.Name = "Iris"
+	iris.AnchorPoint = Vector2.new(0.5, 0.5)
+	iris.Position = UDim2.fromScale(0.5, 0.5)
+	iris.Size = UDim2.fromOffset(22, 22)
+	iris.BackgroundColor3 = Color3.fromHex("#0B1D33")
+	iris.BackgroundTransparency = 0.1
+	iris.BorderSizePixel = 0
+	iris.ZIndex = 4
+	iris.Parent = eye
+	local irisCorner = Instance.new("UICorner")
+	irisCorner.CornerRadius = UDim.new(1, 0)
+	irisCorner.Parent = iris
+	local irisStroke = Instance.new("UIStroke")
+	irisStroke.Color = STAR_CYAN
+	irisStroke.Thickness = 1
+	irisStroke.Transparency = 0.45
+	irisStroke.Parent = iris
 
 	local pupil = Instance.new("Frame")
 	pupil.Name = "Pupil"
@@ -506,8 +564,12 @@ function MenuSky.build(stage: Instance, lowTier: boolean): Handles
 		phoneArcNodes = phoneArcNodes,
 		phoneArcHalo = phoneArcHalo,
 		phoneArcCore = phoneArcCore,
+		phoneArcGlowLayers = phoneGlowLayers,
+		phoneArcGlowRadii = phoneGlowRadii,
 		ruleGlint = ruleGlint,
 		eye = eye,
+		iris = iris,
+		irisGlow = irisGlow,
 		pupil = pupil,
 		header = header,
 		serial = serial,
@@ -631,10 +693,11 @@ function MenuSky.apply(sky: Handles, width: number, height: number): ()
 			star.frame.Size = UDim2.fromOffset(node[3] * 2 * arcScale, node[3] * 2 * arcScale)
 		end
 		local gold = phonePts[6]
-		sky.phoneArcHalo.Position = UDim2.fromOffset(gold.x, gold.y)
-		sky.phoneArcHalo.Size = UDim2.fromOffset(44 * arcScale, 44 * arcScale)
-		sky.phoneArcCore.Position = UDim2.fromOffset(gold.x, gold.y)
-		sky.phoneArcCore.Size = UDim2.fromOffset(28 * arcScale, 28 * arcScale)
+		for index, layer in sky.phoneArcGlowLayers do
+			local radius = sky.phoneArcGlowRadii[index] * arcScale
+			layer.Position = UDim2.fromOffset(gold.x, gold.y)
+			layer.Size = UDim2.fromOffset(radius * 2, radius * 2)
+		end
 		for _, link in sky.phoneArcLines do
 			local a = phonePts[link.a]
 			local b = phonePts[link.b]
@@ -693,6 +756,8 @@ function MenuSky.update(sky: Handles, elapsed: number, width: number, height: nu
 		open = 1 - 0.88 * close
 	end
 	sky.eye.Size = UDim2.fromOffset(sky.eyeBaseW, math.max(3, math.floor(sky.eyeBaseH * open)))
+	sky.iris.Size = UDim2.fromOffset(22, math.max(3, math.floor(22 * open)))
+	sky.irisGlow.Size = UDim2.fromOffset(18, math.max(3, math.floor(18 * open)))
 	-- Scan gently on its own, then lean toward the pointer when it is near.
 	local scanX = math.sin(elapsed * 0.23) * 0.16
 	local scanY = math.sin(elapsed * 0.31) * 0.05

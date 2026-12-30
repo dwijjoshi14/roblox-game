@@ -434,41 +434,55 @@ function MenuBackdrop.build(folder: Instance, set: Model, lowTier: boolean, text
 			attachment(rig, Vector3.new(node.x - sky.center[1], node.y - sky.center[2], node.z - sky.center[3]))
 		)
 	end
-	-- One soft gold halo behind the accent star: the sky's single warm point.
-	-- Round 32: 18 studs at 0.82 with a small bright core ball (14 studs,
-	-- 0.40) inside it, so the accent star reads as a lit gold core in a soft
-	-- ring instead of a flat dim disc at 568x320.
-	-- Round 33: at 1920x1080 the pale core ball read as a hard grey ring and
-	-- the gold star as an olive ball. The core now carries the warm gold glow
-	-- colour at 0.76 and the halo a deeper gold at 0.92, scaled with the arc
-	-- (24 and 32 studs), so the accent goes warm gold, warm dim, nothing.
+	-- One soft gold glow behind the accent star: the sky's single warm point.
+	-- Round 32: a dim halo ball and a pale core ball; round 33: warm core and
+	-- halo balls. At 1920x1080 the opaque ball edges read as a hard brown ring.
+	-- Round 35: the two flat discs are replaced by 24 nested Neon balls whose
+	-- cumulative alpha follows a smooth falloff from the warm gold centre to
+	-- zero at the rim, so there is no band edge. The gold star ball itself is
+	-- kept for the arc geometry but drawn clear; the glow layers are the star.
 	local accentNode: any = nodes[sky.accentStar]
 	local goldGlow = rgb(sky.goldGlow)
 	local goldHalo = rgb(sky.goldHalo)
-	local halo = part(
-		skySpin,
-		"GoldStarHalo",
-		Vector3.new(32, 32, 32),
-		at(accentNode.x, accentNode.y, accentNode.z - 1),
-		goldHalo,
-		Enum.Material.Neon
-	)
-	halo.Shape = Enum.PartType.Ball
-	halo.Transparency = 0.92
-	halo.CastShadow = false
-	table.insert(skyArcParts, halo)
-	local core = part(
-		skySpin,
-		"GoldStarCore",
-		Vector3.new(24, 24, 24),
-		at(accentNode.x, accentNode.y, accentNode.z - 1.5),
-		goldGlow,
-		Enum.Material.Neon
-	)
-	core.Shape = Enum.PartType.Ball
-	core.Transparency = 0.76
-	core.CastShadow = false
-	table.insert(skyArcParts, core)
+	local goldStarPart: BasePart? = nil
+	for _, piece in skyArcParts do
+		if piece.Name == "GoldStar" then
+			goldStarPart = piece
+			break
+		end
+	end
+	if goldStarPart then
+		goldStarPart.Transparency = 1
+	end
+	-- Round 35: the hard brown ring came from two flat discs. The glow is now
+	-- 24 nested Neon balls with a smooth cumulative alpha profile
+	-- target = 0.94 * (1 - radius^2)^2 from the rim (radius 1, alpha 0) to the
+	-- warm core (radius 0.10, alpha 0.92). No extra light, emitter or beam.
+	local glowLayers = 24
+	local glowInner = 0.1
+	local glowAlpha = 0.94
+	local glowOuter = 32
+	local glowPrev = 0
+	for index = 1, glowLayers do
+		local t = (index - 1) / (glowLayers - 1)
+		local radius = 1 - t * (1 - glowInner)
+		local target = glowAlpha * (1 - radius * radius) ^ 2
+		local stepAlpha = math.clamp(1 - (1 - target) / (1 - glowPrev), 0, 0.9)
+		glowPrev = target
+		local size = glowOuter * radius
+		local layer = part(
+			skySpin,
+			if index == 1 then "GoldStarHalo" elseif index == glowLayers then "GoldStarCore" else `GoldStarGlow{index}`,
+			Vector3.new(size, size, size),
+			at(accentNode.x, accentNode.y, accentNode.z - 1),
+			goldHalo:Lerp(goldGlow, t * t),
+			Enum.Material.Neon
+		)
+		layer.Shape = Enum.PartType.Ball
+		layer.Transparency = 1 - stepAlpha
+		layer.CastShadow = false
+		table.insert(skyArcParts, layer)
+	end
 	for index, link in links do
 		local isGold = link.gold == true
 		local beam = Instance.new("Beam")
