@@ -140,6 +140,14 @@ Built now:
   `effect.Name = "MenuDof"` in MenuScene, no `Instance.new("BlurEffect")` in
   MenuScene, and the fog line `Lighting.FogEnd = math.min(air.fogEnd, 360)`.
 
+## Publish and live join
+
+- BUILD 28 published with Publish As on the MERIDIAN experience (Overwrite),
+  then Grant Permissions and Publish.
+- Live join stills: `v28_live_1280x901.png`, `v28_live_1920x1080.png`,
+  `v28_live_natural.png`. The 1280x901 still reads **BUILD 28** bottom right
+  on the hub, with CONTINUE, ENTER THE LINE, THE LEDGER and SETTINGS.
+
 ## Weakest thing left
 
 The after-loop hub p95 swings run to run between about 18 ms and 28 ms without
