@@ -1168,3 +1168,50 @@ Live join stills, fresh join, 5 stills 14 s apart per size:
 Fresh live join reads BUILD 35 at both sizes. Stills:
 `v35_phone_hub_s0..s4.png`, `v35_live_1280x901_s0..s4.png`,
 `v35_live_1920x1080_s0..s4.png`.
+
+
+## Round 36: detailed harbour bench, destination board frames
+
+Stamp BUILD 36. Menu parts rise 16 to 412 (ceilings 450 / 12 / 8 / 14). The
+hall bench grows from 7 to 21 parts: four seat slats and four back slats with
+gaps, two wood tones, brass edge trim, two dark steel side frames, two back
+posts, two arm rests on posts, and two Glass sheen layers matching the floor
+sheen (Reflectance 0.35). Two brass backing frames join the Route Board and
+Trials Board (+2 parts). No light, emitter, beam, asset or texture is added.
+
+| Scene | Parts / 450 | Lights / 12 | Emitters / 8 | Beams / 14 | Status |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Menu scene (default) | 412 | 12 | 8 | 11 | OK |
+| Menu scene (touch low tier) | 410 | 12 | 8 | 11 | OK |
+| Trial arena (10 Silt) | 163 | 9 | 3 | 0 | OK |
+| Trial train (8 Loam) | 230 | 6 | 3 | 0 | OK |
+| Cutscene set | 376 | 12 | 8 | 6 | OK |
+| Place.rbxlx assets | - | - | - | - | 9 mesh parts, 8 SurfaceAppearances, 26 texture ids, 34.7 MiB at 512 |
+
+Round 35 baseline: menu 396, touch 394, lights/emitters/beams unchanged.
+Phone frame time, Studio Play, 12 s client RenderStepped sample, fresh hub:
+
+| Sample | Frames | Avg | p95 | p99 | Worst | Over 33.3 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Round 35 phone 568x320 fresh hub | 685 | 16.67 ms | 17.90 ms | 18.49 ms | 18.87 ms | 0 |
+| Round 36 phone 568x320 fresh hub | 685 | 16.67 ms | 17.86 ms | 18.28 ms | 18.60 ms | 0 |
+
+Halo held: radial 2 px step max 12 at 1920x1080 (sky 16,19,44), max 12 at
+1280x901 (sky 16,18,44), max 22 on phone (sky 21,25,72); no band edge.
+
+Phone probe, Studio Play viewport 568x378, Place_r36, 5 samples: GUI arc stars
+x 20..174 (154 px wide), y 41..84 (43 px tall); left 20 px, top 41 px; halo
+x 121..181, y 32..92; wordmark left 210: gap 29 px; 0 occluded of 35 star ray
+checks; 0 console errors; world arc hidden 9 of 9 named parts.
+
+Live join stills, fresh join, 5 stills 14 s apart per size:
+
+| Size | Arc width | Arc height | Left clearance, s0 to s4 | Min left | Gap to wordmark | Wordmark box |
+| --- | --- | --- | --- | ---: | ---: | --- |
+| 1280x901 | 293 to 296 px | 104 to 111 px | 24, 20, 24, 23, 25 px (diff 5) | 20 px | 87 to 89 px | x 404..874 (471 px) |
+| 1920x1080 | 350 to 351 px | 132 to 134 px | 224 to 226 px (diff 2) | 224 px | 35 to 37 px | x 610..1309 (700 px) |
+
+Bench check: 10 live stills at both sizes show steady slats, gaps, two wood
+tones, brass trim, arm posts and sheen; no flicker or z-fighting seen. Fresh
+live join reads BUILD 36 at both sizes. Stills: `v36_phone_hub_s0..s4.png`,
+`v36_live_1280x901_s0..s4.png`, `v36_live_1920x1080_s0..s4.png`.

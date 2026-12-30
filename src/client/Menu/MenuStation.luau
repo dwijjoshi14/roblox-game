@@ -378,25 +378,67 @@ function MenuStation.build(
 	end
 
 	-- ============================================================== bench, bin, station sign
-	-- One bench against the wall under the boards, with slats, legs and arms.
+	-- Round 36: the harbour bench gets four seat slats and four back slats with
+	-- visible gaps, two wood tones, brass edge trim, dark steel side frames and
+	-- back posts, arm rests on posts, and a wet glass sheen that matches the
+	-- station floor. 21 parts (round 35: 7). No light, emitter or beam is added.
 	local benchX = -10.5
-	part(set, "BenchSeat", Vector3.new(4.2, 0.14, 1.0), at(benchX, 1.5, -9.4), RUST, Enum.Material.SmoothPlastic)
+	local benchSeatY = 1.5
+	local benchWood = RUST
+	local benchWoodLight = Color3.fromHex("#9A6238")
+	local benchSeatZ = -9.42
+	for index, sz in { -9.795, -9.545, -9.295, -9.045 } do
+		local slat = part(
+			set,
+			"BenchSeatSlat",
+			Vector3.new(4.02, 0.12, 0.19),
+			at(benchX, benchSeatY, sz),
+			if index % 2 == 1 then benchWoodLight else benchWood,
+			Enum.Material.SmoothPlastic
+		)
+		slat.Reflectance = 0.08
+	end
 	part(
 		set,
 		"BenchLip",
-		Vector3.new(4.2, 0.1, 0.1),
-		at(benchX, 1.42, -8.86),
+		Vector3.new(4.2, 0.12, 0.1),
+		at(benchX, 1.47, -8.93),
 		BRASS,
 		Enum.Material.Metal,
-		{ Transparency = 0.2 }
+		{ Transparency = 0.12 }
 	)
-	part(
-		set,
-		"BenchBack",
-		Vector3.new(4.2, 1.0, 0.12),
-		at(benchX, 2.25, -9.94) * CFrame.Angles(math.rad(-8), 0, 0),
-		RUST
-	)
+	for _, side in { -2.02, 2.02 } do
+		part(
+			set,
+			"BenchEdgeTrim",
+			Vector3.new(0.08, 0.14, 0.94),
+			at(benchX + side, benchSeatY, benchSeatZ),
+			BRASS,
+			Enum.Material.Metal,
+			{ Transparency = 0.2 }
+		)
+	end
+	local benchTilt = CFrame.Angles(math.rad(-8), 0, 0)
+	for index, offset in { -0.39, -0.13, 0.13, 0.39 } do
+		part(
+			set,
+			if index == 1 then "BenchBack" else `BenchBackSlat{index}`,
+			Vector3.new(4.02, 0.21, 0.1),
+			at(benchX, 2.25 + offset, -9.93) * benchTilt,
+			if index % 2 == 1 then benchWood else benchWoodLight,
+			Enum.Material.SmoothPlastic
+		)
+	end
+	for _, side in { -1.78, 1.78 } do
+		part(
+			set,
+			"BenchBackPost",
+			Vector3.new(0.12, 1.18, 0.1),
+			at(benchX + side, 2.1, -10.05) * benchTilt,
+			CHARCOAL_DARK,
+			Enum.Material.Metal
+		)
+	end
 	for _, side in { -1.8, 1.8 } do
 		part(
 			set,
@@ -406,16 +448,44 @@ function MenuStation.build(
 			CHARCOAL_DARK,
 			Enum.Material.Metal
 		)
+	end
+	for _, side in { -2.04, 2.04 } do
 		part(
 			set,
 			"BenchArm",
-			Vector3.new(0.14, 0.1, 1.1),
-			at(benchX + side, 1.98, -9.4),
+			Vector3.new(0.13, 0.08, 0.92),
+			at(benchX + side, 1.96, -9.38),
 			BRASS,
 			Enum.Material.Metal,
-			{ Transparency = 0.2 }
+			{ Transparency = 0.1 }
+		)
+		part(
+			set,
+			"BenchArmPost",
+			Vector3.new(0.09, 0.46, 0.09),
+			at(benchX + side, 1.76, -8.96),
+			CHARCOAL_DARK,
+			Enum.Material.Metal
 		)
 	end
+	part(
+		set,
+		"BenchSeatSheen",
+		Vector3.new(3.98, 0.02, 0.86),
+		at(benchX, 1.58, benchSeatZ),
+		Color3.fromHex("#0B1426"),
+		Enum.Material.Glass,
+		{ Transparency = 0.78, Reflectance = 0.35 }
+	)
+	part(
+		set,
+		"BenchBackSheen",
+		Vector3.new(3.96, 0.82, 0.02),
+		at(benchX, 2.25, -9.93) * benchTilt * CFrame.new(0, 0, 0.062),
+		Color3.fromHex("#0B1426"),
+		Enum.Material.Glass,
+		{ Transparency = 0.82, Reflectance = 0.35 }
+	)
 
 	-- Rubbish bin against the hall wall between the record board and the clock
 	-- (round 22: moved clear of the record board's face).
@@ -503,6 +573,7 @@ function MenuStation.build(
 	local routeX = -15.5
 	local routeBoard =
 		part(set, "RouteBoard", Vector3.new(4.8, 3.2, 0.14), at(routeX, 3.6, -10.98), Color3.fromHex("#071129"))
+	part(set, "RouteFrame", Vector3.new(4.96, 3.36, 0.1), at(routeX, 3.6, -11.02), BRASS, Enum.Material.Metal)
 	part(
 		set,
 		"RouteHeader",
@@ -542,6 +613,7 @@ function MenuStation.build(
 	local trialX = -9.4
 	local trialBoard =
 		part(set, "TrialsBoard", Vector3.new(4.2, 3.2, 0.14), at(trialX, 3.6, -10.98), Color3.fromHex("#071129"))
+	part(set, "TrialsFrame", Vector3.new(4.36, 3.36, 0.1), at(trialX, 3.6, -11.02), BRASS, Enum.Material.Metal)
 	part(
 		set,
 		"TrialsHeader",
