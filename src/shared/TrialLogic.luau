@@ -300,6 +300,33 @@ function TrialLogic.clearReward(trialId: string?, allStanding: boolean): number
 	return TrialLogic.clearMarks(allStanding)
 end
 
+-- Round 52: Even Span rule. Count = standing Bearers on the span plus lit
+-- second shadows (0 or 1). An even count of 2 or more holds. An odd count asks
+-- for one flare when one is available ("spendFlare"), or falls to the Toll
+-- credit when it is not ("credit"). Nobody on the span: no rule ("none").
+-- Every result is a hold or a credit, so the rule never blocks a crossing.
+function TrialLogic.spanState(onSpan: number, shadows: number, flaresAvailable: boolean): string
+	local bearers = math.max(0, math.floor(onSpan))
+	if bearers <= 0 then
+		return "none"
+	end
+	local count = bearers + math.clamp(math.floor(shadows), 0, 1)
+	if count >= 2 and count % 2 == 0 then
+		return "hold"
+	end
+	if flaresAvailable then
+		return "spendFlare"
+	end
+	return "credit"
+end
+
+-- Round 52: Even Span Toll. The fare comes off the clear reward and the
+-- reward never goes below 0. A zero toll pays the full reward.
+function TrialLogic.tollReward(reward: number, toll: number): number
+	local fare = math.max(0, math.floor(toll))
+	return math.max(0, math.floor(reward) - fare)
+end
+
 -- First run: grant the starting purse once, so a bandage is affordable before wave 1.
 function TrialLogic.claimStartingPurse(current: number, granted: boolean): (number, boolean)
 	if granted then

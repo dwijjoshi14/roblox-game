@@ -794,6 +794,202 @@ check(
 		and string.find(serverSource, "function TrialService._devRejoin", 1, true) ~= nil
 )
 
+-- ------------------------------------------------------------ Round 52: Even Span rule
+local spanRule = T2.EvenSpan
+check(
+	"r52 span rule numbers match the spec",
+	TrialData.TrialOne.EvenSpan == nil
+		and TrialData.TrialOne.Span == nil
+		and spanRule ~= nil
+		and spanRule.MinX == 9
+		and spanRule.MaxX == 13
+		and spanRule.MinZ == -7
+		and spanRule.MaxZ == 19
+		and spanRule.Center.x == 11
+		and spanRule.Center.y == 0
+		and spanRule.Center.z == 6
+		and spanRule.FlickerSeconds == 1.5
+		and spanRule.ResetSeconds == 1.0
+		and spanRule.TollMarks == 20
+)
+check(
+	"r52 helper: nobody on the span means no rule",
+	TrialLogic.spanState(0, 0, true) == "none"
+		and TrialLogic.spanState(0, 0, false) == "none"
+		and TrialLogic.spanState(0, 1, true) == "none"
+		and TrialLogic.spanState(-1, 0, true) == "none"
+)
+check(
+	"r52 helper: one Bearer is odd, with a flare it spends, without it credits",
+	TrialLogic.spanState(1, 0, true) == "spendFlare"
+		and TrialLogic.spanState(1, 0, false) == "credit"
+		and TrialLogic.spanState(1, 1, true) == "hold"
+		and TrialLogic.spanState(1, 1, false) == "hold"
+)
+check(
+	"r52 helper: two Bearers hold with and without flares",
+	TrialLogic.spanState(2, 0, true) == "hold"
+		and TrialLogic.spanState(2, 0, false) == "hold"
+		and TrialLogic.spanState(2, 1, true) == "spendFlare"
+		and TrialLogic.spanState(2, 1, false) == "credit"
+)
+check(
+	"r52 helper: three Bearers are odd until a shadow lights",
+	TrialLogic.spanState(3, 0, true) == "spendFlare"
+		and TrialLogic.spanState(3, 0, false) == "credit"
+		and TrialLogic.spanState(3, 1, true) == "hold"
+		and TrialLogic.spanState(3, 1, false) == "hold"
+)
+check(
+	"r52 helper: four Bearers hold with and without flares",
+	TrialLogic.spanState(4, 0, true) == "hold"
+		and TrialLogic.spanState(4, 0, false) == "hold"
+		and TrialLogic.spanState(4, 1, true) == "spendFlare"
+		and TrialLogic.spanState(4, 1, false) == "credit"
+)
+check(
+	"r52 helper: every odd result resolves (no block result)",
+	TrialLogic.spanState(1, 0, true) == "spendFlare"
+		and TrialLogic.spanState(1, 0, false) == "credit"
+		and TrialLogic.spanState(3, 0, true) == "spendFlare"
+		and TrialLogic.spanState(3, 0, false) == "credit"
+)
+check(
+	"r52 toll helper: 20 off the reward, floor 0, zero toll pays full",
+	TrialLogic.tollReward(TrialLogic.clearReward("trial-two", true), spanRule.TollMarks) == 220
+		and TrialLogic.tollReward(TrialLogic.clearReward("trial-two", false), spanRule.TollMarks) == 180
+		and TrialLogic.tollReward(0, spanRule.TollMarks) == 0
+		and TrialLogic.tollReward(12, spanRule.TollMarks) == 0
+		and TrialLogic.tollReward(20, spanRule.TollMarks) == 0
+		and TrialLogic.tollReward(240, 0) == 240
+		and TrialLogic.tollReward(TrialLogic.clearReward("trial-one", true), 0) == TrialLogic.clearMarks(true)
+)
+check(
+	"r52 fare line reads +220 MARKS with the 20 Mark fare",
+	tollLine == "+220 MARKS  (200 purse + 40 team, 20 fare)"
+		and T2.Span.Even == "SPAN 2/2. THE COUNT HOLDS."
+		and T2.Span.Odd == "SPAN 1/2. ONE FLARE LIGHTS TWO."
+		and T2.Span.FlareSpent == "FLARE SPENT. THE SPAN HOLDS TWO."
+		and T2.Span.Toll == "TOLL LIGHTS TWO. 20 MARKS AT CLEAR."
+)
+
+-- Server source checks for round 52.
+local spanStart =
+	string.find(serverSource, "spanTick = function(room: Room, dt: number, set: TrialSet.Handles)", 1, true)
+local spanEnd = string.find(serverSource, "-- Studio only (round 52): read the caller's Even Span state", 1, true)
+local spanBody = if spanStart ~= nil and spanEnd ~= nil then string.sub(serverSource, spanStart, spanEnd) else ""
+check(
+	"r52 fireFlare is shared by manual flares and the Even Span rule",
+	spanBody ~= ""
+		and string.find(serverSource, "fireFlare = function(trial: Trial, origin: Vector3): number", 1, true) ~= nil
+		and string.find(serverSource, "fireFlare(trial, root.Position)", 1, true) ~= nil
+		and string.find(
+			serverSource,
+			"fireFlare(holder, Vector3.new(rule.Center.x, rule.Center.y, rule.Center.z))",
+			1,
+			true
+		) ~= nil
+		and string.find(spanBody, "TrialLogic.inFlareRadius", 1, true) == nil
+)
+check(
+	"r52 span tick runs once per tick only between 85 s and 150 s",
+	string.find(serverSource, "if room.gapOpen and room.elapsed < gap.BreakAt then", 1, true) ~= nil
+		and string.find(serverSource, "spanTick(room, if room.paused then 0 else dt, set)", 1, true) ~= nil
+		and string.find(
+			spanBody,
+			'if member.phase == "Active" and insideSpan(rootOf(member.player), rule) then',
+			1,
+			true
+		) ~= nil
+		and string.find(spanBody, "table.sort(on, function(a, b)", 1, true) ~= nil
+)
+check(
+	"r52 span tick marks the room dirty only when count or state changes",
+	string.find(
+		spanBody,
+		"local changed = state ~= prevState or bearers ~= prevCount or shadows ~= prevShadows",
+		1,
+		true
+	)
+			~= nil
+		and string.find(spanBody, "\tif changed then\n\t\troomDirty(room)\n\tend", 1, true) ~= nil
+		and select(2, string.gsub(spanBody, "roomDirty%(", "")) == 1
+)
+check(
+	"r52 span tick spends from the lowest slot on the span who has a flare",
+	string.find(spanBody, "for _, member in on do", 1, true) ~= nil
+		and string.find(spanBody, "if member.flares > 0 then", 1, true) ~= nil
+		and string.find(spanBody, "if room.tollDue then", 1, true) ~= nil
+)
+check(
+	"r52 credit is set once per run and lasts the 1.5 s flicker",
+	string.find(spanBody, "room.spanFlicker = rule.FlickerSeconds", 1, true) ~= nil
+		and select(2, string.gsub(spanBody, "room%.tollDue = true", "")) == 1
+		and string.find(spanBody, "room.toll = rule.TollMarks", 1, true) ~= nil
+		and string.find(spanBody, "room.spanEmpty >= rule.ResetSeconds", 1, true) ~= nil
+)
+check(
+	"r52 span tick adds no part, light, emitter or interface",
+	string.find(spanBody, "Instance.new", 1, true) == nil
+		and string.find(spanBody, "ScreenGui", 1, true) == nil
+		and string.find(spanBody, "PointLight", 1, true) == nil
+		and string.find(spanBody, "ParticleEmitter", 1, true) == nil
+		and string.find(spanBody, "MeshId", 1, true) == nil
+)
+check(
+	"r52 snapshot carries the span count, shadows, state and toll",
+	string.find(serverSource, "spanCount = room.spanCount,", 1, true) ~= nil
+		and string.find(serverSource, "spanShadows = room.spanShadows,", 1, true) ~= nil
+		and string.find(serverSource, "spanState = room.spanState,", 1, true) ~= nil
+		and string.find(serverSource, "tollDue = room.tollDue,", 1, true) ~= nil
+		and string.find(serverSource, "toll = trial.toll,", 1, true) ~= nil
+		and string.find(serverSource, 'spanCount = 0,\n\t\tspanShadows = 0,\n\t\tspanState = "none",', 1, true)
+			~= nil
+)
+check(
+	"r52 clear takes the toll once per run only from Bearers who earned the run",
+	string.find(serverSource, "local toll = if earnedRun and isTwo and room.tollDue then room.toll else 0", 1, true)
+			~= nil
+		and string.find(serverSource, "local reward = TrialLogic.tollReward(baseReward, toll)", 1, true) ~= nil
+		and string.find(serverSource, "trial.toll = toll", 1, true) ~= nil
+)
+check(
+	"r52 break at 150 s ends the span rule and restores the gold span",
+	string.find(
+		serverSource,
+		'\troom.spanFlicker = 0\n\troom.spanLit = false\n\troom.spanCount = 0\n\troom.spanShadows = 0\n\troom.spanState = "none"\n\troom.allySpan = 0\n\tlocal span = set.evenSpan\n\tspan.Color = SPAN_GOLD',
+		1,
+		true
+	) ~= nil
+)
+local netSource = fs.readFile("src/shared/Net.luau")
+local hudSource = fs.readFile("src/client/Trial/TrialHud.luau")
+local controllerSource = fs.readFile("src/client/Trial/TrialController.luau")
+check(
+	"r52 snapshot type and clients carry the span state and the fare line",
+	string.find(netSource, "spanCount: number?,", 1, true) ~= nil
+		and string.find(netSource, "spanShadows: number?,", 1, true) ~= nil
+		and string.find(netSource, "spanState: string?,", 1, true) ~= nil
+		and string.find(netSource, "tollDue: boolean?,", 1, true) ~= nil
+		and string.find(netSource, "toll: number?,", 1, true) ~= nil
+		and string.find(hudSource, "elseif toll > 0 and Hud.ClearGainToll ~= nil then", 1, true) ~= nil
+		and string.find(hudSource, "gainText = fill(Hud.ClearGainToll, { gain = gain, toll = toll })", 1, true) ~= nil
+		and TrialData.Events.Span == "Span"
+		and string.find(controllerSource, "[TrialData.Events.Span] = TrialData.Sounds.Message", 1, true) ~= nil
+)
+check(
+	"r52 the span rule only lives on the Trial Two path",
+	string.find(serverSource, '\tif room.trialId == "trial-two" then\n\t\tlocal gap = def.Gap', 1, true) ~= nil
+		and string.find(spanBody, "if rule == nil then", 1, true) ~= nil
+)
+check(
+	"r52 studio proof hooks (span, spanally) exist and are flag gated",
+	string.find(serverSource, 'DevHook.register("span"', 1, true) ~= nil
+		and string.find(serverSource, 'DevHook.register("spanally"', 1, true) ~= nil
+		and string.find(serverSource, "function TrialService._devSpan", 1, true) ~= nil
+		and string.find(serverSource, "function TrialService._devSpanAlly", 1, true) ~= nil
+)
+
 if failures > 0 then
 	print(`trial spec: {failures} FAILED`)
 	error("trial spec failed")

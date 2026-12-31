@@ -186,6 +186,15 @@ export type TrialSnapshot = {
 	fxX: number?,
 	fxY: number?,
 	fxZ: number?,
+	-- Round 52: Even Span state. spanCount is standing Bearers on the span;
+	-- spanShadows is 0 or 1 (lit second shadow); spanState is "none", "hold"
+	-- or "credit" (the 1.5 s flicker before Toll); tollDue is the once-per-run
+	-- credit; toll is the Marks taken off this member's clear reward.
+	spanCount: number?,
+	spanShadows: number?,
+	spanState: string?,
+	tollDue: boolean?,
+	toll: number?,
 }
 
 local Net = {

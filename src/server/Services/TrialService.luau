@@ -136,6 +136,8 @@ type Trial = {
 	fxZ: number,
 	closed: boolean,
 	reward: number,
+	-- Round 52: Even Span Toll taken off this member's clear reward (0 or 20).
+	toll: number,
 	spawn: CFrame,
 	slot: number,
 	-- Round 45: room clock when this member joined. Clear rewards only pay
@@ -178,6 +180,22 @@ type Room = {
 	-- Round 51: Studio dev only. Seats filled by simulated allies so one client
 	-- can prove 2 to 4 Bearer rooms. Always 0 in live play.
 	extraSeats: number,
+	-- Round 52: Even Span state. spanCount is standing Bearers on the span
+	-- (real Bearers plus allySpan, Studio dev only); spanShadows is 0 or 1
+	-- (lit second shadow); spanState is "none", "hold" or "credit" (the
+	-- 1.5 s flicker before Toll); spanLit is the shadow; spanFlicker is the
+	-- seconds left of the Neon flicker; spanEmpty is the seconds nobody stood
+	-- on the span; tollDue is the once-per-run Toll credit; toll is the Marks
+	-- the clear takes off each earning Bearer (0 or 20).
+	allySpan: number,
+	spanCount: number,
+	spanShadows: number,
+	spanState: string,
+	spanLit: boolean,
+	spanFlicker: number,
+	spanEmpty: number,
+	tollDue: boolean,
+	toll: number,
 	enemies: { Enemy },
 	dying: { DyingEnemy },
 	nextEnemyId: number,
@@ -252,6 +270,8 @@ end
 -- turns the kiosk gold as Neon.
 local DECK_DARK = Color3.fromRGB(20, 23, 29)
 local SPAN_GOLD = Color3.fromRGB(255, 200, 87)
+-- Round 52: dim step of the 1.5 s Even Span flicker (Neon colour only).
+local SPAN_GOLD_DIM = Color3.fromRGB(150, 110, 45)
 
 -- Round 50: put the deck back to its whole state on every Trial Two start: the
 -- four break parts solid and opaque, the span in the deck look.
@@ -513,6 +533,11 @@ local function send(player: Player, trial: Trial, force: boolean)
 		hasHook = trial.hasHook,
 		spots = spots,
 		reward = trial.reward,
+		toll = trial.toll,
+		spanCount = room.spanCount,
+		spanShadows = room.spanShadows,
+		spanState = room.spanState,
+		tollDue = room.tollDue,
 		canBuyBandage = TrialLogic.canBuy(progress.marks, TrialData.Kiosk.Bandage.id, bag),
 		canBuyBaton = TrialLogic.canBuy(progress.marks, TrialData.Kiosk.IronBaton.id, bag),
 		canBuySignalFlare = isTwo and TrialLogic.canBuy(progress.marks, TrialData.TrialTwo.Kiosk.SignalFlare.id, bag)
@@ -794,6 +819,15 @@ local function createRoom(trialId: string, def: any): Room
 		gapOpen = false,
 		broken = false,
 		extraSeats = 0,
+		allySpan = 0,
+		spanCount = 0,
+		spanShadows = 0,
+		spanState = "none",
+		spanLit = false,
+		spanFlicker = 0,
+		spanEmpty = 0,
+		tollDue = false,
+		toll = 0,
 		enemies = {},
 		dying = {},
 		nextEnemyId = 0,
@@ -880,6 +914,7 @@ local function makeMember(player: Player, room: Room, trialId: string, def: any,
 		fxZ = 0,
 		closed = false,
 		reward = 0,
+		toll = 0,
 		spawn = spawn,
 		slot = slot,
 		joinedAtElapsed = room.elapsed,
@@ -1234,7 +1269,13 @@ local function clearRoom(room: Room)
 		-- fail-and-retry into a nearly finished room) still sees the clear
 		-- card, but earns no Marks, no clear count and no aftermath stage.
 		local earnedRun = TrialLogic.earnsClear(trial.joinedAtElapsed, def.Clock.Seconds)
-		local reward = if earnedRun then TrialLogic.clearReward(room.trialId, allStanding) else 0
+		local baseReward = if earnedRun then TrialLogic.clearReward(room.trialId, allStanding) else 0
+		-- Round 52: Even Span Toll. Once per run, when the credit was used,
+		-- each Bearer who earned the run pays 20 Marks from the reward, floor 0.
+		-- A late join earns 0 and pays no toll. A failed run never reaches here.
+		local toll = if earnedRun and isTwo and room.tollDue then room.toll else 0
+		local reward = TrialLogic.tollReward(baseReward, toll)
+		trial.toll = toll
 		trial.reward = reward
 		local record = DataService.get(player)
 		if record and earnedRun then
@@ -1669,6 +1710,15 @@ end
 -- line. Runs once; nothing per frame. No bite damage and no Warden yet.
 local function breakDeck(room: Room, set: TrialSet.Handles)
 	room.broken = true
+	-- Round 52: the Even Span rule ends with the span at 150 s.
+	room.spanFlicker = 0
+	room.spanLit = false
+	room.spanCount = 0
+	room.spanShadows = 0
+	room.spanState = "none"
+	room.allySpan = 0
+	local span = set.evenSpan
+	span.Color = SPAN_GOLD
 	local farSpawn = set.farSpawn
 	for _, member in memberList(room) do
 		member.spawn = farSpawn
@@ -1698,6 +1748,11 @@ local function breakDeck(room: Room, set: TrialSet.Handles)
 	end
 	roomDirty(room)
 end
+
+-- Round 52: defined below with the flare helpers. fireFlare is shared by
+-- manual flares and the Even Span rule; spanTick runs once per tick in 85..150 s.
+local fireFlare: (Trial, Vector3) -> number
+local spanTick: (Room, number, TrialSet.Handles) -> ()
 
 local function activeTick(room: Room, dt: number)
 	if room.phase ~= "Active" then
@@ -1750,6 +1805,10 @@ local function activeTick(room: Room, dt: number)
 		end
 		if not room.broken and room.elapsed >= gap.BreakAt then
 			breakDeck(room, set)
+		end
+		-- Round 52: Even Span rule, once per tick from 85 s to 150 s.
+		if room.gapOpen and room.elapsed < gap.BreakAt then
+			spanTick(room, if room.paused then 0 else dt, set)
 		end
 	end
 
@@ -1945,6 +2004,46 @@ local function handleSwing(player: Player, trial: Trial)
 	end
 end
 
+-- Round 52: shared flare burst. A manual flare (handleFlare) and the Even
+-- Span rule both come through here. It burns at origin: radius and stun come
+-- from the trial's Flare table, and it moves the existing FlareZone, FlareCore,
+-- FlareLight and FlareSmoke. No new part or light. Returns the enemies stunned.
+fireFlare = function(trial: Trial, origin: Vector3): number
+	local room = trial.room
+	local def = trial.def
+	trial.flares -= 1
+	local set = setFor(room.trialId)
+	trial.flareId += 1
+	trial.fxX = origin.X
+	trial.fxY = origin.Y
+	trial.fxZ = origin.Z
+	-- Place the floor circle and gold burst, kick the shared light and release the smoke.
+	set.flareZone.CFrame = CFrame.new(origin.X, 0.055, origin.Z) * CFrame.Angles(0, 0, math.rad(90))
+	set.flareZone.Transparency = 0.82
+	set.flareCore.CFrame = CFrame.new(origin.X, origin.Y + 1.3, origin.Z)
+	set.flareCore.Size = Vector3.new(1.2, 1.2, 1.2)
+	set.flareCore.Transparency = 0
+	set.flareLight.Brightness = def.Flare.LightKick
+	set.flareSmoke:Emit(def.Flare.SmokePuffs)
+	local stunned = 0
+	for _, enemy in room.enemies do
+		if TrialLogic.inFlareRadius(flatDistance(enemy.pos, origin)) then
+			enemy.stunLeft = math.max(enemy.stunLeft, def.Flare.StunSeconds)
+			enemy.state = "Walk"
+			enemy.windupLeft = 0
+			stunned += 1
+		end
+	end
+	if stunned > 0 then
+		setEvent(trial, TrialData.Events.Flare)
+		say(trial, def.Lines.Stun)
+	else
+		setEvent(trial, TrialData.Events.Stun)
+		trial.dirty = true
+	end
+	return stunned
+end
+
 local function handleFlare(player: Player, trial: Trial)
 	if trial.phase ~= "Active" then
 		return
@@ -1958,37 +2057,157 @@ local function handleFlare(player: Player, trial: Trial)
 	if root == nil then
 		return
 	end
-	local room = trial.room
-	trial.flares -= 1
-	local origin = root.Position
-	local set = setFor(room.trialId)
-	trial.flareId += 1
-	trial.fxX = origin.X
-	trial.fxY = origin.Y
-	trial.fxZ = origin.Z
-	-- Place the floor circle and gold burst, kick the shared light and release the smoke.
-	set.flareZone.CFrame = CFrame.new(origin.X, 0.055, origin.Z) * CFrame.Angles(0, 0, math.rad(90))
-	set.flareZone.Transparency = 0.82
-	set.flareCore.CFrame = CFrame.new(origin.X, origin.Y + 1.3, origin.Z)
-	set.flareCore.Size = Vector3.new(1.2, 1.2, 1.2)
-	set.flareCore.Transparency = 0
-	set.flareLight.Brightness = trial.def.Flare.LightKick
-	set.flareSmoke:Emit(trial.def.Flare.SmokePuffs)
-	local stunned = 0
-	for _, enemy in room.enemies do
-		if TrialLogic.inFlareRadius(flatDistance(enemy.pos, origin)) then
-			enemy.stunLeft = math.max(enemy.stunLeft, trial.def.Flare.StunSeconds)
-			enemy.state = "Walk"
-			enemy.windupLeft = 0
-			stunned += 1
+	fireFlare(trial, root.Position)
+end
+
+-- Round 52: standing Bearer with feet inside the span box (x 9..13, z -7..19)
+-- at deck height. The root sits about 3 studs above the deck when standing.
+local function insideSpan(root: BasePart?, rule: any): boolean
+	if root == nil then
+		return false
+	end
+	local p = root.Position
+	return p.X >= rule.MinX and p.X <= rule.MaxX and p.Z >= rule.MinZ and p.Z <= rule.MaxZ and p.Y > -2 and p.Y < 9
+end
+
+-- Round 52: one toast line for the room. The flare spender keeps its Flare or
+-- Stun event so the flare sound and pose still play; everyone else gets Span.
+local function spanToast(room: Room, line: string, spender: Trial?)
+	for _, member in memberList(room) do
+		if member ~= spender then
+			setEvent(member, TrialData.Events.Span)
+		end
+		say(member, line)
+	end
+end
+
+-- Round 52: Even Span rule. Runs once per tick between 85 s and 150 s.
+-- Count = standing Bearers on the span + lit second shadows (0 or 1). Even
+-- count holds. Odd count spends a flare from the lowest-slot Bearer on the
+-- span who has one and lights the shadow at the span center (11, 0, 6). With
+-- no flare on the span the gold span flickers 1.5 s (Neon colour only), then
+-- the Toll credit lights the shadow and sets tollDue once per run. Nobody on
+-- the span: the shadow goes out after 1 s. The snapshot is marked dirty only
+-- when the count or the state changes. No soft lock: every odd crossing holds
+-- at once or after the 1.5 s flicker.
+spanTick = function(room: Room, dt: number, set: TrialSet.Handles)
+	local def = room.def
+	local rule = def.EvenSpan
+	if rule == nil then
+		return
+	end
+	local spans = def.Span
+	local span = set.evenSpan
+	local on: { Trial } = {}
+	for _, member in memberList(room) do
+		if member.phase == "Active" and insideSpan(rootOf(member.player), rule) then
+			table.insert(on, member)
 		end
 	end
-	if stunned > 0 then
-		setEvent(trial, TrialData.Events.Flare)
-		say(trial, trial.def.Lines.Stun)
+	table.sort(on, function(a, b)
+		return a.slot < b.slot
+	end)
+	local bearers = #on + math.clamp(room.allySpan, 0, 3)
+	local prevState = room.spanState
+	local prevCount = room.spanCount
+	local prevShadows = room.spanShadows
+	local lit = room.spanLit
+	local state = "none"
+	local toast: string? = nil
+	local spender: Trial? = nil
+
+	if bearers == 0 then
+		-- Nobody on the span: the shadow goes out after ResetSeconds.
+		if room.spanFlicker > 0 then
+			room.spanFlicker = 0
+			span.Color = SPAN_GOLD
+		end
+		if lit then
+			room.spanEmpty += dt
+			if room.spanEmpty >= rule.ResetSeconds then
+				lit = false
+				room.spanEmpty = 0
+			end
+		else
+			room.spanEmpty = 0
+		end
 	else
-		setEvent(trial, TrialData.Events.Stun)
-		trial.dirty = true
+		room.spanEmpty = 0
+		if bearers % 2 == 0 then
+			-- Even count: the span holds free; a lit shadow goes out.
+			lit = false
+			if room.spanFlicker > 0 then
+				room.spanFlicker = 0
+				span.Color = SPAN_GOLD
+			end
+			state = "hold"
+			if prevState ~= "hold" or prevCount ~= bearers then
+				toast = spans.Even
+			end
+		elseif lit then
+			-- Odd count with the shadow already lit: holds.
+			state = "hold"
+			if prevState ~= "hold" or prevCount ~= bearers then
+				toast = spans.Even
+			end
+		elseif room.spanFlicker > 0 then
+			-- Credit pending: flicker 1.5 s in total, then Toll lights the shadow.
+			room.spanFlicker = math.max(0, room.spanFlicker - dt)
+			if room.spanFlicker <= 0 then
+				room.spanFlicker = 0
+				span.Color = SPAN_GOLD
+				lit = true
+				room.tollDue = true
+				room.toll = rule.TollMarks
+				state = "hold"
+				toast = spans.Toll
+			else
+				state = "credit"
+				span.Color = if math.floor(room.spanFlicker * 10) % 2 == 0 then SPAN_GOLD_DIM else SPAN_GOLD
+			end
+		elseif room.tollDue then
+			-- Credit already paid this run: the shadow is on the ledger.
+			lit = true
+			state = "hold"
+			if prevState ~= "hold" or prevCount ~= bearers then
+				toast = spans.Even
+			end
+		else
+			-- Odd count, no shadow yet: spend a flare from the lowest-slot
+			-- Bearer on the span who has one, or start the credit flicker.
+			local holder: Trial? = nil
+			for _, member in on do
+				if member.flares > 0 then
+					holder = member
+					break
+				end
+			end
+			if holder ~= nil then
+				fireFlare(holder, Vector3.new(rule.Center.x, rule.Center.y, rule.Center.z))
+				spender = holder
+				lit = true
+				state = "hold"
+				toast = spans.FlareSpent
+			else
+				room.spanFlicker = rule.FlickerSeconds
+				span.Color = SPAN_GOLD_DIM
+				state = "credit"
+				toast = spans.Odd
+			end
+		end
+	end
+
+	local shadows = if lit then 1 else 0
+	local changed = state ~= prevState or bearers ~= prevCount or shadows ~= prevShadows
+	room.spanLit = lit
+	room.spanState = state
+	room.spanCount = bearers
+	room.spanShadows = shadows
+	if changed then
+		roomDirty(room)
+	end
+	if toast ~= nil then
+		spanToast(room, toast, spender)
 	end
 end
 
@@ -2583,6 +2802,67 @@ function TrialService._devLateJoin(player: Player): (boolean, string)
 	return true, "marked late join"
 end
 
+-- Studio only (round 52): read the caller's Even Span state for proofs.
+function TrialService._devSpan(player: Player): (boolean, string)
+	if not DevHook.enabled() then
+		return false, "dev hook is off"
+	end
+	local trial = trials[player]
+	if trial == nil or trial.room == nil then
+		return false, "no room"
+	end
+	local room = trial.room
+	local rule = room.def.EvenSpan
+	local cx, cz = 0, 0
+	if rule ~= nil then
+		cx, cz = rule.Center.x, rule.Center.z
+	end
+	local realOnSpan = 0
+	local flares = {}
+	for _, member in memberList(room) do
+		if member.phase == "Active" and rule ~= nil and insideSpan(rootOf(member.player), rule) then
+			realOnSpan += 1
+		end
+		table.insert(flares, `s{member.slot + 1}={member.flares}`)
+	end
+	local stunned, stunMax, near = 0, 0, 999
+	for _, enemy in room.enemies do
+		if enemy.stunLeft > 0 then
+			stunned += 1
+			stunMax = math.max(stunMax, enemy.stunLeft)
+		end
+		local dx, dz = enemy.pos.X - cx, enemy.pos.Z - cz
+		near = math.min(near, math.sqrt(dx * dx + dz * dz))
+	end
+	return true,
+		`state={room.spanState} count={room.spanCount} shadows={room.spanShadows} lit={tostring(room.spanLit)} real={realOnSpan} ally={room.allySpan} flicker={string.format(
+			"%.1f",
+			room.spanFlicker
+		)} empty={string.format("%.1f", room.spanEmpty)} tollDue={tostring(room.tollDue)} toll={room.toll} flares=[{table.concat(
+			flares,
+			" "
+		)}] stunned={stunned} stunMax={string.format("%.1f", stunMax)} near={string.format("%.1f", near)}`
+end
+
+-- Studio only (round 52): let n simulated allies stand on the span so one client
+-- can prove an even count with no second avatar. Never set in live play.
+function TrialService._devSpanAlly(player: Player, n: any): (boolean, string)
+	if not DevHook.enabled() then
+		return false, "dev hook is off"
+	end
+	local trial = trials[player]
+	if trial == nil or trial.phase ~= "Active" or trial.room == nil then
+		return false, "no active trial"
+	end
+	local room = trial.room
+	if room.trialId ~= "trial-two" then
+		return false, "not trial-two"
+	end
+	room.allySpan = math.clamp(math.floor(tonumber(n) or 0), 0, 3)
+	roomDirty(room)
+	return true, `ally {room.allySpan}`
+end
+
 -- Studio only (round 51): seat n-1 simulated allies in the caller's room so a
 -- single client can check 2, 3 and 4 Bearer rooms: capacity, the pause rule and
 -- the two Silt per extra Bearer per wave. Simulated seats have no avatar, no
@@ -2672,6 +2952,12 @@ function TrialService._devRejoin(player: Player): (boolean, string)
 		)} spawn={string.format("%.1f,%.1f,%.1f", spawn.X, spawn.Y, spawn.Z)}`
 end
 
+DevHook.register("span", function(player: Player, _arg: any): (boolean, string)
+	return TrialService._devSpan(player)
+end)
+DevHook.register("spanally", function(player: Player, n: any): (boolean, string)
+	return TrialService._devSpanAlly(player, n)
+end)
 DevHook.register("seats", function(player: Player, n: any): (boolean, string)
 	return TrialService._devSeats(player, n)
 end)

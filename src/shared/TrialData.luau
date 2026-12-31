@@ -494,6 +494,8 @@ TrialData.Events = {
 	Hurt = "Hurt",
 	Flare = "Flare",
 	Stun = "Stun",
+	-- Round 52: Even Span and Toll toast line.
+	Span = "Span",
 	Buy = "Buy",
 	Error = "Error",
 	Bandage = "Bandage",
@@ -774,6 +776,24 @@ TrialData.TrialTwo = {
 	-- At 85 s the gap opens: EvenSpan turns gold Neon and stays collidable. At
 	-- 150 s the span and the near deck drop collision and fade over FadeSeconds.
 	Gap = { OpenAt = 85, BreakAt = 150, FadeSeconds = 0.4 },
+	-- Round 52: Even Span rule, 85 to 150 s only. A standing Bearer is on the
+	-- span when the root is in x 9..13, z -7..19 at deck height. An odd count
+	-- spends a flare at Center (span center 11, 0, 6) from the lowest-slot
+	-- Bearer on the span who has one. With no flare on the span the gold span
+	-- flickers FlickerSeconds (Neon colour only), then the Toll credit lights
+	-- the shadow and sets tollDue once per run: TollMarks off each earning
+	-- Bearer's clear reward, floor 0. Nobody on the span: shadow out after
+	-- ResetSeconds.
+	EvenSpan = {
+		MinX = 9,
+		MaxX = 13,
+		MinZ = -7,
+		MaxZ = 19,
+		Center = { x = 11, y = 0, z = 6 },
+		FlickerSeconds = 1.5,
+		ResetSeconds = 1.0,
+		TollMarks = 20,
+	},
 	-- Round 51: Trial Two is a shared room of up to 4 Bearers. Each extra Bearer
 	-- adds two Silt per wave (Silt only, from that wave's extra pool). Trial One
 	-- keeps its own TrialData.ExtraPerBearer.

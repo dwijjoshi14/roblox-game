@@ -1973,3 +1973,65 @@ spec fallback to 1 per extra Bearer (totals 15, 19, 23, 27) was not applied
 because the extra Silt showed no measurable frame cost. Studio Play is
 vsync-capped at 60 fps and is not a phone; the piece 6 gate (three clean solo
 p95 runs under 18 ms and a real 4-Bearer run) is still open.
+
+## Round 52: Even Span rule (piece 4 of 6)
+
+Per-frame work added: none. Trial Two only, between 85 s and 150 s: one span
+check per standing member per 0.1 s tick (`spanTick`), snapshot dirtied only
+when the span count, shadows or state changes; the span gold flicker writes
+`EvenSpan.Color` on the existing tick for 1.5 s (no new part, light, emitter,
+ScreenGui, texture, mesh or sound); the auto flare goes through the shared
+`fireFlare` on the existing FlareZone, FlareCore, FlareLight and FlareSmoke.
+Budget unchanged: trial arena 167 of 170 with 10 Silt, 47 static parts, 9
+lights measured (7 field), 3 emitters, worst wave 191, no cap bump. Live Play
+on the built set: 47 parts at room start, 99 with 4 wave-2 enemies, 103 with 4
+wave-3 enemies on the far deck (2 Loam, 2 Silt), 9 lights, 3 emitters.
+
+Phone frame time (Studio Play, Small phone 568 x 320, viewport 568 x 378, 12 s
+RenderStepped sample; solo = Trial One wave 1 with 4 enemies alive and on
+screen, flares at 0.11 / 2.91 / 5.91 s; RobloxPlayerBeta killed before each
+run). This round the sample also recorded per frame the Lua heap movement
+(`collectgarbage("count")`), each TrialState snapshot arrival (time, event,
+eventId, flareId), enemy spawns on the TrialOneSet and the fired flares.
+
+| Run | avg ms | p95 ms | p99 ms | max ms | frames > 20 ms | frames > 33 ms | hp | frames | snaps |
+| --- | ------ | ------ | ------ | ------ | -------------- | -------------- | -- | ------ | ----- |
+| 52-1 solo | 16.69 | 18.18 | 19.14 | 49.87 | 6 | 2 | 60 | 684 | 8 |
+| 52-2 solo | 16.67 | 17.91 | 18.48 | 21.96 | 2 | 0 | 68 | 685 | 7 |
+| 52-3 solo | 16.69 | 18.34 | 19.35 | 53.19 | 4 | 1 | 68 | 684 | 7 |
+
+All three runs: 0 console errors. Solo p95 mean is 18.14 ms (round 51: 18.22,
+round 50: 17.96, round 49: 18.28); 1 of 3 runs under 18 ms.
+
+Long frame trace (frames of 25 ms or more, from the run's own sample):
+
+- 52-1: t = 1.13 s 49.9 ms (Lua heap +3 KB), t = 1.19 s 35.9 ms (+2 KB),
+  t = 1.26 s 26.0 ms (+3 KB). Nearest snapshot: the first flare's event,
+  953 / 1008 / 1078 ms earlier. Nearest flare fire 1021 ms earlier. No enemy
+  spawn near.
+- 52-3: t = 1.05 s 53.2 ms (+3 KB), t = 1.13 s 25.3 ms (+2 KB). Nearest
+  snapshot 870 / 953 ms earlier (first flare event); flare fire 938 ms
+  earlier; no enemy spawn near.
+- 52-2: no frame of 25 ms or more.
+- Follow-up A/B trace on the same build and device: four 3.4 s samples, Trial
+  One wave 1 reset before each. A (no flare): one frame 53.9 ms at t = 1.13 s,
+  Lua heap +0 KB, 70 ms after a Hurt snapshot (first enemy hit). B (one flare
+  at 0.1 s): none (max 20.15 ms). C (flares at 0.1 and 2.0 s): none (max
+  19.49 ms). D (no flare): none (max 19.67 ms).
+- Reading: the early long frames are one-to-three frame Studio Play hitches.
+  Lua GC is ruled out (+0 to +3 KB), an enemy spawn is ruled out, and the
+  flare light fade-out (1.0 s after firing) is ruled out as a cause: B and C
+  fired flares and had no frame of 25 ms or more, and 52-3's 53.2 ms frame
+  sits at 1.05 s, before the fade ends. The one instance with a named trigger
+  (A in the follow-up run) came 70 ms after a Hurt snapshot: first damage
+  feedback (HP bar, hurt tick, vignette and desaturation, damage sound,
+  haptic, body flinch). It is not deterministic: D had no flare and no long
+  frame. In 52-1 and 52-3 no snapshot arrived within 800 ms of the frame and
+  no spawn happened, so the trigger of those two frames is not visible in the
+  client trace and stays unnamed.
+
+Studio Play proof of the rule and the 150 s window is in
+`docs/design/bugfix-log-round52.md`; stills are in
+`Pictures/RobloxPlaytestScreens`. The piece 6 gate (three clean solo p95 runs
+under 18 ms and a real 4-Bearer run) is still open. Studio Play is
+vsync-capped at 60 fps and is not a phone.

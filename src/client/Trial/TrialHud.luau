@@ -1810,9 +1810,14 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		end
 		-- Round 45 PC proof: a late join clears with reward 0. Treat a server
 		-- reward of 0 as real so the card never promises the full purse.
+		-- Round 52: when Toll paid the span fare, the fare line shows the gain and
+		-- the 20 Mark fare. A late join earns 0 and pays no toll.
+		local toll = if typeof(snapshot.toll) == "number" then snapshot.toll else 0
 		local gainText
 		if gain <= 0 then
 			gainText = Hud.ClearGainLate
+		elseif toll > 0 and Hud.ClearGainToll ~= nil then
+			gainText = fill(Hud.ClearGainToll, { gain = gain, toll = toll })
 		else
 			local gainTemplate = if gain < full and Hud.ClearGainSolo ~= nil then Hud.ClearGainSolo else Hud.ClearGain
 			gainText = fill(gainTemplate, { gain = gain })

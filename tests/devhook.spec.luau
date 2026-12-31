@@ -143,6 +143,15 @@ check(
 			~= nil
 )
 
+-- Round 52: Even Span proof hooks (span, spanally) for one-client Studio runs.
+check(
+	"round 52 Even Span dev commands exist and are flag gated",
+	string.find(trialServiceSource, 'DevHook.register("span"', 1, true) ~= nil
+		and string.find(trialServiceSource, 'DevHook.register("spanally"', 1, true) ~= nil
+		and string.find(trialServiceSource, "function TrialService._devSpan", 1, true) ~= nil
+		and string.find(trialServiceSource, "function TrialService._devSpanAlly", 1, true) ~= nil
+)
+
 if failures == 0 then
 	print("devhook.spec: all checks passed")
 else
