@@ -2453,3 +2453,7 @@ Caps unchanged. Phone p95 not re-run (round 60: 17.87 ms).
 ## Round 79: BuildInfo single stamp source (BUILD 79), persistedToCloud true; arena/animation stills left
 
 Caps unchanged. Phone p95 not re-run (round 60: 17.87 ms).
+
+## Round 80: arena stills (T1 very dark, T2 partial); BUILD 80 not published (check exit 1)
+
+Caps unchanged. Phone p95 not re-run (round 60: 17.87 ms).
