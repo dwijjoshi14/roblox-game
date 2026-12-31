@@ -640,7 +640,7 @@ function MenuStation.build(
 		title.BackgroundTransparency = 1
 		title.Text = titleMain
 		title.FontFace = Theme.Font.Holo
-		title.TextColor3 = Color3.fromHex("#C9D3E0")
+		title.TextColor3 = Color3.fromHex("#C9A45C")
 		title.TextYAlignment = Enum.TextYAlignment.Center
 		title.ZIndex = 3
 		title.Parent = header
