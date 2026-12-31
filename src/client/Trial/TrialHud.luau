@@ -1990,7 +1990,13 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			sealed.Size = UDim2.new(1, -24, 0, 12)
 		end
 		sealed.TextWrapped = false
+		-- Round 99: the clear card holds for 6 s before it can be dismissed, so the
+		-- payout (+240 with the team bonus) is on screen and in the save before a tap.
+		local clearShownAt = os.clock()
 		local back = makeButton(modalContent, "ReturnToPlatform", Hud.Return, CYAN, function()
+			if os.clock() - clearShownAt < 6 then
+				return
+			end
 			sceneCut("ReturnToPlatform")
 		end, 44)
 		back.AnchorPoint = Vector2.new(1, 1)
@@ -1999,6 +2005,9 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		back.ZIndex = 9
 		if def.HasNext then
 			local step = makeButton(modalContent, "StepThrough", Hud.StepThrough, GOLD, function()
+				if os.clock() - clearShownAt < 6 then
+					return
+				end
 				sceneCut("StepThrough")
 			end, 44)
 			step.AnchorPoint = Vector2.new(0, 1)

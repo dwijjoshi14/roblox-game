@@ -102,6 +102,7 @@ type Trial = {
 	trialId: string,
 	def: any,
 	phase: Phase,
+	clearAt: number?,
 	health: number,
 	flares: number,
 	hasHook: boolean,
@@ -1316,6 +1317,7 @@ local function clearRoom(room: Room)
 	for _, trial in memberList(room) do
 		local player = trial.player
 		trial.phase = "Clear"
+		trial.clearAt = os.clock()
 		-- Round 45: the purse pays the run, not the last second of it. A
 		-- member who joined after the first quarter of the clock (drop-in or
 		-- fail-and-retry into a nearly finished room) still sees the clear
@@ -2716,14 +2718,21 @@ local function onAction(player: Player, action: unknown, value: unknown)
 		end
 		return
 	end
+	-- Round 99: the clear card holds for 6 s before it can be dismissed.
+	local clearHeld = trial ~= nil
+		and trial.phase == "Clear"
+		and trial.clearAt ~= nil
+		and os.clock() - (trial.clearAt :: number) < 6
 	if action == "ReturnToPlatform" then
-		if trial ~= nil then
+		if trial ~= nil and not clearHeld then
 			returnToPlatform(player, trial)
+		elseif trial ~= nil then
+			send(player, trial, true)
 		end
 		return
 	end
 	if action == "StepThrough" then
-		if trial ~= nil then
+		if trial ~= nil and not clearHeld then
 			local record = DataService.get(player)
 			local progress = if record then Progress.sanitize(record.data.progress) else Progress.empty()
 			if TrialLogic.canStepThrough(trial.trialId, trial.phase, Progress.isTrialTwoUnlocked(progress)) then
