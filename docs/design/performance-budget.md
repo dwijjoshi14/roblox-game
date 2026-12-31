@@ -2409,3 +2409,7 @@ See `docs/design/bugfix-log-round67.md`.
 ## Round 68: four more signs wired (ROUTE BOARD, TRIALS, record frame, train roof trim)
 
 Code wired and checked; only the claim state in the menu view was captured, and the gold on the ROUTE BOARD band was not confirmed by pixel sample. Caps unchanged. Phone p95 not re-run (round 60: 17.87 ms).
+
+## Round 69: proof round; RouteHeader band thickened (same part)
+
+Sample showed the round 68 ROUTE BOARD band was pale cream, not gold. Band resized to 5.1 x 0.62 x 0.2; part count unchanged (menu 406/450). Claim still viewed; trial, kiosk, board stills and EastWing temp-camera shot not done. MenuTrain.build has no caller. Phone p95 not re-run (round 60: 17.87 ms).

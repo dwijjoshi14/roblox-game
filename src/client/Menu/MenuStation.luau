@@ -734,11 +734,12 @@ function MenuStation.build(
 	local routeBoard =
 		part(set, "RouteBoard", Vector3.new(4.8, 3.2, 0.14), at(routeX, 3.6, -10.98), Color3.fromHex("0F384C"))
 	part(set, "RouteFrame", Vector3.new(4.96, 3.36, 0.1), at(routeX, 3.6, -11.02), BRASS, Enum.Material.Metal)
+	-- Round 69: thicker band (0.62 high, 5.1 wide) so the gold reads at 568 wide.
 	local routeHeader = part(
 		set,
 		"RouteHeader",
-		Vector3.new(4.9, 0.32, 0.18),
-		at(routeX, 5.35, -10.96),
+		Vector3.new(5.1, 0.62, 0.2),
+		at(routeX, 5.5, -10.96),
 		Color3.fromHex("#5A4A2E"),
 		Enum.Material.Metal,
 		{ Transparency = 0.2 }
