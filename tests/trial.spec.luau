@@ -1242,8 +1242,8 @@ check(
 		and string.find(serverSource, "function TrialService._devWarden", 1, true) ~= nil
 )
 check(
-	"r70 MenuUI build stamp reads BUILD 70",
-	string.find(fs.readFile("src/client/Menu/MenuUI.luau"), 'buildStamp.Text = "BUILD 70"', 1, true) ~= nil
+	"r71 MenuUI build stamp reads BUILD 71",
+	string.find(fs.readFile("src/client/Menu/MenuUI.luau"), 'buildStamp.Text = "BUILD 71"', 1, true) ~= nil
 )
 
 -- Round 55: effects pass. Visual only: no balance, cap, hitstop or copy change.

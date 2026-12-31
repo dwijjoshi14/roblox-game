@@ -749,6 +749,7 @@ function MenuStation.build(
 	routeCueGui.Name = "RouteGoldCue"
 	routeCueGui.Face = Enum.NormalId.Back
 	routeCueGui.LightInfluence = 0
+	routeCueGui.AlwaysOnTop = true
 	routeCueGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	routeCueGui.PixelsPerStud = 60
 	routeCueGui.Enabled = false

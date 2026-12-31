@@ -2417,3 +2417,7 @@ Sample showed the round 68 ROUTE BOARD band was pale cream, not gold. Band resiz
 ## Round 70: ungraded gold cue on ROUTE BOARD band, two dev hooks (fail, board)
 
 Band still short of #FFC857 (avg RGB 140,138,85; best pixel 230,168,93). kiosk and board states captured but not viewed. Part/light counts unchanged. Phone p95 not re-run (round 60: 17.87 ms).
+
+## Round 71: AlwaysOnTop on RouteGoldCue; band sample still olive (133,145,71)
+
+Frame does not show on the band; face likely wrong side. Kiosk and board stills viewed: no gold visible. Caps unchanged. Phone p95 not re-run (round 60: 17.87 ms).
