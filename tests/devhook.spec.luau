@@ -152,6 +152,17 @@ check(
 		and string.find(trialServiceSource, "function TrialService._devSpanAlly", 1, true) ~= nil
 )
 
+-- Round 53: break and Warden proof hooks (clock, health, warden) for one-client Studio runs.
+check(
+	"round 53 break and Warden dev commands exist and are flag gated",
+	string.find(trialServiceSource, 'DevHook.register("clock"', 1, true) ~= nil
+		and string.find(trialServiceSource, 'DevHook.register("health"', 1, true) ~= nil
+		and string.find(trialServiceSource, 'DevHook.register("warden"', 1, true) ~= nil
+		and string.find(trialServiceSource, "function TrialService._devClock", 1, true) ~= nil
+		and string.find(trialServiceSource, "function TrialService._devHealth", 1, true) ~= nil
+		and string.find(trialServiceSource, "function TrialService._devWarden", 1, true) ~= nil
+)
+
 if failures == 0 then
 	print("devhook.spec: all checks passed")
 else

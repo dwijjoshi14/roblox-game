@@ -1838,6 +1838,10 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		if snapshot.patronDone then
 			if snapshot.patronChosen == "none" then
 				declineView()
+			elseif snapshot.patronChosen == "" then
+				-- Round 53: a Bearer who joined late earns no purse, so the card
+				-- offers no Patron Call and says why. The server blocks it too.
+				modalText(def.PatronCall.LateLine, 80, 26, SOFT)
 			else
 				local name = patronName(snapshot.patronChosen)
 				modalText(fill(def.PatronCall.AcceptCard, { name = name }), 80, 26, SOFT)
@@ -2561,9 +2565,16 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			closePatronBeat(snapshot.aftermathChoice or "", snapshot.aftermathGain or 0)
 		end
 		-- Round 19: the Trial Two Patron choice lands on one card each way.
+		-- Round 53: a late join has no Patron Call (patronChosen is empty), so no
+		-- outcome beat opens for it.
 		if snapshot.phase ~= "Clear" or (snapshot.trialId or "") ~= "trial-two" then
 			beatOutcomeShown = false
-		elseif snapshot.patronDone and not beatOutcomeShown and not beatOpen then
+		elseif
+			snapshot.patronDone
+			and (snapshot.patronChosen or "") ~= ""
+			and not beatOutcomeShown
+			and not beatOpen
+		then
 			beatOutcomeShown = true
 			openOutcomeBeat(snapshot.patronChosen or "none")
 		end
@@ -2711,9 +2722,11 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			end
 			if nextSnapshot.eventId ~= lastEventId then
 				lastEventId = nextSnapshot.eventId
-				if isBannerLine(nextSnapshot.line) then
+				if isBannerLine(nextSnapshot.line) and nextSnapshot.event ~= TrialData.Events.Hidden then
 					-- The wave banner shows the wave and warning lines. The toast
 					-- strip stays clear so the two never overlap under the top bar.
+					-- Round 53: the hidden banner draws its own line, so the Wave 3
+					-- line comes up as the toast (the Warden is named there).
 					toastLine = ""
 					toastUntil = 0
 				elseif nextSnapshot.line ~= "" then

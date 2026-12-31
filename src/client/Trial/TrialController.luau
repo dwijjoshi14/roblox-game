@@ -87,6 +87,10 @@ local EVENT_SOUNDS: { [string]: string } = {
 	[TrialData.Events.Stun] = TrialData.Sounds.Message,
 	-- Round 52: Even Span and Toll toasts play the soft message cue.
 	[TrialData.Events.Span] = TrialData.Sounds.Message,
+	-- Round 53: the hidden trial banner plays the wave warning; the Warden core
+	-- cut toast plays the soft message cue.
+	[TrialData.Events.Hidden] = TrialData.Sounds.Warning,
+	[TrialData.Events.CoreCut] = TrialData.Sounds.Message,
 	[TrialData.Events.Buy] = TrialData.Sounds.Pickup,
 	[TrialData.Events.Error] = TrialData.Sounds.Error,
 	[TrialData.Events.Bandage] = TrialData.Sounds.Confirm,

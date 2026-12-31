@@ -2035,3 +2035,71 @@ Studio Play proof of the rule and the 150 s window is in
 `Pictures/RobloxPlaytestScreens`. The piece 6 gate (three clean solo p95 runs
 under 18 ms and a real 4-Bearer run) is still open. Studio Play is
 vsync-capped at 60 fps and is not a phone.
+
+## Round 53: break bite and the Warden core (piece 5 of 6)
+
+Per-frame work added: none. Trial Two only: the side clamp runs inside the
+existing `moveEnemy` step for enemies on the deck while the gap is open (85
+to 150 s); the 150 s break (`breakDeck`) runs once and removes near enemies,
+bites near-deck Bearers through `damageBearer`, moves living Bearers to their
+far-deck slot spawns and drops near-part collision; the Warden is the same
+16-part Loam rig with its look offsets and part sizes scaled 1.15 once at
+spawn (the pose loop reads `enemy.look` as before); the core cut runs once per
+run inside the existing swing kill branch; the hidden banner uses the
+existing wave banner labels for 2.5 s and reuses the wave warning sound, and
+the core-cut toast reuses the soft message sound. No new part, light,
+emitter, ScreenGui, texture, mesh or sound. Budget unchanged: trial arena 167
+of 170 with 10 Silt, 47 static parts, 9 lights measured (7 field), 3 emitters,
+worst wave 191, no cap bump. Live Play on the built set: 47 parts at room
+start, 99 with 4 wave-2 enemies, 119 with the wave-2 far Loam plus the 4
+wave-3 enemies (2 Loam, 2 Silt, Warden included), 103 with 4 wave-4 enemies,
+9 lights, 3 emitters.
+
+Phone frame time (Studio Play, Small phone 568 x 320, viewport 568 x 378, 12 s
+RenderStepped sample; solo = Trial One wave 1 with 4 enemies alive and on
+screen, flares at 0.11 / 2.91 / 5.91 s; RobloxPlayerBeta killed before each
+run). The sample also recorded per frame the Lua heap movement
+(`collectgarbage("count")`), each TrialState snapshot arrival (time, event,
+eventId, flareId) and enemy spawns on the TrialOneSet.
+
+| Run | avg ms | p95 ms | p99 ms | max ms | frames > 20 ms | frames > 33 ms | hp | frames | snaps |
+| --- | ------ | ------ | ------ | ------ | -------------- | -------------- | -- | ------ | ----- |
+| 53-1 solo | 16.67 | 17.98 | 18.36 | 19.65 | 0 | 0 | 68 | 685 | 7 |
+| 53-2 solo | 16.69 | 17.88 | 18.47 | 51.76 | 3 | 1 | 68 | 684 | 7 |
+| 53-3 solo | 16.69 | 18.03 | 18.77 | 49.86 | 2 | 1 | 68 | 684 | 7 |
+
+All three runs: 0 console errors. Solo p95 mean is 17.96 ms (round 52: 18.14,
+round 51: 18.22, round 50: 17.96); 3 of 3 runs under 18 ms.
+
+Long frame trace (frames of 25 ms or more, from the run's own sample):
+
+- 53-1: none.
+- 53-2: t = 0.67 s 51.8 ms (Lua heap -76 KB), t = 0.80 s 26.1 ms (+2 KB).
+  Nearest snapshot: the first Flare event 485 / 619 ms earlier. Nearest flare
+  fire 545 / 679 ms earlier. No enemy spawn near.
+- 53-3: t = 0.60 s 49.9 ms (+2 KB), t = 0.73 s 30.1 ms (+2 KB). Nearest
+  snapshot: the first Flare event 417 / 550 ms earlier. Nearest flare fire
+  487 / 620 ms earlier. No enemy spawn near.
+- Studio frame breakdown attempt: the MicroProfiler was toggled on in Studio
+  Play (Ctrl+Alt+F6 on the client; the overlay was confirmed in the Studio
+  viewport by desktop capture, `v53_mp_probe.png`, because the client screen
+  capture does not include Studio overlays). With MicroProfiler on, 6 samples
+  ran in the same session: one full wave 1 flare sample (p95 17.98 ms, max
+  21.64 ms, 0 frames over 33 ms), one more wave 1 flare sample (p95 18.07 ms,
+  max 19.28 ms) and 4 empty-scene flare samples (max 18.60 to 19.48 ms).
+  None reproduced a frame of 33 ms or more, so no timeline spike existed to
+  open and the cause of the 51.8 and 49.9 ms frames is not named.
+- Reading: both long frames land 0.42 to 0.49 s after the first Flare
+  snapshot (0.49 to 0.55 s after the Flare fire), which lines up with the
+  client's `FLARE_BLAST_DELAY = 0.4` s flare blast sound cue in
+  `TrialController`. 53-2's frame carries a -76 KB Lua heap drop (one GC step
+  is possible); 53-3 carries +2 KB. 53-1 ran the same sequence clean and the
+  MicroProfiler-on samples did not reproduce it, so the trigger is
+  intermittent and stays unnamed. Rounds 51 and 52 had the same intermittent
+  early-sample hitches (round 52: 49.9 and 53.2 ms at 1.05 to 1.26 s).
+
+Studio Play proof of the break bite, the clamp, the Warden and the core cut is
+in `docs/design/bugfix-log-round53.md`; stills are in
+`Pictures/RobloxPlaytestScreens`. The piece 6 gate (three clean solo p95 runs
+under 18 ms and a real 4-Bearer run) still needs the real 4-Bearer run. Studio
+Play is vsync-capped at 60 fps and is not a phone.

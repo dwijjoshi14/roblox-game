@@ -101,7 +101,9 @@ check(
 		and string.find(serverSource, "room.elapsed >= gap.OpenAt", 1, true) ~= nil
 		and string.find(serverSource, "room.elapsed >= gap.BreakAt", 1, true) ~= nil
 		and string.find(serverSource, "breakDeck(room, set)", 1, true) ~= nil
-		and string.find(serverSource, "member.spawn = farSpawn", 1, true) ~= nil
+		-- Round 53: every living Bearer moves to the far spawn for its slot.
+		and string.find(serverSource, "local spawn = set.farSpawns[slot + 1] or farSpawn", 1, true) ~= nil
+		and string.find(serverSource, "member.spawn = spawn", 1, true) ~= nil
 		and string.find(serverSource, "removeEnemyAt(room, i, false)", 1, true) ~= nil
 		and string.find(serverSource, "resetPlatform(platformSet())", 1, true) ~= nil
 )
@@ -988,6 +990,260 @@ check(
 		and string.find(serverSource, 'DevHook.register("spanally"', 1, true) ~= nil
 		and string.find(serverSource, "function TrialService._devSpan", 1, true) ~= nil
 		and string.find(serverSource, "function TrialService._devSpanAlly", 1, true) ~= nil
+)
+
+-- Round 53: break bite, near enemy clamp, Warden core cut and the honest late card.
+local function slice(src: string, from: string, to: string): string
+	local a = string.find(src, from, 1, true) or 1
+	local b = string.find(src, to, a, true) or (#src + 1)
+	return string.sub(src, a, b - 1)
+end
+check(
+	"r53 bite is 15, Warden scale 1.15, core cut pays one flare",
+	T2.Break.BiteDamage == 15
+		and T2.Warden.Scale == 1.15
+		and T2.Warden.CoreFlares == 1
+		and T2.Break.BiteDamage > 0
+		and T2.Warden.Scale > 1
+)
+check(
+	"r53 gap side clamp edges are 8.4 and 13.6 inside the open window",
+	T2.Gap.NearClamp == 8.4
+		and T2.Gap.FarClamp == 13.6
+		and T2.Gap.NearClamp < T2.Gap.FarClamp
+		and T2.Gap.OpenAt == 85
+		and T2.Gap.BreakAt == 150
+		and T2.Gap.OpenAt < T2.Gap.BreakAt
+)
+check(
+	"r53 Trial One carries no bite and no Warden",
+	TrialData.TrialOne.Break == nil and TrialData.TrialOne.Warden == nil
+)
+local bite = T2.Break.BiteDamage
+check(
+	"r53 bite takes 100 to 85, 16 to 1 (standing) and 15 to 0 (fallen)",
+	TrialLogic.applyDamage(100, bite) == 85
+		and TrialLogic.applyDamage(16, bite) == 1
+		and TrialLogic.isFallen(TrialLogic.applyDamage(16, bite)) == false
+		and TrialLogic.applyDamage(15, bite) == 0
+		and TrialLogic.isFallen(TrialLogic.applyDamage(15, bite)) == true
+)
+local wardenCount, wardenWave, wardenOk = 0, 0, true
+for wave = 1, #T2.Waves do
+	for _, entry in T2.Waves[wave].spawn do
+		if entry.warden == true then
+			wardenCount += 1
+			wardenWave = wave
+			if wave ~= 3 or entry.kind ~= "Loam" or entry.point ~= "SpanEdge" then
+				wardenOk = false
+			end
+		end
+	end
+	for _, entry in T2.Waves[wave].extra or {} do
+		if entry.warden == true then
+			wardenOk = false
+		end
+	end
+end
+check(
+	"r53 one Warden flag: the wave 3 Loam at SpanEdge, none in extra pools",
+	wardenCount == 1 and wardenWave == 3 and wardenOk
+)
+check(
+	"r53 wave 3 is the only hidden wave",
+	T2.Waves[3].hidden == true and T2.Waves[1].hidden == nil and T2.Waves[2].hidden == nil and T2.Waves[4].hidden == nil
+)
+local function wardenIn(list): (number, boolean)
+	local n, ok = 0, true
+	for _, entry in list do
+		if entry.warden == true then
+			n += 1
+			if entry.kind ~= "Loam" or entry.point ~= "SpanEdge" then
+				ok = false
+			end
+		end
+	end
+	return n, ok
+end
+local w3, w3ok = wardenIn(TrialData.trialTwoWaveList(3, 1))
+local w3c, w3cok = wardenIn(TrialData.trialTwoWaveList(3, 4))
+local w4, w4ok = wardenIn(TrialData.trialTwoWaveList(4, 1))
+local w1 = wardenIn(TrialData.trialTwoWaveList(1, 4))
+local w2 = wardenIn(TrialData.trialTwoWaveList(2, 4))
+check(
+	"r53 the Warden flag stays on the wave 3 Loam from solo to four Bearers",
+	w3 == 1 and w3ok and w3c == 1 and w3cok and w4 == 0 and w4ok and w1 == 0 and w2 == 0
+)
+check(
+	"r53 Silt and Loam counts stay 9 and 6 solo and 33 and 6 at four",
+	select(1, t2Kinds(1)) == 9
+		and select(2, t2Kinds(1)) == 6
+		and select(1, t2Kinds(4)) == 33
+		and select(2, t2Kinds(4)) == 6
+		and TrialData.trialTwoWaveTotal(1) == 15
+		and TrialData.trialTwoWaveTotal(4) == 39
+)
+local lateLine = T2.PatronCall.LateLine
+check(
+	"r53 Trial Two def carries the late clear note from TextData",
+	lateLine == T2Text.PatronCall.LateLine and type(TrialData.TrialOne.PatronCall.LateLine) == "nil"
+)
+check(
+	"r53 late clear note exists, fits 72 and says no Patron Call",
+	type(lateLine) == "string"
+		and #lateLine > 0
+		and #lateLine <= 72
+		and string.find(lateLine, "No Patron Call", 1, true) ~= nil
+		and string.find(lateLine, "no purse", 1, true) ~= nil
+		and string.find(lateLine, "-", 1, true) == nil
+)
+check(
+	"r53 Hidden and CoreCut events exist and read the new sounds",
+	TrialData.Events.Hidden == "Hidden"
+		and TrialData.Events.CoreCut == "CoreCut"
+		and string.find(controllerSource, "[TrialData.Events.Hidden] = TrialData.Sounds.Warning", 1, true) ~= nil
+		and string.find(controllerSource, "[TrialData.Events.CoreCut] = TrialData.Sounds.Message", 1, true) ~= nil
+)
+local breakBody = slice(serverSource, "local function breakDeck", "local function activeTick")
+local iNear = string.find(breakBody, "removeEnemyAt(room, i, false)", 1, true) or 0
+local iBite = string.find(breakBody, "damageBearer(member, bite, nil, nil)", 1, true) or 0
+local iMove = string.find(breakBody, "local spawn = set.farSpawns[slot + 1] or farSpawn", 1, true) or 0
+local iDrop = string.find(breakBody, "part.CanCollide = false", 1, true) or 0
+check(
+	"r53 break removes near enemies, bites, moves every living Bearer, then drops collision",
+	iNear > 0 and iBite > iNear and iMove > iBite and iDrop > iMove
+)
+check(
+	"r53 break bites near-deck and bay Bearers only, through damageBearer",
+	string.find(breakBody, "local nearX = set.farBounds.minX", 1, true) ~= nil
+		and string.find(breakBody, "local bite = room.def.Break.BiteDamage", 1, true) ~= nil
+		and string.find(breakBody, "root.Position.X < nearX", 1, true) ~= nil
+		and string.find(breakBody, "for slot = 0, TrialData.MaxPlayers - 1 do", 1, true) ~= nil
+		and string.find(breakBody, "member.spawn = spawn", 1, true) ~= nil
+		and string.find(breakBody, "member.move = nil", 1, true) ~= nil
+		and string.find(breakBody, "teleportToSpawn(member.player, spawn)", 1, true) ~= nil
+)
+check(
+	"r53 activeTick stops after the break when the bite emptied the room",
+	string.find(
+		serverSource,
+		"breakDeck(room, set)\n\t\t\t-- Round 53: the bite can fail the last Bearer in the room.",
+		1,
+		true
+	)
+			~= nil
+		and string.find(serverSource, "breakDeck(room, set)", 1, true) ~= nil
+)
+local breakCall =
+	slice(serverSource, "if not room.broken and room.elapsed >= gap.BreakAt then", "-- Round 52: Even Span rule")
+check(
+	"r53 break call guards an empty room with memberCount check",
+	string.find(breakCall, "if memberCount(room) == 0 then", 1, true) ~= nil
+		and string.find(breakCall, "return", 1, true) ~= nil
+)
+local moveBody = slice(serverSource, "local function moveEnemy", "local function poseSilt")
+local iDeck = string.find(moveBody, "nextZ = math.clamp(nextZ, -6.5, 18.0)", 1, true) or 0
+local iClamp = string.find(moveBody, 'if room.trialId == "trial-two" and not room.broken then', 1, true) or 0
+check(
+	"r53 enemy clamp runs on the deck only, inside the 85 to 150 s window",
+	string.find(moveBody, "elseif enemy.pos.Z < DOOR_Z then", 1, true) ~= nil
+		and iDeck > 0
+		and iClamp > iDeck
+		and string.find(moveBody, "room.elapsed >= gap.OpenAt and room.elapsed < gap.BreakAt", 1, true) ~= nil
+		and string.find(moveBody, "local mid = (gap.NearClamp + gap.FarClamp) * 0.5", 1, true) ~= nil
+		and string.find(moveBody, "nextX = math.min(nextX, gap.NearClamp)", 1, true) ~= nil
+		and string.find(moveBody, "nextX = math.max(nextX, gap.FarClamp)", 1, true) ~= nil
+)
+local spawnBody = slice(serverSource, "local function scaledLook", "local function waveSpawnList")
+check(
+	"r53 Warden spawns once with its flag and a 1.15 rig scale",
+	string.find(spawnBody, "local function scaledLook", 1, true) ~= nil
+		and string.find(spawnBody, "local scale = TrialData.TrialTwo.Warden.Scale", 1, true) ~= nil
+		and string.find(spawnBody, "part.Size *= scale", 1, true) ~= nil
+		and string.find(spawnBody, "warden = warden == true", 1, true) ~= nil
+		and string.find(serverSource, "spawnEnemy(room, wave, item.kind, item.point, item.warden == true)", 1, true) ~= nil
+		and string.find(serverSource, 'warden = true },\n\t\t{ kind = "Silt", point = "FarBack" }', 1, true) == nil
+)
+local coreBody = slice(serverSource, "local function coreCut", "local function handleSwing")
+local swingBody = slice(serverSource, "local function handleSwing", "-- Round 52: shared flare burst")
+check(
+	"r53 core cut fires once per run, +1 flare to each standing Bearer, toast and no Marks",
+	string.find(coreBody, "if room.coreCutDone then", 1, true) ~= nil
+		and string.find(coreBody, "room.coreCutDone = true", 1, true) ~= nil
+		and string.find(coreBody, "local add = room.def.Warden.CoreFlares", 1, true) ~= nil
+		and string.find(coreBody, 'if member.phase == "Active" then', 1, true) ~= nil
+		and string.find(coreBody, "member.flares += add", 1, true) ~= nil
+		and string.find(coreBody, "say(member, room.def.Hidden.CoreCut)", 1, true) ~= nil
+		and string.find(coreBody, "progress", 1, true) == nil
+		and string.find(coreBody, "reward", 1, true) == nil
+)
+check(
+	"r53 handleSwing calls the core cut only for a killed warden",
+	string.find(swingBody, "local warden = enemy.warden == true", 1, true) ~= nil
+		and string.find(swingBody, "if warden then", 1, true) ~= nil
+		and string.find(swingBody, "coreCut(room, trial)", 1, true) ~= nil
+)
+local clearBody = slice(serverSource, "local function clearRoom", "local function returnToPlatform")
+check(
+	"r53 clear blocks the Patron Call for a late join who earned no purse",
+	string.find(clearBody, "local earnedRun = TrialLogic.earnsClear(trial.joinedAtElapsed, def.Clock.Seconds)", 1, true)
+			~= nil
+		and string.find(
+			clearBody,
+			"elseif isTwo then\n\t\t\t-- Round 53: a late join earns no purse and is offered no Patron Call.",
+			1,
+			true
+		) ~= nil
+		and string.find(clearBody, 'trial.patronChosen = ""\n\t\t\ttrial.patronDone = true', 1, true) ~= nil
+		and string.find(serverSource, 'if trial.phase ~= "Clear" or trial.patronDone then', 1, true) ~= nil
+)
+check(
+	"r53 HUD clear card shows the honest late note and no Patron grid",
+	string.find(hudSource, 'elseif snapshot.patronChosen == "" then', 1, true) ~= nil
+		and string.find(hudSource, "modalText(def.PatronCall.LateLine, 80, 26, SOFT)", 1, true) ~= nil
+		and string.find(hudSource, 'and (snapshot.patronChosen or "") ~= ""', 1, true) ~= nil
+)
+check(
+	"r53 HUD lets the Wave 3 line show as the toast under the hidden banner",
+	string.find(
+		hudSource,
+		"if isBannerLine(nextSnapshot.line) and nextSnapshot.event ~= TrialData.Events.Hidden then",
+		1,
+		true
+	) ~= nil
+)
+check(
+	"r53 hidden banner draws its own title and line for 2.5 s",
+	string.find(effectsSource, "local HIDDEN_BANNER_SECONDS = 2.5", 1, true) ~= nil
+		and string.find(
+			effectsSource,
+			"elseif eventName == TrialData.Events.Hidden and def.Hidden ~= nil then",
+			1,
+			true
+		) ~= nil
+		and string.find(effectsSource, "title = def.Hidden.Title", 1, true) ~= nil
+		and string.find(effectsSource, "line = def.Hidden.Line", 1, true) ~= nil
+		and string.find(effectsSource, "seconds = HIDDEN_BANNER_SECONDS", 1, true) ~= nil
+		and string.find(
+				effectsSource,
+				"or eventName == TrialData.Events.Hidden\n\t\tthen\n\t\t\tshowBanner(eventName, data)",
+				1,
+				true
+			)
+			~= nil
+)
+check(
+	"r53 studio proof hooks (clock, health, warden) exist and are flag gated",
+	string.find(serverSource, 'DevHook.register("clock"', 1, true) ~= nil
+		and string.find(serverSource, 'DevHook.register("health"', 1, true) ~= nil
+		and string.find(serverSource, 'DevHook.register("warden"', 1, true) ~= nil
+		and string.find(serverSource, "function TrialService._devClock", 1, true) ~= nil
+		and string.find(serverSource, "function TrialService._devHealth", 1, true) ~= nil
+		and string.find(serverSource, "function TrialService._devWarden", 1, true) ~= nil
+)
+check(
+	"r53 MenuUI build stamp reads BUILD 53",
+	string.find(fs.readFile("src/client/Menu/MenuUI.luau"), 'buildStamp.Text = "BUILD 53"', 1, true) ~= nil
 )
 
 if failures > 0 then

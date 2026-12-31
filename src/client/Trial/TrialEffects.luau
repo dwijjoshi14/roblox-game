@@ -41,6 +41,8 @@ local DUST_LIFE = 0.6
 local DAMAGE_POOL_SIZE = 8
 local DAMAGE_LIFE = 0.8
 local BANNER_SECONDS = 3.5
+-- Round 53: the hidden trial banner holds for 2.5 s, shorter than a wave banner.
+local HIDDEN_BANNER_SECONDS = 2.5
 local LAMP_FLICKER_SECONDS = 1.2
 local GUTTER_SECONDS = 1.4
 
@@ -980,10 +982,18 @@ function TrialEffects.new(): Effects
 		local def: any = TrialData.getTrial(data.trialId)
 		local title = string.gsub(def.Hud.Wave, "{wave}", tostring(data.wave))
 		title = string.gsub(title, "{total}", tostring(data.waveCount))
+		local line = data.line
+		local seconds = BANNER_SECONDS
 		if eventName == TrialData.Events.CloseCall then
 			title = "CLOSE CALL"
 		elseif eventName == TrialData.Events.FinalWarning then
 			title = "FINAL WARNING"
+		elseif eventName == TrialData.Events.Hidden and def.Hidden ~= nil then
+			-- Round 53: the hidden trial banner draws its own title and line. The
+			-- Wave 3 line (which names the Warden) goes to the toast strip instead.
+			title = def.Hidden.Title
+			line = def.Hidden.Line
+			seconds = HIDDEN_BANNER_SECONDS
 		end
 		local safe = gui.AbsoluteSize
 		local rect = TrialLayout.bannerRect(safe.X, safe.Y)
@@ -991,9 +1001,9 @@ function TrialEffects.new(): Effects
 		waveBanner.Size = UDim2.fromOffset(rect.w, rect.h)
 		bannerTitle.TextSize = TrialLayout.bannerTitleSize(title, rect.w)
 		bannerTitle.Text = title
-		bannerLine.Text = data.line
-		bannerLine.Visible = data.line ~= ""
-		waveBannerUntil = os.clock() + BANNER_SECONDS
+		bannerLine.Text = line
+		bannerLine.Visible = line ~= ""
+		waveBannerUntil = os.clock() + seconds
 		waveBanner.Visible = true
 	end
 
@@ -1071,6 +1081,7 @@ function TrialEffects.new(): Effects
 			eventName == TrialData.Events.Wave
 			or eventName == TrialData.Events.CloseCall
 			or eventName == TrialData.Events.FinalWarning
+			or eventName == TrialData.Events.Hidden
 		then
 			showBanner(eventName, data)
 		end

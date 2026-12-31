@@ -13,6 +13,8 @@
 export type SpawnItemDef = {
 	kind: string,
 	point: string,
+	-- Round 53: true on the wave 3 Trial Two Loam at SpanEdge: the Warden.
+	warden: boolean?,
 }
 
 export type WaveDef = {
@@ -496,6 +498,9 @@ TrialData.Events = {
 	Stun = "Stun",
 	-- Round 52: Even Span and Toll toast line.
 	Span = "Span",
+	-- Round 53: the hidden trial banner and the Warden core cut toast.
+	Hidden = "Hidden",
+	CoreCut = "CoreCut",
 	Buy = "Buy",
 	Error = "Error",
 	Bandage = "Bandage",
@@ -737,6 +742,9 @@ local TrialTwoPatronCall = {
 	DeclineBeatTitle = T2.PatronCall.DeclineBeatTitle,
 	DeclineBeatLine = T2.PatronCall.DeclineBeatLine,
 	DeclineBeatNote = T2.PatronCall.DeclineBeatNote,
+	-- Round 53: a late join earns no purse and is shown this line in place of
+	-- the Patron Call grid.
+	LateLine = T2.PatronCall.LateLine,
 	MarkAttribute = TrialData.PatronCall.MarkAttribute,
 	AcceptMarks = 50,
 	DeclineCost = 20,
@@ -775,7 +783,18 @@ TrialData.TrialTwo = {
 	-- Round 50: deck staging on the Long Platform. 0 to 85 s the deck is whole.
 	-- At 85 s the gap opens: EvenSpan turns gold Neon and stays collidable. At
 	-- 150 s the span and the near deck drop collision and fade over FadeSeconds.
-	Gap = { OpenAt = 85, BreakAt = 150, FadeSeconds = 0.4 },
+	-- Round 53: the side clamp while the gap is open (85 to 150 s): near
+	-- enemies stay at x 8.4 or less, far enemies at x 13.6 or more. An enemy in
+	-- the band moves to the nearer side; bay enemies keep the doorway lane.
+	Gap = { OpenAt = 85, BreakAt = 150, FadeSeconds = 0.4, NearClamp = 8.4, FarClamp = 13.6 },
+	-- Round 53: the 150 s break bite and the Warden. A Bearer still on the near
+	-- deck or in the bay at 150 s takes BiteDamage (15) through damageBearer;
+	-- at 16 health or less that is 0 and the normal fail path runs. The wave 3
+	-- Loam at SpanEdge is the Warden: 1.15 model scale, same rig and stats, no
+	-- boss bar. Cutting it pays CoreFlares (1) to each standing Bearer once per
+	-- run. No Marks, no clear change. Counts stay 9 Silt and 6 Loam.
+	Break = { BiteDamage = 15 },
+	Warden = { Scale = 1.15, CoreFlares = 1 },
 	-- Round 52: Even Span rule, 85 to 150 s only. A standing Bearer is on the
 	-- span when the root is in x 9..13, z -7..19 at deck height. An odd count
 	-- spends a flare at Center (span center 11, 0, 6) from the lowest-slot
@@ -835,9 +854,13 @@ TrialData.TrialTwo = {
 			at = 150,
 			name = "WAVE 3",
 			-- Round 50: waves 3 and 4 spawn on the far deck after the break.
+			-- Round 53: Wave 3 is the hidden trial. The Loam at SpanEdge is the
+			-- Warden (1.15 scale). The banner reads HIDDEN TRIAL // THE WARDEN
+			-- BELOW and the Wave 3 line names it. Counts stay 2 Silt + 2 Loam.
+			hidden = true,
 			spawn = {
 				{ kind = "Silt", point = "KioskEnd" },
-				{ kind = "Loam", point = "SpanEdge" },
+				{ kind = "Loam", point = "SpanEdge", warden = true },
 				{ kind = "Silt", point = "FarBack" },
 				{ kind = "Loam", point = "HallEnd" },
 			},
@@ -904,7 +927,7 @@ function TrialData.trialTwoWaveList(wave: number, bearers: number): { SpawnItemD
 		return items
 	end
 	for _, entry in waveDef.spawn :: { SpawnItemDef } do
-		table.insert(items, { kind = entry.kind, point = entry.point })
+		table.insert(items, { kind = entry.kind, point = entry.point, warden = entry.warden == true })
 	end
 	local extra = math.max(0, math.floor(bearers) - 1)
 	local count = TrialData.TrialTwo.ExtraPerBearer * extra

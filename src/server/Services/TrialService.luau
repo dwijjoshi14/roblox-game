@@ -68,6 +68,8 @@ type Enemy = {
 	charging: boolean,
 	hurtLeft: number,
 	poseBase: CFrame,
+	-- Round 53: true on the wave 3 Trial Two Loam at SpanEdge (the Warden).
+	warden: boolean,
 }
 
 type DyingEnemy = {
@@ -92,7 +94,7 @@ type Move = {
 	toZ: number,
 }
 
-type SpawnItem = { kind: string, point: string }
+type SpawnItem = { kind: string, point: string, warden: boolean? }
 
 type Trial = {
 	player: Player,
@@ -196,6 +198,9 @@ type Room = {
 	spanEmpty: number,
 	tollDue: boolean,
 	toll: number,
+	-- Round 53: the Warden core cut pays once per run. coreCutDone flips when
+	-- a warden enemy dies and stays true for the rest of the room.
+	coreCutDone: boolean,
 	enemies: { Enemy },
 	dying: { DyingEnemy },
 	nextEnemyId: number,
@@ -674,7 +679,26 @@ local function makeRig(kind: string, parent: Instance, id: number): any
 	return TrialSet.makeSilt(parent, id)
 end
 
-local function spawnEnemy(room: Room, wave: number, kind: string, pointName: string)
+-- Round 53: copy of a look table with its length fields scaled by k. Angles,
+-- times, colours and part counts stay. Used once at spawn for the Warden.
+local function scaledLook(base: any, k: number): any
+	local copy = table.clone(base)
+	copy.HemSize = { base.HemSize[1] * k, base.HemSize[2] * k, base.HemSize[3] * k }
+	copy.HoodOffset = { base.HoodOffset[1] * k, base.HoodOffset[2] * k, base.HoodOffset[3] * k }
+	copy.BrowOffset = { base.BrowOffset[1] * k, base.BrowOffset[2] * k, base.BrowOffset[3] * k }
+	copy.Wobble = base.Wobble * k
+	copy.WindupRise = base.WindupRise * k
+	copy.Breath = base.Breath * k
+	copy.ArmOffsetX = base.ArmOffsetX * k
+	copy.ArmOffsetY = base.ArmOffsetY * k
+	copy.ArmOffsetZ = base.ArmOffsetZ * k
+	copy.MarkOffsetX = base.MarkOffsetX * k
+	copy.MarkOffsetY = base.MarkOffsetY * k
+	copy.MarkOffsetZ = base.MarkOffsetZ * k
+	return copy
+end
+
+local function spawnEnemy(room: Room, wave: number, kind: string, pointName: string, warden: boolean?)
 	local set = setFor(room.trialId)
 	local fallback = if room.trialId == "trial-two" then set.points.PlatformRight else Vector3.new(0, 0, 0)
 	local point = set.points[pointName] or fallback
@@ -686,12 +710,23 @@ local function spawnEnemy(room: Room, wave: number, kind: string, pointName: str
 	local base = CFrame.lookAt(pos, focus)
 	rig.model:PivotTo(base)
 	local edef = enemyDefFor(room.def, kind)
+	local look = lookFor(kind)
+	-- Round 53: the Warden Loam stands 1.15 times taller. Its part sizes and
+	-- pose offsets scale once here; the pose loop reads enemy.look as before,
+	-- so nothing per frame changes. Same rig, same stats, no new parts.
+	if warden == true then
+		local scale = TrialData.TrialTwo.Warden.Scale
+		look = scaledLook(look, scale)
+		for _, part in rig.parts do
+			part.Size *= scale
+		end
+	end
 	local enemy: Enemy = {
 		id = id,
 		wave = wave,
 		kind = kind,
 		rig = rig,
-		look = lookFor(kind),
+		look = look,
 		pos = pos,
 		hp = edef.Health,
 		state = "Walk",
@@ -702,6 +737,7 @@ local function spawnEnemy(room: Room, wave: number, kind: string, pointName: str
 		charging = false,
 		hurtLeft = 0,
 		poseBase = base,
+		warden = warden == true,
 	}
 	table.insert(room.enemies, enemy)
 end
@@ -828,6 +864,7 @@ local function createRoom(trialId: string, def: any): Room
 		spanEmpty = 0,
 		tollDue = false,
 		toll = 0,
+		coreCutDone = false,
 		enemies = {},
 		dying = {},
 		nextEnemyId = 0,
@@ -1334,6 +1371,12 @@ local function clearRoom(room: Room)
 			task.spawn(function()
 				FlowService.autosave(player, if isTwo then "TrialTwoClear" else "TrialClear")
 			end)
+		elseif isTwo then
+			-- Round 53: a late join earns no purse and is offered no Patron Call.
+			-- The empty choice with patronDone true tells the clear card to show
+			-- the honest line, and handlePatron turns every choice away.
+			trial.patronChosen = ""
+			trial.patronDone = true
 		end
 		trial.line = fill(def.Service.ClearToast, { reward = reward })
 		setEvent(trial, TrialData.Events.Clear)
@@ -1436,6 +1479,24 @@ local function moveEnemy(room: Room, enemy: Enemy, aim: Vector3, dt: number, spe
 			nextZ = math.clamp(nextZ, -13.0, 18.0)
 		else
 			nextZ = math.clamp(nextZ, -6.5, 18.0)
+		end
+		-- Round 53: 85 to 150 s the gap is open and enemies never cross it.
+		-- Near-side enemies stay at x 8.4 or less, far-side at x 13.6 or more;
+		-- one inside the band moves to the nearer side. Bay enemies take the
+		-- branch above and keep the doorway lane until they reach the near deck.
+		if room.trialId == "trial-two" and not room.broken then
+			local gap = room.def.Gap
+			if room.elapsed >= gap.OpenAt and room.elapsed < gap.BreakAt then
+				-- Midpoint of the band (11.0) sorts the sides: at or below 8.4 and
+				-- any nearer band position hold the near clamp, 13.6 and above and
+				-- any farther band position hold the far clamp.
+				local mid = (gap.NearClamp + gap.FarClamp) * 0.5
+				if enemy.pos.X < mid then
+					nextX = math.min(nextX, gap.NearClamp)
+				else
+					nextX = math.max(nextX, gap.FarClamp)
+				end
+			end
 		end
 	end
 	enemy.pos = Vector3.new(nextX, 0.45, nextZ)
@@ -1705,9 +1766,13 @@ end
 
 -- Round 50: the 150 s break. Collision drops on the span and the near deck
 -- (the client tweens their transparency over 0.4 s when the clock crosses the
--- same mark), every Bearer still off the far deck moves up to the far spawn
--- first, and near-side enemies leave without a kill burst or a wave-clear
--- line. Runs once; nothing per frame. No bite damage and no Warden yet.
+-- same mark), near-side enemies leave without a kill burst or a wave-clear
+-- line, and every Bearer still off the far deck moves up to the far deck.
+-- Round 53: a Bearer still on the near deck or in the bay takes the bite
+-- (BiteDamage, 15) through damageBearer first; a Bearer the bite drops to 0
+-- fails here through the normal fail path (failMember). Bearers on the far
+-- deck take no damage. Every living Bearer then moves to the far-deck spawn
+-- slot for its slot, in slot order. Runs once; nothing per frame.
 local function breakDeck(room: Room, set: TrialSet.Handles)
 	room.broken = true
 	-- Round 52: the Even Span rule ends with the span at 150 s.
@@ -1719,23 +1784,41 @@ local function breakDeck(room: Room, set: TrialSet.Handles)
 	room.allySpan = 0
 	local span = set.evenSpan
 	span.Color = SPAN_GOLD
-	local farSpawn = set.farSpawn
-	for _, member in memberList(room) do
-		member.spawn = farSpawn
-		local root = rootOf(member.player)
-		if root == nil or root.Position.X < set.farBounds.minX then
-			teleportToSpawn(member.player, farSpawn)
+	-- Round 53: near-side enemies fall first, quietly, so no corpse sits on the
+	-- near deck. Off the span the near deck and the bay share x < 13.
+	local nearX = set.farBounds.minX
+	for i = #room.enemies, 1, -1 do
+		local enemy = room.enemies[i]
+		if enemy ~= nil and enemy.pos.X < nearX then
+			removeEnemyAt(room, i, false)
 		end
-		member.dirty = true
+	end
+	-- Round 53: the bite. A Bearer still on the near deck or in the bay takes
+	-- 15; at 0 damageBearer runs failMember and the seat leaves the room.
+	local bite = room.def.Break.BiteDamage
+	for _, member in memberList(room) do
+		local root = rootOf(member.player)
+		if member.phase == "Active" and (root == nil or root.Position.X < nearX) then
+			damageBearer(member, bite, nil, nil)
+		end
+	end
+	-- Every living Bearer moves to the far-deck spawn for its slot, in slot
+	-- order, before collision drops. Any bite knockback is dropped: the
+	-- teleport is the whole move.
+	local farSpawn = set.farSpawn
+	for slot = 0, TrialData.MaxPlayers - 1 do
+		for _, member in memberList(room) do
+			if member.slot == slot and member.phase == "Active" then
+				local spawn = set.farSpawns[slot + 1] or farSpawn
+				member.spawn = spawn
+				member.move = nil
+				teleportToSpawn(member.player, spawn)
+				member.dirty = true
+			end
+		end
 	end
 	for _, part in set.nearParts do
 		part.CanCollide = false
-	end
-	for i = #room.enemies, 1, -1 do
-		local enemy = room.enemies[i]
-		if enemy ~= nil and enemy.pos.X < set.farBounds.minX then
-			removeEnemyAt(room, i, false)
-		end
 	end
 	for wave = 1, #room.def.Waves do
 		local pending = room.pending[wave]
@@ -1805,6 +1888,11 @@ local function activeTick(room: Room, dt: number)
 		end
 		if not room.broken and room.elapsed >= gap.BreakAt then
 			breakDeck(room, set)
+			-- Round 53: the bite can fail the last Bearer in the room. failMember
+			-- has closed the room; there is nobody left to tick.
+			if memberCount(room) == 0 then
+				return
+			end
 		end
 		-- Round 52: Even Span rule, once per tick from 85 s to 150 s.
 		if room.gapOpen and room.elapsed < gap.BreakAt then
@@ -1823,7 +1911,12 @@ local function activeTick(room: Room, dt: number)
 		room.nextWave += 1
 		room.wave = wave
 		-- Wave 3 of Trial One is the close call: warning chime, then the heavy step.
-		local eventName = if waveDef.closeCall then TrialData.Events.CloseCall else TrialData.Events.Wave
+		-- Round 53: Wave 3 of Trial Two is the hidden trial. Its event draws the
+		-- HIDDEN TRIAL // THE WARDEN BELOW banner; the Wave 3 line goes to the toast.
+		local eventName = if waveDef.hidden == true
+			then TrialData.Events.Hidden
+			elseif waveDef.closeCall then TrialData.Events.CloseCall
+			else TrialData.Events.Wave
 		roomEvent(room, eventName)
 		roomSay(room, def.Lines[`Wave{wave}`] or waveDef.name)
 	end
@@ -1842,7 +1935,7 @@ local function activeTick(room: Room, dt: number)
 				end
 				local item = table.remove(pending, 1)
 				if item then
-					spawnEnemy(room, wave, item.kind, item.point)
+					spawnEnemy(room, wave, item.kind, item.point, item.warden == true)
 					room.spawned[wave] += 1
 					roomDirty(room)
 				end
@@ -1938,6 +2031,29 @@ end
 
 -- ------------------------------------------------------------------ client actions
 
+-- Round 53: the Warden core cut. Called from handleSwing when a warden enemy
+-- dies. Once per run, each standing Bearer gains CoreFlares (1) flare through
+-- the same flare count the kiosk Brass Flare uses; the room hears the core cut
+-- toast, and the killer keeps its own Kill beat. No Marks, no clear change, no
+-- drop in the world.
+local function coreCut(room: Room, killer: Trial)
+	if room.coreCutDone then
+		return
+	end
+	room.coreCutDone = true
+	local add = room.def.Warden.CoreFlares
+	for _, member in memberList(room) do
+		if member.phase == "Active" then
+			member.flares += add
+			say(member, room.def.Hidden.CoreCut)
+			if member ~= killer then
+				setEvent(member, TrialData.Events.CoreCut)
+			end
+			member.dirty = true
+		end
+	end
+end
+
 local function handleSwing(player: Player, trial: Trial)
 	if trial.phase ~= "Active" then
 		return
@@ -1996,8 +2112,13 @@ local function handleSwing(player: Player, trial: Trial)
 		else TrialData.SiltLook.HurtTime
 	enemy.hp = TrialLogic.applyDamage(enemy.hp, damage)
 	if TrialLogic.isFallen(enemy.hp) then
+		local warden = enemy.warden == true
 		removeEnemyAt(room, bestIndex, true)
 		setEvent(trial, TrialData.Events.Kill)
+		-- Round 53: cutting the Warden's core pays the room, once per run.
+		if warden then
+			coreCut(room, trial)
+		end
 	else
 		emitMotes(setFor(room.trialId), hitPos, TrialData.Feedback.HitMotes)
 		setEvent(trial, TrialData.Events.Hit)
@@ -2952,6 +3073,96 @@ function TrialService._devRejoin(player: Player): (boolean, string)
 		)} spawn={string.format("%.1f,%.1f,%.1f", spawn.X, spawn.Y, spawn.Z)}`
 end
 
+-- Studio only (round 53): run the room clock forward to a chosen second (up
+-- to the end of the clock) without touching waves, enemies or health. Lets one
+-- client reach the 150 s break with wave 2 enemies and a Bearer still present.
+function TrialService._devClock(player: Player, n: any): (boolean, string)
+	if not DevHook.enabled() then
+		return false, "dev hook is off"
+	end
+	local trial = trials[player]
+	if trial == nil or trial.phase ~= "Active" or trial.room == nil then
+		return false, "no active trial"
+	end
+	local room = trial.room
+	if room.phase ~= "Active" then
+		return false, "room is not active"
+	end
+	local want = tonumber(n)
+	if want == nil then
+		return false, "clock needs a number"
+	end
+	local cap = room.def.Clock.Seconds - 0.1
+	room.elapsed = math.max(room.elapsed, math.min(want, cap))
+	roomDirty(room)
+	return true, `clock {string.format("%.1f", room.elapsed)}`
+end
+
+-- Studio only (round 53): set the caller's health (1 to max) for the break bite
+-- fail path. Never set in live play.
+function TrialService._devHealth(player: Player, n: any): (boolean, string)
+	if not DevHook.enabled() then
+		return false, "dev hook is off"
+	end
+	local trial = trials[player]
+	if trial == nil or trial.phase ~= "Active" then
+		return false, "no active trial"
+	end
+	local want = tonumber(n)
+	if want == nil then
+		return false, "health needs a number"
+	end
+	trial.health = math.clamp(math.floor(want), 1, trial.def.Health.Max)
+	mirrorHealth(player, trial.health)
+	trial.dirty = true
+	return true, `health {trial.health}`
+end
+
+-- Studio only (round 53): read the Warden state for proofs: whether the core
+-- cut has fired, the caller's flares and health, and each live enemy with
+-- wave, kind, warden flag, position and its body scale against the stock rig.
+function TrialService._devWarden(player: Player): (boolean, string)
+	if not DevHook.enabled() then
+		return false, "dev hook is off"
+	end
+	local trial = trials[player]
+	if trial == nil or trial.room == nil then
+		return false, "no room"
+	end
+	local room = trial.room
+	local wardens = 0
+	local list = {}
+	for _, enemy in room.enemies do
+		if enemy.warden then
+			wardens += 1
+		end
+		local stock = if enemy.kind == "Loam" then TrialData.LoamLook.BodySize[1] else TrialData.SiltLook.BodySize[1]
+		local ratio = enemy.rig.body.Size.X / stock
+		table.insert(
+			list,
+			`{enemy.kind}{enemy.id}:w{enemy.wave}:{if enemy.warden then "WARDEN" else "-"}:{string.format(
+				"%.1f,%.1f",
+				enemy.pos.X,
+				enemy.pos.Z
+			)}:x{string.format("%.2f", ratio)}`
+		)
+	end
+	return true,
+		`wave={room.wave} coreCut={tostring(room.coreCutDone)} wardens={wardens} flares={trial.flares} hp={trial.health} enemies=[{table.concat(
+			list,
+			" "
+		)}]`
+end
+
+DevHook.register("clock", function(player: Player, n: any): (boolean, string)
+	return TrialService._devClock(player, n)
+end)
+DevHook.register("health", function(player: Player, n: any): (boolean, string)
+	return TrialService._devHealth(player, n)
+end)
+DevHook.register("warden", function(player: Player, _arg: any): (boolean, string)
+	return TrialService._devWarden(player)
+end)
 DevHook.register("span", function(player: Player, _arg: any): (boolean, string)
 	return TrialService._devSpan(player)
 end)

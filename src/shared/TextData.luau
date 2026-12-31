@@ -499,6 +499,9 @@ TextData.TrialTwo = {
 		DeclineBeatTitle = "PATRON DECLINED",
 		DeclineBeatLine = "20 Marks stay in the ledger. No Mark. Your flares stay full.",
 		DeclineBeatNote = "The window folds. Your seat stays yours.",
+		-- Round 53: a Bearer who joined late earns no purse, so the clear card
+		-- offers no Patron Call and shows this line in its place.
+		LateLine = "No Patron Call. Joined late, no purse.",
 	},
 	Patrons = TextData.Trial.Patrons,
 	Lines = {
