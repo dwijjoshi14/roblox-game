@@ -747,30 +747,30 @@ function TrialTrain.build(): Handles
 		"ArmrestL",
 		Vector3.new(4.2, 0.12, 4.2),
 		CFrame.new(-10, 0.07, -3.0),
-		Color3.fromRGB(24, 52, 86),
+		Color3.fromRGB(120, 190, 255),
 		Enum.Material.Neon
 	)
 	armrestL.Reflectance = 0
 	armrestL.CanCollide = false
 	armrestL.CastShadow = false
-	-- Round 85: the old bench-length armrest strip is now a square floor grate at
-	-- the VentLeft point: dark cold rim body, existing brass_patina texture tinted
-	-- hot cold blue (120, 190, 255) on the top face, and a dim cold blue pool light.
-	MaterialLibrary.applyFace(armrestL, "brass_patina", Enum.NormalId.Top, Color3.fromRGB(120, 190, 255))
+	-- Round 86: plain Neon cold blue (120, 190, 255) top, no texture tint on it;
+	-- the existing brass_patina texture moves to the aisle-facing side face tinted
+	-- dark cold rim (24, 52, 86), so the dark rim stays and the texture pins hold.
+	MaterialLibrary.applyFace(armrestL, "brass_patina", Enum.NormalId.Back, Color3.fromRGB(24, 52, 86))
 	addLight(armrestL, "VentLeftLight", 9, 2.0, Color3.fromRGB(120, 190, 255))
 	local armrestR = newPart(
 		folder,
 		"ArmrestR",
 		Vector3.new(4.2, 0.12, 4.2),
 		CFrame.new(10, 0.07, 3.0),
-		Color3.fromRGB(24, 52, 86),
+		Color3.fromRGB(120, 190, 255),
 		Enum.Material.Neon
 	)
 	armrestR.Reflectance = 0
 	armrestR.CanCollide = false
 	armrestR.CastShadow = false
-	-- Round 85: square floor grate at the VentRight point, same cold blue language.
-	MaterialLibrary.applyFace(armrestR, "brass_patina", Enum.NormalId.Top, Color3.fromRGB(120, 190, 255))
+	-- Round 86: same plain Neon hot top and dark rim side texture at VentRight.
+	MaterialLibrary.applyFace(armrestR, "brass_patina", Enum.NormalId.Front, Color3.fromRGB(24, 52, 86))
 	addLight(armrestR, "VentRightLight", 9, 2.0, Color3.fromRGB(120, 190, 255))
 	local rackL =
 		newPart(folder, "RackL", Vector3.new(18, 0.16, 1.4), CFrame.new(-12, 5.55, -5.2), steel, Enum.Material.Metal)
