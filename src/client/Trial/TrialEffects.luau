@@ -73,6 +73,7 @@ export type Effects = {
 	onFlare: (self: Effects, data: Net.TrialSnapshot) -> (),
 	setCameraKick: (self: Effects, enabled: boolean) -> (),
 	setHealth: (self: Effects, health: number, maxHealth: number) -> (),
+	setCold: (self: Effects, level: number, draining: boolean) -> (),
 	setClock: (self: Effects, secondsLeft: number, phase: string, trialId: string?) -> (),
 	destroy: (self: Effects) -> (),
 }
@@ -138,6 +139,8 @@ local function isEnemyName(name: string): boolean
 		or string.match(name, "^Moth%d+$") ~= nil
 end
 
+local COLD_BLUE = Color3.fromRGB(96, 152, 235)
+
 local function makeEdge(parent: ScreenGui, name: string, position: UDim2, size: UDim2, rotation: number): Frame
 	local frame = Instance.new("Frame")
 	frame.Name = name
@@ -157,6 +160,16 @@ local function makeEdge(parent: ScreenGui, name: string, position: UDim2, size: 
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	gradient.Parent = frame
+	return frame
+end
+
+local function makeColdEdge(parent: ScreenGui, name: string, position: UDim2, size: UDim2, rotation: number): Frame
+	local frame = makeEdge(parent, name, position, size, rotation)
+	frame.BackgroundColor3 = COLD_BLUE
+	local gradient = frame:FindFirstChildOfClass("UIGradient")
+	if gradient then
+		gradient.Color = ColorSequence.new(COLD_BLUE)
+	end
 	return frame
 end
 
@@ -347,6 +360,15 @@ function TrialEffects.new(): Effects
 		makeEdge(gui, "LowHealthBottom", UDim2.fromScale(0, 0.84), UDim2.fromScale(1, 0.16), 270),
 		makeEdge(gui, "LowHealthLeft", UDim2.fromScale(0, 0), UDim2.fromScale(0.12, 1), 0),
 		makeEdge(gui, "LowHealthRight", UDim2.fromScale(0.88, 0), UDim2.fromScale(0.12, 1), 180),
+	}
+
+	-- Round 104: the Cold tint. Four wider cold blue edges, separate from hurt
+	-- and low health so each one reads on its own.
+	local coldEdges: { Frame } = {
+		makeColdEdge(gui, "ColdTop", UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.2), 90),
+		makeColdEdge(gui, "ColdBottom", UDim2.fromScale(0, 0.8), UDim2.fromScale(1, 0.2), 270),
+		makeColdEdge(gui, "ColdLeft", UDim2.fromScale(0, 0), UDim2.fromScale(0.14, 1), 0),
+		makeColdEdge(gui, "ColdRight", UDim2.fromScale(0.86, 0), UDim2.fromScale(0.14, 1), 180),
 	}
 
 	-- Wave banner: one glance read under the top bar, gold title and server line.
@@ -944,6 +966,11 @@ function TrialEffects.new(): Effects
 		end
 	end
 
+	-- Round 104: Cold tint state, written only when the tint moves.
+	local coldRatio = 0
+	local coldDraining = false
+	local cCold = -1
+
 	-- Round 48 frame budget: low health edges only write when the pulse moves.
 	local cLow = 0
 
@@ -971,6 +998,36 @@ function TrialEffects.new(): Effects
 				edge.Visible = true
 				edge.BackgroundTransparency = alpha
 			end
+		end
+	end
+
+	local function updateCold()
+		local level = 0
+		if activeTrialId == "trial-three" and clockPhase == "Active" and coldRatio > 0.001 then
+			if coldDraining then
+				-- Strong tint while the dark takes health.
+				level = 0.62 + 0.06 * math.sin(elapsedFx * 6.0)
+			else
+				-- Builds through the 3 second grace so it shows before health drops.
+				level = 0.16 + 0.32 * coldRatio + 0.03 * math.sin(elapsedFx * 5.0)
+			end
+		end
+		local rounded = math.floor(level * 50 + 0.5) / 50
+		if rounded == cCold then
+			return
+		end
+		cCold = rounded
+		if rounded <= 0.001 then
+			for _, edge in coldEdges do
+				edge.Visible = false
+				edge.BackgroundTransparency = 1
+			end
+			return
+		end
+		local alpha = 1 - math.clamp(rounded, 0, 0.85)
+		for _, edge in coldEdges do
+			edge.Visible = true
+			edge.BackgroundTransparency = alpha
 		end
 	end
 
@@ -1723,6 +1780,7 @@ function TrialEffects.new(): Effects
 		updateDamage(dt)
 		updateStunRings(dt)
 		updateLowHealth()
+		updateCold()
 		return offset
 	end
 
@@ -1887,6 +1945,13 @@ function TrialEffects.new(): Effects
 				edge.Visible = false
 				edge.BackgroundTransparency = 1
 			end
+			for _, edge in coldEdges do
+				edge.Visible = false
+				edge.BackgroundTransparency = 1
+			end
+			coldRatio = 0
+			coldDraining = false
+			cCold = -1
 			for _, entry in damagePool do
 				entry.active = false
 				entry.label.Visible = false
@@ -1958,6 +2023,10 @@ function TrialEffects.new(): Effects
 			local maxValue = math.max(1, maxHealth)
 			healthRatio = math.clamp(health / maxValue, 0, 1)
 			lowHealth = healthRatio > 0 and healthRatio < LOW_HEALTH_RATIO
+		end,
+		setCold = function(_self: Effects, level: number, draining: boolean)
+			coldRatio = math.clamp(level, 0, 1)
+			coldDraining = draining
 		end,
 		setClock = function(_self: Effects, secondsLeft: number, phase: string, trialId: string?)
 			if trialId ~= nil then

@@ -41,6 +41,7 @@ local Progress = require(Shared:WaitForChild("Progress"))
 local TextData = require(Shared:WaitForChild("TextData"))
 local TrialData = require(Shared:WaitForChild("TrialData"))
 local TrialLogic = require(Shared:WaitForChild("TrialLogic"))
+local TrialCold = require(Shared:WaitForChild("TrialCold"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local FlowService = require(script.Parent:WaitForChild("FlowService"))
@@ -163,6 +164,8 @@ type Trial = {
 	hurtUntil: number,
 	hurtX: number,
 	hurtZ: number,
+	-- Round 104: seconds spent in the dark on Trial Three (Cold grace).
+	coldGrace: number,
 }
 
 type Room = {
@@ -212,6 +215,8 @@ type Room = {
 	finalWarned: boolean,
 	allStanding: boolean,
 	spots: { [string]: boolean },
+	-- Round 104: which of the four Wick Posts are lit (index matches the set).
+	wickLit: { boolean },
 }
 
 local TrialService = {}
@@ -293,6 +298,35 @@ local function removeTrainSet()
 end
 
 -- Each trial has its own set folder: the train for Trial One, the platform for Trial Two.
+-- Round 104: Wick Post lit and cold looks. No new part or light: the post's
+-- existing lens light turns warm gold and reaches across the 7 stud pool.
+local WICK_COLD = Color3.fromRGB(214, 228, 236)
+local WICK_GOLD = Color3.fromRGB(255, 200, 87)
+
+local function paintWick(post: TrialLampFloor.WickPostHandle, lit: boolean)
+	post.lens.Color = if lit then WICK_GOLD else WICK_COLD
+	post.light.Color = if lit then WICK_GOLD else WICK_COLD
+	post.light.Brightness = if lit then 2.4 else 0.75
+	post.light.Range = if lit then 11 else 7
+	for _, bar in post.ringBars do
+		bar.Transparency = if lit then 0 else 0.2
+	end
+end
+
+local function resetWicks(set: TrialLampFloor.Handles)
+	for _, post in set.wickPosts do
+		paintWick(post, false)
+	end
+end
+
+local function wickPostList(room: Room, set: TrialLampFloor.Handles): { TrialCold.Post }
+	local posts: { TrialCold.Post } = {}
+	for i, post in set.wickPosts do
+		posts[i] = { x = post.ringCenter.X, z = post.ringCenter.Z, lit = room.wickLit[i] == true }
+	end
+	return posts
+end
+
 local function setFor(trialId: string): any
 	if trialId == "trial-three" then
 		return lampFloorSet()
@@ -557,6 +591,8 @@ local function send(player: Player, trial: Trial, force: boolean)
 			then trial.def.Clock.Seconds
 			else TrialLogic.secondsLeftFor(trial.def, room.elapsed),
 		endsAt = endsAt,
+		cold = TrialCold.tint(trial.coldGrace),
+		coldDrain = trial.trialId == "trial-three" and trial.coldGrace > TrialCold.COLD_GRACE,
 		health = trial.health,
 		maxHealth = trial.def.Health.Max,
 		wave = room.wave,
@@ -912,6 +948,7 @@ local function createRoom(trialId: string, def: any): Room
 		finalWarned = false,
 		allStanding = true,
 		spots = spots,
+		wickLit = { false, false, false, false },
 	}
 	rooms[room.id] = room
 	return room
@@ -1005,6 +1042,7 @@ local function makeMember(player: Player, room: Room, trialId: string, def: any,
 		hurtUntil = -10,
 		hurtX = 0,
 		hurtZ = 0,
+		coldGrace = 0,
 	}
 	return trial
 end
@@ -1067,6 +1105,10 @@ local function startTrial(player: Player, trialId: string, retry: boolean)
 	-- an open Trial Two room keeps its deck state (gold span or broken deck).
 	if open == nil and trialId == "trial-two" then
 		resetPlatform(platformSet())
+	end
+	-- Round 104: a fresh Lamp Floor run starts with every Wick Post cold.
+	if open == nil and trialId == "trial-three" then
+		resetWicks(lampFloorSet())
 	end
 	local trial = makeMember(player, room, trialId, def, progress, retry)
 	-- A shared run is never held: joining a paused solo room resumes it at once.
@@ -1916,13 +1958,37 @@ local function activeTick(room: Room, dt: number)
 		return
 	end
 	if room.trialId == "trial-three" then
-		-- Round 103: empty Lamp Floor walk only. No clock, no Cold, no waves.
+		-- Round 104: light rules only. No clock, no waves, no enemies, no purse.
+		-- Hearth and lit Wick Posts are safe; outside them the Cold builds.
+		local set = setFor("trial-three")
+		local posts = wickPostList(room, set)
+		local safeDt = if room.paused then 0 else dt
 		for _, member in memberList(room) do
 			local root = rootOf(member.player)
 			if root then
 				local p = root.Position
 				if p.Y < -12 or p.X < -21.4 or p.X > 21.4 or p.Z < -21.4 or p.Z > 21.4 or p.Y > 12 then
 					teleportToSpawn(member.player, member.spawn)
+					p = member.spawn.Position
+				end
+				local lit = TrialCold.isLit(p.X, p.Z, posts)
+				local before = member.coldGrace
+				local nextGrace, damage = TrialCold.step(before, lit, safeDt)
+				member.coldGrace = nextGrace
+				if not lit and before <= 0 and nextGrace > 0 then
+					say(member, "The cold is in your coat.")
+				end
+				if nextGrace ~= before then
+					member.dirty = true
+				end
+				if damage > 0 and member.phase == "Active" then
+					-- One decimal so the HP label stays clean; death at zero.
+					member.health = math.max(0, math.floor((member.health - damage) * 10 + 0.5) / 10)
+					mirrorHealth(member.player, member.health)
+					member.dirty = true
+					if member.health <= 0 then
+						failMember(member, room.def.Lines.Fall)
+					end
 				end
 			end
 		end
@@ -2255,6 +2321,34 @@ end
 
 local function handleFlare(player: Player, trial: Trial)
 	if trial.phase ~= "Active" then
+		return
+	end
+	if trial.trialId == "trial-three" then
+		-- Round 104: FLARE in a Wick Ring lights the nearest unlit post there.
+		-- Outside every ring, or with no flares left, it does nothing and spends
+		-- nothing. No new key and no new button.
+		if trial.flares <= 0 then
+			return
+		end
+		local root = rootOf(player)
+		if root == nil then
+			return
+		end
+		local room = trial.room
+		local set = setFor("trial-three")
+		local posts = wickPostList(room, set)
+		local index = TrialCold.nearestUnlitRing(root.Position.X, root.Position.Z, posts)
+		if index == nil then
+			return
+		end
+		trial.flares -= 1
+		room.wickLit[index] = true
+		local post = set.wickPosts[index]
+		if post then
+			paintWick(post, true)
+		end
+		say(trial, "The wick takes the flame.")
+		trial.dirty = true
 		return
 	end
 	if trial.flares <= 0 then
@@ -3205,6 +3299,42 @@ end
 
 -- Studio only (round 53): set the caller's health (1 to max) for the break bite
 -- fail path. Never set in live play.
+-- Studio only (round 104): read Cold, wick and flare state for the five cases.
+function TrialService._devCold(player: Player): (boolean, string)
+	if not DevHook.enabled() then
+		return false, "dev hook is off"
+	end
+	local trial = trials[player]
+	if trial == nil or trial.room == nil then
+		return false, "no trial"
+	end
+	local room = trial.room
+	local litText = "false"
+	if room.trialId == "trial-three" then
+		local set = lampFloorSet()
+		local root = rootOf(player)
+		litText = if root
+			then tostring(TrialCold.isLit(root.Position.X, root.Position.Z, wickPostList(room, set)))
+			else "noroot"
+	end
+	local wicks = 0
+	for _, on in room.wickLit do
+		if on then
+			wicks += 1
+		end
+	end
+	return true,
+		string.format(
+			"hp=%.1f cold=%.1f drain=%s lit=%s flares=%d wicks=%d",
+			trial.health,
+			trial.coldGrace,
+			tostring(trial.coldGrace > TrialCold.COLD_GRACE),
+			litText,
+			trial.flares,
+			wicks
+		)
+end
+
 function TrialService._devHealth(player: Player, n: any): (boolean, string)
 	if not DevHook.enabled() then
 		return false, "dev hook is off"
@@ -3264,6 +3394,9 @@ DevHook.register("clock", function(player: Player, n: any): (boolean, string)
 end)
 DevHook.register("health", function(player: Player, n: any): (boolean, string)
 	return TrialService._devHealth(player, n)
+end)
+DevHook.register("cold", function(player: Player, _arg: any): (boolean, string)
+	return TrialService._devCold(player)
 end)
 DevHook.register("warden", function(player: Player, _arg: any): (boolean, string)
 	return TrialService._devWarden(player)

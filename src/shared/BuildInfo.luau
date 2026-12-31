@@ -1,7 +1,7 @@
 --!strict
 -- Round 79: the one place the visible build number lives.
 local BuildInfo = {
-	Number = 103,
+	Number = 104,
 }
 
 BuildInfo.Stamp = `BUILD {BuildInfo.Number}`

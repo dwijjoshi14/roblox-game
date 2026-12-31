@@ -2361,8 +2361,12 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			healthGhost.Size = UDim2.new(ghostRatio, -4 * ghostRatio, 1, -4)
 		end
 		healthFill.BackgroundColor3 = if ratio > 0.6 then Palette.Good elseif ratio > 0.3 then GOLD else ERROR_RED
+		-- Round 104: the Cold turns the health frame cold blue while it drains.
+		local coldNow = snapshot.coldDrain == true
+		healthStroke.Color = if coldNow then Color3.fromRGB(126, 176, 255) else STROKE
+		healthStroke.Transparency = if coldNow then 0.05 else 0.6
 		healthLabel.Text = fill(Hud.Hp, { value = snapshot.health })
-		healthLabel.TextColor3 = Palette.Paper
+		healthLabel.TextColor3 = if coldNow then Color3.fromRGB(176, 214, 255) else Palette.Paper
 		waveLabel.Text = fill(Hud.Wave, { wave = snapshot.wave, total = snapshot.waveCount })
 		-- Round 45: the Marks counter pops once when it grows (search, clear,
 		-- Patron), so gains are noticed without a fly-to animation.

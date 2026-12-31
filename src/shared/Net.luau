@@ -140,6 +140,10 @@ export type TrialSnapshot = {
 	waveCount: number,
 	marks: number,
 	flares: number,
+	-- Round 104: Trial Three Cold. cold is 0 to 1 grace progress; coldDrain
+	-- is true from second 3 on while the dark takes health.
+	cold: number?,
+	coldDrain: boolean?,
 	siltAlive: number,
 	-- Gilded Moths alive in the wave; the client loops the moth wings sound while above zero.
 	mothAlive: number?,

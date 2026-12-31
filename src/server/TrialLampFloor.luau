@@ -140,10 +140,12 @@ function TrialLampFloor.build(): Handles
 
 	local hearthRim: { Part } = {}
 	local rimSpecs = {
-		{ name = "HearthRimN", size = Vector3.new(8.4, 0.08, 0.22), center = Vector3.new(0, 0.05, -4.2) },
-		{ name = "HearthRimS", size = Vector3.new(8.4, 0.08, 0.22), center = Vector3.new(0, 0.05, 4.2) },
-		{ name = "HearthRimW", size = Vector3.new(0.22, 0.08, 8.4), center = Vector3.new(-4.2, 0.05, 0) },
-		{ name = "HearthRimE", size = Vector3.new(0.22, 0.08, 8.4), center = Vector3.new(4.2, 0.05, 0) },
+		-- Round 104: the rim stands 0.3 studs proud so the safe edge reads from
+		-- standing height. No new part: the same four bars, taller.
+		{ name = "HearthRimN", size = Vector3.new(8.4, 0.3, 0.22), center = Vector3.new(0, 0.16, -4.2) },
+		{ name = "HearthRimS", size = Vector3.new(8.4, 0.3, 0.22), center = Vector3.new(0, 0.16, 4.2) },
+		{ name = "HearthRimW", size = Vector3.new(0.22, 0.3, 8.4), center = Vector3.new(-4.2, 0.16, 0) },
+		{ name = "HearthRimE", size = Vector3.new(0.22, 0.3, 8.4), center = Vector3.new(4.2, 0.16, 0) },
 	}
 	for _, spec in rimSpecs do
 		local bar = newPart(folder, spec.name, spec.size, CFrame.new(spec.center), gold, Enum.Material.Neon)

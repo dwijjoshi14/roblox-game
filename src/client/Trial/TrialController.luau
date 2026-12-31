@@ -683,6 +683,9 @@ function TrialController.start()
 		hud:apply(data)
 		effects:setHealth(data.health, data.maxHealth)
 		effects:setClock(data.secondsLeft, data.phase, data.trialId)
+		-- Round 104: trial-three only Cold tint; other trials pass zero.
+		local coldOn = data.trialId == "trial-three"
+		effects:setCold(if coldOn then (data.cold or 0) else 0, coldOn and data.coldDrain == true)
 		if hands then
 			(hands :: TrialHands.Hands):setLoadout(data)
 		end

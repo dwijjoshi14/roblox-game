@@ -9,6 +9,7 @@
 	purse carry in and out, clear reward, Patron costs, retry and save failure.
 --]]
 
+local TrialCold = require("../src/shared/TrialCold")
 local TrialData = require("../src/shared/TrialData")
 local TrialLayout = require("../src/shared/TrialLayout")
 local TrialLogic = require("../src/shared/TrialLogic")
@@ -1244,7 +1245,7 @@ check(
 check(
 	"r79 build stamp single source BuildInfo (Number 79, MenuUI uses BuildInfo.Stamp)",
 	string.find(fs.readFile("src/client/Menu/MenuUI.luau"), "buildStamp.Text = BuildInfo.Stamp", 1, true) ~= nil
-		and string.find(fs.readFile("src/shared/BuildInfo.luau"), "Number = 103", 1, true) ~= nil
+		and string.find(fs.readFile("src/shared/BuildInfo.luau"), "Number = 104", 1, true) ~= nil
 )
 
 -- Round 55: effects pass. Visual only: no balance, cap, hitstop or copy change.
@@ -1436,6 +1437,40 @@ check(
 			)
 			~= nil
 )
+
+-- ------------------------------------------------------------ Round 104: Trial Three light rules
+check(
+	"Cold constants are named and pinned",
+	TrialCold.HEARTH_RADIUS == 4
+		and TrialCold.POST_RADIUS == 7
+		and TrialCold.COLD_GRACE == 3
+		and TrialCold.COLD_DRAIN == 4
+		and TrialCold.RING_RADIUS == 1.7
+)
+local coldPosts: { TrialCold.Post } = {
+	{ x = 14, z = 14, lit = false },
+	{ x = -14, z = 14, lit = false },
+	{ x = 14, z = -14, lit = false },
+	{ x = -14, z = -14, lit = false },
+}
+check("Hearth centre and edge are safe", TrialCold.isLit(0, 0, coldPosts) and TrialCold.isLit(4, -4, coldPosts))
+check("two studs outside Hearth edge is dark", not TrialCold.isLit(6, 0, coldPosts))
+check("unlit post does not light ground", not TrialCold.isLit(14, 14, coldPosts))
+coldPosts[1].lit = true
+check("lit post pool reaches 7 studs", TrialCold.isLit(14 + 6.9, 14, coldPosts))
+check("lit post pool stops past 7 studs", not TrialCold.isLit(14 + 7.1, 14, coldPosts))
+check("nearest unlit ring inside ring 2", TrialCold.nearestUnlitRing(-13.2, 14, coldPosts) == 2)
+check("outside every ring finds no post", TrialCold.nearestUnlitRing(6, 0, coldPosts) == nil)
+check("lit post ring is not offered again", TrialCold.nearestUnlitRing(14, 14, coldPosts) == nil)
+local g1, d1 = TrialCold.step(0, false, 2.9)
+check("grace under 3 seconds takes nothing", g1 == 2.9 and d1 == 0)
+local g2, d2 = TrialCold.step(g1, false, 0.2)
+check("drain starts at second 3 at 4 per second", math.abs(g2 - 3.1) < 1e-6 and math.abs(d2 - 0.4) < 1e-6)
+local g3, d3 = TrialCold.step(15, false, 1)
+check("one second past grace takes 4 health", g3 == 16 and d3 == 4)
+local g4, d4 = TrialCold.step(15, true, 1)
+check("lit ground resets grace and stops drain", g4 == 0 and d4 == 0)
+check("tint fills to 1 by grace end", TrialCold.tint(0) == 0 and TrialCold.tint(1.5) == 0.5 and TrialCold.tint(3) == 1)
 
 if failures > 0 then
 	print(`trial spec: {failures} FAILED`)
