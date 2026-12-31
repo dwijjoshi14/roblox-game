@@ -609,7 +609,7 @@ function TrialSet.build(): Handles
 	flareCore.Shape = Enum.PartType.Ball
 	flareCore.Transparency = 1
 	flareCore.CanCollide = false
-	local flareLight = addLight(flareCore, "FlareLight", 34, 0, color(255, 214, 130))
+	local flareLight = addLight(flareCore, "FlareLight", 5, 0, color(255, 188, 104))
 	-- Round 55: thicker blast smoke: a faster, wider, longer-lived plume with a
 	-- gold-lit head that cools to grey. Same one emitter, same zero idle rate.
 	local flareSmoke = Instance.new("ParticleEmitter")

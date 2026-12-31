@@ -922,9 +922,12 @@ function TrialEffects.new(): Effects
 						then TrialData.TrialTwo.Flare.Radius
 						else TrialData.Flare.Radius
 					local span = radius * 2 * (FX.Flare.ZoneStart + (1 - FX.Flare.ZoneStart) * open)
-					flareZone.Size = Vector3.new(0.06, span, span)
+					-- Round 94: the floor zone is a small pool at the flare, not a 30-stud disc
+					-- that repaints the platform. Stun radius (span) is unchanged.
+					local pool = math.min(span, 12)
+					flareZone.Size = Vector3.new(0.06, pool, pool)
 				end
-				flareZone.Transparency = 1 - 0.78 * sample.flareZone
+				flareZone.Transparency = 1 - 0.55 * sample.flareZone
 			end
 		else
 			if flareCore and flareCore.Transparency < 1 then
@@ -932,7 +935,7 @@ function TrialEffects.new(): Effects
 			end
 			if flareLight and flareLight.Brightness > 0 then
 				flareLight.Brightness = 0
-				flareLight.Range = 34
+				flareLight.Range = FX.Flare.LightRangeIdle
 			end
 			if flareZone and flareZone.Transparency < 1 then
 				flareZone.Transparency = 1
@@ -1410,7 +1413,7 @@ function TrialEffects.new(): Effects
 			else
 				if flareLight and flareLight.Brightness > 0 and flareLight.Brightness <= 0.07 then
 					flareLight.Brightness = 0
-					flareLight.Range = 34
+					flareLight.Range = FX.Flare.LightRangeIdle
 				end
 				if flareCore and flareCore.Transparency > 0.85 and flareCore.Transparency < 1 then
 					flareCore.Transparency = 1

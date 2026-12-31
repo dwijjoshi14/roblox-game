@@ -2483,3 +2483,5 @@ Caps unchanged. Phone p95 not re-run (round 60: 17.87 ms).
 ## Round 92: FrontDoorMouth lengthened landing (arena 170/170 parts, 12/12 lights); phone p95 not measured (FR runner error, last valid 17.87 ms round 60); spawn still still shows no mouth (yellow floor flood)
 
 ## Round 93: phone p95 measured 17.98 / 17.73 ms (mean p95 17.86 ms, mean frame 16.66 / 16.64 ms, max 19.89 / 18.75 ms, 720 / 721 frames, 0 over 33 ms; r2 after trial ended); no light change, yellow flood was a burning flare; arena 170/170 parts, 12/12 lights
+
+## Round 94: flare light cut to range 5-11, brightness 1.5, warm gold; FlareZone pool capped at 12 studs; phone p95 17.96 / 18.01 ms inside Trial One wave 1 (mean 16.67 / 16.69 ms, max 20.99 / 59.25 ms, 720 / 719 frames, over 33 ms 0 / 1); arena 170/170 parts, 12/12 lights
