@@ -1083,6 +1083,16 @@ local function failMember(trial: Trial, line: string)
 		clearEnemies(room)
 		rooms[room.id] = nil
 	end
+	-- Round 96: a down ends the run cleanly. The Fail beat is sent, then this
+	-- Bearer's trial closes and the flow returns to the menu (flow=Menu), so it
+	-- never stays in Playing with a frozen clock. The save keeps lastResult=fail.
+	trial.phase = "Idle"
+	trial.closed = true
+	trial.line = ""
+	trial.dirty = true
+	send(player, trial, true)
+	trials[player] = nil
+	FlowService.openMenu(player)
 end
 
 -- ------------------------------------------------------------------ round 48: dodge and hit response
@@ -2781,7 +2791,16 @@ local function onCharacterAdded(player: Player, character: Model)
 	end
 end
 
+local function activeTrialProbe(player: Player): any
+	local trial = trials[player]
+	if trial == nil or (trial.phase ~= "Active" and trial.phase ~= "Fail") then
+		return nil
+	end
+	return { trialId = trial.trialId, phase = trial.phase }
+end
+
 function TrialService.init()
+	FlowService.setActiveTrialProbe(activeTrialProbe)
 	local set = trainSet()
 	print(`[TrialService] Trial One train: {set.parts} parts, {set.lights} lights, {set.emitters} emitters`)
 	print(`[TrialService] {TextData.TrialTwo.Station} opens after Trial One clears`)

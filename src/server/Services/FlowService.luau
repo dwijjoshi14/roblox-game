@@ -43,6 +43,14 @@ type ContinueMode = "Continue" | "Enter"
 
 local FlowService = {}
 
+-- Round 96: TrialService registers this probe (it already requires FlowService),
+-- so CONTINUE can see the trial the player is in without a require cycle.
+local activeTrialOf: ((Player) -> any)? = nil
+
+function FlowService.setActiveTrialProbe(fn: (Player) -> any)
+	activeTrialOf = fn
+end
+
 local state: { [Player]: FlowState } = {}
 local limitBoot = RateLimiter.new(3, 10)
 local limitContinue = RateLimiter.new(4, 5)
@@ -203,7 +211,20 @@ local function onContinue(player: Player, requestedMode: unknown): Net.ContinueP
 	if continuing then
 		local progress = Progress.sanitize(record.data.progress)
 		local hasSaved = record.data.hasSave == true and Progress.isMeaningful(progress)
-		trialId = HubLogic.continueTarget(if hasSaved then progress else nil)
+		-- Round 96: CONTINUE resumes the trial the player is in right now. A live
+		-- trial beats the save, so CONTINUE never skips from Trial One to Trial Two.
+		local activeTrialId: string? = nil
+		if activeTrialOf ~= nil then
+			local live = activeTrialOf(player)
+			if
+				typeof(live) == "table"
+				and typeof(live.trialId) == "string"
+				and (live.phase == "Active" or live.phase == "Fail")
+			then
+				activeTrialId = live.trialId
+			end
+		end
+		trialId = HubLogic.continueTarget(if hasSaved then progress else nil, nil, activeTrialId)
 		if trialId == "platform" then
 			-- No save, or the next trial is still locked: stay on the platform.
 			setState(player, "Menu")

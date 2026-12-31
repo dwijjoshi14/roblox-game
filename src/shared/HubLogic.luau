@@ -162,26 +162,55 @@ end
 
 -- Where Continue lands. Newest unlocked trial, or the platform when there is no
 -- save, or when the asked-for trial is still locked behind the one before it.
-function HubLogic.continueTarget(save: any?, requestedTrialId: string?): string
+function HubLogic.continueTarget(save: any?, requestedTrialId: string?, activeTrialId: string?): string
 	local progress = savedOrNil(save, true)
 	if progress == nil then
 		return "platform"
 	end
-	local wanted = if requestedTrialId == nil or requestedTrialId == ""
-		then (if progress.trialOneCleared then "trial-two" else "trial-one")
-		else requestedTrialId
-	if not HubLogic.trialUnlocked(progress, wanted) then
+	-- Round 96: CONTINUE resumes the trial the player is in, whatever the save says.
+	if
+		typeof(activeTrialId) == "string"
+		and activeTrialId ~= ""
+		and HubLogic.trialUnlocked(progress, activeTrialId)
+	then
+		return activeTrialId
+	end
+	local wanted = if requestedTrialId == nil or requestedTrialId == "" then nil else requestedTrialId
+	-- Round 96: CONTINUE with no live trial goes to the next uncleared trial in order:
+	-- fresh save -> Trial One, Trial One cleared -> Trial Two, both cleared -> platform.
+	if wanted == nil then
+		if not progress.trialOneCleared then
+			wanted = "trial-one"
+		elseif progress.trialTwoClearCount == 0 then
+			wanted = "trial-two"
+		else
+			return "platform"
+		end
+	end
+	if wanted == nil then
 		return "platform"
 	end
-	return wanted
+	local target: string = wanted
+	if not HubLogic.trialUnlocked(progress, target) then
+		return "platform"
+	end
+	return target
 end
 
 -- Round 67: which single hub action is next. Claim when a clear left a
 -- reward on the counter; kiosk when the last return failed and the keeper is
 -- speaking; otherwise trial when a trial is open, and board when none is.
-function HubLogic.nextAction(save: any?, hasSave: boolean?): string
+function HubLogic.nextAction(save: any?, hasSave: boolean?, activeTrialId: string?): string
 	local progress = savedOrNil(save, hasSave)
 	if progress == nil then
+		return "trial"
+	end
+	-- Round 96: a live trial is always the next action (CONTINUE resumes it).
+	if
+		typeof(activeTrialId) == "string"
+		and activeTrialId ~= ""
+		and HubLogic.trialUnlocked(progress, activeTrialId)
+	then
 		return "trial"
 	end
 	if progress.lastResult == "clear" then
@@ -189,9 +218,6 @@ function HubLogic.nextAction(save: any?, hasSave: boolean?): string
 	end
 	if progress.lastResult == "fail" then
 		return "kiosk"
-	end
-	if progress.trialOneCleared and progress.trialTwoClearCount > 0 then
-		return "board"
 	end
 	if HubLogic.continueTarget(progress, nil) ~= "platform" then
 		return "trial"

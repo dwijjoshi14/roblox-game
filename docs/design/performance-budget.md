@@ -2487,3 +2487,5 @@ Caps unchanged. Phone p95 not re-run (round 60: 17.87 ms).
 ## Round 94: flare light cut to range 5-11, brightness 1.5, warm gold; FlareZone pool capped at 12 studs; phone p95 17.96 / 18.01 ms inside Trial One wave 1 (mean 16.67 / 16.69 ms, max 20.99 / 59.25 ms, 720 / 719 frames, over 33 ms 0 / 1); arena 170/170 parts, 12/12 lights
 
 ## Round 95: flare pool now fades out over 0.9 s (0.5 opacity peak); Trial Two playtest partial (entry via menu CONTINUE, wave 1 cleared, kiosk bought Iron Baton 60 not Brass Flare 80); break, clear, payout and save rejoin not verified; arena 170/170 parts, 12/12 lights
+
+## Round 96: CONTINUE rule fixed (live trial resumes; next uncleared trial in order; both cleared stays on platform) and solo down now ends the run cleanly to flow=Menu; unit checks pass; live down proof and Trial Two long run not captured (Studio play boot stalled at 0%); arena 170/170 parts, 12/12 lights
