@@ -2421,3 +2421,7 @@ Band still short of #FFC857 (avg RGB 140,138,85; best pixel 230,168,93). kiosk a
 ## Round 71: AlwaysOnTop on RouteGoldCue; band sample still olive (133,145,71)
 
 Frame does not show on the band; face likely wrong side. Kiosk and board stills viewed: no gold visible. Caps unchanged. Phone p95 not re-run (round 60: 17.87 ms).
+
+## Round 72: RouteGoldCue via addSurface; scene answer recorded; band still not gold
+
+Caps unchanged. Cue modal (158,172,123) vs CONTINUE sample (250,229,184). Phone p95 not re-run (round 60: 17.87 ms).

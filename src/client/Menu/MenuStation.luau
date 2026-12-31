@@ -744,16 +744,11 @@ function MenuStation.build(
 		Enum.Material.Metal,
 		{ Transparency = 0.2 }
 	)
-	-- Round 70: ungraded gold cue on the ROUTE BOARD band (LightInfluence 0).
-	local routeCueGui = Instance.new("SurfaceGui")
+	-- Round 72: same addSurface path as the board canvases renders the gold cue.
+	local routeCueGui = addSurface(routeHeader, Enum.NormalId.Back, 48, 0)
 	routeCueGui.Name = "RouteGoldCue"
-	routeCueGui.Face = Enum.NormalId.Back
-	routeCueGui.LightInfluence = 0
 	routeCueGui.AlwaysOnTop = true
-	routeCueGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	routeCueGui.PixelsPerStud = 60
 	routeCueGui.Enabled = false
-	routeCueGui.Parent = routeHeader
 	local routeCueFrame = Instance.new("Frame")
 	routeCueFrame.Name = "Gold"
 	routeCueFrame.Size = UDim2.fromScale(1, 1)
