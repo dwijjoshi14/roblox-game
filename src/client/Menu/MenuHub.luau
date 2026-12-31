@@ -122,6 +122,10 @@ function MenuHub.build(stationSet: Instance, options: HubOptions?): HubHandles
 	)
 	local hubAction = if options ~= nil then HubLogic.nextAction(options.progress, options.hasSave) else nil
 	GoldMark.set(frame, hubAction == "kiosk")
+	local recordTitle = stationSet:FindFirstChild("Record_title", true)
+	if recordTitle and recordTitle:IsA("TextLabel") then
+		GoldMark.tint(recordTitle, hubAction == "kiosk")
+	end
 	print("[r73]", "hub nextAction", hubAction, "RecordFrame", frame.Color, frame.Material)
 	-- Round 32: the enamel mat steps back from SEAL to a dark teal. The lit
 	-- SEAL mat was the largest bright saturated slab in the hub frame and the
@@ -267,7 +271,18 @@ function MenuHub.build(stationSet: Instance, options: HubOptions?): HubHandles
 		headerStroke.Thickness = 2
 		headerStroke.Transparency = 0.1
 		headerStroke.Parent = header
-		boardLabel("title", rowText.title or "", Theme.Font.Holo, GOLD, 24, 20, 16, 460, 44, Enum.TextXAlignment.Center).ZIndex =
+		boardLabel(
+			"title",
+			rowText.title or "",
+			Theme.Font.Holo,
+			Color3.fromHex("#C9D3E0"),
+			24,
+			20,
+			16,
+			460,
+			44,
+			Enum.TextXAlignment.Center
+		).ZIndex =
 			3
 		for _, dx in { 42, 458 } do
 			local pip = Instance.new("Frame")

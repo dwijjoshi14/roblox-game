@@ -17,6 +17,25 @@ local stored: { [BasePart]: Base } = {}
 GoldMark.Gold = Color3.fromHex("#FFA51F")
 GoldMark.GoldMaterial = Enum.Material.SmoothPlastic
 
+-- Round 77: tint an existing header TextLabel gold (no new object).
+GoldMark.Ink = Color3.fromHex("#FFC857")
+local inkBase: { [any]: any } = {}
+
+function GoldMark.tint(label: TextLabel, active: boolean)
+	if active then
+		if inkBase[label] == nil then
+			inkBase[label] = label.TextColor3
+		end
+		label.TextColor3 = GoldMark.Ink
+	else
+		local base = inkBase[label]
+		if base ~= nil then
+			label.TextColor3 = base
+			inkBase[label] = nil
+		end
+	end
+end
+
 function GoldMark.isGold(part: BasePart): boolean
 	return stored[part] ~= nil
 end

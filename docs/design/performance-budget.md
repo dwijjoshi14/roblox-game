@@ -2441,3 +2441,7 @@ Caps unchanged. Cue amber not yet sampled. Phone p95 not re-run (round 60: 17.87
 ## Round 76: cue rect printed (parent RouteGoldCue, pos 0,0); no code change
 
 Caps unchanged. Phone p95 not re-run (round 60: 17.87 ms).
+
+## Round 77: dead RouteGoldCue removed; three header titles tint via GoldMark.tint; ROUTE BOARD gold on claim sampled (221,181,86) vs button ink (212,180,119), distance 34
+
+Caps unchanged. Phone p95 not re-run (round 60: 17.87 ms).

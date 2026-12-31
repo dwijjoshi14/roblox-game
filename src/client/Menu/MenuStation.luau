@@ -640,7 +640,7 @@ function MenuStation.build(
 		title.BackgroundTransparency = 1
 		title.Text = titleMain
 		title.FontFace = Theme.Font.Holo
-		title.TextColor3 = GOLD
+		title.TextColor3 = Color3.fromHex("#C9D3E0")
 		title.TextYAlignment = Enum.TextYAlignment.Center
 		title.ZIndex = 3
 		title.Parent = header
@@ -745,20 +745,6 @@ function MenuStation.build(
 		{ Transparency = 0.2 }
 	)
 	-- Round 72: same addSurface path as the board canvases renders the gold cue.
-	local routeCueGui = addSurface(routeHeader, Enum.NormalId.Back, 48, 0)
-	routeCueGui.Name = "RouteGoldCue"
-	routeCueGui.AlwaysOnTop = true
-	routeCueGui.Enabled = false
-	-- Round 73: cue is a gold text row (same surface path as the board rows).
-	local routeCueText = Instance.new("TextLabel")
-	routeCueText.Name = "RouteGoldText"
-	routeCueText.BackgroundTransparency = 1
-	routeCueText.Size = UDim2.fromScale(1, 1)
-	routeCueText.FontFace = Theme.Font.Holo
-	routeCueText.Text = "CLAIM"
-	routeCueText.TextColor3 = GOLD
-	routeCueText.TextScaled = true
-	routeCueText.Parent = routeCueGui
 	local routeW = 461
 	local routeH = 307
 	local routeGui = addBoardCanvas(routeBoard, routeW, routeH, MenuData.Menu.RouteBoard.Title, nil)
@@ -1142,22 +1128,16 @@ function MenuStation.build(
 	local nextAction = if hubOptions ~= nil then HubLogic.nextAction(hubOptions.progress, hubOptions.hasSave) else nil
 	-- Round 68: ROUTE BOARD header (menu-visible cue) on claim; TRIALS header on trial.
 	GoldMark.set(routeHeader, nextAction == "claim")
-	routeCueGui.Enabled = nextAction == "claim"
-	print(
-		"[r73]",
-		"menu nextAction",
-		nextAction,
-		"RouteHeader",
-		routeHeader.Color,
-		routeHeader.Material,
-		"cueEnabled",
-		routeCueGui.Enabled,
-		"canvas",
-		routeCueGui.CanvasSize,
-		"textAbs",
-		routeCueText.AbsoluteSize
-	)
 	GoldMark.set(trialHeader, nextAction == "trial")
+	local routeTitle = routeGui:FindFirstChild("BoardTitle", true)
+	local trialTitle = trialGui:FindFirstChild("BoardTitle", true)
+	if routeTitle and routeTitle:IsA("TextLabel") then
+		GoldMark.tint(routeTitle, nextAction == "claim")
+	end
+	if trialTitle and trialTitle:IsA("TextLabel") then
+		GoldMark.tint(trialTitle, nextAction == "trial")
+	end
+
 	local wing = MenuStationWing.build(set, lowTier, textures, lamps, nextAction)
 
 	return {
