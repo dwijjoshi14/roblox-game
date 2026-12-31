@@ -1242,8 +1242,8 @@ check(
 		and string.find(serverSource, "function TrialService._devWarden", 1, true) ~= nil
 )
 check(
-	"r58 MenuUI build stamp reads BUILD 58",
-	string.find(fs.readFile("src/client/Menu/MenuUI.luau"), 'buildStamp.Text = "BUILD 58"', 1, true) ~= nil
+	"r59 MenuUI build stamp reads BUILD 59",
+	string.find(fs.readFile("src/client/Menu/MenuUI.luau"), 'buildStamp.Text = "BUILD 59"', 1, true) ~= nil
 )
 
 -- Round 55: effects pass. Visual only: no balance, cap, hitstop or copy change.
@@ -1382,6 +1382,11 @@ check(
 	"r58 camera follow lag is tuned per DeviceTier and skipped by Reduce Motion",
 	string.find(ctrlFile, "DeviceTier.isLowTier() then 0.032 else 0.014", 1, true) ~= nil
 		and string.find(ctrlFile, "if reduceMotionOn then 0 elseif DeviceTier.isLowTier()", 1, true) ~= nil
+)
+
+check(
+	"r59 camera lag trails on both axes",
+	string.find(ctrlFile, "followLagZ += (tz - followLagZ) * k", 1, true) ~= nil
 )
 
 if failures > 0 then

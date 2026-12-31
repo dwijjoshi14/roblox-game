@@ -56,8 +56,11 @@ local function framingOffset(dt: number): CFrame
 		tz = flat:Dot(camera.CFrame.LookVector) * lag
 	end
 	local k = 1 - math.exp(-math.max(dt, 0.001) * 14)
+	-- Round 59: trail sign fix. Camera local X is right, local Z is back (it
+	-- looks along -Z), so the behind offset is (-tx, +tz). Before this the
+	-- forward axis led the Bearer instead of trailing it.
 	followLagX += (-tx - followLagX) * k
-	followLagZ += (-tz - followLagZ) * k
+	followLagZ += (tz - followLagZ) * k
 	if math.abs(followLagX) < 0.002 then
 		followLagX = 0
 	end

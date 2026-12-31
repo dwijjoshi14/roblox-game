@@ -2318,3 +2318,15 @@ never live). Still open: phone p95 on BUILD 58, stills of the traversal change,
 items 3 to 6 of the round 58 brief (controls overlap, hub gold states, arena
 readability, animation stills) and the early flare hitch; see
 `docs/design/bugfix-log-round58.md`.
+
+## Round 59: BUILD 59 measured in Studio Play; phone p95 17.97 ms
+
+Phone preset 568 x 378 viewport, two Play runs on BUILD 59. p95 17.93 (r1) and
+18.01 (r2), mean 17.97 (round 57: 17.96); avg 16.67; max 19.18 / 19.92; frames
+over 33 ms 0 in both runs (round 57 carried one per run, 52 to 83 ms).
+Start ramp reads (90 percent of top in 0.084 to 0.096 s, top 16.0 unchanged).
+Stop ease and turn lean do NOT read (1-frame stop, 2.3 deg peak roll): the
+Humanoid controller overrides the velocity and roll writes. Camera lag sign
+fixed (`followLagZ = +tz`). No new parts, lights, emitters, textures or copy.
+Caps unchanged. Items 2 to 5 of the brief and the flare hitch stay open; see
+`docs/design/bugfix-log-round59.md`.
