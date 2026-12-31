@@ -1,0 +1,40 @@
+--!strict
+--[[
+	GoldMark.luau
+	Round 67: the gold next-action state for one existing part. Active state is
+	emissive gold (Palette.StarGold, Neon) with a brightness step through
+	Transparency 0; the normal colour, material and transparency are stored so
+	the part can be restored. No new parts, lights or emitters.
+]]
+local Palette = if script ~= nil then require(script.Parent:WaitForChild("Palette")) else require("./Palette")
+
+local GoldMark = {}
+
+export type Base = { Color: Color3, Material: any, Transparency: number }
+
+local stored: { [BasePart]: Base } = {}
+
+function GoldMark.isGold(part: BasePart): boolean
+	return stored[part] ~= nil
+end
+
+function GoldMark.set(part: BasePart, active: boolean)
+	if active then
+		if stored[part] == nil then
+			stored[part] = { Color = part.Color, Material = part.Material, Transparency = part.Transparency }
+		end
+		part.Color = Palette.StarGold
+		part.Material = Enum.Material.Neon
+		part.Transparency = 0
+	else
+		local base = stored[part]
+		if base ~= nil then
+			part.Color = base.Color
+			part.Material = base.Material
+			part.Transparency = base.Transparency
+			stored[part] = nil
+		end
+	end
+end
+
+return GoldMark

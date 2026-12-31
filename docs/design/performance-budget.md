@@ -2397,3 +2397,11 @@ No feature change. Gold states on the 3D station boards and signs were not
 built; contrast, stills, timed note and part delta are all absent. No new part,
 light or emitter. Phone p95 not re-run (round 60: 17.87 ms). See
 `docs/design/bugfix-log-round66.md`.
+
+## Round 67: GoldMark helper, next-action resolver, TICKETS strip wired
+
+GoldMark helper and HubLogic.nextAction added. The EastWing TICKETS strip now
+goes gold only when claim is next (code and check only; not seen on screen,
+the menu camera loop does not frame the ticket window). Part, light and emitter
+counts unchanged (train 230/230). Phone p95 not re-run (round 60: 17.87 ms).
+See `docs/design/bugfix-log-round67.md`.

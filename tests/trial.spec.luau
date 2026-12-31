@@ -1242,8 +1242,8 @@ check(
 		and string.find(serverSource, "function TrialService._devWarden", 1, true) ~= nil
 )
 check(
-	"r66 MenuUI build stamp reads BUILD 66",
-	string.find(fs.readFile("src/client/Menu/MenuUI.luau"), 'buildStamp.Text = "BUILD 66"', 1, true) ~= nil
+	"r67 MenuUI build stamp reads BUILD 67",
+	string.find(fs.readFile("src/client/Menu/MenuUI.luau"), 'buildStamp.Text = "BUILD 67"', 1, true) ~= nil
 )
 
 -- Round 55: effects pass. Visual only: no balance, cap, hitstop or copy change.
@@ -1393,6 +1393,22 @@ check(
 		and string.find(bodyFile58, "then releaseTop * (releaseLeft / 0.12)", 1, true) ~= nil
 		and string.find(ctrlFile, "CFrame.Angles(0, 0, leanAngle)", 1, true) ~= nil
 		and string.find(ctrlFile, "math.rad(5) * scale", 1, true) ~= nil
+)
+
+check(
+	"r67 GoldMark helper and HubLogic.nextAction exist; TICKETS strip goes gold on claim",
+	string.find(fs.readFile("src/shared/GoldMark.luau"), "part.Color = Palette.StarGold", 1, true) ~= nil
+		and string.find(fs.readFile("src/shared/GoldMark.luau"), "part.Material = Enum.Material.Neon", 1, true) ~= nil
+		and string.find(fs.readFile("src/shared/HubLogic.luau"), 'return "claim"', 1, true) ~= nil
+		and string.find(fs.readFile("src/shared/HubLogic.luau"), 'return "kiosk"', 1, true) ~= nil
+		and string.find(fs.readFile("src/shared/HubLogic.luau"), 'return "board"', 1, true) ~= nil
+		and string.find(
+				fs.readFile("src/client/Menu/MenuStationWing.luau"),
+				'GoldMark.set(ticketStrip, nextAction == "claim")',
+				1,
+				true
+			)
+			~= nil
 )
 
 if failures > 0 then

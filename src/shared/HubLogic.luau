@@ -176,4 +176,24 @@ function HubLogic.continueTarget(save: any?, requestedTrialId: string?): string
 	return wanted
 end
 
+-- Round 67: which single hub action is next. Claim when a clear left a
+-- reward on the counter; kiosk when the last return failed and the keeper is
+-- speaking; otherwise trial when a trial is open, and board when none is.
+function HubLogic.nextAction(save: any?, hasSave: boolean?): string
+	local progress = savedOrNil(save, hasSave)
+	if progress == nil then
+		return "trial"
+	end
+	if progress.lastResult == "clear" then
+		return "claim"
+	end
+	if progress.lastResult == "fail" then
+		return "kiosk"
+	end
+	if HubLogic.continueTarget(progress, nil) ~= "platform" then
+		return "trial"
+	end
+	return "board"
+end
+
 return HubLogic

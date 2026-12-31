@@ -21,6 +21,7 @@ local Kit = require(script.Parent:WaitForChild("MenuKit"))
 local MenuTextures = require(script.Parent:WaitForChild("MenuTextures"))
 local MenuHub = require(script.Parent:WaitForChild("MenuHub"))
 local MenuStationWing = require(script.Parent:WaitForChild("MenuStationWing"))
+local HubLogic = require(Shared:WaitForChild("HubLogic"))
 
 local SITE = Kit.SITE
 local CHARCOAL_DARK = Kit.CHARCOAL_DARK
@@ -1121,7 +1122,8 @@ function MenuStation.build(
 	-- Second platform, tunnel mouth, mezzanine, ticket window and the rest of
 	-- the concourse. Built after the hall so it can hang its light shafts on
 	-- the hall lamps.
-	local wing = MenuStationWing.build(set, lowTier, textures, lamps)
+	local nextAction = if hubOptions ~= nil then HubLogic.nextAction(hubOptions.progress, hubOptions.hasSave) else nil
+	local wing = MenuStationWing.build(set, lowTier, textures, lamps, nextAction)
 
 	return {
 		set = set,

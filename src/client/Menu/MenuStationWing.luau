@@ -30,6 +30,7 @@ local MenuData = require(Shared:WaitForChild("MenuData"))
 local TextData = require(Shared:WaitForChild("TextData"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local Kit = require(script.Parent:WaitForChild("MenuKit"))
+local GoldMark = require(Shared:WaitForChild("GoldMark"))
 local MenuTextures = require(script.Parent:WaitForChild("MenuTextures"))
 
 local CHARCOAL_DARK = Kit.CHARCOAL_DARK
@@ -121,7 +122,13 @@ local function bench(parent: Instance, prefix: string, x: number, y: number, z: 
 	part(parent, `{prefix}Plinth`, Vector3.new(0.2, 0.42, 0.6), at(x, y + 0.21, z), CHARCOAL_DARK, Enum.Material.Metal)
 end
 
-function MenuStationWing.build(set: Instance, lowTier: boolean, textures: any, hallLamps: { any }): WingHandles
+function MenuStationWing.build(
+	set: Instance,
+	lowTier: boolean,
+	textures: any,
+	hallLamps: { any },
+	nextAction: string?
+): WingHandles
 	local wing = Instance.new("Model")
 	wing.Name = "EastWing"
 	wing.Parent = set
@@ -480,14 +487,16 @@ function MenuStationWing.build(set: Instance, lowTier: boolean, textures: any, h
 			{ Transparency = 0.55, Reflectance = 0.3 }
 		)
 	end
+	-- Round 67: the strip is dull brass in the normal state and goes emissive
+	-- StarGold only when claim is the next action (GoldMark.set below).
 	local ticketStrip = part(
 		wing,
 		"TicketGlow",
 		Vector3.new(7.6, 0.08, 0.1),
 		at(48, 3.25, -9.62),
-		GOLD,
-		Enum.Material.Neon,
-		{ Transparency = 0.15 }
+		Color3.fromHex("#5A4A2E"),
+		Enum.Material.Metal,
+		{ Transparency = 0.2 }
 	)
 	local ticketLight = Instance.new("PointLight")
 	ticketLight.Name = "TicketGlowLight"
@@ -496,6 +505,7 @@ function MenuStationWing.build(set: Instance, lowTier: boolean, textures: any, h
 	ticketLight.Range = 30
 	ticketLight.Shadows = false
 	ticketLight.Parent = ticketStrip
+	GoldMark.set(ticketStrip, nextAction == "claim")
 	local ticketSign =
 		part(wing, "TicketSign", Vector3.new(3.6, 0.62, 0.12), at(48, 3.72, -9.4), Color3.fromHex("#071129"))
 	local ticketGui = addSurface(ticketSign, Enum.NormalId.Back, 70, 0.2)
