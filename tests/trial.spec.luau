@@ -89,7 +89,7 @@ check(
 	"Trial Two budget fields read 47 static and 191 worst wave",
 	T2.Budget.ArenaParts == 47
 		and T2.Budget.FullWaveParts == 191
-		and T2.Budget.ArenaLights == 7
+		and T2.Budget.ArenaLights == 10
 		and T2.Budget.ArenaEmitters == 3
 		and T2.Budget.LoamParts == 16
 )
@@ -1242,8 +1242,86 @@ check(
 		and string.find(serverSource, "function TrialService._devWarden", 1, true) ~= nil
 )
 check(
-	"r54 MenuUI build stamp reads BUILD 54",
-	string.find(fs.readFile("src/client/Menu/MenuUI.luau"), 'buildStamp.Text = "BUILD 54"', 1, true) ~= nil
+	"r55 MenuUI build stamp reads BUILD 55",
+	string.find(fs.readFile("src/client/Menu/MenuUI.luau"), 'buildStamp.Text = "BUILD 55"', 1, true) ~= nil
+)
+
+-- Round 55: effects pass. Visual only: no balance, cap, hitstop or copy change.
+local effectsFile = fs.readFile("src/client/Trial/TrialEffects.luau")
+local setFile = fs.readFile("src/server/TrialSet.luau")
+local trainFile = fs.readFile("src/server/TrialTrain.luau")
+local fx = TrialData.Fx
+check(
+	"r55 hit FX scale with the swing and add no ScreenGui beyond the two existing",
+	fx ~= nil
+		and #fx.Hit.Sparks == 3
+		and fx.Hit.Sparks[1] == 2
+		and fx.Hit.Sparks[2] == 3
+		and fx.Hit.Sparks[3] == 6
+		and fx.Hit.KillSparks == 8
+		and fx.Hit.ArcRadius[3] > fx.Hit.ArcRadius[1]
+		and fx.Hit.OrbScale[3] > fx.Hit.OrbScale[1]
+		and string.find(effectsFile, 'fxFolder.Name = "TrialFxPool"', 1, true) ~= nil
+		and select(2, string.gsub(effectsFile, 'Instance.new%("ScreenGui"%)', "")) == 2
+		and string.find(effectsFile, "local function startArc", 1, true) ~= nil
+		and string.find(effectsFile, "local function impactFx", 1, true) ~= nil
+		and string.find(effectsFile, "if not cameraKickEnabled then", 1, true) ~= nil
+)
+check(
+	"r55 round 47 combat feel values are unchanged",
+	TrialData.Feedback.HitstopHit == 0.06
+		and TrialData.Feedback.HitstopHeavy == 0.10
+		and TrialData.Feedback.HitstopKill == 0.14
+		and TrialData.Feedback.HitstopMax == 0.14
+		and TrialData.Feedback.HitKick == 0.011
+		and TrialData.Feedback.HitKickSeconds == 0.16
+		and TrialData.Feedback.FlareKick == 0.018
+		and TrialData.Flare.StunSeconds == 3
+		and TrialData.TrialTwo.Flare.StunSeconds == 3
+)
+check(
+	"r55 flare blast opens the zone, shrinks the light pool and pulses each caught stun",
+	fx.Flare.CoreGrow > 3.4
+		and fx.Flare.SmokePuffs > TrialData.Flare.SmokePuffs
+		and fx.Flare.LightRangeKick > fx.Flare.LightRangeIdle
+		and fx.Flare.StunFill > fx.Flare.StunPulse
+		and string.find(effectsFile, "flareLight.Range = FX.Flare.LightRangeIdle", 1, true) ~= nil
+		and string.find(effectsFile, "zoneOpen", 1, true) ~= nil
+		and string.find(effectsFile, "FX.Flare.StunPulseHz", 1, true) ~= nil
+		and string.find(serverSource, "set.flareSmoke:Emit(TrialData.Fx.Flare.SmokePuffs)", 1, true) ~= nil
+)
+check(
+	"r55 break adds dust and one settling gold deck light with no new part or emitter",
+	fx.Break.DustCount == 6
+		and fx.Break.LightSettle > 0
+		and fx.Break.LightPeak > fx.Break.LightSettle
+		and string.find(effectsFile, "startBreakFx", 1, true) ~= nil
+		and string.find(effectsFile, "deckLight.Brightness = fx.LightSettle", 1, true) ~= nil
+		and string.find(serverSource, "TrialData.Fx.Break.DustMotes", 1, true) ~= nil
+		and string.find(setFile, 'addLight(farFloor, "DeckLight"', 1, true) ~= nil
+		and string.find(trainFile, "DeckLight", 1, true) == nil
+)
+check(
+	"r55 Warden spawn, core cut and flare gift read on the client",
+	string.find(serverSource, 'rig.model:SetAttribute("Warden", true)', 1, true) ~= nil
+		and string.find(effectsFile, 'aura.Name = "WardenAura"', 1, true) ~= nil
+		and string.find(effectsFile, "local function wardenSpawnFx", 1, true) ~= nil
+		and string.find(effectsFile, "local function coreCutFx", 1, true) ~= nil
+		and string.find(effectsFile, "local function flareGiftFx", 1, true) ~= nil
+		and string.find(effectsFile, "TrialData.Events.CoreCut", 1, true) ~= nil
+		and string.find(effectsFile, 'hitModel:GetAttribute("Warden")', 1, true) ~= nil
+)
+check(
+	"r55 ambient ash is one slow narrow lane in both trials",
+	TrialData.Ambient.AshRate == 3
+		and TrialData.Ambient.AshRate * TrialData.Ambient.AshLifetime[2] <= 45
+		and #TrialData.Ambient.AshSpread == 2
+		and TrialData.Ambient.AshSpread[1] <= 6
+		and TrialData.Ambient.AshSpeed[2] <= 0.5
+		and string.find(setFile, "ashEmitter.EmissionDirection = Enum.NormalId.Right", 1, true) ~= nil
+		and string.find(trainFile, "ashEmitter.EmissionDirection = Enum.NormalId.Right", 1, true) ~= nil
+		and string.find(setFile, "ashEmitter.Rate = ambient.AshRate", 1, true) ~= nil
+		and string.find(trainFile, "ashEmitter.Rate = ambient.AshRate", 1, true) ~= nil
 )
 
 if failures > 0 then

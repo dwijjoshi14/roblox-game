@@ -1069,23 +1069,33 @@ function TrialTrain.build(): Handles
 	ashPart.Transparency = 1
 	ashPart.CanCollide = false
 	ashPart.CastShadow = false
+	-- Round 55: one slow dust lane down the carriage instead of a random ash
+	-- field: a narrow band of pale motes drifting along +X at chest height
+	-- where the warm carriage lamps pick them out. About 30 motes alive
+	-- against the old 50, all on the same slow path.
 	local ashEmitter = buildEmitter(ashPart, "Ash")
-	ashEmitter.Rate = 10
+	ashEmitter.Rate = ambient.AshRate
 	ashEmitter.Lifetime = NumberRange.new(ambient.AshLifetime[1], ambient.AshLifetime[2])
-	ashEmitter.Speed = NumberRange.new(ambient.AshSpeed[1] * 0.6, ambient.AshSpeed[2] * 0.6)
-	ashEmitter.SpreadAngle = Vector2.new(180, 180)
+	ashEmitter.Speed = NumberRange.new(ambient.AshSpeed[1], ambient.AshSpeed[2])
+	ashEmitter.EmissionDirection = Enum.NormalId.Right
+	ashEmitter.SpreadAngle = Vector2.new(ambient.AshSpread[1], ambient.AshSpread[2])
 	ashEmitter.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, ambient.AshSize[1]),
-		NumberSequenceKeypoint.new(1, ambient.AshSize[2]),
+		NumberSequenceKeypoint.new(0, ambient.AshSize[1] * 0.9),
+		NumberSequenceKeypoint.new(0.5, ambient.AshSize[2] * 0.9),
+		NumberSequenceKeypoint.new(1, ambient.AshSize[1] * 0.55),
 	})
 	ashEmitter.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.4),
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.18, 0.56),
+		NumberSequenceKeypoint.new(0.6, 0.48),
 		NumberSequenceKeypoint.new(1, 1),
 	})
-	ashEmitter.Color = ColorSequence.new(color(176, 196, 220))
+	ashEmitter.Color = ColorSequence.new(color(226, 208, 178))
 	ashEmitter.LightEmission = 0
 	ashEmitter.LightInfluence = 1
-	ashEmitter.Acceleration = Vector3.new(0, 0.02, 0)
+	ashEmitter.Rotation = NumberRange.new(0, 360)
+	ashEmitter.RotSpeed = NumberRange.new(-6, 6)
+	ashEmitter.Acceleration = Vector3.new(0.01, 0.01, 0.02)
 
 	local mistPart =
 		newPart(folder, "GroundMist", Vector3.new(44, 0.08, 10), CFrame.new(0, 0.16, 0), color(90, 110, 135))
@@ -1136,23 +1146,33 @@ function TrialTrain.build(): Handles
 	flareCore.CanCollide = false
 	flareCore.CastShadow = false
 	local flareLight = addLight(flareCore, "FlareLight", 34, 0, color(255, 214, 130))
+	-- Round 55: thicker blast smoke for the carriage flare: faster, wider,
+	-- longer-lived plume, gold-lit head cooling to grey. Same one emitter.
 	local flareSmoke = buildEmitter(flareCore, "FlareSmoke")
 	flareSmoke.Rate = 0
-	flareSmoke.Lifetime = NumberRange.new(1.0, 1.8)
-	flareSmoke.Speed = NumberRange.new(1.8, 3.2)
-	flareSmoke.SpreadAngle = Vector2.new(18, 18)
+	flareSmoke.Lifetime = NumberRange.new(1.1, 2.1)
+	flareSmoke.Speed = NumberRange.new(2.4, 4.6)
+	flareSmoke.SpreadAngle = Vector2.new(26, 26)
 	flareSmoke.EmissionDirection = Enum.NormalId.Top
 	flareSmoke.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.7),
-		NumberSequenceKeypoint.new(1, 1.6),
+		NumberSequenceKeypoint.new(0, 0.85),
+		NumberSequenceKeypoint.new(0.4, 1.8),
+		NumberSequenceKeypoint.new(1, 3.0),
 	})
 	flareSmoke.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.35),
+		NumberSequenceKeypoint.new(0, 0.3),
+		NumberSequenceKeypoint.new(0.35, 0.5),
 		NumberSequenceKeypoint.new(1, 1),
 	})
-	flareSmoke.Color = ColorSequence.new(color(205, 190, 160))
-	flareSmoke.LightEmission = 0.2
+	flareSmoke.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, color(255, 226, 170)),
+		ColorSequenceKeypoint.new(0.35, color(176, 158, 132)),
+		ColorSequenceKeypoint.new(1, color(88, 82, 76)),
+	})
+	flareSmoke.LightEmission = 0.35
 	flareSmoke.LightInfluence = 0.8
+	flareSmoke.Rotation = NumberRange.new(0, 360)
+	flareSmoke.RotSpeed = NumberRange.new(-20, 20)
 	flareSmoke.Parent = flareCore
 
 	-- ------------------------------------------------------------ searchable spots

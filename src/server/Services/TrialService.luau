@@ -739,6 +739,11 @@ local function spawnEnemy(room: Room, wave: number, kind: string, pointName: str
 		poseBase = base,
 		warden = warden == true,
 	}
+	-- Round 55: replicated flag so the client can give the Warden a presence
+	-- read on spawn and a core cut read when it falls. No extra part or light.
+	if warden == true then
+		rig.model:SetAttribute("Warden", true)
+	end
 	table.insert(room.enemies, enemy)
 end
 
@@ -1829,6 +1834,10 @@ local function breakDeck(room: Room, set: TrialSet.Handles)
 			room.waveCleared[wave] = true
 		end
 	end
+	-- Round 55: dust kicked up off the near deck as it drops away, from the
+	-- shared ash emitter. The client adds the slow dust puffs and the settling
+	-- gold deck light.
+	emitMotes(set, Vector3.new(set.farBounds.minX - 7, 0.5, 7), TrialData.Fx.Break.DustMotes)
 	roomDirty(room)
 end
 
@@ -2145,7 +2154,8 @@ fireFlare = function(trial: Trial, origin: Vector3): number
 	set.flareCore.Size = Vector3.new(1.2, 1.2, 1.2)
 	set.flareCore.Transparency = 0
 	set.flareLight.Brightness = def.Flare.LightKick
-	set.flareSmoke:Emit(def.Flare.SmokePuffs)
+	-- Round 55: heavier blast plume from the same one smoke emitter.
+	set.flareSmoke:Emit(TrialData.Fx.Flare.SmokePuffs)
 	local stunned = 0
 	for _, enemy in room.enemies do
 		if TrialLogic.inFlareRadius(flatDistance(enemy.pos, origin)) then

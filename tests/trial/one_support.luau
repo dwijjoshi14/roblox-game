@@ -395,14 +395,37 @@ return function(check: (string, boolean) -> ())
 			and loamWorstParts <= TrialData.Budget.ArenaParts
 	)
 	check(
-		"Trial Two budget fields: 47 static, 191 worst wave, 7 lights, 3 emitters",
+		"Trial Two budget fields: 47 static, 191 worst wave, 10 lights, 3 emitters",
 		T2.Budget.ArenaParts == 47
 			and arenaStats.parts == 47
 			and handles.parts == 47
 			and fullParts == 167
-			and T2.Budget.ArenaLights == 7
+			and T2.Budget.ArenaLights == 10
+			and arenaStats.lights == 10
+			and fullLights == 10
 			and T2.Budget.ArenaEmitters == 3
 			and fullEmitters == 3
+	)
+	-- Round 55: one gold deck light (Warden pulse and the settling light after
+	-- the break), no new part and no new emitter. The ash emitter is a lane.
+	check(
+		"r55 arena adds one deck light and no part or emitter",
+		handles.deckLight ~= nil
+			and handles.deckLight.Name == "DeckLight"
+			and handles.deckLight.Brightness == 0
+			and handles.deckLight.Range == 44
+			and arenaStats.lights == 10
+			and arenaStats.emitters == 3
+			and fullLights <= TrialData.Budget.ArenaLights
+			and fullEmitters <= TrialData.Budget.ArenaEmitters
+	)
+	check(
+		"r55 ambient ash is a slow narrow lane in the arena",
+		handles.ashEmitter.Rate == TrialData.Ambient.AshRate
+			and handles.ashEmitter.SpreadAngle.X <= 6
+			and handles.ashEmitter.SpreadAngle.Y <= 6
+			and handles.ashEmitter.Speed.Max <= 0.5
+			and handles.ashEmitter.Lifetime.Min >= 8
 	)
 
 	-- Round 50: deck split and break staging. Near deck, gap span and far deck.

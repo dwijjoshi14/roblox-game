@@ -12,9 +12,12 @@
 	parts, brow tell, fists, back slab) and Moth (11 parts, two wing pairs,
 	antennae, glowing eyes that turn gold on windup).
 
-	Phone first: 47 static parts, 7 lights, 3 emitters. Worst Trial Two wave
-	(6 Loam + 4 Silt): 47 + 96 + 48 = 191 parts, 7 lights, 3 emitters, inside
-	the 240 part trial cap and far inside the 450 part scene ceiling. Round 50:
+	Phone first: 47 static parts, 10 lights, 3 emitters. Worst Trial Two wave
+	(6 Loam + 4 Silt): 47 + 96 + 48 = 191 parts, 10 lights, 3 emitters, inside
+	the 240 part trial cap and far inside the 450 part scene ceiling. Round 55:
+	one DeckLight (parented to the far floor, brightness 0 until TrialEffects
+	drives it) serves the Warden spawn pulse and the settling gold light after
+	the break; the ash emitter became a slow dust lane. Round 50:
 	the deck is split at x 9..13 into a near deck and a far deck held by
 	EvenSpan, four anchored parts in all. The kiosk
 	sign and the bay name board carry SurfaceGui lettering on parts that
@@ -80,6 +83,9 @@ export type Handles = {
 	flareCore: BasePart,
 	flareLight: PointLight,
 	flareSmoke: ParticleEmitter,
+	-- Round 55: gold light over the far deck. Pulses on the Warden spawn and
+	-- settles warm after the 150 s break. Driven by TrialEffects, no extra part.
+	deckLight: PointLight,
 	parts: number,
 	lights: number,
 	emitters: number,
@@ -485,24 +491,34 @@ function TrialSet.build(): Handles
 	local ashPart = newPart(folder, "AshPuff", Vector3.new(0.5, 0.5, 0.5), ashHome, color(22, 24, 27))
 	ashPart.Transparency = 1
 	ashPart.CanCollide = false
+	-- Round 55: one slow dust lane across the platform instead of a random ash
+	-- field: a narrow band of pale motes drifting along +X at chest height
+	-- where the shed lamps and rim strip pick them out. About 30 motes alive
+	-- against the old field's 60, all on the same slow path.
 	local ashEmitter = Instance.new("ParticleEmitter")
 	ashEmitter.Name = "Ash"
 	ashEmitter.Rate = ambient.AshRate
 	ashEmitter.Lifetime = NumberRange.new(ambient.AshLifetime[1], ambient.AshLifetime[2])
 	ashEmitter.Speed = NumberRange.new(ambient.AshSpeed[1], ambient.AshSpeed[2])
-	ashEmitter.SpreadAngle = Vector2.new(180, 180)
+	ashEmitter.SpreadAngle = Vector2.new(ambient.AshSpread[1], ambient.AshSpread[2])
+	ashEmitter.EmissionDirection = Enum.NormalId.Right
 	ashEmitter.Size = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, ambient.AshSize[1]),
-		NumberSequenceKeypoint.new(1, ambient.AshSize[2]),
+		NumberSequenceKeypoint.new(0.5, ambient.AshSize[2]),
+		NumberSequenceKeypoint.new(1, ambient.AshSize[1] * 0.6),
 	})
 	ashEmitter.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.35),
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.18, 0.58),
+		NumberSequenceKeypoint.new(0.6, 0.5),
 		NumberSequenceKeypoint.new(1, 1),
 	})
-	ashEmitter.Color = ColorSequence.new(color(40, 44, 50))
+	ashEmitter.Color = ColorSequence.new(color(214, 198, 170))
 	ashEmitter.LightEmission = 0
 	ashEmitter.LightInfluence = 1
-	ashEmitter.Acceleration = Vector3.new(0, 0.02, 0)
+	ashEmitter.Rotation = NumberRange.new(0, 360)
+	ashEmitter.RotSpeed = NumberRange.new(-6, 6)
+	ashEmitter.Acceleration = Vector3.new(0.015, 0.01, 0.03)
 	ashEmitter.Parent = ashPart
 
 	-- Low ground mist: one emitter, kept at ankle height, under knee height.
@@ -557,25 +573,39 @@ function TrialSet.build(): Handles
 	flareCore.Transparency = 1
 	flareCore.CanCollide = false
 	local flareLight = addLight(flareCore, "FlareLight", 34, 0, color(255, 214, 130))
+	-- Round 55: thicker blast smoke: a faster, wider, longer-lived plume with a
+	-- gold-lit head that cools to grey. Same one emitter, same zero idle rate.
 	local flareSmoke = Instance.new("ParticleEmitter")
 	flareSmoke.Name = "FlareSmoke"
 	flareSmoke.Rate = 0
-	flareSmoke.Lifetime = NumberRange.new(1.0, 1.8)
-	flareSmoke.Speed = NumberRange.new(1.8, 3.2)
-	flareSmoke.SpreadAngle = Vector2.new(18, 18)
+	flareSmoke.Lifetime = NumberRange.new(1.1, 2.1)
+	flareSmoke.Speed = NumberRange.new(2.4, 4.6)
+	flareSmoke.SpreadAngle = Vector2.new(26, 26)
 	flareSmoke.EmissionDirection = Enum.NormalId.Top
 	flareSmoke.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.7),
-		NumberSequenceKeypoint.new(1, 1.6),
+		NumberSequenceKeypoint.new(0, 0.85),
+		NumberSequenceKeypoint.new(0.4, 1.8),
+		NumberSequenceKeypoint.new(1, 3.0),
 	})
 	flareSmoke.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.35),
+		NumberSequenceKeypoint.new(0, 0.3),
+		NumberSequenceKeypoint.new(0.35, 0.5),
 		NumberSequenceKeypoint.new(1, 1),
 	})
-	flareSmoke.Color = ColorSequence.new(color(205, 190, 160))
-	flareSmoke.LightEmission = 0.2
+	flareSmoke.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, color(255, 226, 170)),
+		ColorSequenceKeypoint.new(0.35, color(176, 158, 132)),
+		ColorSequenceKeypoint.new(1, color(88, 82, 76)),
+	})
+	flareSmoke.LightEmission = 0.35
 	flareSmoke.LightInfluence = 0.8
+	flareSmoke.Rotation = NumberRange.new(0, 360)
+	flareSmoke.RotSpeed = NumberRange.new(-20, 20)
 	flareSmoke.Parent = flareCore
+
+	-- Round 55: gold deck light with two jobs and no extra part. TrialEffects
+	-- pulses it when the Warden spawns and settles it warm after the 150 s break.
+	local deckLight = addLight(farFloor, "DeckLight", 44, 0, color(255, 200, 100))
 
 	local parts = 0
 	local lights = 0
@@ -654,6 +684,7 @@ function TrialSet.build(): Handles
 		flareCore = flareCore,
 		flareLight = flareLight,
 		flareSmoke = flareSmoke,
+		deckLight = deckLight,
 		parts = parts,
 		lights = lights,
 		emitters = emitters,

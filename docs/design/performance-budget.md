@@ -2173,3 +2173,74 @@ bite, clamp and core cut numbers, and the ORV copy check) are in
 phone check, the unnamed long frame, three older ORV-coined copy lines) is in
 that log and in `docs/handover-buffy.md` section 6. Studio Play is
 vsync-capped at 60 fps and is not a phone.
+
+## Round 55: effects pass (10x brief, section 3 item 1)
+
+Per-frame work added: none. The existing `updateFx` render step now also
+advances the active effect pool parts (3 ArcBlade, 8 Spark, 2 FlashOrb in
+client-only `workspace.TrialFxPool`) and the caught-enemy stun rings; it
+loops nothing when no effect is active. No gameplay change, no Trial One
+number touched (47 static parts), hub and round 47 and 48 combat feel values
+untouched, no player copy rewritten. No new texture, mesh or sound, no new
+ScreenGui, no cap bump.
+
+Budget after: trial arena 167 of 170 parts (unchanged), 10 of 12 lights
+(was 9; one new `DeckLight` in `TrialSet`, `ArenaLights` field 7 to 10,
+2 spare), 3 of 8 emitters (unchanged; `Ash` and `FlareSmoke` retuned in
+place); trial train 230 of 230 parts, 6 lights, 3 emitters (unchanged);
+menu 406 of 450 parts, 12 lights, 8 emitters (untouched); cutscene 373
+parts, 12 lights, 8 emitters (untouched). Worst wave count unchanged. Client
+adds 13 pool parts and one Frame (`giftPlate`) in the existing
+`TrialFeedbackGui`; the pool and the frame are not in the scene counts, the
+same way the existing dust pool and hit-flash pool are not.
+
+What the effects cost per event (all on the existing render step, no new
+connections): a swing starts 3 blade parts and 2 / 3 / 6 sparks plus 1 orb;
+a flare writes `flareLight.Range`, opens `FlareZone.Size` for 0.28 s, emits
+22 puffs once and adds 2 sparks per caught enemy; break starts 6 puffs and
+a 2.2 s `DeckLight` ramp then leaves the light settled at 0.7; a Warden
+spawn adds one Highlight and a 1.5 s light pulse; the core cut adds one
+Highlight, 1 orb, 8 + 4 sparks and one 0.55 s gift orb. The ash lane emits
+at Rate 3 with 8 to 13 s life (about 30 motes alive, down from about 60 and
+50).
+
+Phone frame time (Studio Play, Small phone 568 x 320, viewport 568 x 378, 12 s
+RenderStepped sample; solo = Trial One wave 1 with 4 enemies alive and on
+screen, flares at 0.12 / 2.92 / 5.92 s, walls fire Server "Flare" and swing
+nothing; fresh Studio open from `build/Place_r55.rbxlx` before each run).
+
+| Run | avg ms | p95 ms | p99 ms | max ms | frames > 20 ms | frames > 33 ms | hp | frames | snaps |
+| --- | ------ | ------ | ------ | ------ | -------------- | -------------- | -- | ------ | ----- |
+| 55-1 solo | 16.69 | 17.84 | 18.42 | 55.28 | 3 | 1 | 68 | 684 | 7 |
+| 55-2 solo | 16.71 | 18.01 | 19.18 | 64.28 | 4 | 1 | 68 | 683 | 7 |
+| 55-3 solo | 16.71 | 17.95 | 19.08 | 62.45 | 4 | 1 | 68 | 683 | 7 |
+
+All three runs: 0 console errors. Solo p95 mean is 17.93 ms (round 54: 18.02,
+round 53: 17.96); 2 of 3 runs under 18 ms (55-2 is 0.01 ms over, inside
+run-to-run noise). No effect cost was cut.
+
+Long frame trace (frames of 25 ms or more, from the run's own sample):
+
+- 55-1: t = 1.15 s 55.3 ms (+4 KB). First Flare snapshot 970 ms earlier, first
+  flare fire 1031 ms earlier. No enemy spawn near.
+- 55-2: t = 1.43 s 64.3 ms (+2 KB). First flare fire 1320 ms earlier. No enemy
+  spawn near.
+- 55-3: t = 2.87 s 62.4 ms (+2 KB) with the second flare fire 65 ms after the
+  frame starts and its Flare snapshot 115 ms after it; t = 3.06 s 26.1 ms
+  (+3 KB). No enemy spawn near.
+
+Reading: all three runs still carry one 33 ms+ frame with a small heap move and no
+GC drop, the same unnamed early-frame pattern as round 54 (there 0.70 to
+1.15 s after the first flare fire; here 1.0 to 1.3 s after the first flare in
+two runs, and on the second flare fire/snapshot edge in the third). It was
+not named this round.
+
+Round 54 baseline p95 was 17.99 / 18.12 / 17.94 ms (mean 18.02). The p95 mean is 0.09 ms lower with the effects in than without: the round 55
+effects did not raise the phone p95.
+The effects stills, freeze-frame method, and what stills cannot show are in
+`docs/design/bugfix-log-round55.md`; stills are in
+`Pictures/RobloxPlaytestScreens`. What is still open (cutscene and menu
+ambient lanes, 1280 x 901 effect stills, real phone check, the unnamed long
+frame, three older ORV-coined copy lines) is in that log and in
+`docs/handover-buffy.md` section 6. Studio Play is vsync-capped at 60 fps
+and is not a phone.

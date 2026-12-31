@@ -208,12 +208,74 @@ TrialData.Knockback = {
 	EdgeMargin = 1.2,
 }
 
+-- Round 55: visual-only tuning for the effects pass. Nothing here changes
+-- damage, reach, swing timing, hitstop, stun time, cooldowns or rewards.
+TrialData.Fx = {
+	Hit = {
+		-- Per swing (1, 2, 3): arc reach, arc seconds, gold spark count and orb
+		-- size, then the heavier kill values. ArcSweepDeg is the flat angle the
+		-- gold arc runs through: forehand right to left, backhand left to right,
+		-- swing 3 a wide overhead cut.
+		ArcRadius = { 3.3, 3.55, 4.0 },
+		ArcSeconds = { 0.2, 0.22, 0.26 },
+		ArcSweepDeg = { { 78, -78 }, { -82, 72 }, { 62, -34 } },
+		ArcTilt = { 0.05, 0.3, 1 },
+		Sparks = { 2, 3, 6 },
+		KillSparks = 8,
+		SparkLife = 0.26,
+		SparkSpeed = 8.5,
+		OrbLife = 0.13,
+		OrbScale = { 1.0, 1.15, 1.45 },
+		KillOrbScale = 1.9,
+	},
+	Flare = {
+		-- Blast: the core swells past the old 4.8 studs, the floor zone opens as
+		-- an expanding shock ring to the stun radius, the light pool shrinks as
+		-- it fades, and each caught enemy carries a pulsing gold shell.
+		CoreGrow = 7.0,
+		CoreStart = 1.4,
+		ShockSeconds = 0.28,
+		ZoneStart = 0.32,
+		LightRangeIdle = 16,
+		LightRangeKick = 42,
+		SmokePuffs = 22,
+		StunFill = 0.4,
+		StunPulse = 0.2,
+		StunPulseHz = 5.5,
+		CaughtSparks = 2,
+	},
+	Break = {
+		DustLife = 1.3,
+		DustCount = 6,
+		DustMotes = 16,
+		LightPeak = 2.8,
+		LightSettle = 0.7,
+		LightSeconds = 1.8,
+	},
+	Warden = {
+		AuraFill = 0.86,
+		AuraOutline = 0.05,
+		LightPeak = 2.6,
+		LightSeconds = 1.5,
+		SpawnSparks = 8,
+		CoreSparks = 8,
+		CoreOrbScale = 2.4,
+		GiftSeconds = 0.55,
+		GiftFlash = 0.1,
+		GiftSparks = 4,
+	},
+}
+
+-- Round 55: the ash emitter is now one slow dust lane per trial scene, not a
+-- random field: a narrow band of pale motes drifting along the scene, lit by
+-- the set lamps. Fewer, slower, larger and longer-lived than the old ash.
 TrialData.Ambient = {
 	AshPoint = { 0, 3.4, 5 },
-	AshRate = 12,
-	AshLifetime = { 3.5, 6.5 },
-	AshSpeed = { 0.35, 1.1 },
-	AshSize = { 0.07, 0.16 },
+	AshRate = 3,
+	AshLifetime = { 8, 13 },
+	AshSpeed = { 0.18, 0.4 },
+	AshSize = { 0.12, 0.26 },
+	AshSpread = { 2, 3 },
 	MistPoint = { 0, 0.16, 6 },
 	MistRate = 6,
 	MistLifetime = { 5, 8 },
@@ -909,7 +971,9 @@ TrialData.TrialTwo = {
 		-- Worst wave 6 Loam (96) + 4 Silt (48) + 47 = 191. Trial arena with
 		-- 10 Silt: 47 + 120 = 167 of the 170 part cap.
 		ArenaParts = 47,
-		ArenaLights = 7,
+		-- Round 55: +1 DeckLight (Warden pulse and the settling gold light after
+		-- the 150 s break). Measured with 10 Silt: 10 lights of the 12 cap.
+		ArenaLights = 10,
 		ArenaEmitters = 3,
 		LoamParts = 16,
 		FullWaveParts = 191,
