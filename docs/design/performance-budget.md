@@ -2481,3 +2481,5 @@ Caps unchanged. Phone p95 not re-run (round 60: 17.87 ms).
 ## Round 90: BUILD 90 stamp only; held-frame pose capture closed (swing held but body blocks arc; dodge/tell/Warden holds missed); no player-facing change
 
 ## Round 92: FrontDoorMouth lengthened landing (arena 170/170 parts, 12/12 lights); phone p95 not measured (FR runner error, last valid 17.87 ms round 60); spawn still still shows no mouth (yellow floor flood)
+
+## Round 93: phone p95 measured 17.98 / 17.73 ms (mean p95 17.86 ms, mean frame 16.66 / 16.64 ms, max 19.89 / 18.75 ms, 720 / 721 frames, 0 over 33 ms; r2 after trial ended); no light change, yellow flood was a burning flare; arena 170/170 parts, 12/12 lights
