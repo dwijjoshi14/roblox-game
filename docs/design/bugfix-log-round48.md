@@ -168,8 +168,9 @@ CHECKS PASSED (includes the new round 48 checks in
   back from (-11.16, 0) to (-11.16, 5.48), 5.48 studs, stopped by the room
   bounds. A second Q inside the cooldown did not move. W + Q stepped forward
   8.00 studs to (-11.16, -2.52). Console logged the SFX_Dodge_01 placeholder
-  line once; 0 error lines in that dump. Logs `r48b.log`,
-  `r48_console_b.txt`.
+  line once. The dump also has two stack traces from the harness probes (a
+  command parse error and a nil TrialAction lookup), no game error; the phone
+  run dump below has 0 error lines. Logs `r48b.log`, `r48_console_b.txt`.
 - Phone device (568 x 320, viewport 568 x 378), touch layout: after one touch
   click the input state was `touch=true kb=false mouse=false`; the trial
   started with `TouchLayer` and buttons PauseButton, ReadButton,
