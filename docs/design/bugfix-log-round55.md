@@ -243,7 +243,26 @@ captures this round are the live-join BUILD 55 stamp checks (section 6).
 
 ## 6. Publish
 
-PENDING_PUBLISH
+- Code commit on main before publish: `a706364`; the publish record update is
+  the next commit.
+- Studio: `build/Place_r55.rbxlx` open from disk (the build after round 55
+  checks), Test tab, Publish As, MERIDIAN card, MERIDIAN row selected,
+  Overwrite. Studio showed the asset permission dialog ("Some assets need
+  permission to load"); "Grant Permissions and Publish" was clicked, as in
+  rounds 52 to 54. The Studio log reads `Go to
+  PublishGrantAssetsPermissions` at 09:49:21.091Z, `Go to PublishSuccessful`
+  at 09:49:23.695Z, `PublishToDifferentGame srcPlaceId=0,
+  dstPlaceId=72188282576032, srcUniverse=0, dstUniverse=10795591317` at
+  09:49:23.730Z, `Published "MERIDIAN" to Roblox.` at 09:49:23.740Z and
+  `PublishPlaceTime : 44.1837 sec`. The Manage audience dialog ("MERIDIAN is
+  ready to test!") was closed with Done; the Studio window title changed to
+  "MERIDIAN - Roblox Studio". No audience setting was changed.
+- Live join: `roblox://placeId=72188282576032` in a fresh RobloxPlayerBeta.
+  At 1280 x 901 the hub menu shows `BUILD 55` at the bottom right
+  (`v55_live_1280x901_s0.png`, crop `v55_build_1280x901.png`). At 1920 x 1080
+  the same stamp reads `BUILD 55` (`v55_live_1920x1080_s0.png`, crop
+  `v55_build_1920x1080.png`). All four files are in
+  `Pictures/RobloxPlaytestScreens`. The player was closed after the check.
 
 ## 7. What still looks weak
 
