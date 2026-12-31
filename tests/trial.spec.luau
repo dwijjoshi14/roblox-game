@@ -87,9 +87,9 @@ check(
 )
 check(
 	"Trial Two budget fields read 47 static and 191 worst wave",
-	T2.Budget.ArenaParts == 47
-		and T2.Budget.FullWaveParts == 191
-		and T2.Budget.ArenaLights == 10
+	T2.Budget.ArenaParts == 50
+		and T2.Budget.FullWaveParts == 194
+		and T2.Budget.ArenaLights == 12
 		and T2.Budget.ArenaEmitters == 3
 		and T2.Budget.LoamParts == 16
 )
@@ -1244,7 +1244,7 @@ check(
 check(
 	"r79 build stamp single source BuildInfo (Number 79, MenuUI uses BuildInfo.Stamp)",
 	string.find(fs.readFile("src/client/Menu/MenuUI.luau"), "buildStamp.Text = BuildInfo.Stamp", 1, true) ~= nil
-		and string.find(fs.readFile("src/shared/BuildInfo.luau"), "Number = 86", 1, true) ~= nil
+		and string.find(fs.readFile("src/shared/BuildInfo.luau"), "Number = 87", 1, true) ~= nil
 )
 
 -- Round 55: effects pass. Visual only: no balance, cap, hitstop or copy change.

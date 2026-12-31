@@ -389,20 +389,20 @@ return function(check: (string, boolean) -> ())
 		loamRigs[1].body.Size.X > maxRigs[1].body.Size.X and loamRigs[1].body.Size.Y > maxRigs[1].body.Size.Y
 	)
 	check(
-		"Trial Two worst full wave (6 Loam + 4 Silt) is 191 parts",
+		"Trial Two worst full wave (6 Loam + 4 Silt) is 194 parts",
 		loamWorstParts == T2.Budget.FullWaveParts
-			and loamWorstParts == 191
+			and loamWorstParts == 194
 			and loamWorstParts <= TrialData.Budget.ArenaParts
 	)
 	check(
-		"Trial Two budget fields: 47 static, 191 worst wave, 10 lights, 3 emitters",
-		T2.Budget.ArenaParts == 47
-			and arenaStats.parts == 47
-			and handles.parts == 47
-			and fullParts == 167
-			and T2.Budget.ArenaLights == 10
-			and arenaStats.lights == 10
-			and fullLights == 10
+		"Trial Two budget fields: 50 static, 194 worst wave, 12 lights, 3 emitters",
+		T2.Budget.ArenaParts == 50
+			and arenaStats.parts == 50
+			and handles.parts == 50
+			and fullParts == 170
+			and T2.Budget.ArenaLights == 12
+			and arenaStats.lights == 12
+			and fullLights == 12
 			and T2.Budget.ArenaEmitters == 3
 			and fullEmitters == 3
 	)
@@ -414,7 +414,7 @@ return function(check: (string, boolean) -> ())
 			and handles.deckLight.Name == "DeckLight"
 			and handles.deckLight.Brightness == 0
 			and handles.deckLight.Range == 44
-			and arenaStats.lights == 10
+			and arenaStats.lights == 12
 			and arenaStats.emitters == 3
 			and fullLights <= TrialData.Budget.ArenaLights
 			and fullEmitters <= TrialData.Budget.ArenaEmitters

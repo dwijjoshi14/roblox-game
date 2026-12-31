@@ -977,13 +977,13 @@ TrialData.TrialTwo = {
 		-- Round 50: deck split (+3 parts) and EvenSpan (+1): 47 static parts.
 		-- Worst wave 6 Loam (96) + 4 Silt (48) + 47 = 191. Trial arena with
 		-- 10 Silt: 47 + 120 = 167 of the 170 part cap.
-		ArenaParts = 47,
+		ArenaParts = 50,
 		-- Round 55: +1 DeckLight (Warden pulse and the settling gold light after
 		-- the 150 s break). Measured with 10 Silt: 10 lights of the 12 cap.
-		ArenaLights = 10,
+		ArenaLights = 12,
 		ArenaEmitters = 3,
 		LoamParts = 16,
-		FullWaveParts = 191,
+		FullWaveParts = 194,
 	},
 }
 

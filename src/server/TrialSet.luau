@@ -386,6 +386,41 @@ function TrialSet.build(): Handles
 	bayWindow.CanCollide = false
 	addLight(bayWindow, "BayLight", 22, 1.0, color(150, 200, 255))
 	newPart(folder, "Cupboard", Vector3.new(5, 2.4, 0.5), CFrame.new(8, 1.2, -13.1), steel)
+	-- Round 87: three cold blue mouths for the Trial Two entry points that had none:
+	-- CarriageFront (bay doorway threshold), CarriageRear (bay right wall base) and
+	-- SpanEdge (far deck step edge). Neon cold blue (120, 190, 255) hot inside.
+	local frontMouth = newPart(
+		folder,
+		"FrontDoorMouth",
+		Vector3.new(5.0, 0.08, 0.6),
+		CFrame.new(0, 0.05, -7.9),
+		Color3.fromRGB(120, 190, 255),
+		Enum.Material.Neon
+	)
+	frontMouth.CanCollide = false
+	frontMouth.CastShadow = false
+	local rearMouth = newPart(
+		folder,
+		"RearDoorMouth",
+		Vector3.new(0.12, 1.8, 2.6),
+		CFrame.new(11.55, 0.9, -10.7),
+		Color3.fromRGB(120, 190, 255),
+		Enum.Material.Neon
+	)
+	rearMouth.CanCollide = false
+	rearMouth.CastShadow = false
+	addLight(rearMouth, "RearMouthLight", 8, 1.6, Color3.fromRGB(120, 190, 255))
+	local spanMouth = newPart(
+		folder,
+		"SpanEdgeMouth",
+		Vector3.new(0.5, 0.08, 8),
+		CFrame.new(13.0, 0.05, -4),
+		Color3.fromRGB(120, 190, 255),
+		Enum.Material.Neon
+	)
+	spanMouth.CanCollide = false
+	spanMouth.CastShadow = false
+	addLight(spanMouth, "SpanEdgeLight", 8, 1.6, Color3.fromRGB(120, 190, 255))
 
 	-- Station name board on the bay wall beside the old doorway, facing the
 	-- platform: dark enamel field, gold rim, cyan line name and gold station

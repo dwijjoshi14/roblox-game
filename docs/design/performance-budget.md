@@ -2471,3 +2471,5 @@ Caps unchanged. Phone p95 not re-run (round 60: 17.87 ms).
 ## Round 85: TrialTrain ArmrestL/R reshaped to 4.2 x 4.2 floor grates at vent points, vent lights 2.0/9; train 102 static / 230 full wave, lights 8/12
 
 ## Round 86: TrialTrain vent grates plain Neon cold blue (120,190,255) top, dark rim side texture; temp proof camera out of build; train 102 static / 230 full wave, lights 8/12
+
+## Round 87: TrialSet 3 cold blue mouth parts (CarriageFront, CarriageRear, SpanEdge) + 2 cold blue lights; arena 170/170 parts, 12/12 lights, Trial Two full wave 194 parts
