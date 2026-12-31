@@ -2280,3 +2280,24 @@ first flare fire, the same unnamed early-frame pattern as rounds 54 and 55.
 The details, the rig finding (Studio R15 avatars now use AnimationConstraint
 joints, so the Motor6D joint lane was inert and unmeasured) and the open items
 are in `docs/design/bugfix-log-round56.md`.
+
+## Round 57: movement pass (10x brief section 3.4) and round 56 leftovers
+
+Per-frame work added: small. `TrialController` touch movement eases its stick
+vector (two `exp` calls per frame on touch). `TrialEffects` seats arc blades at
+the tip in `startArc` and pre-warms the flare light for 0.15 s at trial start
+(one-off). No new light, emitter, ScreenGui, mesh, texture or sound.
+
+Budget after: trial arena 167 of 170 parts, 10 of 12 lights, 3 of 8 emitters;
+trial train 230 of 230, 6 lights, 3 emitters; menu 406 of 450, 12 lights, 8
+emitters; cutscene 373, 12 lights, 8 emitters (all unchanged). Place size
+1,509,048 bytes (round 56 1,507,234).
+
+Phone p95 at 568 x 320, three clean fresh-reopen runs (12 s, Trial One wave 1,
+three flares, 0 console errors): 17.93 / 17.87 / 18.09 ms, mean 17.96 ms
+(round 56: 18.16). Mean under the 18 ms bar. Averages 16.69 / 16.74 / 16.69 ms.
+Each run still has one 33 ms+ frame (57.8, 82.7, 52.0 ms) 0.74 to 1.35 s after
+the first flare fire; the round 57 flare light pre-warm did not remove it and
+the cause is still open. Details and the partial items (traversal partial
+touch-only, phone controls audited only, hub and arena readability not done,
+stills not taken) are in `docs/design/bugfix-log-round57.md`.

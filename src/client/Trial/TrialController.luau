@@ -65,6 +65,7 @@ local reduceMotionOn = false
 local touchMode = TrialLayout.isTouch(UserInputService.TouchEnabled, UserInputService.KeyboardEnabled)
 local touchMove = Vector2.zero
 local touchWasMoving = false
+local smoothMove = Vector3.zero
 local touchControlsDisabled = false
 -- True after the route left the trial (Menu or hub). A late snapshot from the
 -- room that just closed must never build the trial HUD over the menu again.
@@ -401,6 +402,7 @@ local function stopSession()
 	sessionToken += 1
 	touchMove = Vector2.zero
 	touchWasMoving = false
+	smoothMove = Vector3.zero
 	dodgeAt = -10
 	dodgeBusyUntil = -10
 	predictedDodgeAt = -10
@@ -769,8 +771,14 @@ function TrialController.start()
 
 	-- Touch movement: camera-relative Humanoid:Move from the thumbstick vector.
 	-- Runs only on touch-only devices; desktop movement stays with the default controls.
-	RunService.RenderStepped:Connect(function()
-		if not sessionActive or not touchMode then
+	-- Round 57: the stick vector eases toward its target (accel 9/s, release 11/s)
+	-- so starts, stops and turns feel weighted. Magnitude never passes 1, so top
+	-- speed stays the humanoid WalkSpeed; speed checks see equal or lower speed.
+	RunService.RenderStepped:Connect(function(dt: number)
+		if not sessionActive then
+			return
+		end
+		if not touchMode then
 			return
 		end
 		local character = Players.LocalPlayer.Character
@@ -778,43 +786,45 @@ function TrialController.start()
 		if humanoid == nil or humanoid.Health <= 0 then
 			return
 		end
+		local target = Vector3.zero
+		local stick = 0
 		-- Round 48: the thumbs are off while a dodge step or its recovery runs.
-		if os.clock() < dodgeBusyUntil then
-			if body then
-				(body :: TrialBody.Body):setTouchMove(0)
+		if os.clock() >= dodgeBusyUntil and touchMove.Magnitude >= 0.12 then
+			local camera = workspace.CurrentCamera
+			local look = if camera then camera.CFrame.LookVector else Vector3.new(0, 0, -1)
+			local forward = Vector3.new(look.X, 0, look.Z)
+			if forward.Magnitude < 0.01 then
+				forward = Vector3.new(0, 0, -1)
+			else
+				forward = forward.Unit
 			end
+			local right = Vector3.new(-forward.Z, 0, forward.X)
+			target = right * touchMove.X + forward * touchMove.Y
+			if target.Magnitude > 1 then
+				target = target.Unit
+			end
+			stick = touchMove.Magnitude
+		end
+		local rate = if target.Magnitude > smoothMove.Magnitude then 9 else 11
+		local k = 1 - math.exp(-math.max(dt, 0.001) * rate)
+		smoothMove = smoothMove:Lerp(target, k)
+		if target.Magnitude < 0.01 and smoothMove.Magnitude < 0.06 then
+			smoothMove = Vector3.zero
+		end
+		if stick <= 0 and smoothMove.Magnitude < 0.01 then
 			if touchWasMoving then
 				touchWasMoving = false
 				humanoid:Move(Vector3.zero, false)
 			end
-			return
-		end
-		if touchMove.Magnitude < 0.12 then
 			if body then
 				(body :: TrialBody.Body):setTouchMove(0)
 			end
-			if touchWasMoving then
-				touchWasMoving = false
-				humanoid:Move(Vector3.zero, false)
-			end
 			return
 		end
-		local camera = workspace.CurrentCamera
-		local look = if camera then camera.CFrame.LookVector else Vector3.new(0, 0, -1)
-		local forward = Vector3.new(look.X, 0, look.Z)
-		if forward.Magnitude < 0.01 then
-			forward = Vector3.new(0, 0, -1)
-		else
-			forward = forward.Unit
-		end
-		local right = Vector3.new(-forward.Z, 0, forward.X)
-		local direction = right * touchMove.X + forward * touchMove.Y
-		if direction.Magnitude > 1 then
-			direction = direction.Unit
-		end
+		local direction = smoothMove
 		humanoid:Move(direction, false)
 		if body then
-			(body :: TrialBody.Body):setTouchMove(touchMove.Magnitude)
+			(body :: TrialBody.Body):setTouchMove(stick)
 		end
 		touchWasMoving = true
 	end)

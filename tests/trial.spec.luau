@@ -1242,8 +1242,8 @@ check(
 		and string.find(serverSource, "function TrialService._devWarden", 1, true) ~= nil
 )
 check(
-	"r56 MenuUI build stamp reads BUILD 56",
-	string.find(fs.readFile("src/client/Menu/MenuUI.luau"), 'buildStamp.Text = "BUILD 56"', 1, true) ~= nil
+	"r57 MenuUI build stamp reads BUILD 57",
+	string.find(fs.readFile("src/client/Menu/MenuUI.luau"), 'buildStamp.Text = "BUILD 57"', 1, true) ~= nil
 )
 
 -- Round 55: effects pass. Visual only: no balance, cap, hitstop or copy change.
@@ -1348,6 +1348,24 @@ check(
 		and TrialData.TrialTwo.Warden.CoreFlares == 1
 		and string.find(effectsFile, "WardenAura", 1, true) ~= nil
 		and string.find(fs.readFile("src/client/Trial/TrialEnemyAnim.luau"), "Anim.Warden.Rise", 1, true) ~= nil
+)
+
+-- Round 57: arc blade seating, flare pre-warm, touch move smoothing.
+check(
+	"r57 arc blades are seated on the tip when they go active",
+	string.find(effectsFile, "blade.part.CFrame = CFrame.new(arcTipLast)", 1, true) ~= nil
+)
+check(
+	"r57 flare light is pre-warmed for the first 0.15 s of a trial",
+	string.find(effectsFile, "prewarmUntil = elapsedFx + 0.15", 1, true) ~= nil
+		and string.find(effectsFile, "flareLight.Brightness = 0.06", 1, true) ~= nil
+)
+local ctrlFile = fs.readFile("src/client/Trial/TrialController.luau")
+check(
+	"r57 touch movement eases toward the stick and never passes magnitude 1",
+	string.find(ctrlFile, "local smoothMove = Vector3.zero", 1, true) ~= nil
+		and string.find(ctrlFile, "smoothMove = smoothMove:Lerp(target, k)", 1, true) ~= nil
+		and string.find(ctrlFile, "if target.Magnitude > 1 then", 1, true) ~= nil
 )
 
 if failures > 0 then

@@ -511,6 +511,8 @@ function TrialEffects.new(): Effects
 	local dustIndex = 0
 	local damageIndex = 0
 	local elapsedFx = 0
+	-- Round 57: flare light pre-warm window (first 0.15 s of a trial).
+	local prewarmUntil = -1
 	local clockSeconds = TrialData.TrialTwo.Clock.Seconds
 	local clockPhase = "Idle"
 	local healthRatio = 1
@@ -1180,6 +1182,11 @@ function TrialEffects.new(): Effects
 				elseif order == 2 then Color3.fromRGB(255, 214, 130)
 				else Color3.fromRGB(255, 190, 100)
 			blade.part.Transparency = 0.05
+			-- Round 57: seat the blade on the tip the moment it goes active. Before
+			-- this it kept its parked CFrame at world (0, -30, 0) for one frame,
+			-- which read 33 to 35 studs from the tip in the round 56 sampler.
+			blade.part.Size = Vector3.new(FX.Hit.ArcBladeWidth, FX.Hit.ArcBladeThick, 0.24)
+			blade.part.CFrame = CFrame.new(arcTipLast)
 		end
 	end
 
@@ -1387,6 +1394,30 @@ function TrialEffects.new(): Effects
 	-- (break settle and Warden pulse) and the delayed gift sparks. Every loop
 	-- skips inactive entries with one boolean test and writes nothing.
 	local function updateFx(dt: number)
+		-- Round 57: pre-warm the flare light and core for the first 0.15 s of a
+		-- trial, so the renderer builds the flare light path during the fade-in
+		-- instead of 1.0 s after the first flare fires (the 33 ms+ early frame
+		-- rounds 53 to 56 could not name).
+		if prewarmUntil > 0 then
+			if elapsedFx < prewarmUntil then
+				if flareLight then
+					flareLight.Brightness = 0.06
+					flareLight.Range = 12
+				end
+				if flareCore then
+					flareCore.Transparency = 0.92
+				end
+			else
+				if flareLight and flareLight.Brightness > 0 and flareLight.Brightness <= 0.07 then
+					flareLight.Brightness = 0
+					flareLight.Range = 34
+				end
+				if flareCore and flareCore.Transparency > 0.85 and flareCore.Transparency < 1 then
+					flareCore.Transparency = 1
+				end
+				prewarmUntil = -1
+			end
+		end
 		-- Round 56: sample the baton tip first, then place each blade on its own
 		-- slice of the trail (newest at the tip, older slices fade out behind).
 		local anyArc = false
@@ -1821,6 +1852,7 @@ function TrialEffects.new(): Effects
 			refreshLampStates()
 			refreshDeckParts()
 			refreshWarmLamps()
+			prewarmUntil = elapsedFx + 0.15
 			unbindCamera = TrialCamera.add(onRender)
 		end,
 		stop = function(_self: Effects)
@@ -1889,6 +1921,7 @@ function TrialEffects.new(): Effects
 			end
 			clearWardenAuras()
 			stopCombatFx()
+			prewarmUntil = -1
 			giftPlate.Visible = false
 			giftPlate.BackgroundTransparency = 1
 			breakLit = false
