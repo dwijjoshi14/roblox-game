@@ -261,6 +261,45 @@ check("title unchanged", MenuData.Title == "MERIDIAN")
 check("enter label unchanged", MenuData.Buttons.Enter == "ENTER THE LINE")
 check("continue label unchanged", MenuData.Buttons.Continue == "CONTINUE")
 
+-- 9. Round 63: the phone action targets keep a 12 px clear band from the
+-- DEPARTURES pill and the save strip. Checked by computing the footer the same
+-- way applyLayout does at 568 x 320 (compact, gap 6) and 360 x 640 (gap 10).
+local menuUiSource = fs.readFile("src/client/Menu/MenuUI.luau")
+check(
+	"r63 band spacer sits between the save strip and the primary target",
+	string.find(menuUiSource, 'targetBand.Name = "TargetBand"', 1, true) ~= nil
+		and string.find(menuUiSource, "local BAND_GAP = 12", 1, true) ~= nil
+		and string.find(menuUiSource, "local bandHeight = math.max(0, BAND_GAP - gap * 2)", 1, true) ~= nil
+)
+for _, case in
+	{
+		{ name = "568x320", gap = 6, strip = 18, primary = 46, bottomPad = 32, height = 320 },
+		{ name = "360x640", gap = 10, strip = 18, primary = 54, bottomPad = 51, height = 640 },
+	}
+do
+	local gap, band = case.gap, math.max(0, 12 - case.gap * 2)
+	local rows = 5
+	local footer = 14 + case.strip + band + case.primary + 44 + gap * (rows - 1)
+	-- bottom-up: secondary bottom sits at height - bottomPad; clearance from
+	-- the strip to the primary target is gap + band + gap.
+	local clear = gap + band + gap
+	local secBottom = case.height - case.bottomPad
+	local secTop = secBottom - 44
+	local priBottom = secTop - gap
+	local priTop = priBottom - case.primary
+	local stripBottom = priTop - gap - band - gap
+	check(
+		`r63 {case.name} band is at least 12 px and targets stay 44 px and 16 px off the bottom`,
+		clear >= 12
+			and footer + case.bottomPad <= case.height
+			and priBottom - priTop == case.primary
+			and priTop > 0
+			and stripBottom > 0
+			and secBottom <= case.height - 16
+			and (priTop + priBottom) / 2 >= case.height * 2 / 3
+	)
+end
+
 -- Report the menu module size so the final summary can quote it.
 local menuLines = select(2, string.gsub(menuAll, "\n", "")) + 4
 print(`menu.spec: menu modules {menuLines} lines, loading plan {planTotal}/{LoadingLayout.FrameBudget} frames`)

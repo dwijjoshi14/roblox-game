@@ -2360,3 +2360,13 @@ and 2 of the brief were not done: no phone control moved, no gold next action
 added, no annotated stills, no timed fresh-profile note. Phone p95 was not
 re-measured; round 60 read 17.87 ms. See
 `docs/design/bugfix-log-round62.md`.
+
+## Round 63: phone action targets get a 12 px band from pill and save strip
+
+MenuUI footer only: a TargetBand spacer between SaveStrip and the primary
+target gives `bandHeight = max(0, 12 - gap * 2)`, so strip-to-primary clearance
+goes from 6 to 12 px at 568 x 320 and from 10 to 20 px at 360 x 640. No target
+moved; panel top rose 6 px (568 x 320) and 10 px (360 x 640). Sizes unchanged
+(primary 420 x 46 / 320 x 54, secondary 44 tall). No parts, lights, emitters,
+textures or copy changed. Annotated stills not taken; phone p95 not re-run
+(round 60: 17.87 ms). See `docs/design/bugfix-log-round63.md`.

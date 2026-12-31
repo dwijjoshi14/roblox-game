@@ -224,9 +224,20 @@ local function new(options: Options): MenuUI
 	end
 	saveStrip.Visible = options.hasSave
 
+	-- Round 63: invisible band between the save strip and the action targets.
+	-- It carries any missing clearance so every phone action target keeps at
+	-- least 12 px from the DEPARTURES pill above and from the save strip.
+	local targetBand = Instance.new("Frame")
+	targetBand.Name = "TargetBand"
+	targetBand.LayoutOrder = 3
+	targetBand.BackgroundTransparency = 1
+	targetBand.BorderSizePixel = 0
+	targetBand.Size = UDim2.fromOffset(1, 0)
+	targetBand.Parent = panel
+
 	local secondaryRow = Instance.new("Frame")
 	secondaryRow.Name = "SecondaryRow"
-	secondaryRow.LayoutOrder = 4
+	secondaryRow.LayoutOrder = 5
 	secondaryRow.BackgroundTransparency = 1
 	secondaryRow.BorderSizePixel = 0
 	secondaryRow.Size = UDim2.new(1, 0, 0, Theme.TouchTarget)
@@ -269,7 +280,7 @@ local function new(options: Options): MenuUI
 	buildStamp.AnchorPoint = Vector2.new(1, 1)
 	buildStamp.Position = UDim2.new(1, -16, 1, -10)
 	buildStamp.Size = UDim2.fromOffset(120, 18)
-	buildStamp.Text = "BUILD 62"
+	buildStamp.Text = "BUILD 63"
 	buildStamp.FontFace = Theme.Font.Mono
 	buildStamp.TextSize = 14
 	buildStamp.TextColor3 = PAPER
@@ -333,7 +344,7 @@ local function new(options: Options): MenuUI
 		primaryText = MenuData.Buttons.Continue
 	end
 	local primaryHandler = if options.hasSave then options.onContinue else options.onEnter
-	local primaryRecord = buttons.add(primaryText, "Primary", 3, true, primaryHandler, panel)
+	local primaryRecord = buttons.add(primaryText, "Primary", 4, true, primaryHandler, panel)
 
 	local secondaryRecords: { MenuButtons.ButtonRecord } = {}
 	if options.hasSave then
@@ -381,8 +392,21 @@ local function new(options: Options): MenuUI
 		-- layout will place (hidden rows take no space and no gap).
 		local headerHeight = 14
 		local stripHeight = if saveStrip.Visible then 18 else 0
-		local rowCount = 3 + (if stripHeight > 0 then 1 else 0)
-		local footerHeight = headerHeight + stripHeight + primaryHeight + Theme.TouchTarget + gap * (rowCount - 1)
+		-- Round 63: the band rule. A phone action target keeps at least
+		-- BAND_GAP px below the DEPARTURES pill and above the save strip. The
+		-- list gap on both sides of the band counts, so the band only adds the
+		-- missing pixels and no target moves where the gap already covers it.
+		local BAND_GAP = 12
+		local bandHeight = math.max(0, BAND_GAP - gap * 2)
+		targetBand.Size = UDim2.fromOffset(1, bandHeight)
+		targetBand.Visible = true
+		local rowCount = 4 + (if stripHeight > 0 then 1 else 0)
+		local footerHeight = headerHeight
+			+ stripHeight
+			+ bandHeight
+			+ primaryHeight
+			+ Theme.TouchTarget
+			+ gap * (rowCount - 1)
 		-- Clear gap under the secondary row. gui.AbsoluteSize is already the
 		-- device safe area (ScreenInsets.DeviceSafeInsets), so the pad is the
 		-- only inset left to respect. Small screens keep at least 8 px under the
