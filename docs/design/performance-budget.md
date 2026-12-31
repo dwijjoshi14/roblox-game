@@ -2352,3 +2352,11 @@ movement stills. Blocker found: Studio Play on the 568x320 viewport preset is
 not in touch mode (no MovePad in PlayerGui), so the touch-stick path cannot be
 driven there. Phone p95 was not re-measured this round; round 60 read 17.87 ms.
 See `docs/design/bugfix-log-round61.md`.
+
+## Round 62: stamp-only build again; nothing measured (phone p95 not re-run)
+
+BUILD 62 carries only the stamp bump (check.sh exit 0, caps unchanged). Steps 1
+and 2 of the brief were not done: no phone control moved, no gold next action
+added, no annotated stills, no timed fresh-profile note. Phone p95 was not
+re-measured; round 60 read 17.87 ms. See
+`docs/design/bugfix-log-round62.md`.
