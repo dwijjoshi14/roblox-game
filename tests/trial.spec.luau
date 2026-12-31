@@ -11,6 +11,7 @@
 
 local TrialCold = require("../src/shared/TrialCold")
 local TrialThreeRules = require("../src/shared/TrialThreeRules")
+local TrialTwoRunRules = require("../src/shared/TrialTwoRunRules")
 local TrialData = require("../src/shared/TrialData")
 local TrialLayout = require("../src/shared/TrialLayout")
 local TrialLogic = require("../src/shared/TrialLogic")
@@ -786,7 +787,8 @@ check(
 			true
 		) ~= nil
 		and string.find(serverSource, 'if open == nil and trialId == "trial-two" then', 1, true) ~= nil
-		and string.find(serverSource, "\t\tresetPlatform(platformSet())\n\tend", 1, true) ~= nil
+		and string.find(serverSource, "resetPlatform(platformSet())", 1, true) ~= nil
+		and string.find(serverSource, "TrialTwoRun.activate(pset)", 1, true) ~= nil
 )
 check(
 	"r51 co-op proof dev commands exist and are flag gated",
@@ -952,9 +954,19 @@ check(
 )
 check(
 	"r52 clear takes the toll once per run only from Bearers who earned the run",
-	string.find(serverSource, "local toll = if earnedRun and isTwo and room.tollDue then room.toll else 0", 1, true)
+	string.find(
+		serverSource,
+		"local toll = if earnedRun and isTwo and not twoRun and room.tollDue then room.toll else 0",
+		1,
+		true
+	)
 			~= nil
-		and string.find(serverSource, "local reward = TrialLogic.tollReward(baseReward, toll)", 1, true) ~= nil
+		and string.find(
+			serverSource,
+			"local reward = if twoRun then baseReward else TrialLogic.tollReward(baseReward, toll)",
+			1,
+			true
+		) ~= nil
 		and string.find(serverSource, "trial.toll = toll", 1, true) ~= nil
 )
 check(
@@ -1244,9 +1256,9 @@ check(
 		and string.find(serverSource, "function TrialService._devWarden", 1, true) ~= nil
 )
 check(
-	"r79 build stamp single source BuildInfo (Number 105, MenuUI uses BuildInfo.Stamp)",
+	"r79 build stamp single source BuildInfo (Number 106, MenuUI uses BuildInfo.Stamp)",
 	string.find(fs.readFile("src/client/Menu/MenuUI.luau"), "buildStamp.Text = BuildInfo.Stamp", 1, true) ~= nil
-		and string.find(fs.readFile("src/shared/BuildInfo.luau"), "Number = 105", 1, true) ~= nil
+		and string.find(fs.readFile("src/shared/BuildInfo.luau"), "Number = 106", 1, true) ~= nil
 )
 
 -- Round 55: effects pass. Visual only: no balance, cap, hitstop or copy change.
@@ -1530,6 +1542,97 @@ check(
 	t3Record.marks == 330 and t3Record.trialThreeClearCount == 1 and t3Record.trialThreeBestSeconds == 300
 )
 check("Trial Three clear after 300 keeps the 300 best", t3Record.trialThreeBestSeconds == 300)
+
+-- ------------------------------------------------------------ Round 106: Trial Two rework rules
+local t2RunSource = fs.readFile("src/server/TrialTwoRun.luau")
+check(
+	"r106 Trial Two run constants are named and pinned",
+	TrialTwoRunRules.FIRE_SPEED == 5.5
+		and TrialTwoRunRules.FIRE_GRACE_SECONDS == 1.5
+		and TrialTwoRunRules.PANEL_LEAD_SECONDS == 1.5
+		and TrialTwoRunRules.RUN_LENGTH == 54
+		and TrialTwoRunRules.START_X == -26
+		and TrialTwoRunRules.DOOR_CLEAR_MAX_Y == 6
+		and TrialTwoRunRules.DOOR_X == 28
+		and TrialTwoRunRules.FIRE_START_X == -31
+		and TrialTwoRunRules.FIRE_CATCH_MARGIN == 0.8
+		and TrialTwoRunRules.PANEL_COUNT == 8
+		and TrialTwoRunRules.PANEL_LENGTH == 7
+		and TrialTwoRunRules.ALIVE_CAP == 6
+		and TrialTwoRunRules.HEALTH == 100
+		and TrialTwoRunRules.PURSE == 200
+		and TrialTwoRunRules.TEAM_BONUS == 40
+		and TrialTwoRunRules.SILT_COUNT == 8
+		and TrialTwoRunRules.LOAM_COUNT == 4
+		and TrialTwoRunRules.MAX_PLAYERS == 4
+)
+local runSilt, runLoam, runGroups = 0, 0, #TrialTwoRunRules.GROUPS
+for _, group in TrialTwoRunRules.GROUPS do
+	check("r106 group has 3 entries at a trigger x", #group.spawn == 3 and group.triggerX >= TrialTwoRunRules.START_X)
+	for _, item in group.spawn do
+		if item.kind == "Loam" then
+			runLoam += 1
+		else
+			runSilt += 1
+		end
+	end
+end
+check("r106 four groups send 8 Silt and 4 Loam = 12", runGroups == 4 and runSilt == 8 and runLoam == 4)
+check(
+	"r106 fire front, panel warn and drop times read true",
+	TrialTwoRunRules.fireXAt(0) == -31
+		and TrialTwoRunRules.fireXAt(1.5) == -31
+		and math.abs(TrialTwoRunRules.fireXAt(11.5) - 24) < 0.0001
+		and math.abs(TrialTwoRunRules.panelDropAt(1) - (1.5 + 3 / 5.5)) < 0.0001
+		and math.abs(TrialTwoRunRules.panelDropAt(8) - (1.5 + 52 / 5.5)) < 0.0001
+		and math.abs(TrialTwoRunRules.panelWarnAt(1) - 3 / 5.5) < 0.0001
+		and math.abs(TrialTwoRunRules.panelDropAt(2) - TrialTwoRunRules.panelWarnAt(2) - 1.5) < 0.0001
+		and math.abs(TrialTwoRunRules.fireAtDoor() - (1.5 + 59 / 5.5)) < 0.0001
+)
+check(
+	"r106 clear pays 200 solo or 40 more with all standing, once path",
+	TrialTwoRunRules.clearMarks(true) == 240
+		and TrialTwoRunRules.clearMarks(false) == 200
+		and TrialLogic.clearReward("trial-two", true) == 240
+)
+check(
+	"r106 budget: 50 base + 11 run parts, 6 Loam worst wave = 157 <= 194",
+	TrialTwoRunRules.PANEL_COUNT + 3 == 11
+		and T2.Budget.ArenaParts + 11 == 61
+		and T2.Budget.ArenaParts + 11 + TrialTwoRunRules.ALIVE_CAP * T2.Budget.LoamParts == 157
+		and 157 <= T2.Budget.FullWaveParts
+		and T2.Budget.ArenaLights <= 12
+		and T2.Budget.ArenaEmitters <= 3
+)
+local configSource = fs.readFile("src/shared/Config.luau")
+check(
+	"r106 rework stays behind an off build flag and Studio dev gate",
+	string.find(configSource, "BuildTrialTwoRework = false", 1, true) ~= nil
+		and string.find(serverSource, "local function trialTwoReworkOpen", 1, true) ~= nil
+		and string.find(serverSource, 'GetAttribute("MeridianTrialTwoRun") == true', 1, true) ~= nil
+		and string.find(serverSource, 'DevHook.register("t2"', 1, true) ~= nil
+		and string.find(serverSource, 'DevHook.register("rerun2"', 1, true) ~= nil
+		and string.find(serverSource, 'DevHook.register("run"', 1, true) ~= nil
+		and string.find(t2RunSource, "TrialTwoRun.dropPanel", 1, true) ~= nil
+		and string.find(t2RunSource, "TrialTwoRun.setFire", 1, true) ~= nil
+		and string.find(t2RunSource, "Enum.Material.Neon", 1, true) ~= nil
+)
+check(
+	"r106 run rules are wired into the server without new keys or textures",
+	string.find(serverSource, "local function activeTickTwoRun", 1, true) ~= nil
+		and string.find(serverSource, "TrialTwoRules.fireXAt(room.elapsed)", 1, true) ~= nil
+		and string.find(serverSource, "TrialTwoRules.panelDropAt(i)", 1, true) ~= nil
+		and string.find(serverSource, "TrialTwoRules.GROUPS[g].triggerX", 1, true) ~= nil
+		and string.find(serverSource, "[TrialTwo] fire kill", 1, true) ~= nil
+		and string.find(serverSource, "[TrialTwo] fall kill", 1, true) ~= nil
+		and string.find(serverSource, "[TrialTwo] enemy kill", 1, true) ~= nil
+		and string.find(serverSource, "DOOR_CLEAR_MAX_Y", 1, true) ~= nil
+		and string.find(t2RunSource, "h.folder.Parent ~= set.folder", 1, true) ~= nil
+		and string.find(serverSource, "[TrialTwo] clear elapsed=", 1, true) ~= nil
+		and TextData.TrialTwo.Lines.Fire ~= nil
+		and string.find(t2RunSource, "Texture", 1, true) == nil
+		and string.find(fs.readFile("src/server/TrialSet.luau"), "RunA = Vector3.new", 1, true) ~= nil
+)
 
 if failures > 0 then
 	print(`trial spec: {failures} FAILED`)

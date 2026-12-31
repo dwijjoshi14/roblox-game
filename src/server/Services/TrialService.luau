@@ -43,6 +43,7 @@ local TrialData = require(Shared:WaitForChild("TrialData"))
 local TrialLogic = require(Shared:WaitForChild("TrialLogic"))
 local TrialCold = require(Shared:WaitForChild("TrialCold"))
 local TrialThreeRules = require(Shared:WaitForChild("TrialThreeRules"))
+local TrialTwoRules = require(Shared:WaitForChild("TrialTwoRunRules"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local FlowService = require(script.Parent:WaitForChild("FlowService"))
@@ -51,6 +52,7 @@ local FlowSignals = require(script.Parent.Parent:WaitForChild("FlowSignals"))
 local TrialSet = require(script.Parent.Parent:WaitForChild("TrialSet"))
 local TrialTrain = require(script.Parent.Parent:WaitForChild("TrialTrain"))
 local TrialLampFloor = require(script.Parent.Parent:WaitForChild("TrialLampFloor"))
+local TrialTwoRun = require(script.Parent.Parent:WaitForChild("TrialTwoRun"))
 local DevShared = require(Shared:WaitForChild("DevHook"))
 local DevHook = require(script.Parent.Parent:WaitForChild("DevHook"))
 
@@ -222,6 +224,12 @@ type Room = {
 	wickLit: { boolean },
 	-- Round 105: true after the Night Bell halves the Hearth to 4 x 4.
 	hearthHalf: boolean,
+	-- Round 106: Trial Two burning-platform run state.
+	twoRework: boolean,
+	runFireX: number,
+	panelWarned: { boolean },
+	panelDropped: { boolean },
+	runGroups: { boolean },
 }
 
 local TrialService = {}
@@ -278,6 +286,18 @@ local function trialThreeOpen(): boolean
 		return false
 	end
 	return game:GetService("ServerScriptService"):GetAttribute("MeridianTrialThree") == true
+end
+
+-- Round 106: Trial Two burning-platform rework stays off for players. The
+-- config build flag turns it on; in Studio the dev command "t2 on" opens it.
+local function trialTwoReworkOpen(): boolean
+	if Config.BuildTrialTwoRework == true then
+		return true
+	end
+	if not RunService:IsStudio() then
+		return false
+	end
+	return game:GetService("ServerScriptService"):GetAttribute("MeridianTrialTwoRun") == true
 end
 
 -- Trial Two runs on the long platform. The Trial One carriage set is removed from
@@ -1028,6 +1048,11 @@ local function createRoom(trialId: string, def: any): Room
 		spots = spots,
 		wickLit = { false, false, false, false },
 		hearthHalf = false,
+		twoRework = false,
+		runFireX = TrialTwoRules.FIRE_START_X,
+		panelWarned = {},
+		panelDropped = {},
+		runGroups = {},
 	}
 	rooms[room.id] = room
 	return room
@@ -1059,10 +1084,19 @@ local function makeMember(player: Player, room: Room, trialId: string, def: any,
 	local slot = freeSlot(room)
 	local spawn: CFrame
 	if isTwo then
-		-- Round 51: four spawns on the near deck. A Bearer who joins a room
-		-- after the 150 s break lands on the far deck's matching slot.
-		local list = if room.broken then set.farSpawns else set.spawns
-		spawn = list[slot + 1] or list[1]
+		if room.twoRework then
+			-- Round 106: run start on panel 1. A mid-run join lands ahead of the fire.
+			local startX = if room.elapsed > 0
+				then math.max(TrialTwoRules.START_X, room.runFireX + 2)
+				else TrialTwoRules.START_X
+			startX = math.min(startX, TrialTwoRules.DOOR_X - 2)
+			spawn = CFrame.new(startX, 3, 4 + (slot - 1.5) * 0.8)
+		else
+			-- Round 51: four spawns on the near deck. A Bearer who joins a room
+			-- after the 150 s break lands on the far deck's matching slot.
+			local list = if room.broken then set.farSpawns else set.spawns
+			spawn = list[slot + 1] or list[1]
+		end
 	else
 		spawn = set.spawns[slot + 1] or set.spawns[1]
 	end
@@ -1180,10 +1214,32 @@ local function startTrial(player: Player, trialId: string, retry: boolean)
 	-- an open Trial Two room keeps its deck state (gold span or broken deck).
 	local open = findOpenRoom(trialId)
 	local room: Room = if open ~= nil then open else createRoom(trialId, def)
+	if trialId == "trial-two" then
+		room.twoRework = trialTwoReworkOpen()
+	end
 	-- Round 51: a new Trial Two room starts on a whole deck. A Bearer who joins
 	-- an open Trial Two room keeps its deck state (gold span or broken deck).
 	if open == nil and trialId == "trial-two" then
-		resetPlatform(platformSet())
+		local pset = platformSet()
+		if room.twoRework then
+			TrialTwoRun.activate(pset)
+			room.panelWarned = {}
+			room.panelDropped = {}
+			room.runGroups = {}
+			for i = 1, TrialTwoRules.PANEL_COUNT do
+				room.panelWarned[i] = false
+				room.panelDropped[i] = false
+			end
+			for g = 1, #TrialTwoRules.GROUPS do
+				room.runGroups[g] = false
+			end
+			room.runFireX = TrialTwoRules.FIRE_START_X
+			room.pending[1] = {}
+			TrialTwoRun.setFire(pset, TrialTwoRules.FIRE_START_X)
+		else
+			TrialTwoRun.deactivate(pset)
+			resetPlatform(platformSet())
+		end
 	end
 	-- Round 104: a fresh Lamp Floor run starts with every Wick Post cold.
 	if open == nil and trialId == "trial-three" then
@@ -1219,6 +1275,9 @@ local function failMember(trial: Trial, line: string)
 	local player = trial.player
 	local room = trial.room
 	trial.phase = "Fail"
+	if trial.trialId == "trial-two" and room.twoRework then
+		print(`[TrialTwo] fail elapsed={string.format("%.1f", room.elapsed)} line="{line}"`)
+	end
 	if room.members[player] == trial then
 		room.members[player] = nil
 	end
@@ -1398,6 +1457,11 @@ local function damageBearer(trial: Trial, amount: number, kind: string?, enemyPo
 	trial.health = TrialLogic.applyDamage(trial.health, amount)
 	mirrorHealth(trial.player, trial.health)
 	if TrialLogic.isFallen(trial.health) then
+		if trial.trialId == "trial-two" and trial.room.twoRework then
+			print(
+				`[TrialTwo] enemy kill elapsed={string.format("%.1f", trial.room.elapsed)} kind={tostring(kind)} amount={amount} hp={trial.health}`
+			)
+		end
 		failMember(trial, trial.def.Lines.Fail)
 		return
 	end
@@ -1469,6 +1533,7 @@ local function clearRoom(room: Room)
 	local def = room.def
 	local isTwo = room.trialId == "trial-two"
 	local isThree = room.trialId == "trial-three"
+	local twoRun = isTwo and room.twoRework
 	local clearSeconds = math.min(def.Clock.Seconds, math.max(0.1, room.elapsed))
 	room.elapsed = def.Clock.Seconds
 	clearEnemies(room)
@@ -1486,8 +1551,8 @@ local function clearRoom(room: Room)
 		-- Round 52: Even Span Toll. Once per run, when the credit was used,
 		-- each Bearer who earned the run pays 20 Marks from the reward, floor 0.
 		-- A late join earns 0 and pays no toll. A failed run never reaches here.
-		local toll = if earnedRun and isTwo and room.tollDue then room.toll else 0
-		local reward = TrialLogic.tollReward(baseReward, toll)
+		local toll = if earnedRun and isTwo and not twoRun and room.tollDue then room.toll else 0
+		local reward = if twoRun then baseReward else TrialLogic.tollReward(baseReward, toll)
 		trial.toll = toll
 		trial.reward = reward
 		local record = DataService.get(player)
@@ -1508,10 +1573,24 @@ local function clearRoom(room: Room)
 					`[TrialThree] clear elapsed={string.format("%.1f", clearSeconds)} reward={reward} marks={progress.marks} t3clears={progress.trialThreeClearCount}`
 				)
 			end
+			if twoRun then
+				print(
+					`[TrialTwo] clear elapsed={string.format("%.1f", clearSeconds)} reward={reward} marks={progress.marks} t2clears={progress.trialTwoClearCount} best={string.format(
+						"%.1f",
+						progress.trialTwoBestSeconds
+					)}`
+				)
+			end
 			if isTwo then
-				-- Every Trial Two clear offers a fresh Patron choice.
-				trial.patronChosen = ""
-				trial.patronDone = false
+				if twoRun then
+					-- Round 106: no Patron Call on the burning run. Clear card stays plain.
+					trial.patronChosen = "none"
+					trial.patronDone = true
+				else
+					-- Every Trial Two clear offers a fresh Patron choice.
+					trial.patronChosen = ""
+					trial.patronDone = false
+				end
 			elseif isThree then
 				-- Round 105: no Trial Three Patron Call yet. Clear card stays plain.
 				trial.patronChosen = "none"
@@ -1551,7 +1630,7 @@ local function clearRoom(room: Room)
 				record.data.progress = progress
 			end
 			trial.aftermathStage = stage
-			trial.aftermathDone = isThree
+			trial.aftermathDone = isThree or twoRun
 			trial.aftermathChoice = ""
 			trial.aftermathGain = gain
 			trial.aftermathPlain = stage == "close" and progress.patronCarried <= 0
@@ -1566,6 +1645,9 @@ local function clearRoom(room: Room)
 			-- the honest line, and handlePatron turns every choice away.
 			trial.patronChosen = ""
 			trial.patronDone = true
+			if twoRun then
+				trial.patronChosen = "none"
+			end
 		end
 		trial.line = fill(def.Service.ClearToast, { reward = reward })
 		setEvent(trial, TrialData.Events.Clear)
@@ -1943,7 +2025,9 @@ local function updateEnemies(room: Room, dt: number)
 		elseif enemy.state == "Windup" then
 			enemy.windupLeft -= dt
 			if enemy.windupLeft <= 0 then
-				local sameZone = if room.trialId == "trial-one" or room.trialId == "trial-three"
+				local sameZone = if room.trialId == "trial-one"
+						or room.trialId == "trial-three"
+						or room.twoRework
 					then true
 					else (enemy.pos.Z < DOOR_Z) == (targetPos.Z < DOOR_Z)
 				if
@@ -1972,7 +2056,9 @@ local function updateEnemies(room: Room, dt: number)
 			end
 			local aim = aimPoint(room, enemy, targetPos)
 			moveEnemy(room, enemy, aim, dt, edef.Speed)
-			local sameZone = if room.trialId == "trial-one" or room.trialId == "trial-three"
+			local sameZone = if room.trialId == "trial-one"
+					or room.trialId == "trial-three"
+					or room.twoRework
 				then true
 				else (enemy.pos.Z < DOOR_Z) == (targetPos.Z < DOOR_Z)
 			if sameZone and enemy.attackCooldown <= 0 and flatDistance(enemy.pos, targetPos) <= edef.AttackRange then
@@ -2085,8 +2171,145 @@ end
 local fireFlare: (Trial, Vector3) -> number
 local spanTick: (Room, number, TrialSet.Handles) -> ()
 
+-- Round 106: Trial Two burning-platform run tick. The fire front moves at a
+-- steady speed, floor panels warn then drop behind it, enemy groups wait ahead,
+-- and reaching the front door clears the room. Fail is fire, fall, or enemy.
+local function activeTickTwoRun(room: Room, dt: number)
+	if room.phase ~= "Active" then
+		return
+	end
+	local def = room.def
+	local set = setFor("trial-two")
+	room.elapsed = TrialLogic.heldElapsed(room.elapsed, dt, room.paused)
+	local fireX = TrialTwoRules.fireXAt(room.elapsed)
+	room.runFireX = fireX
+	TrialTwoRun.setFire(set, fireX)
+
+	-- Floor panels: warn, then drop as the fire reaches each near edge.
+	for i = 1, TrialTwoRules.PANEL_COUNT do
+		local dropAt = TrialTwoRules.panelDropAt(i)
+		local warnAt = TrialTwoRules.panelWarnAt(i)
+		if not room.panelWarned[i] and room.elapsed >= warnAt then
+			room.panelWarned[i] = true
+			TrialTwoRun.warnPanel(set, i)
+			print(
+				`[TrialTwo] panel {i} warning elapsed={string.format("%.1f", room.elapsed)} dropAt={string.format(
+					"%.2f",
+					dropAt
+				)} lead={string.format("%.2f", TrialTwoRules.PANEL_LEAD_SECONDS)}`
+			)
+		end
+		if not room.panelDropped[i] and room.elapsed >= dropAt then
+			room.panelDropped[i] = true
+			TrialTwoRun.dropPanel(set, i)
+			print(`[TrialTwo] panel {i} dropped elapsed={string.format("%.1f", room.elapsed)}`)
+		end
+	end
+
+	-- The fire burns any enemy it passes so the alive cap keeps moving forward.
+	for i = #room.enemies, 1, -1 do
+		local enemy = room.enemies[i]
+		if enemy ~= nil and enemy.pos.X <= fireX then
+			removeEnemyAt(room, i, false)
+		end
+	end
+
+	-- Fall, fire contact, and the furthest active Bearer for group triggers.
+	local progressX = -math.huge
+	for _, member in memberList(room) do
+		if member.phase == "Active" then
+			local root = rootOf(member.player)
+			if root then
+				local p = root.Position
+				if p.Y < -6 then
+					print(
+						`[TrialTwo] fall kill elapsed={string.format("%.1f", room.elapsed)} x={string.format(
+							"%.1f",
+							p.X
+						)} y={string.format("%.1f", p.Y)}`
+					)
+					teleportToSpawn(member.player, member.spawn)
+					failMember(member, def.Lines.Fall)
+				elseif p.X <= fireX + TrialTwoRules.FIRE_CATCH_MARGIN then
+					print(
+						`[TrialTwo] fire kill elapsed={string.format("%.1f", room.elapsed)} x={string.format(
+							"%.1f",
+							p.X
+						)} fireX={string.format("%.1f", fireX)}`
+					)
+					failMember(member, def.Lines.Fire)
+				elseif p.Y <= TrialTwoRules.DOOR_CLEAR_MAX_Y and p.X > progressX then
+					progressX = p.X
+				end
+			end
+		end
+	end
+	if memberCount(room) == 0 or room.phase ~= "Active" then
+		return
+	end
+
+	-- Clear when every active Bearer has reached the front door.
+	if progressX >= TrialTwoRules.DOOR_X then
+		local allAtDoor = true
+		for _, member in memberList(room) do
+			if member.phase == "Active" then
+				local root = rootOf(member.player)
+				if
+					root == nil
+					or root.Position.X < TrialTwoRules.DOOR_X
+					or root.Position.Y > TrialTwoRules.DOOR_CLEAR_MAX_Y
+				then
+					allAtDoor = false
+				end
+			end
+		end
+		if allAtDoor then
+			print(
+				`[TrialTwo] door reached elapsed={string.format("%.1f", room.elapsed)} x={string.format(
+					"%.1f",
+					progressX
+				)}`
+			)
+			clearRoom(room)
+			return
+		end
+	end
+
+	-- Enemy groups open as the Bearer moves down the platform.
+	if progressX == -math.huge then
+		progressX = TrialTwoRules.START_X
+	end
+	for g = 1, #TrialTwoRules.GROUPS do
+		if not room.runGroups[g] and progressX >= TrialTwoRules.GROUPS[g].triggerX then
+			room.runGroups[g] = true
+			for _, item in TrialTwoRules.GROUPS[g].spawn do
+				table.insert(room.pending[1], { kind = item.kind, point = item.point })
+			end
+			print(
+				`[TrialTwo] group {g} open elapsed={string.format("%.1f", room.elapsed)} x={string.format(
+					"%.1f",
+					progressX
+				)}`
+			)
+		end
+	end
+	while #room.pending[1] > 0 and #room.enemies < TrialTwoRules.ALIVE_CAP do
+		local item = table.remove(room.pending[1], 1)
+		if item then
+			spawnEnemy(room, 1, item.kind, item.point, false)
+			room.spawned[1] += 1
+			roomDirty(room)
+		end
+	end
+	updateEnemies(room, dt)
+end
+
 local function activeTick(room: Room, dt: number)
 	if room.phase ~= "Active" then
+		return
+	end
+	if room.trialId == "trial-two" and room.twoRework then
+		activeTickTwoRun(room, dt)
 		return
 	end
 	if room.trialId == "trial-three" then
@@ -3583,6 +3806,87 @@ function TrialService._devRerunThree(player: Player): (boolean, string)
 	return true, `rerun started elapsed={string.format("%.1f", fresh.room.elapsed)} alive={#fresh.room.enemies}`
 end
 
+-- Studio only (round 106): read the burning-platform run state for proofs.
+function TrialService._devRun(player: Player): (boolean, string)
+	if not DevHook.enabled() then
+		return false, "dev hook is off"
+	end
+	local trial = trials[player]
+	if trial == nil or trial.room == nil then
+		return false, "no trial"
+	end
+	local room = trial.room
+	local root = rootOf(player)
+	local x, y = 0, 0
+	if root then
+		x = root.Position.X
+		y = root.Position.Y
+	end
+	local warned, dropped, groups = 0, 0, 0
+	for i = 1, TrialTwoRules.PANEL_COUNT do
+		if room.panelWarned[i] then
+			warned += 1
+		end
+		if room.panelDropped[i] then
+			dropped += 1
+		end
+	end
+	for g = 1, #TrialTwoRules.GROUPS do
+		if room.runGroups[g] then
+			groups += 1
+		end
+	end
+	local panel2 = if room.panelDropped[2] then "dropped" elseif room.panelWarned[2] then "warned" else "safe"
+	local runParts, runLights = TrialTwoRun.counts()
+	return true,
+		string.format(
+			"hp=%.1f elapsed=%.1f x=%.1f y=%.1f fireX=%.1f doorX=%.1f warned=%d dropped=%d panel2=%s alive=%d spawned=%d groups=%d swing=%d hitId=%d phase=%s rework=%s runParts=%d runLights=%d",
+			trial.health,
+			room.elapsed,
+			x,
+			y,
+			room.runFireX,
+			TrialTwoRules.DOOR_X,
+			warned,
+			dropped,
+			panel2,
+			#room.enemies,
+			room.spawned[1],
+			groups,
+			trial.swing,
+			trial.hitId,
+			trial.phase,
+			tostring(room.twoRework),
+			runParts,
+			runLights
+		)
+end
+
+-- Studio only (round 106): start a fresh Trial Two rework room for proofs.
+function TrialService._devRerunTwo(player: Player): (boolean, string)
+	if not DevHook.enabled() then
+		return false, "dev hook is off"
+	end
+	if not trialTwoReworkOpen() then
+		return false, "trial two run flag off"
+	end
+	-- Studio proof helper: close any live rework room so the next start is fresh.
+	local old = trials[player]
+	if old ~= nil and old.room ~= nil and old.room.trialId == "trial-two" then
+		local oldRoom = old.room
+		clearEnemies(oldRoom)
+		oldRoom.phase = "Idle"
+		rooms[oldRoom.id] = nil
+	end
+	startTrial(player, "trial-two", false)
+	local fresh = trials[player]
+	if fresh == nil or fresh.room == nil then
+		return false, "rerun2 did not start"
+	end
+	return true,
+		`rerun2 started elapsed={string.format("%.1f", fresh.room.elapsed)} rework={tostring(fresh.room.twoRework)}`
+end
+
 -- Studio only (round 105): spawn one Soot at the nearest gate for the snuff case.
 function TrialService._devSoot(player: Player, _arg: any): (boolean, string)
 	if not DevHook.enabled() then
@@ -3669,6 +3973,20 @@ DevHook.register("soot", function(player: Player, arg: any): (boolean, string)
 end)
 DevHook.register("rerun", function(player: Player, _arg: any): (boolean, string)
 	return TrialService._devRerunThree(player)
+end)
+DevHook.register("t2", function(_player: Player, arg: any): (boolean, string)
+	if not RunService:IsStudio() then
+		return false, "studio only"
+	end
+	local on = not (arg == "off" or arg == false)
+	game:GetService("ServerScriptService"):SetAttribute("MeridianTrialTwoRun", on)
+	return true, `trial two run dev flag {if on then "on" else "off"}`
+end)
+DevHook.register("rerun2", function(player: Player, _arg: any): (boolean, string)
+	return TrialService._devRerunTwo(player)
+end)
+DevHook.register("run", function(player: Player, _arg: any): (boolean, string)
+	return TrialService._devRun(player)
 end)
 DevHook.register("warden", function(player: Player, _arg: any): (boolean, string)
 	return TrialService._devWarden(player)

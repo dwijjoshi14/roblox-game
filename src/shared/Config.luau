@@ -51,6 +51,10 @@ local Config = {
 	-- Trial Two do not change while the flag is off.
 	BuildLampFloor = false,
 
+	-- Round 106: Trial Two burning-platform rework. False for players. The
+	-- running fire, floor panels and door clear build only when this is true.
+	BuildTrialTwoRework = false,
+
 	-- Round 18 dev readout. False by default. True prints one [HOVER] line per
 	-- second in the menu: pointer, primary button rectangle, hovered state.
 	HoverReadout = false,
