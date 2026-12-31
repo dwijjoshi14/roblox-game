@@ -2477,3 +2477,5 @@ Caps unchanged. Phone p95 not re-run (round 60: 17.87 ms).
 ## Round 88: BUILD 88 stamp only, no player-facing change; animation stills not captured (trial did not auto-start, flow=Menu); Trial Two has no visible entry point from spawn (recorded, not fixed)
 
 ## Round 89: BUILD 89 stamp only; menu click starts Trial One; 568 pose stills taken (swing, dodge, enemy tell, Warden rise) but none show the pose clearly; 1280x901 not taken
+
+## Round 90: BUILD 90 stamp only; held-frame pose capture closed (swing held but body blocks arc; dodge/tell/Warden holds missed); no player-facing change
