@@ -46,6 +46,18 @@ local lerp = CutsceneSet.lerp
 local PLACE = CutsceneData.Place
 local TUNING = CutsceneData.Tuning
 
+-- Round 56: seated avatar motion per interior shot. The Bearer shifts weight
+-- with a slow lean and turns the head toward the beat of the shot (phone,
+-- window, Toll). Radians; zero on every other shot. No camera or timing change.
+local AVATAR_MOTION: { [string]: { yaw: number, pitch: number, lean: number } } = {
+	WindowIn = { yaw = -0.1, pitch = 0.12, lean = 0.03 },
+	Hero = { yaw = 0.06, pitch = 0.2, lean = 0.045 },
+	StopPA = { yaw = -0.26, pitch = 0.08, lean = 0.02 },
+	WindowOpens = { yaw = 0.3, pitch = 0.16, lean = 0.04 },
+	Toll = { yaw = 0.24, pitch = 0.22, lean = 0.03 },
+	Release = { yaw = 0.14, pitch = 0.1, lean = 0.02 },
+}
+
 -- Toll faces the player's seat, a little down toward the camera side.
 local function tollCFrame(yOffset: number): CFrame
 	local pos = world(PLACE.Toll.x, PLACE.Toll.y + yOffset, PLACE.Toll.z)
@@ -103,6 +115,9 @@ function Scene.new(player: Player)
 		headPos = world(PLACE.HeroHead.x, PLACE.HeroHead.y, PLACE.HeroHead.z),
 		phonePos = world(PLACE.Phone.x, PLACE.Phone.y, PLACE.Phone.z),
 		time = 0,
+		avatarJoints = nil :: any,
+		trainDip = 0,
+		trainRoll = 0,
 		tunnelOffset = 0,
 		tunnelSpeed = 0,
 		tunnelOn = false,
@@ -296,9 +311,63 @@ function Scene:_giantDiag(tag: string)
 	)
 end
 
+-- Round 56: weight shift and head turn on the seated avatar (Motor6D C0
+-- offsets on the cloned rig: Waist on R15, Neck on both R15 and R6).
+function Scene:_poseAvatar(time: number)
+	local avatar = self.avatar
+	if avatar == nil then
+		return
+	end
+	local shot, shotT = CutsceneData.shotAt(time)
+	local spec = if shot then AVATAR_MOTION[shot.id] else nil
+	local joints = self.avatarJoints
+	if spec == nil or shot == nil then
+		self:_restoreAvatarJoints()
+		return
+	end
+	if joints == nil then
+		joints = {}
+		for _, item in avatar:GetDescendants() do
+			if item:IsA("Motor6D") and (item.Name == "Waist" or item.Name == "Neck") and joints[item.Name] == nil then
+				joints[item.Name] = { motor = item, base = item.C0 }
+			end
+		end
+		self.avatarJoints = joints
+	end
+	local blendIn = CutsceneData.ease("InOutSine", math.clamp(shotT / 0.8, 0, 1))
+	local blendOut = CutsceneData.ease("InOutSine", math.clamp((shot.length - shotT) / 0.45, 0, 1))
+	local w = math.min(blendIn, blendOut)
+	local sway = math.sin(time * 0.85) * 0.06 + math.sin(time * 0.37 + 1.1) * 0.03
+	local breathe = math.sin(time * 1.15) * 0.012
+	local neck = joints.Neck
+	if neck ~= nil and neck.motor.Parent ~= nil then
+		neck.motor.C0 = neck.base
+			* CFrame.Angles(spec.pitch * w + breathe, spec.yaw * w + sway * 0.8 * w, sway * 0.4 * w)
+	end
+	local waist = joints.Waist
+	if waist ~= nil and waist.motor.Parent ~= nil then
+		waist.motor.C0 = waist.base
+			* CFrame.Angles(spec.lean * w * 0.5 - breathe, sway * 0.5 * w, spec.lean * w + sway * 0.3 * w)
+	end
+end
+
+function Scene:_restoreAvatarJoints()
+	local joints = self.avatarJoints
+	if joints == nil then
+		return
+	end
+	for _, joint in joints do
+		if joint.motor.Parent ~= nil then
+			joint.motor.C0 = joint.base
+		end
+	end
+	self.avatarJoints = nil
+end
+
 function Scene:update(dt: number, time: number, cameraPosition: Vector3?, cameraLook: Vector3?)
 	self.time = time
 	CutsceneRig.update(self)
+	self:_poseAvatar(time)
 
 	-- Rain follows the camera, a little ahead and above.
 	local rig = self.weatherRig
@@ -313,14 +382,25 @@ function Scene:update(dt: number, time: number, cameraPosition: Vector3?, camera
 	if self.trainModel then
 		local shot, shotT = CutsceneData.shotAt(time)
 		local offset = 0
+		local dip, roll = 0, 0
 		if shot and shot.id == "Arrival" then
 			local progress = math.clamp(shotT / TUNING.TrainArriveSeconds, 0, 1)
 			local eased = CutsceneData.ease(TUNING.TrainStopEase, progress)
-			offset = -TUNING.TrainTravelStuds * (1 - eased)
+			-- Round 56: weight on arrival. After the eased stop the train runs a
+			-- touch past its mark, dips on its suspension and rolls back level, so
+			-- it settles on its weight instead of freezing on the stop frame.
+			local sinceStop = math.max(0, shotT - TUNING.TrainArriveSeconds)
+			local settle = math.clamp(sinceStop / 0.6, 0, 1)
+			local weight = math.sin(settle * math.pi) * (1 - settle)
+			offset = -TUNING.TrainTravelStuds * (1 - eased) + 2.4 * weight
+			dip = -0.16 * weight
+			roll = math.rad(0.55) * weight
 		end
-		if offset ~= self.trainOffset then
+		if offset ~= self.trainOffset or dip ~= self.trainDip or roll ~= self.trainRoll then
 			self.trainOffset = offset
-			local shift = CFrame.new(offset, 0, 0)
+			self.trainDip = dip
+			self.trainRoll = roll
+			local shift = CFrame.new(offset, dip, 0) * CFrame.Angles(0, 0, roll)
 			for _, entry in self.trainParts do
 				entry.part.CFrame = entry.origin * shift
 			end
@@ -528,6 +608,7 @@ function Scene:avatarOffset(): number
 end
 
 function Scene:destroy()
+	self:_restoreAvatarJoints()
 	self:_restoreRealCharacter()
 	self:_clearLighting()
 	if self.stage then

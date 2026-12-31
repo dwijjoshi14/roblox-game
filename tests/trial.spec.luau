@@ -1242,8 +1242,8 @@ check(
 		and string.find(serverSource, "function TrialService._devWarden", 1, true) ~= nil
 )
 check(
-	"r55 MenuUI build stamp reads BUILD 55",
-	string.find(fs.readFile("src/client/Menu/MenuUI.luau"), 'buildStamp.Text = "BUILD 55"', 1, true) ~= nil
+	"r56 MenuUI build stamp reads BUILD 56",
+	string.find(fs.readFile("src/client/Menu/MenuUI.luau"), 'buildStamp.Text = "BUILD 56"', 1, true) ~= nil
 )
 
 -- Round 55: effects pass. Visual only: no balance, cap, hitstop or copy change.
@@ -1322,6 +1322,32 @@ check(
 		and string.find(trainFile, "ashEmitter.EmissionDirection = Enum.NormalId.Right", 1, true) ~= nil
 		and string.find(setFile, "ashEmitter.Rate = ambient.AshRate", 1, true) ~= nil
 		and string.find(trainFile, "ashEmitter.Rate = ambient.AshRate", 1, true) ~= nil
+)
+
+-- Round 56: animation pass. Visual only: no timing, balance, cap or copy change.
+check(
+	"r56 baton arc rides the baton tip and the round 47 swing timings stay",
+	TrialData.Baton.Swings[1].Windup == 0.10
+		and TrialData.Baton.Swings[1].Strike == 0.08
+		and TrialData.Baton.Swings[1].Recover == 0.32
+		and TrialData.Baton.Swings[2].Windup == 0.08
+		and TrialData.Baton.Swings[2].Strike == 0.07
+		and TrialData.Baton.Swings[2].Recover == 0.22
+		and TrialData.Baton.Swings[3].Windup == 0.18
+		and TrialData.Baton.Swings[3].Strike == 0.12
+		and TrialData.Baton.Swings[3].Recover == 0.50
+		and fx.Hit.ArcLag > 0
+		and fx.Hit.ArcTrailSpan > 0
+		and string.find(effectsFile, "local function batonTip", 1, true) ~= nil
+		and string.find(effectsFile, 'FindFirstChild("HandBaton")', 1, true) ~= nil
+		and string.find(effectsFile, "arcTrailPoint", 1, true) ~= nil
+)
+check(
+	"r56 Warden rise and stagger stay visual and no new scene part is added",
+	TrialData.TrialTwo.Warden.Scale == 1.15
+		and TrialData.TrialTwo.Warden.CoreFlares == 1
+		and string.find(effectsFile, "WardenAura", 1, true) ~= nil
+		and string.find(fs.readFile("src/client/Trial/TrialEnemyAnim.luau"), "Anim.Warden.Rise", 1, true) ~= nil
 )
 
 if failures > 0 then

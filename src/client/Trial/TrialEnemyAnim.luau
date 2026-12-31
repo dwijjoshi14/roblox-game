@@ -48,6 +48,13 @@ type Track = {
 	moving: boolean,
 	moveSpeed: number,
 	bob: number,
+	-- Round 56: walk step phase, Warden rise and Warden core-cut stagger.
+	stride: number,
+	isWarden: boolean,
+	riseT: number,
+	staggerT: number,
+	staggered: boolean,
+	scattered: boolean,
 	charging: boolean,
 	chargeT: number,
 	strikeT: number,
@@ -70,9 +77,19 @@ type ScatterPart = {
 	axis: Vector3,
 	spin: number,
 	baseTransparency: number,
+	-- Round 56: collapse target (heap at the feet) reached before the scatter.
+	foldPos: Vector3,
+	foldRot: CFrame,
 }
 
-type Dying = { parts: { ScatterPart }, t: number, life: number, delay: number }
+type Dying = {
+	parts: { ScatterPart },
+	t: number,
+	life: number,
+	delay: number,
+	collapse: number,
+	scatterStarted: boolean?,
+}
 
 local function kindOf(name: string): string?
 	if string.match(name, "^Silt%d+$") then
@@ -235,6 +252,12 @@ function TrialEnemyAnim.new(): EnemyAnim
 			moving = false,
 			moveSpeed = 0,
 			bob = digits * 1.1,
+			stride = digits * 0.7,
+			isWarden = model:GetAttribute("Warden") == true,
+			riseT = 0,
+			staggerT = -1,
+			staggered = false,
+			scattered = false,
 			charging = false,
 			chargeT = 0,
 			strikeT = -1,
@@ -339,7 +362,12 @@ function TrialEnemyAnim.new(): EnemyAnim
 			idlePulse = math.max(0, math.sin(elapsed * 1.9 + track.seed * 2.3)) ^ 24 * def.Idle.Twitch
 		end
 		local twitch = if math.floor(track.seed * 3) % 2 == 0 then 1 else -1
-		local step = math.sin(track.bob * 1.6 + track.seed) * 0.03 * math.clamp(track.moveSpeed / 4, 0, 1)
+		local walkW = math.clamp(track.moveSpeed / 4, 0, 1)
+		-- Round 56: a real step cycle. Step phase advances with ground speed:
+		-- body bob on every footfall, hips and arms swing the other way.
+		local step = math.sin(track.bob * 1.6 + track.seed) * 0.03 * walkW
+		local stepPhase = track.stride
+		local bobStep = math.abs(math.sin(stepPhase)) * def.Walk.Bob * walkW
 		-- Round 47 tells: Silt dips low before the lunge; Loam plants and lowers
 		-- its head before the heavy swing (handled below).
 		local isSilt = track.kind == "Silt"
@@ -356,8 +384,8 @@ function TrialEnemyAnim.new(): EnemyAnim
 			lean += 0.24 * Ease.outQuad(strike)
 		end
 		local root = clean
-			* CFrame.new(0, rise + breath + step, pushBack - lunge)
-			* CFrame.Angles(lean, 0, sway + hurt * 0.14 * twitch)
+			* CFrame.new(0, rise + breath + step + bobStep, pushBack - lunge)
+			* CFrame.Angles(lean, 0, sway + hurt * 0.14 * twitch + math.sin(stepPhase) * 0.035 * walkW)
 		-- Hit squash: the body flattens and widens for a moment, then springs back.
 		local squash = (look.Squash or 0) * hurt
 		local body = parts.Body
@@ -413,7 +441,10 @@ function TrialEnemyAnim.new(): EnemyAnim
 			then Ease.outQuad(strike) * (if track.kind == "Loam" then 1.5 else 0.9)
 			else 0
 		local armY = look.ArmOffsetY + breath * 0.5 + charge * 0.28 - hurt * 0.12
-		local armSwing = sway * 0.6 + hurt * 0.55 + idlePulse * twitch * 0.5
+		local armSwing = sway * 0.6
+			+ hurt * 0.55
+			+ idlePulse * twitch * 0.5
+			+ math.sin(stepPhase) * def.Walk.ArmSwing * walkW
 		local armL = parts.ArmL
 		if armL ~= nil then
 			armL.CFrame = root
@@ -476,7 +507,7 @@ function TrialEnemyAnim.new(): EnemyAnim
 		if look.LegSize ~= nil and look.LegOffsetX ~= nil then
 			local walk = math.clamp(track.moveSpeed / 4, 0, 1)
 			local stride = (look.Stride or 0.12) * walk
-			local stridePhase = track.bob * 2.2
+			local stridePhase = stepPhase
 			for index, side in { -1, 1 } do
 				local leg = parts[if index == 1 then "LegL" else "LegR"]
 				if leg ~= nil then
@@ -498,7 +529,9 @@ function TrialEnemyAnim.new(): EnemyAnim
 			local height = 0.86 + 0.2 * math.sin(track.bob * 1.3 + 1 + track.seed)
 			local depth = 1 + 0.09 * math.sin(track.bob * 1.7 + track.seed)
 			hem.Size = Vector3.new(look.HemSize[1] * width, look.HemSize[2] * height, look.HemSize[3] * depth)
-			local drag = math.sin(track.bob * 0.9 + track.seed) * look.Wobble + pushBack * 0.25
+			local drag = math.sin(track.bob * 0.9 + track.seed) * look.Wobble
+				+ pushBack * 0.25
+				+ math.sin(track.stride) * def.Walk.Hem * 0.45 * walkW
 			hem.CFrame = root
 				* CFrame.new(0, -0.32 - (1 - height) * 0.2, 0.1 + drag)
 				* CFrame.Angles(
@@ -514,6 +547,7 @@ function TrialEnemyAnim.new(): EnemyAnim
 		local parts = track.parts
 		local def = track.def
 		local hover = math.sin(track.bob) * look.Wobble
+			+ math.abs(math.sin(track.bob)) * def.Walk.Bob * math.clamp(track.moveSpeed / 4, 0, 1)
 		local sway = math.sin(track.bob * 0.8 + track.seed) * look.Sway
 		local idlePulse = 0
 		if not track.charging and track.strikeT < 0 and not track.moving then
@@ -656,6 +690,8 @@ function TrialEnemyAnim.new(): EnemyAnim
 		track.markerShown = true
 	end
 
+	local scatter: (Model, Track, any) -> ()
+
 	local function animate(track: Track, dt: number, pulse: number): ()
 		local pivot = track.model:GetPivot()
 		local pos = pivot.Position
@@ -667,6 +703,22 @@ function TrialEnemyAnim.new(): EnemyAnim
 		end
 		local restY = if track.kind == "Moth" then 0.45 + track.look.Hover else 0.45
 		local clean = CFrame.lookAt(Vector3.new(pos.X, restY, pos.Z), Vector3.new(pos.X, restY, pos.Z) + flat)
+		-- Round 56: Warden rises out of the deck over 1.2 s (sinks first, then
+		-- eases up), and reels back for 0.34 s when the core is cut before it
+		-- collapses. Both are visual offsets on the same rig, no new parts.
+		if track.isWarden and track.riseT < Anim.Warden.Rise then
+			track.riseT += dt
+			local k = Ease.clamp01(track.riseT / Anim.Warden.Rise)
+			clean = clean * CFrame.new(0, -(1 - Ease.outCubic(k)) * Anim.Warden.Sink, 0)
+		end
+		if track.staggerT >= 0 then
+			track.staggerT += dt
+			local k = Ease.clamp01(track.staggerT / Anim.Warden.Stagger)
+			local reel = math.sin(k * math.pi)
+			clean = clean
+				* CFrame.new(0.12 * reel, -0.12 * reel, 0.3 * reel)
+				* CFrame.Angles(-0.42 * reel, 0, 0.1 * reel)
+		end
 
 		local charging = isCharging(track)
 		if charging and not track.charging then
@@ -704,6 +756,8 @@ function TrialEnemyAnim.new(): EnemyAnim
 			bobRate *= 1 + 1.4 * Ease.clamp01(track.chargeT / track.def.Windup)
 		end
 		track.bob += dt * (bobRate + track.moveSpeed * 0.35)
+		-- Round 56: step phase follows ground speed, so the feet stay with the floor.
+		track.stride += dt * track.def.Walk.StepRate * math.clamp(track.moveSpeed / 4, 0, 1.4)
 
 		local charge = if track.charging then Ease.clamp01(track.chargeT / track.def.Windup) else 0
 		local strike = if track.strikeT >= 0 then Ease.clamp01(track.strikeT / track.def.Strike) else 0
@@ -717,6 +771,10 @@ function TrialEnemyAnim.new(): EnemyAnim
 		end
 		setTell(track, charging, pulse)
 		updateMarker(track, pos, flat, charging, pulse)
+		if track.staggerT >= Anim.Warden.Stagger and not track.scattered then
+			track.scattered = true
+			scatter(track.model, track, track.def)
+		end
 	end
 
 	local function updateDying(dt: number): ()
@@ -724,29 +782,49 @@ function TrialEnemyAnim.new(): EnemyAnim
 			local entry = dying[index]
 			entry.t += dt
 			if entry.t >= entry.delay then
-				local t = Ease.clamp01((entry.t - entry.delay) / entry.life)
-				local alpha = Ease.inQuad(Ease.clamp01((t - 0.5) / 0.5))
-				for _, item in entry.parts do
-					local part = item.part
-					if part.Parent ~= nil then
-						item.vel += Vector3.new(0, -30 * dt, 0)
-						local nextPos = item.pos + item.vel * dt
-						if nextPos.Y < 0.14 then
-							nextPos = Vector3.new(nextPos.X, 0.14, nextPos.Z)
-							item.vel = Vector3.new(item.vel.X * 0.32, 0, item.vel.Z * 0.32)
-							item.spin *= 0.45
+				local ct = Ease.clamp01((entry.t - entry.delay) / math.max(0.001, entry.collapse))
+				if ct < 1 then
+					-- Round 56: collapse. Every part folds down into a heap at the
+					-- feet with a small tip, so the body falls before it breaks up.
+					local fold = Ease.outCubic(ct)
+					for _, item in entry.parts do
+						local part = item.part
+						if part.Parent ~= nil then
+							part.CFrame = CFrame.new(item.pos:Lerp(item.foldPos, fold))
+								* item.rot:Lerp(item.foldRot, fold)
+							part.Transparency = math.clamp(item.baseTransparency + 0.08 * fold, 0, 1)
 						end
-						item.pos = nextPos
-						local localT = entry.t - entry.delay
-						part.CFrame = CFrame.new(item.pos)
-							* item.rot
-							* CFrame.fromAxisAngle(item.axis, item.spin * localT)
-						part.Transparency =
-							math.clamp(item.baseTransparency + (1 - item.baseTransparency) * alpha, 0, 1)
+					end
+				else
+					local t = Ease.clamp01((entry.t - entry.delay - entry.collapse) / entry.life)
+					local alpha = Ease.inQuad(Ease.clamp01((t - 0.45) / 0.55))
+					local firstScatter = not entry.scatterStarted
+					entry.scatterStarted = true
+					for _, item in entry.parts do
+						local part = item.part
+						if part.Parent ~= nil then
+							if firstScatter then
+								item.pos = item.foldPos
+								item.rot = item.foldRot
+							end
+							item.vel += Vector3.new(0, -30 * dt, 0)
+							local nextPos = item.pos + item.vel * dt
+							if nextPos.Y < 0.14 then
+								nextPos = Vector3.new(nextPos.X, 0.14, nextPos.Z)
+								item.vel = Vector3.new(item.vel.X * 0.32, 0, item.vel.Z * 0.32)
+								item.spin *= 0.45
+							end
+							item.pos = nextPos
+							part.CFrame = CFrame.new(item.pos)
+								* item.rot
+								* CFrame.fromAxisAngle(item.axis, item.spin * (entry.t - entry.delay))
+							part.Transparency =
+								math.clamp(item.baseTransparency + 0.08 + (0.92 - item.baseTransparency) * alpha, 0, 1)
+						end
 					end
 				end
 			end
-			if entry.t >= entry.delay + entry.life then
+			if entry.t >= entry.delay + entry.collapse + entry.life then
 				for _, item in entry.parts do
 					if item.part.Parent ~= nil then
 						item.part:Destroy()
@@ -850,7 +928,7 @@ function TrialEnemyAnim.new(): EnemyAnim
 		return nil
 	end
 
-	local function scatter(model: Model, track: Track, def: any)
+	scatter = function(model: Model, track: Track, def: any)
 		clearHighlight(track)
 		local base = model:GetPivot()
 		local parts: { ScatterPart } = {}
@@ -862,8 +940,11 @@ function TrialEnemyAnim.new(): EnemyAnim
 					dir = Vector3.new(0.4 * math.cos(track.seed), 0.5, 0.4 * math.sin(track.seed))
 				end
 				dir = dir.Unit
-				local speed = def.DeathScatter * (0.65 + 0.6 * math.abs(math.sin(track.seed + child.Size.X)))
-				local lift = def.DeathLift * (0.55 + 0.5 * math.abs(math.cos(track.seed + child.Size.Y)))
+				-- Round 56: the body collapses into a heap at its feet first
+				-- (collapse phase, see updateDying), then the heap scatters soft and
+				-- low instead of popping outward.
+				local speed = def.DeathScatter * 0.45 * (0.65 + 0.6 * math.abs(math.sin(track.seed + child.Size.X)))
+				local lift = def.DeathLift * 0.4 * (0.55 + 0.5 * math.abs(math.cos(track.seed + child.Size.Y)))
 				local axis = Vector3.new(
 					math.sin(track.seed + child.Size.Z),
 					math.cos(track.seed * 1.7),
@@ -874,6 +955,7 @@ function TrialEnemyAnim.new(): EnemyAnim
 				end
 				local spinSign = if math.sin(track.seed + child.Size.X) >= 0 then 1 else -1
 				local world = child.CFrame
+				local foldDir = if rel.Position.X >= 0 then 1 else -1
 				table.insert(parts, {
 					part = child,
 					pos = world.Position,
@@ -882,6 +964,12 @@ function TrialEnemyAnim.new(): EnemyAnim
 					axis = axis.Unit,
 					spin = (4.5 + 5.5 * math.abs(math.cos(track.seed + child.Size.Y))) * spinSign,
 					baseTransparency = child.Transparency,
+					foldPos = Vector3.new(
+						base.Position.X + rel.Position.X * 0.45,
+						0.32 + 0.2 * (#parts % 3),
+						base.Position.Z + rel.Position.Z * 0.45
+					),
+					foldRot = base.Rotation * CFrame.Angles(0.9 * foldDir, 0.5 * foldDir, 0.6 * foldDir),
 				})
 				child.Anchored = true
 				child.CanCollide = false
@@ -890,7 +978,13 @@ function TrialEnemyAnim.new(): EnemyAnim
 			end
 		end
 		if #parts > 0 then
-			table.insert(dying, { parts = parts, t = 0, life = def.Death, delay = 0 })
+			table.insert(dying, {
+				parts = parts,
+				t = 0,
+				life = def.Death * 0.85,
+				delay = 0,
+				collapse = def.Collapse or 0.16,
+			})
 		end
 		-- Round 47: an enemy killed mid-windup takes its floor marker with it.
 		if track.marker ~= nil then
@@ -947,7 +1041,15 @@ function TrialEnemyAnim.new(): EnemyAnim
 					if track ~= nil then
 						track.hitT = track.def.Hit
 						if eventName == TrialData.Events.Kill then
-							scatter(model, track, track.def)
+							if track.isWarden and not track.staggered then
+								-- Round 56: the Warden reels for 0.34 s when the core is cut,
+								-- then animate() hands it to scatter().
+								track.staggered = true
+								track.staggerT = 0
+								clearHighlight(track)
+							else
+								scatter(model, track, track.def)
+							end
 						end
 					end
 				end

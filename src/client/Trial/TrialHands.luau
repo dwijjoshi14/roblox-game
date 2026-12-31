@@ -303,21 +303,27 @@ function TrialHands.new(): Hands
 			local pitch = 0
 			local twist = 0
 			local arcT = 0
+			-- Round 56: wrist feel. The wind up twists a hair the other way first,
+			-- the strike carries the wrist 6 percent past its end point (the grip
+			-- follows the arm), and the settle springs back with one small wobble.
+			local wristOver = 1.06
 			if useT <= windupEnd then
-				local t = Ease.outQuad(useT / windupEnd)
+				local k = Ease.clamp01(useT / windupEnd)
+				local t = Ease.outQuad(k)
 				pitch = pose.wp * t
-				twist = pose.wt * t
+				twist = pose.wt * t - math.sin(k * math.pi) * math.rad(10) * (if index == 2 then -1 else 1)
 				arcT = 0
 			elseif useT <= hitEnd then
 				local t = Ease.inQuad((useT - windupEnd) / tool.Hit)
-				pitch = pose.wp + pose.sp * t
-				twist = pose.wt + pose.st * t
+				pitch = pose.wp + pose.sp * wristOver * t
+				twist = pose.wt + pose.st * wristOver * t
 				arcT = 0.15 + 0.85 * t
 			else
 				local t = Ease.clamp01((useT - hitEnd) / tool.Recover)
 				local back = 1 - Ease.outCubic(t)
-				pitch = (pose.wp + pose.sp) * back + math.sin(t * math.pi) * (1 - t) * math.rad(12)
-				twist = (pose.wt + pose.st) * back
+				local wobble = math.sin(t * math.pi * 2) * (1 - t) * (1 - t) * math.rad(5)
+				pitch = (pose.wp + pose.sp * wristOver) * back + math.sin(t * math.pi) * (1 - t) * math.rad(12) + wobble
+				twist = (pose.wt + pose.st * wristOver) * back
 				local fadeT = Ease.clamp01((useT - hitEnd) / 0.08)
 				if fadeT < 1 then
 					arcT = 1 - fadeT

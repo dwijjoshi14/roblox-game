@@ -169,13 +169,6 @@ type ArcBlade = {
 	active: boolean,
 	age: number,
 	seconds: number,
-	center: Vector3,
-	fwd: Vector3,
-	side: Vector3,
-	radius: number,
-	fromDeg: number,
-	toDeg: number,
-	tilt: number,
 	order: number,
 }
 type Spark = { part: Part, active: boolean, age: number, life: number, pos: Vector3, vel: Vector3, size: number }
@@ -285,13 +278,6 @@ function TrialEffects.new(): Effects
 			active = false,
 			age = 0,
 			seconds = 0.15,
-			center = Vector3.new(0, 0, 0),
-			fwd = Vector3.new(0, 0, -1),
-			side = Vector3.new(1, 0, 0),
-			radius = 3,
-			fromDeg = 0,
-			toDeg = 0,
-			tilt = 0,
 			order = 1,
 		})
 	end
@@ -501,6 +487,13 @@ function TrialEffects.new(): Effects
 	-- Round 55: pooled combat FX cursors, the deck light timers and the Warden
 	-- auras. Nothing here ticks while its effect is idle.
 	local arcIndex = 0
+	-- Round 56: baton tip trail for the swing arc. Newest sample first; ages grow
+	-- with distance behind the tip. The blades sample the real HandBaton or
+	-- HandHookShaft tip from workspace.TrialHandRig every frame, so the arc rides
+	-- the weapon through the whole swing instead of floating beside it.
+	local arcTrailPos: { Vector3 } = {}
+	local arcTrailAge: { number } = {}
+	local arcTipLast = Vector3.new(0, 0, 0)
 	local sparkIndex = 0
 	local orbIndex = 0
 	local deckLight: PointLight? = nil
@@ -1114,10 +1107,51 @@ function TrialEffects.new(): Effects
 		return nil
 	end
 
-	-- Round 55: gold arc for each baton swing. Blade 1 leads, blades 2 and 3
-	-- trail behind so the sweep reads as a crescent, not a line. Swing 1 runs
-	-- forehand right to left, swing 2 backhand left to right, swing 3 is a wide
-	-- overhead cut from high in front down across the enemy.
+	-- Round 56: the real tool tip in the Bearer's hand (baton, iron baton or
+	-- hook). The hand rig is a client-only folder; when it is hidden, fall back
+	-- to a point in front of the chest so a missing rig never breaks the swing.
+	local function batonTip(root: BasePart): Vector3
+		local rig = workspace:FindFirstChild("TrialHandRig")
+		if rig ~= nil then
+			local tool: Instance? = rig:FindFirstChild("HandBaton")
+			if tool == nil or not tool:IsA("BasePart") or tool.Transparency > 0.6 then
+				local hook = rig:FindFirstChild("HandHookShaft")
+				if hook ~= nil and hook:IsA("BasePart") and hook.Transparency <= 0.6 then
+					tool = hook
+				end
+			end
+			if tool ~= nil and tool:IsA("BasePart") and tool.Transparency <= 0.6 then
+				local half = tool.Size.X * 0.5 - 0.08
+				return tool.CFrame:PointToWorldSpace(Vector3.new(half, 0, 0))
+			end
+		end
+		local fwd = root.CFrame.LookVector
+		return root.Position + Vector3.new(fwd.X * 2.2, 0.75, fwd.Z * 2.2)
+	end
+
+	local function arcTrailPoint(atAge: number): Vector3
+		local n = #arcTrailPos
+		if n == 0 then
+			return arcTipLast
+		end
+		if atAge <= arcTrailAge[1] then
+			return arcTrailPos[1]
+		end
+		for i = 1, n - 1 do
+			local a0 = arcTrailAge[i]
+			local a1 = arcTrailAge[i + 1]
+			if atAge <= a1 and a0 > a1 then
+				local f = math.clamp((atAge - a0) / (a1 - a0), 0, 1)
+				return arcTrailPos[i]:Lerp(arcTrailPos[i + 1], f)
+			end
+		end
+		return arcTrailPos[n]
+	end
+
+	-- Round 55/56: gold arc for each baton swing, now a trail of the baton tip.
+	-- Blade 1 hugs the tip now, blade 2 trails 0.04 s behind, blade 3 another
+	-- 0.04 s behind that, so the three blades read as one crescent drawn by the
+	-- weapon itself (swing 1 forehand, swing 2 backhand, swing 3 overhead).
 	local function startArc(swingIndex: number)
 		if not cameraKickEnabled then
 			return
@@ -1127,32 +1161,20 @@ function TrialEffects.new(): Effects
 			return
 		end
 		local idx = math.clamp(math.floor(swingIndex), 1, 3)
-		local sweep = FX.Hit.ArcSweepDeg[idx]
-		local fwdRaw = root.CFrame.LookVector
-		local fwd = Vector3.new(fwdRaw.X, 0, fwdRaw.Z)
-		if fwd.Magnitude < 0.05 then
-			fwd = Vector3.new(0, 0, -1)
-		end
-		fwd = fwd.Unit
-		local side = Vector3.new(-fwd.Z, 0, fwd.X)
 		local seconds = FX.Hit.ArcSeconds[idx]
+		table.clear(arcTrailPos)
+		table.clear(arcTrailAge)
+		arcTipLast = batonTip(root)
+		table.insert(arcTrailPos, 1, arcTipLast)
+		table.insert(arcTrailAge, 1, 0)
 		for order = 1, ARC_POOL_SIZE do
 			arcIndex = arcIndex % ARC_POOL_SIZE + 1
 			local blade = arcPool[arcIndex]
 			blade.active = true
 			blade.age = 0
-			blade.seconds = seconds + order * 0.02
-			blade.center = root.Position + Vector3.new(0, 0.45, 0)
-			blade.fwd = fwd
-			blade.side = side
-			blade.radius = FX.Hit.ArcRadius[idx] - order * 0.16
-			blade.fromDeg = sweep[1]
-			blade.toDeg = sweep[2]
-			blade.tilt = FX.Hit.ArcTilt[idx]
+			blade.seconds = seconds + order * 0.06
 			blade.order = order
-			-- Round 55: long overlapping blades (2.1, 1.9, 1.7 studs) so the sweep
-			-- reads as one gold crescent in front of the Bearer, not three dashes.
-			blade.part.Size = Vector3.new(0.2, 0.08, 2.1 - order * 0.22)
+			blade.part.Size = Vector3.new(FX.Hit.ArcBladeWidth, FX.Hit.ArcBladeThick, 0.3)
 			blade.part.Color = if order == 1
 				then Color3.fromRGB(255, 244, 214)
 				elseif order == 2 then Color3.fromRGB(255, 214, 130)
@@ -1365,6 +1387,30 @@ function TrialEffects.new(): Effects
 	-- (break settle and Warden pulse) and the delayed gift sparks. Every loop
 	-- skips inactive entries with one boolean test and writes nothing.
 	local function updateFx(dt: number)
+		-- Round 56: sample the baton tip first, then place each blade on its own
+		-- slice of the trail (newest at the tip, older slices fade out behind).
+		local anyArc = false
+		for _, blade in arcPool do
+			if blade.active then
+				anyArc = true
+				break
+			end
+		end
+		if anyArc then
+			local root = bearerRoot()
+			if root ~= nil then
+				arcTipLast = batonTip(root)
+			end
+			table.insert(arcTrailPos, 1, arcTipLast)
+			table.insert(arcTrailAge, 1, 0)
+			for i = 2, #arcTrailAge do
+				arcTrailAge[i] += dt
+			end
+			while #arcTrailAge > 2 and arcTrailAge[#arcTrailAge] > 0.6 do
+				table.remove(arcTrailAge)
+				table.remove(arcTrailPos)
+			end
+		end
 		for _, blade in arcPool do
 			if blade.active then
 				blade.age += dt
@@ -1376,20 +1422,18 @@ function TrialEffects.new(): Effects
 				else
 					local trail = math.max(0, t - (blade.order - 1) * 0.14)
 					local step = 1 - (1 - trail) * (1 - trail)
-					local pos: Vector3
-					local tangent: Vector3
-					local rad = math.rad(blade.fromDeg + (blade.toDeg - blade.fromDeg) * step)
-					if blade.tilt >= 0.99 then
-						pos = blade.center + (blade.fwd * math.cos(rad) + Vector3.yAxis * math.sin(rad)) * blade.radius
-						tangent = -blade.fwd * math.sin(rad) + Vector3.yAxis * math.cos(rad)
-					else
-						local dir = blade.fwd * math.cos(rad) + blade.side * math.sin(rad)
-						pos = blade.center
-							+ dir * blade.radius
-							+ Vector3.yAxis * (blade.tilt * math.sin(math.pi * step) * 0.9)
-						tangent = -blade.fwd * math.sin(rad) + blade.side * math.cos(rad)
+					local lag = (blade.order - 1) * FX.Hit.ArcLag
+					local span = FX.Hit.ArcTrailSpan * (0.75 + 0.35 * step)
+					local tip = arcTrailPoint(lag)
+					local tail = arcTrailPoint(lag + span)
+					local diff = tip - tail
+					local len = diff.Magnitude
+					if len >= 0.04 then
+						local mid = (tip + tail) * 0.5
+						blade.part.Size =
+							Vector3.new(FX.Hit.ArcBladeWidth, FX.Hit.ArcBladeThick, math.max(0.24, len + 0.06))
+						blade.part.CFrame = CFrame.lookAt(mid, mid + diff)
 					end
-					blade.part.CFrame = CFrame.lookAt(pos, pos + tangent)
 					local fade = math.clamp((t - 0.55) / 0.45, 0, 1)
 					blade.part.Transparency = 1 - (1 - fade) * (1.05 - blade.order * 0.2)
 				end

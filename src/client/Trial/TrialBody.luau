@@ -61,6 +61,10 @@ function TrialBody.new(): Body
 	local dodgeStart = -10
 	local dodgeDirX = 0
 	local dodgeDirZ = 1
+	-- Round 56: dodge roll. The upright facing and height from before the step,
+	-- so the roll turns around the travel axis and ends exactly upright again.
+	local dodgeBaseRot: CFrame? = nil
+	local dodgeBaseY = 0
 	local character: Model? = nil
 	local joints: { [string]: Joint } = {}
 	local oldWalkSpeed: number? = nil
@@ -133,17 +137,26 @@ function TrialBody.new(): Body
 		local windupEnd = swing.Windup
 		local hitEnd = windupEnd + swing.Hit
 		local total = swing.Total
+		local feel = Anim.Player.SwingFeel
+		local over = feel.Overshoot
 		if swingT <= windupEnd then
-			local t = Ease.outQuad(swingT / windupEnd)
-			return rest + up * t, twistUp * t
+			-- Round 56: anticipation. A short counter-move against the swing first,
+			-- then the wind up loads; the counter dies out by the end of the wind up.
+			local k = swingT / windupEnd
+			local t = Ease.outQuad(k)
+			local counter = math.sin(k * math.pi) * math.rad(7) * feel.Counter * side
+			return rest + up * t + counter, twistUp * t - counter * 0.5
 		elseif swingT <= hitEnd then
+			-- Fast strike: the arm carries 7 percent past its end point.
 			local t = Ease.inQuad((swingT - windupEnd) / swing.Hit)
-			return rest + up + down * t, twistUp - twistDown * t
+			return rest + up + down * over * t, twistUp - twistDown * over * t
 		elseif swingT <= total then
+			-- Settle: fall back from the overshoot with one small damped wobble.
 			local t = (swingT - hitEnd) / swing.Recover
 			local back = 1 - Ease.outCubic(t)
 			local follow = math.sin(t * math.pi) * (1 - t) * math.rad(16)
-			return rest + (up + down) * back + follow, -twistDown * 0.6 * back
+			local wobble = math.sin(t * math.pi * 2) * (1 - t) * (1 - t) * math.rad(4) * feel.Settle * 10
+			return rest + (up + down * over) * back + follow + wobble, -twistDown * 0.6 * back
 		end
 		return rest, 0
 	end
@@ -304,11 +317,18 @@ function TrialBody.new(): Body
 			)
 		end
 
-		-- Round 48: dodge pose overrides the joints. The step direction in the
-		-- Bearer's own frame sets the lean: a forward step ducks in, a backstep
-		-- leans away, a side step rolls the shoulders. The baton arm tucks in.
-		if dodgeW > 0.001 then
-			local look = root.CFrame.LookVector
+		-- Round 48/56: dodge pose and roll. The step direction in the Bearer's
+		-- own frame sets the roll axis: forward rolls over the shoulder, a side
+		-- step rolls sideways, a backstep rolls away. The body tucks, rolls one
+		-- full turn through the 0.24 s step and rises upright in recovery. Reduce
+		-- Motion keeps the tuck and drops the turn and the lift.
+		if dodging then
+			if dodgeBaseRot == nil then
+				dodgeBaseRot = root.CFrame.Rotation
+				dodgeBaseY = root.Position.Y
+			end
+			local baseRot = dodgeBaseRot :: CFrame
+			local look = baseRot.LookVector
 			local fx, fz = look.X, look.Z
 			local fl = math.sqrt(fx * fx + fz * fz)
 			if fl > 0.01 then
@@ -321,12 +341,24 @@ function TrialBody.new(): Body
 			local fwd = math.clamp(dodgeDirX * fx + dodgeDirZ * fz, -1, 1)
 			local motionScaleDodge = if reduceMotion then 0.35 else 1
 			local w = dodgeW * motionScaleDodge
-			local tuck = math.rad(44) * w
+			local travel = Ease.clamp01(dodgeElapsed / TrialData.Dodge.Duration)
+			local tuck = (math.rad(44) + math.sin(travel * math.pi) * math.rad(16)) * w
 			setJoint("Waist", fwd * math.rad(30) * w, side * math.rad(-12) * w, side * math.rad(30) * w)
 			setJoint("LeftHip", tuck, 0, 0)
 			setJoint("RightHip", -tuck * 0.7, 0, 0)
 			setJoint("LeftShoulder", math.rad(-26) * w, 0, math.rad(-16) * w)
 			setJoint("RightShoulder", math.rad(-34) * w, 0, math.rad(14) * w)
+			local rollT = if reduceMotion then 0 else Ease.inOutCubic(travel)
+			local turn = rollT * math.pi * 2
+			local roll = baseRot * CFrame.Angles(-fwd * turn, 0, -side * turn)
+			local lift = if reduceMotion then 0 else math.sin(travel * math.pi) * 0.85
+			local pos = root.Position
+			root.CFrame = CFrame.new(pos.X, dodgeBaseY - lift, pos.Z) * roll
+		elseif dodgeBaseRot ~= nil then
+			-- Back upright at the end of the step.
+			local baseRot = dodgeBaseRot :: CFrame
+			root.CFrame = CFrame.new(root.Position.X, dodgeBaseY, root.Position.Z) * baseRot
+			dodgeBaseRot = nil
 		end
 	end
 
@@ -352,6 +384,7 @@ function TrialBody.new(): Body
 			if humanoid ~= nil then
 				oldWalkSpeed = humanoid.WalkSpeed
 			end
+			dodgeBaseRot = nil
 			if not bound then
 				bound = true
 				RunService:BindToRenderStep(RENDER_NAME, Enum.RenderPriority.Character.Value + 1, onRender)

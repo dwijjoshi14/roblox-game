@@ -218,6 +218,13 @@ TrialData.Fx = {
 		-- swing 3 a wide overhead cut.
 		ArcRadius = { 3.3, 3.55, 4.0 },
 		ArcSeconds = { 0.2, 0.22, 0.26 },
+		-- Round 56: the round 55 blades now ride the baton tip as a real trail:
+		-- each blade spans a short slice of the tip's own path (ArcLag between
+		-- blades, ArcTrailSpan per blade), so the arc stays on the baton.
+		ArcLag = 0.04,
+		ArcTrailSpan = 0.06,
+		ArcBladeWidth = 0.22,
+		ArcBladeThick = 0.08,
 		ArcSweepDeg = { { 78, -78 }, { -82, 72 }, { 62, -34 } },
 		ArcTilt = { 0.05, 0.3, 1 },
 		Sparks = { 2, 3, 6 },

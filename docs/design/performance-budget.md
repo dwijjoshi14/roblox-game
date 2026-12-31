@@ -2244,3 +2244,39 @@ ambient lanes, 1280 x 901 effect stills, real phone check, the unnamed long
 frame, three older ORV-coined copy lines) is in that log and in
 `docs/handover-buffy.md` section 6. Studio Play is vsync-capped at 60 fps
 and is not a phone.
+
+## Round 56: animation pass (10x brief, section 3 item 2)
+
+Per-frame work added: small. `TrialEffects` reads the baton tip and keeps a
+short history only while a swing blade is alive (3 blades, existing pool, no
+new parts). `TrialEnemyAnim` adds a sine step cycle per walking enemy and a
+collapse phase per dying enemy on existing parts. `TrialBody` swing-angle math
+and the dodge roll run on the local character. `CutsceneScene` adds a train
+settle and a per-shot avatar pose table. `TrialHud` panel tweens changed style
+and duration only (pack open 0.36 to 0.30 s, close 0.14 to 0.18 s, modal close
+new 0.14 s). No new light, emitter, ScreenGui, mesh, texture or sound, no cap
+bump, no gameplay/balance/Trial One/copy change.
+
+Budget after: trial arena 167 of 170 parts, 10 of 12 lights, 3 of 8 emitters
+(unchanged); trial train 230 of 230 parts, 6 lights, 3 emitters (unchanged);
+menu 406 of 450 parts, 12 lights, 8 emitters (unchanged); cutscene 373 parts,
+12 lights, 8 emitters (unchanged). Place size 1,507,234 bytes (round 55
+1,493,688; growth is code).
+
+Phone p95 at 568 x 320, three clean fresh-reopen runs (12 s each, Trial One
+wave 1, three flares):
+
+| Run | avg ms | p95 ms | p99 ms | max ms | > 20 ms | > 33 ms |
+| --- | --- | --- | --- | --- | --- | --- |
+| 56-1 | 16.71 | 17.98 | 19.70 | 67.41 | 5 | 1 |
+| 56-2 | 16.67 | 18.70 | 25.99 | 30.75 | 23 | 0 |
+| 56-3 | 16.66 | 17.81 | 18.44 | 22.05 | 2 | 0 |
+
+Mean p95 is 18.16 ms, 0.16 ms over the 18 ms bar (round 55: 17.93). The
+budget rule was not met; no cost was identified to cut. 56-2 is the outlier
+(23 frames at 25 to 31 ms in the first 0.9 s of the run, no 33 ms+ frame). One
+33 ms+ frame in three runs: 56-1 at t = 1.12 s, 67.4 ms, 995 ms after the
+first flare fire, the same unnamed early-frame pattern as rounds 54 and 55.
+The details, the rig finding (Studio R15 avatars now use AnimationConstraint
+joints, so the Motor6D joint lane was inert and unmeasured) and the open items
+are in `docs/design/bugfix-log-round56.md`.

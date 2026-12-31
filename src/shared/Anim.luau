@@ -44,6 +44,10 @@ Anim.Player = {
 	Swing = SWING,
 	Chain = { SWING, SWING2, SWING3 },
 	ChainCount = 3,
+	-- Round 56: swing body feel. The wind up pulls a hair the other way first
+	-- (Counter), the strike carries 7 percent past its end point (Overshoot),
+	-- and the settle springs back with one small wobble (Settle).
+	SwingFeel = { Counter = 0.12, Overshoot = 1.07, Settle = 0.1 },
 }
 
 Anim.Enemies = {
@@ -67,6 +71,8 @@ Anim.Enemies = {
 		DeathScatter = 5.4,
 		DeathLift = 5.2,
 		Tell = { 1.0, 0.84, 0.4 },
+		Walk = { Bob = 0.09, StepRate = 2.6, ArmSwing = 0.55, Hem = 0.22 },
+		Collapse = 0.16,
 	},
 	Loam = {
 		Kind = "Loam",
@@ -88,6 +94,8 @@ Anim.Enemies = {
 		DeathScatter = 4.4,
 		DeathLift = 6.0,
 		Tell = { 1.0, 0.8, 0.34 },
+		Walk = { Bob = 0.07, StepRate = 1.8, ArmSwing = 0.38, Hem = 0.16 },
+		Collapse = 0.18,
 	},
 	Moth = {
 		Kind = "Moth",
@@ -109,8 +117,14 @@ Anim.Enemies = {
 		DeathScatter = 3.2,
 		DeathLift = 3.6,
 		Tell = { 1.0, 0.8, 0.34 },
+		Walk = { Bob = 0.06, StepRate = 7.0, ArmSwing = 0.0, Hem = 0.0 },
+		Collapse = 0.14,
 	},
 }
+
+-- Round 56: the Warden rises out of the deck over 1.2 s and reels when its
+-- core is cut. Visual only: no spawn, reach or damage number changes.
+Anim.Warden = { Rise = 1.2, Sink = 2.6, Stagger = 0.34 }
 
 Anim.Train = {
 	Rock = { Period = 3.6, Roll = 0.012, Bob = 0.04 },

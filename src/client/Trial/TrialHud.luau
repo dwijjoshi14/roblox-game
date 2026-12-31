@@ -1437,14 +1437,24 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		invClosing = true
 		closeToken += 1
 		local token = closeToken
+		-- Round 56: close with a small anticipation and overshoot (the panel
+		-- leans in a hair, then leaves); Reduce Motion still cuts straight out.
 		if invPanelRect then
-			UIKit.tween(invPanel, 0.12, {
-				Position = UDim2.fromOffset(invPanelRect.x + 18, invPanelRect.y),
-			}, Enum.EasingStyle.Quad)
+			if UIKit.motionEnabled() then
+				Ease.tween(
+					invPanel,
+					0.16,
+					{ Position = UDim2.fromOffset(invPanelRect.x + 16, invPanelRect.y - 2) },
+					"back",
+					"in"
+				)
+			else
+				invPanel.Position = UDim2.fromOffset(invPanelRect.x + 18, invPanelRect.y)
+			end
 		end
 		SoundHooks.play(TrialData.Sounds.WindowClose, 0.45)
 		refresh()
-		task.delay(0.14, function()
+		task.delay(0.18, function()
 			if token ~= closeToken or invOpen then
 				return
 			end
@@ -1522,11 +1532,16 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 
 	local modalRect: Rect? = nil
 	local declinePlayed = false
+	-- Round 56: modal close beat state (short dip out before the card hides).
+	local modalClosing = false
+	local modalCloseToken = 0
+	local modalWanted = false
 
 	local function resetDeclineVisuals()
 		dim.Visible = false
 		dim.BackgroundTransparency = 1
-		if modalRect then
+		-- Never snap the card back to its rest rect while a slide is in flight.
+		if modalRect and not modalClosing then
 			setRect(modal, modalRect)
 		end
 	end
@@ -1545,7 +1560,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			modal.Position = targetPos
 			modal.Size = targetSize
 		else
-			Ease.tween(modal, 0.6, { Position = targetPos, Size = targetSize }, "quad", "out")
+			Ease.tween(modal, 0.5, { Position = targetPos, Size = targetSize }, "back", "out")
 		end
 	end
 
@@ -2116,16 +2131,48 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			-- A result card (clear or fail) opens: the system message appears.
 			SoundHooks.play(TrialData.Sounds.Message, 0.6)
 		end
-		-- Round 8: the window slides up and settles in instead of popping.
+		modalWanted = showModal
+		if modalClosing and showModal then
+			-- Reopened mid close: stop the close and settle back on the rest rect.
+			modalClosing = false
+			modalCloseToken += 1
+			if modalRect then
+				setRect(modal, modalRect)
+			end
+		end
+		-- Round 8/56: the window slides up and lands with a small overshoot, and
+		-- leaves with a short anticipation dip before it hides (no snap either way).
 		if showModal and not modal.Visible and modalRect then
 			modal.Position = UDim2.fromOffset(modalRect.x, modalRect.y + 12)
 			modal.Size = UDim2.fromOffset(modalRect.w - 18, modalRect.h - 10)
-			UIKit.tween(modal, 0.2, {
+			UIKit.tween(modal, 0.24, {
 				Position = UDim2.fromOffset(modalRect.x, modalRect.y),
 				Size = UDim2.fromOffset(modalRect.w, modalRect.h),
 			}, Enum.EasingStyle.Back)
+			modal.Visible = true
+		elseif not showModal and modal.Visible and not modalClosing and modalRect ~= nil and UIKit.motionEnabled() then
+			modalClosing = true
+			modalCloseToken += 1
+			local token = modalCloseToken
+			Ease.tween(modal, 0.14, {
+				Position = UDim2.fromOffset(modalRect.x + 6, modalRect.y + 10),
+				Size = UDim2.fromOffset(modalRect.w - 10, modalRect.h - 8),
+			}, "back", "in")
+			task.delay(0.16, function()
+				if token ~= modalCloseToken then
+					return
+				end
+				modalClosing = false
+				if not modalWanted then
+					modal.Visible = false
+					modal.Active = false
+					if modalRect then
+						setRect(modal, modalRect)
+					end
+				end
+			end)
 		end
-		modal.Visible = showModal
+		modal.Visible = showModal or modalClosing
 		modal.Active = showModal
 		-- FlowController reads this to keep the quiet notice off the card buttons.
 		localPlayer:SetAttribute("TrialCardOpen", showModal)
@@ -2455,15 +2502,16 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			invShown = true
 			invPanel.Visible = true
 			if invPanelRect then
-				-- Round 29: the pack panel rises into place with one even slide. No
-				-- scale, no Back overshoot: the old pop read cheap.
+				-- Round 29/56: the pack panel rises into place on one eased slide.
+				-- Round 56 adds a small Back overshoot (2 px past the rest line, settled
+				-- inside the same 0.3 s) so the panel lands with weight, not a snap.
 				invPanel.Position = UDim2.fromOffset(invPanelRect.x, invPanelRect.y + 16)
 				invPanel.Size = UDim2.fromOffset(invPanelRect.w, invPanelRect.h)
 				Ease.tween(
 					invPanel,
-					0.36,
+					0.3,
 					{ Position = UDim2.fromOffset(invPanelRect.x, invPanelRect.y) },
-					"quint",
+					"back",
 					"out"
 				)
 			end

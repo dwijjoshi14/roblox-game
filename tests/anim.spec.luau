@@ -352,6 +352,63 @@ check(
 )
 check("menu sky tracks the pointer", has(sky, "GetMouseLocation()"))
 
+-- Round 56: motion pass. Anticipation, follow through and settle; step cycles
+-- and death collapse; Warden rise and stagger; cutscene weight; panel easing.
+local feel = Anim.Player.SwingFeel
+check(
+	"swing feel adds counter, overshoot and settle",
+	type(feel) == "table" and feel.Counter > 0 and feel.Overshoot > 1 and feel.Settle > 0
+)
+check(
+	"body swing carries past the end point and settles",
+	has(body, "local feel = Anim.Player.SwingFeel") and has(body, "down * over") and has(body, "wobble")
+)
+check(
+	"dodge rolls through the step and rises upright",
+	has(body, "dodgeBaseRot") and has(body, "math.pi * 2") and has(body, "Back upright at the end of the step")
+)
+check("hands wrist adds anticipation and settle", has(hands, "wristOver") and has(hands, "wobble"))
+check(
+	"enemy walk has a step cycle",
+	Anim.Enemies.Silt.Walk.Bob > 0
+		and Anim.Enemies.Loam.Walk.StepRate > 0
+		and Anim.Enemies.Moth.Walk.Bob > 0
+		and has(enemyAnim, "bobStep")
+		and has(enemyAnim, "track.stride")
+)
+check(
+	"enemy death collapses before scatter",
+	Anim.Enemies.Silt.Collapse > 0
+		and Anim.Enemies.Loam.Collapse > 0
+		and Anim.Enemies.Moth.Collapse > 0
+		and has(enemyAnim, "foldPos")
+		and has(enemyAnim, "Round 56: collapse")
+)
+check(
+	"Warden rises out of the deck and staggers on the core cut",
+	type(Anim.Warden) == "table"
+		and near(Anim.Warden.Rise, 1.2)
+		and Anim.Warden.Stagger > 0
+		and has(enemyAnim, "Anim.Warden.Rise")
+		and has(enemyAnim, "track.staggerT")
+)
+local cutsceneScene = read("src/client/Cutscene/CutsceneScene.luau")
+check(
+	"cutscene avatar shifts weight and turns its head",
+	has(cutsceneScene, "AVATAR_MOTION") and has(cutsceneScene, "Scene:_poseAvatar")
+)
+check(
+	"cutscene train settles on its weight after the stop",
+	has(cutsceneScene, "local weight = math.sin(settle * math.pi) * (1 - settle)")
+)
+local hudSource = read("src/client/Trial/TrialHud.luau")
+check(
+	"pack and kiosk panels ease with a small overshoot and no snap",
+	has(hudSource, "modalClosing")
+		and has(hudSource, "Round 56 adds a small Back overshoot")
+		and has(hudSource, "Round 56: close with a small anticipation")
+)
+
 if failures > 0 then
 	print(`anim spec: {failures} FAILED`)
 	error("anim spec failed")
