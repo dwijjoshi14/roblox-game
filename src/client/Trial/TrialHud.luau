@@ -1990,11 +1990,33 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			sealed.Size = UDim2.new(1, -24, 0, 12)
 		end
 		sealed.TextWrapped = false
-		-- Round 99: the clear card holds for 6 s before it can be dismissed, so the
-		-- payout (+240 with the team bonus) is on screen and in the save before a tap.
+		-- Round 99/100: the clear card holds for 6 s before it can be dismissed.
+		-- During the hold one dim row reads the countdown; the buttons light at 6 s.
 		local clearShownAt = os.clock()
+		local HOLD_SECONDS = 6
+		local holdRow = makeButton(modalContent, "ClearHold", "READING THE LINE  6", GOLD, function()
+			if os.clock() - clearShownAt >= HOLD_SECONDS then
+				return
+			end
+			local left = math.max(1, math.ceil(HOLD_SECONDS - (os.clock() - clearShownAt)))
+			toastLine = `The line is still reading. {left}.`
+			toastUntil = os.clock() + 1.8
+			toast.Text = toastLine
+			toast.Visible = not beatOpen
+			SoundHooks.play(TrialData.Sounds.Toast, 0.5)
+		end, 44)
+		holdRow.AnchorPoint = Vector2.new(0.5, 1)
+		holdRow.Position = UDim2.new(0.5, 0, 1, -10)
+		holdRow.Size = UDim2.new(1, -24, 0, 44)
+		holdRow.ZIndex = 9
+		holdRow.TextTransparency = 0.25
+		holdRow.BackgroundTransparency = 0.55
+		local holdStroke = holdRow:FindFirstChildOfClass("UIStroke")
+		if holdStroke then
+			holdStroke.Transparency = 0.7
+		end
 		local back = makeButton(modalContent, "ReturnToPlatform", Hud.Return, CYAN, function()
-			if os.clock() - clearShownAt < 6 then
+			if os.clock() - clearShownAt < HOLD_SECONDS then
 				return
 			end
 			sceneCut("ReturnToPlatform")
@@ -2003,9 +2025,11 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		back.Position = UDim2.new(1, -12, 1, -10)
 		back.Size = UDim2.fromOffset(if def.HasNext then 160 else 176, 44)
 		back.ZIndex = 9
+		back.Visible = false
+		local stepRef: TextButton? = nil
 		if def.HasNext then
 			local step = makeButton(modalContent, "StepThrough", Hud.StepThrough, GOLD, function()
-				if os.clock() - clearShownAt < 6 then
+				if os.clock() - clearShownAt < HOLD_SECONDS then
 					return
 				end
 				sceneCut("StepThrough")
@@ -2014,7 +2038,29 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			step.Position = UDim2.new(0, 12, 1, -10)
 			step.Size = UDim2.fromOffset(88, 44)
 			step.ZIndex = 9
+			step.Visible = false
+			stepRef = step
 		end
+		task.spawn(function()
+			while holdRow.Parent ~= nil and back.Parent ~= nil do
+				local left = HOLD_SECONDS - (os.clock() - clearShownAt)
+				if left <= 0 then
+					break
+				end
+				holdRow.Text = `READING THE LINE  {math.max(1, math.ceil(left))}`
+				task.wait(0.1)
+			end
+			if holdRow.Parent ~= nil then
+				holdRow:Destroy()
+			end
+			if back.Parent ~= nil then
+				back.Visible = true
+			end
+			if stepRef ~= nil and stepRef.Parent ~= nil then
+				stepRef.Visible = true
+			end
+			SoundHooks.play(TrialData.Sounds.Toast, 0.5)
+		end)
 	end
 
 	local function failView()

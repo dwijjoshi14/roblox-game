@@ -57,6 +57,7 @@ local PAPER = Palette.Paper
 
 export type Options = {
 	hasSave: boolean,
+	fallback: boolean,
 	progress: Progress.SaveData,
 	onEnter: () -> (),
 	onContinue: () -> (),
@@ -225,12 +226,42 @@ local function new(options: Options): MenuUI
 	end
 	saveStrip.Visible = options.hasSave
 
+	-- Round 100: a quiet save readout on every menu, so any session shows what
+	-- the save came back as and where it came from (DataStore or memory fallback).
+	local saveSource = if options.fallback then "memory fallback" else "DataStore"
+	local saveNoteText = if options.hasSave
+		then `SAVE: {cleanProgress.marks} marks, cleared {cleanProgress.trialTwoClearCount}  //  {saveSource}`
+		else `SAVE: none yet  //  {saveSource}`
+	local saveNote = Instance.new("TextLabel")
+	saveNote.Name = "SaveNote"
+	saveNote.LayoutOrder = 3
+	saveNote.BackgroundTransparency = 1
+	saveNote.BorderSizePixel = 0
+	saveNote.Size = UDim2.new(0, 0, 0, 14)
+	saveNote.AutomaticSize = Enum.AutomaticSize.X
+	saveNote.Text = saveNoteText
+	saveNote.FontFace = Theme.Font.Mono
+	saveNote.TextSize = 10
+	saveNote.TextColor3 = PAPER
+	saveNote.TextTransparency = 0.35
+	saveNote.TextXAlignment = Enum.TextXAlignment.Center
+	saveNote.TextYAlignment = Enum.TextYAlignment.Center
+	saveNote.ZIndex = 12
+	saveNote.Parent = panel
+	local saveNotePadding = Instance.new("UIPadding")
+	saveNotePadding.PaddingLeft = UDim.new(0, 4)
+	saveNotePadding.PaddingRight = UDim.new(0, 4)
+	saveNotePadding.Parent = saveNote
+	local saveNotePill = Instance.new("UICorner")
+	saveNotePill.CornerRadius = UDim.new(1, 0)
+	saveNotePill.Parent = saveNote
+
 	-- Round 63: invisible band between the save strip and the action targets.
 	-- It carries any missing clearance so every phone action target keeps at
 	-- least 12 px from the DEPARTURES pill above and from the save strip.
 	local targetBand = Instance.new("Frame")
 	targetBand.Name = "TargetBand"
-	targetBand.LayoutOrder = 3
+	targetBand.LayoutOrder = 4
 	targetBand.BackgroundTransparency = 1
 	targetBand.BorderSizePixel = 0
 	targetBand.Size = UDim2.fromOffset(1, 0)
@@ -392,6 +423,7 @@ local function new(options: Options): MenuUI
 		-- layout stacks the buttons below the screen edge. Count the rows the
 		-- layout will place (hidden rows take no space and no gap).
 		local headerHeight = 14
+		local noteHeight = 14
 		local stripHeight = if saveStrip.Visible then 18 else 0
 		-- Round 63: the band rule. A phone action target keeps at least
 		-- BAND_GAP px below the DEPARTURES pill and above the save strip. The
@@ -401,9 +433,10 @@ local function new(options: Options): MenuUI
 		local bandHeight = math.max(0, BAND_GAP - gap * 2)
 		targetBand.Size = UDim2.fromOffset(1, bandHeight)
 		targetBand.Visible = true
-		local rowCount = 4 + (if stripHeight > 0 then 1 else 0)
+		local rowCount = 5 + (if stripHeight > 0 then 1 else 0)
 		local footerHeight = headerHeight
 			+ stripHeight
+			+ noteHeight
 			+ bandHeight
 			+ primaryHeight
 			+ Theme.TouchTarget
@@ -448,6 +481,13 @@ local function new(options: Options): MenuUI
 				cell.TextSize = if isCompact then 11 else 12
 				cell.TextTransparency = if isCompact then 0 else 0.12
 			end
+		end
+		saveNote.TextSize = if isCompact then 10 else 11
+		if isCompact then
+			saveNote.BackgroundColor3 = Color3.fromHex("#05080F")
+			saveNote.BackgroundTransparency = 0.85
+		else
+			saveNote.BackgroundTransparency = 1
 		end
 		secondaryLayout.Padding = UDim.new(0, if isCompact then 6 else 8)
 

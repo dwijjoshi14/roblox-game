@@ -231,6 +231,7 @@ function MenuController.open(snapshot: Net.FlowSnapshot, resultHandler: ((string
 
 	ui = MenuUI.new({
 		hasSave = snapshot.hasSave == true,
+		fallback = snapshot.fallback == true,
 		progress = snapshot.progress,
 		onEnter = function()
 			choose("Enter")

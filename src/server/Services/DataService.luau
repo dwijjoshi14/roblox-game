@@ -153,15 +153,15 @@ local function lockKeyFor(player: Player): string
 	return `User_{player.UserId}_lock`
 end
 
-local function getStore(): DataStore?
+local function getStore(): (DataStore?, string?)
 	local ok, result = pcall(function()
 		return DataStoreService:GetDataStore(storeName())
 	end)
 	if ok then
-		return result
+		return result, nil
 	end
 	warn(`[DataService] DataStore unavailable, using memory fallback: {result}`)
-	return nil
+	return nil, tostring(result)
 end
 
 -- Load the profile for a player. Yields. Always returns a record.
@@ -170,7 +170,8 @@ function DataService.load(player: Player): Record
 	if existing then
 		return existing
 	end
-	local store = getStore()
+	local store, storeErr = getStore()
+	local sourceError: string? = storeErr
 	local data: ProfileData? = nil
 	local fallback = store == nil
 	local sessionId: string? = nil
@@ -196,6 +197,7 @@ function DataService.load(player: Player): Record
 			locked = true
 		else
 			fallback = true
+			sourceError = `Session lock busy for {player.Name}`
 			warn(`[DataService] Session lock busy for {player.Name}; using memory fallback for this session`)
 		end
 	end
@@ -215,6 +217,7 @@ function DataService.load(player: Player): Record
 				locked = false
 				sessionId = nil
 			end
+			sourceError = tostring(loaded or "load failed")
 			warn(`[DataService] Load failed for {player.Name}; using memory fallback for this session`)
 		end
 	end
@@ -232,6 +235,13 @@ function DataService.load(player: Player): Record
 	record.data.joinCount += 1
 	record.data.lastJoined = os.time()
 	records[player] = record
+	-- Round 100: one line at load says where the save came from and what it holds.
+	local loadedProgress = record.data.progress
+	local source = if fallback then "memory fallback" else "DataStore"
+	local errText = if fallback then (sourceError or "none") else "none"
+	print(
+		`[Save] source={source} marks={loadedProgress.marks} cleared={loadedProgress.clearCount} trialTwoCleared={loadedProgress.trialTwoClearCount} trialTwoBest={loadedProgress.trialTwoBestSeconds} error={errText}`
+	)
 	recordAdded:Fire(player)
 	return record
 end
