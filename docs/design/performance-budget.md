@@ -2491,3 +2491,5 @@ Caps unchanged. Phone p95 not re-run (round 60: 17.87 ms).
 ## Round 96: CONTINUE rule fixed (live trial resumes; next uncleared trial in order; both cleared stays on platform) and solo down now ends the run cleanly to flow=Menu; unit checks pass; live down proof and Trial Two long run not captured (Studio play boot stalled at 0%); arena 170/170 parts, 12/12 lights
 
 ## Round 97: boot stall fixed (PreloadAsync runs beside boot with a 4 s timeout); fresh-profile boot reached menu in 130.5 s incl. 94 s cutscene, warm rebuild 8.0 s; live proof: down in Trial One and Trial Two both end at flow=Menu; CONTINUE mid Trial One resumes Trial One; Brass Flare 80 works (360->280, FLARE 3->4); Trial Two ran to T+100 s (wave 2 down), not to the 150 s break; arena 170/170 parts, 12/12 lights
+
+## Round 98: Trial Two cleared in a live run (marks 300->540 = +240; t2best=270.0; t2clears=1; 0 dev health top-ups; 6 hits total, 0 in wave 2); wave 2 fair (Loam tell 1.0 s, Silt 0.5 s, 65 s span window, crossed 36 s early); cross-session rejoin not provable in Studio local play (memory fallback); arena 170/170 parts, 12/12 lights
