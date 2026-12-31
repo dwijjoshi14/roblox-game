@@ -223,13 +223,27 @@ local function runBoot(loading: LoadingScreen.LoadingScreen): string?
 		end
 	end
 	local preloaded = 0
-	pcall(function()
-		ContentProvider:PreloadAsync(assets, function(_contentId: string, _status: Enum.AssetFetchStatus)
-			preloaded += 1
-			local alpha = 0.06 + 0.58 * math.clamp(preloaded / math.max(1, #assets), 0, 1)
-			loading.setProgress(alpha, PHASE.Loading)
+	-- Round 97: PreloadAsync of the loading frames ran on the boot thread and could
+	-- hold the whole loader at 0% when one asset never answered. It now runs beside
+	-- the boot, and the boot moves on after 4 s if preload has not finished.
+	local preloadDone = false
+	task.spawn(function()
+		pcall(function()
+			ContentProvider:PreloadAsync(assets, function(_contentId: string, _status: Enum.AssetFetchStatus)
+				preloaded += 1
+				local alpha = 0.06 + 0.58 * math.clamp(preloaded / math.max(1, #assets), 0, 1)
+				loading.setProgress(alpha, PHASE.Loading)
+			end)
 		end)
+		preloadDone = true
 	end)
+	local preloadStart = os.clock()
+	while not preloadDone and os.clock() - preloadStart < 4 do
+		task.wait(0.05)
+	end
+	if not preloadDone then
+		warn("[Open] boot preload timed out after 4 s; continuing")
+	end
 
 	-- Real work 2: wake the Watchers, the server profile load (ServerHello) or a timeout.
 	loading.setProgress(0.7, PHASE.Watchers)
