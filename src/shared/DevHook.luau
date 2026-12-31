@@ -37,6 +37,9 @@ export type Grant = {
 	-- Round 27: set the saved clear count and carried fall count directly.
 	clearCount: number?,
 	patronCarried: number?,
+	-- Round 70 dev hooks: kiosk state (lastResult fail) and board state (both trials cleared).
+	fail: boolean?,
+	board: boolean?,
 }
 
 export type WavePlan = {
@@ -108,6 +111,14 @@ function DevHook.grantProgress(progress: any, grant: Grant?, now: number): any
 	end
 	if typeof(grant.patronCarried) == "number" and math.isfinite(grant.patronCarried) then
 		out.patronCarried = math.clamp(math.floor(grant.patronCarried), 0, Progress.MaxClearCount)
+	end
+	if grant.fail == true then
+		out.lastResult = "fail"
+	end
+	if grant.board == true then
+		out.trialOneCleared = true
+		out.trialTwoClearCount = math.max(1, out.trialTwoClearCount)
+		out.lastResult = "none"
 	end
 	return out
 end

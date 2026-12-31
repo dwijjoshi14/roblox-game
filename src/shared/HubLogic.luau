@@ -190,6 +190,9 @@ function HubLogic.nextAction(save: any?, hasSave: boolean?): string
 	if progress.lastResult == "fail" then
 		return "kiosk"
 	end
+	if progress.trialOneCleared and progress.trialTwoClearCount > 0 then
+		return "board"
+	end
 	if HubLogic.continueTarget(progress, nil) ~= "platform" then
 		return "trial"
 	end

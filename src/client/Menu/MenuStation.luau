@@ -744,6 +744,21 @@ function MenuStation.build(
 		Enum.Material.Metal,
 		{ Transparency = 0.2 }
 	)
+	-- Round 70: ungraded gold cue on the ROUTE BOARD band (LightInfluence 0).
+	local routeCueGui = Instance.new("SurfaceGui")
+	routeCueGui.Name = "RouteGoldCue"
+	routeCueGui.Face = Enum.NormalId.Back
+	routeCueGui.LightInfluence = 0
+	routeCueGui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	routeCueGui.PixelsPerStud = 60
+	routeCueGui.Enabled = false
+	routeCueGui.Parent = routeHeader
+	local routeCueFrame = Instance.new("Frame")
+	routeCueFrame.Name = "Gold"
+	routeCueFrame.Size = UDim2.fromScale(1, 1)
+	routeCueFrame.BackgroundColor3 = GOLD
+	routeCueFrame.BorderSizePixel = 0
+	routeCueFrame.Parent = routeCueGui
 	local routeW = 461
 	local routeH = 307
 	local routeGui = addBoardCanvas(routeBoard, routeW, routeH, MenuData.Menu.RouteBoard.Title, nil)
@@ -1127,6 +1142,7 @@ function MenuStation.build(
 	local nextAction = if hubOptions ~= nil then HubLogic.nextAction(hubOptions.progress, hubOptions.hasSave) else nil
 	-- Round 68: ROUTE BOARD header (menu-visible cue) on claim; TRIALS header on trial.
 	GoldMark.set(routeHeader, nextAction == "claim")
+	routeCueGui.Enabled = nextAction == "claim"
 	GoldMark.set(trialHeader, nextAction == "trial")
 	local wing = MenuStationWing.build(set, lowTier, textures, lamps, nextAction)
 

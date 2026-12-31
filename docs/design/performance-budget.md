@@ -2413,3 +2413,7 @@ Code wired and checked; only the claim state in the menu view was captured, and 
 ## Round 69: proof round; RouteHeader band thickened (same part)
 
 Sample showed the round 68 ROUTE BOARD band was pale cream, not gold. Band resized to 5.1 x 0.62 x 0.2; part count unchanged (menu 406/450). Claim still viewed; trial, kiosk, board stills and EastWing temp-camera shot not done. MenuTrain.build has no caller. Phone p95 not re-run (round 60: 17.87 ms).
+
+## Round 70: ungraded gold cue on ROUTE BOARD band, two dev hooks (fail, board)
+
+Band still short of #FFC857 (avg RGB 140,138,85; best pixel 230,168,93). kiosk and board states captured but not viewed. Part/light counts unchanged. Phone p95 not re-run (round 60: 17.87 ms).
