@@ -2342,3 +2342,13 @@ a camera roll around the look axis: 2.71 deg peak at walk in a circle, mean
 1.71 deg (round 59: 2.32 peak, 0.17 mean), visible in the phone still. No new
 parts, lights, emitters, textures or copy. Caps unchanged. Items 1, 2, 4 and 5
 of the brief stay open; see `docs/design/bugfix-log-round60.md`.
+
+## Round 61: stamp-only build; nothing measured (phone p95 not re-run)
+
+BUILD 61 carries only the stamp bump (check.sh exit 0, caps unchanged). Steps 1
+to 4 of the brief were not done: phone controls overlap and annotated stills,
+hub gold next action and contrast, touch-stick run lean, and 1280 x 901
+movement stills. Blocker found: Studio Play on the 568x320 viewport preset is
+not in touch mode (no MovePad in PlayerGui), so the touch-stick path cannot be
+driven there. Phone p95 was not re-measured this round; round 60 read 17.87 ms.
+See `docs/design/bugfix-log-round61.md`.
