@@ -770,6 +770,10 @@ TrialData.TrialTwo = {
 		ZoneFadeSeconds = 0.45,
 		SmokePuffs = 14,
 	},
+	-- Round 50: deck staging on the Long Platform. 0 to 85 s the deck is whole.
+	-- At 85 s the gap opens: EvenSpan turns gold Neon and stays collidable. At
+	-- 150 s the span and the near deck drop collision and fade over FadeSeconds.
+	Gap = { OpenAt = 85, BreakAt = 150, FadeSeconds = 0.4 },
 	-- Four waves at 0:20, 1:25, 2:30 and 3:35, inside 4:30.
 	-- 15 enemies total: 9 Silt and 6 Loam. Worst alive mix is 6 Loam + 4 Silt.
 	Waves = {
@@ -795,11 +799,12 @@ TrialData.TrialTwo = {
 		{
 			at = 150,
 			name = "WAVE 3",
+			-- Round 50: waves 3 and 4 spawn on the far deck after the break.
 			spawn = {
-				{ kind = "Silt", point = "CarriageFront" },
-				{ kind = "Loam", point = "PlatformRight" },
-				{ kind = "Silt", point = "CarriageRear" },
-				{ kind = "Loam", point = "PlatformLeft" },
+				{ kind = "Silt", point = "KioskEnd" },
+				{ kind = "Loam", point = "SpanEdge" },
+				{ kind = "Silt", point = "FarBack" },
+				{ kind = "Loam", point = "HallEnd" },
 			},
 		},
 		{
@@ -808,10 +813,10 @@ TrialData.TrialTwo = {
 			-- Round 19: wave 4 is the close call of the Long Platform.
 			closeCall = true,
 			spawn = {
-				{ kind = "Silt", point = "CarriageFront" },
-				{ kind = "Loam", point = "PlatformRight" },
-				{ kind = "Silt", point = "PlatformLeft" },
-				{ kind = "Loam", point = "CarriageRear" },
+				{ kind = "Silt", point = "KioskEnd" },
+				{ kind = "Loam", point = "SpanEdge" },
+				{ kind = "Silt", point = "HallEnd" },
+				{ kind = "Loam", point = "FarBack" },
 			},
 		},
 	} :: { any },
@@ -834,11 +839,14 @@ TrialData.TrialTwo = {
 	Span = T2.Span,
 	Hidden = T2.Hidden,
 	Budget = {
-		ArenaParts = 41,
+		-- Round 50: deck split (+3 parts) and EvenSpan (+1): 47 static parts.
+		-- Worst wave 6 Loam (96) + 4 Silt (48) + 47 = 191. Trial arena with
+		-- 10 Silt: 47 + 120 = 167 of the 170 part cap.
+		ArenaParts = 47,
 		ArenaLights = 7,
 		ArenaEmitters = 3,
 		LoamParts = 16,
-		FullWaveParts = 187,
+		FullWaveParts = 191,
 	},
 }
 

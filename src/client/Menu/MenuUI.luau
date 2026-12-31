@@ -269,7 +269,7 @@ local function new(options: Options): MenuUI
 	buildStamp.AnchorPoint = Vector2.new(1, 1)
 	buildStamp.Position = UDim2.new(1, -16, 1, -10)
 	buildStamp.Size = UDim2.fromOffset(120, 18)
-	buildStamp.Text = "BUILD 49"
+	buildStamp.Text = "BUILD 50"
 	buildStamp.FontFace = Theme.Font.Mono
 	buildStamp.TextSize = 14
 	buildStamp.TextColor3 = PAPER

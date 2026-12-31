@@ -168,6 +168,11 @@ type Room = {
 	pending: { { SpawnItem } },
 	spawned: { number },
 	waveCleared: { boolean },
+	-- Round 50: deck staging flags. gapOpen flips once at 85 s (span turns
+	-- gold Neon), broken flips once at 150 s (span and near deck off, Bearers
+	-- moved to the far deck, near enemies gone).
+	gapOpen: boolean,
+	broken: boolean,
 	enemies: { Enemy },
 	dying: { DyingEnemy },
 	nextEnemyId: number,
@@ -236,6 +241,35 @@ local function setFor(trialId: string): any
 		return platformSet()
 	end
 	return trainSet()
+end
+
+-- Round 50: deck staging colours. The span wears the deck dark until 85 s, then
+-- turns the kiosk gold as Neon.
+local DECK_DARK = Color3.fromRGB(20, 23, 29)
+local SPAN_GOLD = Color3.fromRGB(255, 200, 87)
+
+-- Round 50: put the deck back to its whole state on every Trial Two start: the
+-- four break parts solid and opaque, the span in the deck look.
+local function resetPlatform(set: TrialSet.Handles)
+	for _, part in set.nearParts do
+		part.Transparency = 0
+		part.CanCollide = true
+	end
+	local span = set.evenSpan
+	span.Color = DECK_DARK
+	span.Material = Enum.Material.SmoothPlastic
+	span.Reflectance = 0.38
+end
+
+-- Bounds for dodge and knockback (TrialLogic.boundsRoom): the whole platform
+-- before the 150 s break, the far deck after. Round 49 had no bounds on the
+-- Trial Two set, so clearRun errored on bounds.minX and bounds.minZ.
+local function roomBounds(room: Room): TrialLogic.Bounds
+	local set = setFor(room.trialId)
+	if room.trialId == "trial-two" then
+		return if room.broken then set.farBounds else set.bounds
+	end
+	return set.bounds
 end
 
 local function emitMotes(set: any, pos: Vector3, count: number)
@@ -739,6 +773,8 @@ local function createRoom(trialId: string, def: any): Room
 		pending = pending,
 		spawned = spawned,
 		waveCleared = waveCleared,
+		gapOpen = false,
+		broken = false,
 		enemies = {},
 		dying = {},
 		nextEnemyId = 0,
@@ -776,7 +812,9 @@ local function makeMember(player: Player, room: Room, trialId: string, def: any,
 	local slot = freeSlot(room)
 	local spawn: CFrame
 	if isTwo then
-		spawn = set.spawn
+		-- Round 50: a Bearer who joins a room after the 150 s break lands on
+		-- the far deck.
+		spawn = if room.broken then set.farSpawn else set.spawn
 	else
 		spawn = set.spawns[slot + 1] or set.spawns[1]
 	end
@@ -858,6 +896,7 @@ local function startTrial(player: Player, trialId: string, retry: boolean)
 	end
 	if trialId == "trial-two" then
 		removeTrainSet()
+		resetPlatform(platformSet())
 	end
 	if trialId == "trial-one" then
 		-- First run: 40 Marks once, so a bandage is buyable before wave 1.
@@ -959,7 +998,7 @@ local function clearRun(
 	clearance: number,
 	margin: number
 ): number
-	local bounds = setFor(room.trialId).bounds
+	local bounds = roomBounds(room)
 	local origin = root.Position
 	local roomLeft = TrialLogic.boundsRoom(origin.X, origin.Z, dirX, dirZ, bounds, margin)
 	local limit = math.min(maxDist, roomLeft)
@@ -1594,6 +1633,43 @@ local function keepInside(room: Room, set: TrialTrain.Handles)
 	end
 end
 
+-- Round 50: the 150 s break. Collision drops on the span and the near deck
+-- (the client tweens their transparency over 0.4 s when the clock crosses the
+-- same mark), every Bearer still off the far deck moves up to the far spawn
+-- first, and near-side enemies leave without a kill burst or a wave-clear
+-- line. Runs once; nothing per frame. No bite damage and no Warden yet.
+local function breakDeck(room: Room, set: TrialSet.Handles)
+	room.broken = true
+	local farSpawn = set.farSpawn
+	for _, member in memberList(room) do
+		member.spawn = farSpawn
+		local root = rootOf(member.player)
+		if root == nil or root.Position.X < set.farBounds.minX then
+			teleportToSpawn(member.player, farSpawn)
+		end
+		member.dirty = true
+	end
+	for _, part in set.nearParts do
+		part.CanCollide = false
+	end
+	for i = #room.enemies, 1, -1 do
+		local enemy = room.enemies[i]
+		if enemy ~= nil and enemy.pos.X < set.farBounds.minX then
+			removeEnemyAt(room, i, false)
+		end
+	end
+	for wave = 1, #room.def.Waves do
+		local pending = room.pending[wave]
+		if pending ~= nil then
+			table.clear(pending)
+		end
+		if room.spawned[wave] > 0 and aliveInWave(room, wave) == 0 then
+			room.waveCleared[wave] = true
+		end
+	end
+	roomDirty(room)
+end
+
 local function activeTick(room: Room, dt: number)
 	if room.phase ~= "Active" then
 		return
@@ -1625,6 +1701,26 @@ local function activeTick(room: Room, dt: number)
 		end
 		if room.phase ~= "Active" then
 			return
+		end
+	end
+
+	-- Round 50: deck staging on the Long Platform. At 85 s the gap opens: the
+	-- span turns gold Neon and stays collidable. At 150 s the span and the near
+	-- deck drop collision, Bearers off the far deck move up, and near-side
+	-- enemies leave quietly. Waves 3 and 4 spawn on the far deck.
+	if room.trialId == "trial-two" then
+		local gap = def.Gap
+		if not room.gapOpen and room.elapsed >= gap.OpenAt then
+			room.gapOpen = true
+			local span = set.evenSpan
+			span.Color = SPAN_GOLD
+			span.Material = Enum.Material.Neon
+			span.Reflectance = 0
+			span.CanCollide = true
+			roomDirty(room)
+		end
+		if not room.broken and room.elapsed >= gap.BreakAt then
+			breakDeck(room, set)
 		end
 	end
 

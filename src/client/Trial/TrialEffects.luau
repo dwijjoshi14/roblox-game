@@ -29,6 +29,7 @@ local TrialData = require(Shared:WaitForChild("TrialData"))
 local TrialFeedback = require(Shared:WaitForChild("TrialFeedback"))
 local TrialLayout = require(Shared:WaitForChild("TrialLayout"))
 local TrialLogic = require(Shared:WaitForChild("TrialLogic"))
+local Ease = require(Shared:WaitForChild("Ease"))
 local TrialCamera = require(script.Parent:WaitForChild("TrialCamera"))
 
 local FB = TrialData.Feedback
@@ -459,10 +460,74 @@ function TrialEffects.new(): Effects
 		stunRings = {}
 	end
 
+	-- Round 50: the near deck and the span fade out once at the 150 s break.
+	-- One 0.4 s Ease.tween per part on Transparency only; the server drops
+	-- collision on the same tick. Nothing runs per frame after it.
+	local DECK_FADE_NAMES = { "NearFloor", "NearStripe", "NearEdge", "EvenSpan" }
+	local deckParts: { BasePart } = {}
+	local deckTweens: { Tween } = {}
+	local deckBroken = false
+
+	local function refreshDeckParts()
+		deckParts = {}
+		if activeTrialId ~= "trial-two" then
+			return
+		end
+		local set = setFolder(activeTrialId)
+		if set == nil then
+			return
+		end
+		for _, name in DECK_FADE_NAMES do
+			local part = set:FindFirstChild(name)
+			if part and part:IsA("BasePart") then
+				table.insert(deckParts, part)
+			end
+		end
+	end
+
+	local function cancelDeckTweens()
+		for _, tween in deckTweens do
+			tween:Cancel()
+		end
+		deckTweens = {}
+	end
+
+	local function breakDeck()
+		if deckBroken or activeTrialId ~= "trial-two" then
+			return
+		end
+		if #deckParts == 0 then
+			refreshDeckParts()
+		end
+		deckBroken = true
+		cancelDeckTweens()
+		local fade = TrialData.TrialTwo.Gap.FadeSeconds
+		for _, part in deckParts do
+			if part.Parent ~= nil then
+				local tween = Ease.tween(part, fade, { Transparency = 1 }, "quad", "out")
+				table.insert(deckTweens, tween)
+			end
+		end
+	end
+
+	-- A fresh Trial Two run clears the fade state. The server puts the four
+	-- parts back to opaque on the same start.
+	local function restoreDeck()
+		cancelDeckTweens()
+		deckBroken = false
+		for _, part in deckParts do
+			if part.Parent ~= nil and part.Transparency ~= 0 then
+				part.Transparency = 0
+			end
+		end
+	end
+
 	-- Switching trial swaps the set folder; drop any cached parts from the other set.
 	local function setActiveTrial(trialId: string?)
 		local id = trialId or "trial-one"
 		if id ~= activeTrialId then
+			restoreDeck()
+			deckParts = {}
 			restoreLamps()
 			lampStates = {}
 			restoreWarmLamps()
@@ -480,6 +545,7 @@ function TrialEffects.new(): Effects
 			flareLight = nil
 			if id == "trial-two" then
 				refreshLampStates()
+				refreshDeckParts()
 			end
 		end
 	end
@@ -1066,6 +1132,7 @@ function TrialEffects.new(): Effects
 			hurtTickUntil = 0
 			refreshFlareParts()
 			refreshLampStates()
+			refreshDeckParts()
 			refreshWarmLamps()
 			unbindCamera = TrialCamera.add(onRender)
 		end,
@@ -1107,6 +1174,9 @@ function TrialEffects.new(): Effects
 				puff.part.Transparency = 1
 				puff.part.Size = Vector3.new(0.2, 0.2, 0.2)
 			end
+			cancelDeckTweens()
+			deckBroken = false
+			deckParts = {}
 			restoreLamps()
 			lampStates = {}
 			restoreWarmLamps()
@@ -1158,6 +1228,16 @@ function TrialEffects.new(): Effects
 			end
 			clockSeconds = secondsLeft
 			clockPhase = phase
+			-- Round 50: the 150 s break fades the near deck and the span once.
+			-- A new run (clock back under 150 s) puts them back.
+			if activeTrialId == "trial-two" then
+				local elapsedTrial = TrialData.TrialTwo.Clock.Seconds - secondsLeft
+				if phase == "Active" and not deckBroken and elapsedTrial >= TrialData.TrialTwo.Gap.BreakAt then
+					breakDeck()
+				elseif deckBroken and elapsedTrial < TrialData.TrialTwo.Gap.BreakAt then
+					restoreDeck()
+				end
+			end
 		end,
 		destroy = function(_self: Effects)
 			_self:stop()

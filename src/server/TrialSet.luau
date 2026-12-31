@@ -12,9 +12,11 @@
 	parts, brow tell, fists, back slab) and Moth (11 parts, two wing pairs,
 	antennae, glowing eyes that turn gold on windup).
 
-	Phone first: 43 static parts, 7 lights, 3 emitters. Worst Trial Two wave
-	(6 Loam + 4 Silt): 43 + 96 + 48 = 187 parts, 7 lights, 3 emitters, inside
-	the 240 part trial cap and far inside the 450 part scene ceiling. The kiosk
+	Phone first: 47 static parts, 7 lights, 3 emitters. Worst Trial Two wave
+	(6 Loam + 4 Silt): 47 + 96 + 48 = 191 parts, 7 lights, 3 emitters, inside
+	the 240 part trial cap and far inside the 450 part scene ceiling. Round 50:
+	the deck is split at x 9..13 into a near deck and a far deck held by
+	EvenSpan, four anchored parts in all. The kiosk
 	sign and the bay name board carry SurfaceGui lettering on parts that
 	already exist, so the finish costs no parts, lights, emitters or textures.
 
@@ -53,10 +55,18 @@ export type SiltRig = {
 export type Handles = {
 	folder: Folder,
 	spawn: CFrame,
+	-- Round 50: far-deck spawn used when the deck breaks at 150 s.
+	farSpawn: CFrame,
 	doorOutside: Vector3,
 	doorInside: Vector3,
 	points: { [string]: Vector3 },
 	kiosk: Vector3,
+	-- Round 50: the span and the four anchored parts that fade and drop
+	-- collision at 150 s, in fade order, plus the bounds for dodge and knockback.
+	evenSpan: BasePart,
+	nearParts: { BasePart },
+	bounds: { minX: number, maxX: number, minZ: number, maxZ: number, floorY: number, ceilY: number },
+	farBounds: { minX: number, maxX: number, minZ: number, maxZ: number, floorY: number, ceilY: number },
 	ashPart: BasePart,
 	ashEmitter: ParticleEmitter,
 	ashHome: CFrame,
@@ -187,23 +197,45 @@ function TrialSet.build(): Handles
 	local gold = color(255, 200, 87)
 
 	-- ------------------------------------------------------------ platform and drop
-	-- Platform: top surface at y = 0, 64 long (x) by 26 deep (z from -7 to 19).
-	-- Wet concrete deck with the library texture; it catches the lamp cones and
-	-- the kiosk gold as the lamps die.
-	local floor = newPart(folder, "PlatformFloor", Vector3.new(64, 2, 26), CFrame.new(0, -1, 6), color(20, 23, 29))
-	floor.Reflectance = 0.38
-	MaterialLibrary.applyMaterial(floor, "concrete_wet", color(118, 132, 152))
-	newPart(folder, "PlatformStripe", Vector3.new(64, 0.08, 0.9), CFrame.new(0, 0.04, -6.3), rust)
+	-- Round 50: the deck is split at x 9..13 into a near deck (x -32..9) and a far
+	-- deck (x 13..32). Top surface at y = 0, full depth z -7..19. Wet concrete
+	-- deck with the library texture; it catches the lamp cones and the kiosk gold
+	-- as the lamps die.
+	local deckDark = color(20, 23, 29)
+	local nearFloor = newPart(folder, "NearFloor", Vector3.new(41, 2, 26), CFrame.new(-11.5, -1, 6), deckDark)
+	nearFloor.Reflectance = 0.38
+	MaterialLibrary.applyMaterial(nearFloor, "concrete_wet", color(118, 132, 152))
+	local nearStripe = newPart(folder, "NearStripe", Vector3.new(41, 0.08, 0.9), CFrame.new(-11.5, 0.04, -6.3), rust)
 
 	-- Platform edge: the drop face down to the track trench, top at y = 0.
-	newPart(
+	local nearEdge = newPart(
 		folder,
-		"PlatformEdge",
-		Vector3.new(64, 2.6, 0.6),
-		CFrame.new(0, -1.3, -7.28),
+		"NearEdge",
+		Vector3.new(41, 2.6, 0.6),
+		CFrame.new(-11.5, -1.3, -7.28),
 		color(36, 42, 52),
 		Enum.Material.Concrete
 	)
+
+	local farFloor = newPart(folder, "FarFloor", Vector3.new(19, 2, 26), CFrame.new(22.5, -1, 6), deckDark)
+	farFloor.Reflectance = 0.38
+	MaterialLibrary.applyMaterial(farFloor, "concrete_wet", color(118, 132, 152))
+	newPart(folder, "FarStripe", Vector3.new(19, 0.08, 0.9), CFrame.new(22.5, 0.04, -6.3), rust)
+	newPart(
+		folder,
+		"FarEdge",
+		Vector3.new(19, 2.6, 0.6),
+		CFrame.new(22.5, -1.3, -7.28),
+		color(36, 42, 52),
+		Enum.Material.Concrete
+	)
+
+	-- EvenSpan: one slab over the gap, 4 x 0.2 x 26, top flush at y 0, centered
+	-- (11, -0.1, 6). It wears the deck look so the deck reads whole before 85 s.
+	-- At 85 s the server turns it gold Neon and keeps it collidable; at 150 s it
+	-- drops collision and the client fades it with the near deck. Anchored.
+	local evenSpan = newPart(folder, "EvenSpan", Vector3.new(4, 0.2, 26), CFrame.new(11, -0.1, 6), deckDark)
+	evenSpan.Reflectance = 0.38
 
 	-- Track trench below the edge: ballast, two rails, the far retaining wall and
 	-- the tunnel mouth at the left end. The tunnel glow is visible from the
@@ -557,6 +589,7 @@ function TrialSet.build(): Handles
 	return {
 		folder = folder,
 		spawn = CFrame.new(0, 3, 4),
+		farSpawn = CFrame.new(20, 3, 8),
 		doorOutside = Vector3.new(0, 0, -6.4),
 		doorInside = Vector3.new(0, 0, -9.4),
 		points = {
@@ -564,8 +597,34 @@ function TrialSet.build(): Handles
 			CarriageRear = Vector3.new(10.5, 0, -10.7),
 			PlatformLeft = Vector3.new(-25, 0, 4),
 			PlatformRight = Vector3.new(25, 0, 4),
+			-- Round 50: far-deck points for waves 3 and 4.
+			SpanEdge = Vector3.new(14.5, 0, -4),
+			KioskEnd = Vector3.new(27, 0, 13),
+			HallEnd = Vector3.new(28, 0, 6),
+			FarBack = Vector3.new(22, 0, 16),
 		},
 		kiosk = kioskPos,
+		evenSpan = evenSpan,
+		nearParts = { nearFloor, nearStripe, nearEdge, evenSpan },
+		-- Round 50: bounds for dodge and knockback (TrialLogic.boundsRoom). Round
+		-- 49 had no bounds here, so TrialService.clearRun errored on Trial Two.
+		-- Whole platform before the break (deck plus carriage bay), far deck after.
+		bounds = {
+			minX = -32,
+			maxX = 32,
+			minZ = -13,
+			maxZ = 19,
+			floorY = 0,
+			ceilY = 16,
+		},
+		farBounds = {
+			minX = 13,
+			maxX = 32,
+			minZ = -7,
+			maxZ = 19,
+			floorY = 0,
+			ceilY = 16,
+		},
 		ashPart = ashPart,
 		ashEmitter = ashEmitter,
 		ashHome = ashHome,

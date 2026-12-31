@@ -3,6 +3,7 @@
 local fs = require("@lune/fs")
 
 local TrialData = require("../../src/shared/TrialData")
+local TrialLogic = require("../../src/shared/TrialLogic")
 
 local T2 = TrialData.TrialTwo
 
@@ -388,10 +389,140 @@ return function(check: (string, boolean) -> ())
 		loamRigs[1].body.Size.X > maxRigs[1].body.Size.X and loamRigs[1].body.Size.Y > maxRigs[1].body.Size.Y
 	)
 	check(
-		"Trial Two worst full wave (6 Loam + 4 Silt) is 187 parts",
+		"Trial Two worst full wave (6 Loam + 4 Silt) is 191 parts",
 		loamWorstParts == T2.Budget.FullWaveParts
-			and loamWorstParts == 187
+			and loamWorstParts == 191
 			and loamWorstParts <= TrialData.Budget.ArenaParts
+	)
+	check(
+		"Trial Two budget fields: 47 static, 191 worst wave, 7 lights, 3 emitters",
+		T2.Budget.ArenaParts == 47
+			and arenaStats.parts == 47
+			and handles.parts == 47
+			and fullParts == 167
+			and T2.Budget.ArenaLights == 7
+			and T2.Budget.ArenaEmitters == 3
+			and fullEmitters == 3
+	)
+
+	-- Round 50: deck split and break staging. Near deck, gap span and far deck.
+	local function partBox(part: any, sx: number, sy: number, sz: number, cx: number, cy: number, cz: number): boolean
+		if part == nil or not part:IsA("BasePart") then
+			return false
+		end
+		local p = part.CFrame.Position
+		return math.abs(part.Size.X - sx) < 0.01
+			and math.abs(part.Size.Y - sy) < 0.01
+			and math.abs(part.Size.Z - sz) < 0.01
+			and math.abs(p.X - cx) < 0.01
+			and math.abs(p.Y - cy) < 0.01
+			and math.abs(p.Z - cz) < 0.01
+	end
+	local nearFloor = handles.folder:FindFirstChild("NearFloor")
+	local nearStripe = handles.folder:FindFirstChild("NearStripe")
+	local nearEdge = handles.folder:FindFirstChild("NearEdge")
+	local farFloor = handles.folder:FindFirstChild("FarFloor")
+	local farStripe = handles.folder:FindFirstChild("FarStripe")
+	local farEdge = handles.folder:FindFirstChild("FarEdge")
+	local span = handles.folder:FindFirstChild("EvenSpan")
+	check(
+		"near deck, stripe and edge cover x -32..9 at full depth",
+		partBox(nearFloor, 41, 2, 26, -11.5, -1, 6)
+			and partBox(nearStripe, 41, 0.08, 0.9, -11.5, 0.04, -6.3)
+			and partBox(nearEdge, 41, 2.6, 0.6, -11.5, -1.3, -7.28)
+	)
+	check(
+		"far deck, stripe and edge cover x 13..32 at full depth",
+		partBox(farFloor, 19, 2, 26, 22.5, -1, 6)
+			and partBox(farStripe, 19, 0.08, 0.9, 22.5, 0.04, -6.3)
+			and partBox(farEdge, 19, 2.6, 0.6, 22.5, -1.3, -7.28)
+	)
+	check(
+		"old 64-long floor, stripe and edge are gone",
+		handles.folder:FindFirstChild("PlatformFloor") == nil
+			and handles.folder:FindFirstChild("PlatformStripe") == nil
+			and handles.folder:FindFirstChild("PlatformEdge") == nil
+	)
+	check(
+		"EvenSpan is one flush 4 x 0.2 x 26 slab in the gap with the deck look",
+		span ~= nil
+			and partBox(span, 4, 0.2, 26, 11, -0.1, 6)
+			and span.Anchored == true
+			and span.CanCollide == true
+			and span.Material.Name ~= "Neon"
+	)
+	check(
+		"nearParts lists the 4 anchored break parts in order",
+		handles.nearParts ~= nil
+			and #handles.nearParts == 4
+			and handles.nearParts[1] == nearFloor
+			and handles.nearParts[2] == nearStripe
+			and handles.nearParts[3] == nearEdge
+			and handles.nearParts[4] == span
+			and handles.evenSpan == span
+	)
+	local pts = handles.points
+	check(
+		"far points SpanEdge, KioskEnd, HallEnd and FarBack match the spec",
+		pts.SpanEdge ~= nil
+			and pts.KioskEnd ~= nil
+			and pts.HallEnd ~= nil
+			and pts.FarBack ~= nil
+			and pts.SpanEdge.X == 14.5
+			and pts.SpanEdge.Y == 0
+			and pts.SpanEdge.Z == -4
+			and pts.KioskEnd.X == 27
+			and pts.KioskEnd.Z == 13
+			and pts.HallEnd.X == 28
+			and pts.HallEnd.Z == 6
+			and pts.FarBack.X == 22
+			and pts.FarBack.Z == 16
+	)
+	-- Round 50 regression: round 49 left Trial Two with no bounds table, so
+	-- TrialService.clearRun errored in TrialLogic.boundsRoom on the first hit
+	-- knockback or dodge. Every trial set must carry bounds the room can clamp.
+	local tb = handles.bounds
+	check(
+		"Trial Two carries a bounds table for knockback and dodge",
+		tb ~= nil
+			and tb.minX == -32
+			and tb.maxX == 32
+			and tb.minZ == -13
+			and tb.maxZ == 19
+			and tb.floorY == 0
+			and tb.ceilY == 16
+	)
+	check(
+		"Trial Two bounds let a dodge or push clear from spawn on all four sides",
+		tb ~= nil
+			and TrialLogic.boundsRoom(0, 4, 1, 0, tb, 1.2) > 0.01
+			and TrialLogic.boundsRoom(0, 4, -1, 0, tb, 1.2) > 0.01
+			and TrialLogic.boundsRoom(0, 4, 0, 1, tb, 1.2) > 0.01
+			and TrialLogic.boundsRoom(0, 4, 0, -1, tb, 1.2) > 0.01
+	)
+	local fb = handles.farBounds
+	check(
+		"far bounds clamp to the far deck after the break",
+		fb ~= nil
+			and fb.minX == 13
+			and fb.maxX == 32
+			and fb.minZ == -7
+			and fb.maxZ == 19
+			and TrialLogic.boundsRoom(20, 8, -1, 0, fb, 1.2) > 0.5
+			and TrialLogic.boundsRoom(13.5, 8, -1, 0, fb, 1.2) == 0
+	)
+	local farSpawn = handles.farSpawn
+	check(
+		"far spawn sits on the far deck inside far bounds",
+		farSpawn ~= nil
+			and farSpawn.X == 20
+			and farSpawn.Y == 3
+			and farSpawn.Z == 8
+			and fb ~= nil
+			and farSpawn.X >= fb.minX
+			and farSpawn.X <= fb.maxX
+			and farSpawn.Z >= fb.minZ
+			and farSpawn.Z <= fb.maxZ
 	)
 
 	-- Trial Two finish: kiosk sign and bay name board lettering drawn on existing parts.

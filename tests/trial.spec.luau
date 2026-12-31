@@ -14,6 +14,7 @@ local TrialLayout = require("../src/shared/TrialLayout")
 local TrialLogic = require("../src/shared/TrialLogic")
 local Progress = require("../src/shared/Progress")
 local TextData = require("../src/shared/TextData")
+local fs = require("@lune/fs")
 
 local failures = 0
 
@@ -59,6 +60,62 @@ check(
 		and T2.Waves[2].at == 85
 		and T2.Waves[3].at == 150
 		and T2.Waves[4].at == 215
+)
+
+-- Round 50: deck split and break staging.
+local G = T2.Gap
+check(
+	"Trial Two gap opens at 85 s and breaks at 150 s with a 0.4 s fade",
+	G ~= nil and G.OpenAt == 85 and G.BreakAt == 150 and G.FadeSeconds == 0.4
+)
+local function waveKey(wave: any): string
+	local out = {}
+	for _, entry in wave.spawn do
+		table.insert(out, entry.kind .. ":" .. entry.point)
+	end
+	return table.concat(out, ",")
+end
+check(
+	"Wave 3 spawns on the far deck after the break",
+	waveKey(T2.Waves[3]) == "Silt:KioskEnd,Loam:SpanEdge,Silt:FarBack,Loam:HallEnd"
+)
+check("Wave 4 spawns on the far deck", waveKey(T2.Waves[4]) == "Silt:KioskEnd,Loam:SpanEdge,Silt:HallEnd,Loam:FarBack")
+check(
+	"Waves 1 and 2 keep the near deck and bay points",
+	waveKey(T2.Waves[1]) == "Silt:CarriageFront,Silt:PlatformLeft,Loam:PlatformRight"
+		and waveKey(T2.Waves[2]) == "Silt:CarriageFront,Silt:CarriageRear,Silt:PlatformLeft,Loam:PlatformRight"
+)
+check(
+	"Trial Two budget fields read 47 static and 191 worst wave",
+	T2.Budget.ArenaParts == 47
+		and T2.Budget.FullWaveParts == 191
+		and T2.Budget.ArenaLights == 7
+		and T2.Budget.ArenaEmitters == 3
+		and T2.Budget.LoamParts == 16
+)
+local serverSource = fs.readFile("src/server/Services/TrialService.luau")
+local effectsSource = fs.readFile("src/client/Trial/TrialEffects.luau")
+check(
+	"server stages the gap at 85 s and the break once at 150 s",
+	string.find(serverSource, "local gap = def.Gap", 1, true) ~= nil
+		and string.find(serverSource, "room.elapsed >= gap.OpenAt", 1, true) ~= nil
+		and string.find(serverSource, "room.elapsed >= gap.BreakAt", 1, true) ~= nil
+		and string.find(serverSource, "breakDeck(room, set)", 1, true) ~= nil
+		and string.find(serverSource, "member.spawn = farSpawn", 1, true) ~= nil
+		and string.find(serverSource, "removeEnemyAt(room, i, false)", 1, true) ~= nil
+		and string.find(serverSource, "resetPlatform(platformSet())", 1, true) ~= nil
+)
+check(
+	"Trial Two knockback and dodge clamp to room bounds, not a missing table",
+	string.find(serverSource, "local bounds = roomBounds(room)", 1, true) ~= nil
+		and string.find(serverSource, "local bounds = setFor(room.trialId).bounds", 1, true) == nil
+		and string.find(serverSource, "return if room.broken then set.farBounds else set.bounds", 1, true) ~= nil
+)
+check(
+	"client fades the 4 near parts once with one 0.4 s Ease.tween each",
+	string.find(effectsSource, "local fade = TrialData.TrialTwo.Gap.FadeSeconds", 1, true) ~= nil
+		and string.find(effectsSource, 'Ease.tween(part, fade, { Transparency = 1 }, "quad", "out")', 1, true) ~= nil
+		and string.find(effectsSource, '"NearFloor", "NearStripe", "NearEdge", "EvenSpan"', 1, true) ~= nil
 )
 check(
 	"Loam is slower and hits harder than Silt",

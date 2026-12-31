@@ -145,6 +145,8 @@ trialArena.uniqueTextureCount = 0
 -- train 8 Loam = 102 static + 128 = 230 (measured by tests/trial.spec.luau;
 -- this audit's simplified train mock counts the static set as 94, so its own
 -- row reads 222). The 450 part scene ceiling is unchanged.
+-- Round 50: the deck split adds 4 parts, so the arena row is 47 + 120 = 167 of
+-- the 170 cap. The cap is not raised.
 check("trial arena", "parts", trialArena.parts, 170)
 check("trial arena", "lights", trialArena.lights, 12)
 check("trial arena", "particle emitters", trialArena.emitters, 8)

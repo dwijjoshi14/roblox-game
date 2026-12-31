@@ -1870,3 +1870,56 @@ in round 49) and no per-frame work was added, so there is no round 49 cost
 to cut. Studio Play is vsync-capped at 60 fps, so the remaining frame cost
 is mostly rendering. Measured in Studio on this PC, not on a phone; the spec
 gate for piece 6 (three clean p95 runs under 18 ms) is still open.
+
+## Round 50: Trial Two deck split and break staging (piece 2 of 6)
+
+Per-frame work added: none. Server: one tick at 85 s sets EvenSpan to gold
+Neon; one tick at 150 s sets CanCollide false on four parts, moves a Bearer
+left on the near deck to the far spawn, removes enemies left of x 13 and
+starts wave 3; nothing runs per frame after that tick. Client: four
+`Ease.tween` calls of 0.4 s on Transparency, created once at the 150 s beat
+(`TrialEffects.breakDeck`), cancelled and reset on a new run or trial switch.
+No new light, emitter, ScreenGui, texture, mesh or sound. All parts stay
+anchored; only CanCollide and Transparency change.
+
+Budget (Trial Two):
+
+| Number | Round 49 | Round 50 target | Round 50 measured |
+| --- | --- | --- | --- |
+| Static parts, Trial Two set | 43 | 47 | 47 (3 split halves + EvenSpan) |
+| Trial arena with 10 Silt | 163 | 167 of 170 cap | 167 (cap not raised) |
+| Worst wave (6 Loam + 4 Silt) | 187 | 191 | 191 |
+| Lights | 9 measured / 7 field | 9 measured / 7 field, no new | 9 measured / 7 field (`Budget.ArenaLights` 7), 0 new |
+| Emitters | 3 | 3, no new | 3, 0 new |
+
+The perf spec cap stays at 170 for the trial arena, 450 scene parts, 12
+lights and 8 emitters.
+
+Phone frame time (Studio Play, Small phone 568 x 320, viewport 568 x 378,
+Trial One wave 1 with flares at 0.10 to 0.12 / 2.91 to 2.92 / 5.90 to 5.92 s,
+4 enemies alive and on screen, 12 s RenderStepped sample; before = round 49
+runs 1 to 3; after = round 50 runs 1 to 3, three fresh Play sessions, 684 to
+686 frames each):
+
+| Run | avg ms | p95 ms | p99 ms | max ms | frames > 20 ms | frames > 33 ms | hp |
+| --- | ------ | ------ | ------ | ------ | -------------- | -------------- | -- |
+| 49-1 | 16.67 | 18.45 | 19.39 | 19.86 | 0 | 0 | 60 |
+| 49-2 | 16.69 | 18.08 | 18.89 | 53.62 | 2 | 1 | 68 |
+| 49-3 | 16.69 | 18.31 | 19.17 | 52.93 | 3 | 1 | 68 |
+| 50-1 | 16.69 | 17.95 | 18.60 | 48.80 | 2 | 1 | 59 |
+| 50-2 | 16.69 | 18.08 | 18.96 | 32.73 | 4 | 0 | 68 |
+| 50-3 | 16.66 | 17.86 | 19.45 | 29.47 | 4 | 0 | 68 |
+
+All three round 50 runs: 4 enemies alive and on screen at the end, flares
+fired at 0.10 to 0.12 / 2.91 to 2.92 / 5.90 to 5.92 s, 0 console errors. p95
+mean is 17.96 ms against 18.28 ms in round 49 (0.32 ms lower); the target
+under 18 ms was met in 2 of 3 runs (best 17.86 ms, one run 0.08 ms over).
+p99 mean is 19.00 against 19.15 ms; average 16.68 against 16.68 ms; frames
+over 20 ms 2 / 4 / 4 against 0 / 2 / 3; frames over 33 ms 1 / 0 / 0 against
+0 / 1 / 1. Round 50 adds no parts to Trial One and no per-frame work, so
+there is no round 50 cost to cut. Two earlier runs in this round (p95 36.41
+and 37.09 ms) were discarded because a leftover RobloxPlayerBeta from the
+round 49 live join was rendering the live game on the same PC; the three
+runs above were recorded after it was closed. Studio Play is vsync-capped at
+60 fps and is not a phone; the piece 6 gate (three clean p95 runs under
+18 ms) is still open.
