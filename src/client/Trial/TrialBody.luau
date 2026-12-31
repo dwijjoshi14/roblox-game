@@ -65,11 +65,15 @@ function TrialBody.new(): Body
 	-- so the roll turns around the travel axis and ends exactly upright again.
 	local dodgeBaseRot: CFrame? = nil
 	local dodgeBaseY = 0
-	-- Round 58: start ramp, release ease and turn lean state.
+	-- Round 58 start ramp. Round 60: stop ease and turn lean state (the lean is
+	-- now on the camera, in TrialController's framingOffset).
 	local moveRamp = 0
 	local lastMoveDir = Vector3.new(0, 0, -1)
-	local leanNow = 0
-	local leanApplied = 0
+	local releaseLeft = 0
+	local releaseTop = 0
+	local releaseArmed = true
+	local releaseDir = Vector3.new(0, 0, -1)
+	local lastGroundTop = 0
 	local character: Model? = nil
 	local joints: { [string]: Joint } = {}
 	local oldWalkSpeed: number? = nil
@@ -228,7 +232,9 @@ function TrialBody.new(): Body
 		local shiftDown = UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
 		local wantsRun = shiftDown or touchMagnitude >= 0.88
 		local moveDir = humanoid.MoveDirection
-		local moving = moveDir.Magnitude > 0.05
+		-- Round 60: while the stop ease feeds its own move vector, the body does
+		-- not treat that vector as fresh player input.
+		local moving = moveDir.Magnitude > 0.05 and releaseLeft <= 0
 		local velocity = root.AssemblyLinearVelocity
 		local groundSpeed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
 
@@ -248,10 +254,19 @@ function TrialBody.new(): Body
 		-- (about 0.12 s of glide) and only then snaps to zero.
 		if dodging then
 			moveRamp = 0
+			releaseLeft = 0
+			releaseArmed = false
 		elseif moving then
+			releaseLeft = 0
+			releaseArmed = true
+			lastGroundTop = if wantsRun then Anim.Player.Run.Speed else Anim.Player.Walk.Speed
+			local md = Vector3.new(moveDir.X, 0, moveDir.Z)
+			if md.Magnitude > 0.05 then
+				lastMoveDir = md.Unit
+			end
 			moveRamp = math.min(1, moveRamp + dt * 9)
 			if moveRamp < 1 and groundSpeed > 0.05 then
-				local top = if wantsRun then Anim.Player.Run.Speed else Anim.Player.Walk.Speed
+				local top = lastGroundTop
 				local cap = top * moveRamp
 				local hv = Vector3.new(velocity.X, 0, velocity.Z)
 				if hv.Magnitude > cap and hv.Magnitude > 0.01 then
@@ -262,16 +277,25 @@ function TrialBody.new(): Body
 			end
 		else
 			moveRamp = 0
-			if groundSpeed > 0.06 then
-				local decay = math.exp(-math.max(dt, 0.001) * 11)
-				local hv = Vector3.new(velocity.X * decay, 0, velocity.Z * decay)
-				if hv.Magnitude < 0.2 then
-					root.AssemblyLinearVelocity = Vector3.new(0, velocity.Y, 0)
-					groundSpeed = 0
-				else
-					root.AssemblyLinearVelocity = Vector3.new(hv.X, velocity.Y, hv.Z)
-					groundSpeed = hv.Magnitude
-				end
+			if groundSpeed > 0.06 and releaseArmed and lastGroundTop > 0 then
+				-- Round 60: stop ease through the game's own input, not a root
+				-- velocity write. On release WalkSpeed and the move vector ramp
+				-- down to zero over 0.12 s, so the Humanoid brakes itself. Full
+				-- stop inside 0.15 s. The top speed is never raised.
+				releaseLeft = 0.12
+				releaseTop = lastGroundTop
+				releaseDir = lastMoveDir
+				releaseArmed = false
+			end
+		end
+		if not moving and not dodging and releaseLeft > 0 then
+			releaseLeft = math.max(0, releaseLeft - dt)
+			if releaseLeft > 0 then
+				humanoid:Move(releaseDir * (releaseLeft / 0.12), false)
+			else
+				humanoid:Move(Vector3.zero, false)
+				root.AssemblyLinearVelocity = Vector3.new(0, velocity.Y, 0)
+				groundSpeed = 0
 			end
 		end
 
@@ -288,7 +312,12 @@ function TrialBody.new(): Body
 		local speed = if moving
 			then math.max(groundSpeed, if wantsRun then run.Speed * 0.6 else walk.Speed * 0.6)
 			else 0
-		local walkSpeed = if dodging then 0 elseif wantsRun then run.Speed else walk.Speed
+		local releasing = not moving and not dodging and releaseLeft > 0
+		local walkSpeed = if dodging
+			then 0
+			elseif releasing then releaseTop * (releaseLeft / 0.12)
+			elseif wantsRun then run.Speed
+			else walk.Speed
 		if humanoid.WalkSpeed ~= walkSpeed then
 			humanoid.WalkSpeed = walkSpeed
 		end
@@ -392,29 +421,6 @@ function TrialBody.new(): Body
 			root.CFrame = CFrame.new(root.Position.X, dodgeBaseY, root.Position.Z) * baseRot
 			dodgeBaseRot = nil
 		end
-
-		-- Round 58: turn lean. A running turn tilts the Bearer about the facing
-		-- axis with a root roll (works on any rig). Straight running and standing
-		-- ease it back to zero. The previous roll is removed first, so the lean
-		-- never accumulates. Reduce Motion keeps a third of it.
-		local planarDir = Vector3.new(moveDir.X, 0, moveDir.Z)
-		local targetLean = 0
-		if moving and not dodging and planarDir.Magnitude > 0.05 then
-			planarDir = planarDir.Unit
-			local turn = lastMoveDir:Cross(planarDir).Y
-			local rate = if dt > 0.0001 then turn / dt else 0
-			local scale = if runWeight > 0.5 then 1 else 0.6
-			targetLean = math.clamp(rate * 0.22, -1, 1) * math.rad(9) * scale * motionScale
-			lastMoveDir = planarDir
-		end
-		leanNow += (targetLean - leanNow) * math.min(1, dt * 10)
-		if math.abs(leanNow) < 0.002 then
-			leanNow = 0
-		end
-		if leanApplied ~= 0 or leanNow ~= 0 then
-			root.CFrame = root.CFrame * CFrame.Angles(0, 0, leanApplied - leanNow)
-			leanApplied = leanNow
-		end
 	end
 
 	local body: Body
@@ -436,8 +442,11 @@ function TrialBody.new(): Body
 			phase = 0
 			elapsed = 0
 			moveRamp = 0
-			leanNow = 0
-			leanApplied = 0
+			releaseLeft = 0
+			releaseTop = 0
+			releaseArmed = true
+			releaseDir = Vector3.new(0, 0, -1)
+			lastGroundTop = 0
 			lastMoveDir = Vector3.new(0, 0, -1)
 			local _, humanoid, _ = localCharacter()
 			if humanoid ~= nil then

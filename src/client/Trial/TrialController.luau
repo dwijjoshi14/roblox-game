@@ -43,6 +43,10 @@ local reduceMotionOn = false
 local DeviceTier = require(Shared:WaitForChild("DeviceTier"))
 local followLagX = 0
 local followLagZ = 0
+-- Round 60: camera-level turn lean. The camera rolls into a turn around its
+-- own look axis, so the look vector, aim and hit direction do not change.
+local leanAngle = 0
+local leanLastDir = Vector3.new(0, 0, -1)
 local function framingOffset(dt: number): CFrame
 	local lag = if reduceMotionOn then 0 elseif DeviceTier.isLowTier() then 0.032 else 0.014
 	local tx, tz = 0, 0
@@ -67,7 +71,31 @@ local function framingOffset(dt: number): CFrame
 	if math.abs(followLagZ) < 0.002 then
 		followLagZ = 0
 	end
-	return CFrame.new(FRAMING_RIGHT + followLagX, 0, followLagZ)
+	-- Round 60: turn lean on the camera. A running turn rolls the camera up to
+	-- 5 degrees (3 at walk), eased at 10/s; Reduce Motion turns it off and the
+	-- Bearer's root is not touched.
+	local targetLean = 0
+	if root ~= nil and root:IsA("BasePart") and not reduceMotionOn then
+		local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+		local moveDir = if humanoid ~= nil then humanoid.MoveDirection else Vector3.zero
+		local planar = Vector3.new(moveDir.X, 0, moveDir.Z)
+		if planar.Magnitude > 0.05 then
+			planar = planar.Unit
+			local turn = leanLastDir:Cross(planar).Y
+			local rate = if dt > 0.0001 then turn / dt else 0
+			local speed = Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z).Magnitude
+			local scale = if speed > 19 then 1 else 0.6
+			targetLean = math.clamp(rate * 0.22, -1, 1) * math.rad(5) * scale
+			leanLastDir = planar
+		end
+	else
+		leanLastDir = Vector3.new(0, 0, -1)
+	end
+	leanAngle += (targetLean - leanAngle) * (1 - math.exp(-math.max(dt, 0.001) * 10))
+	if math.abs(leanAngle) < 0.0005 then
+		leanAngle = 0
+	end
+	return CFrame.new(FRAMING_RIGHT + followLagX, 0, followLagZ) * CFrame.Angles(0, 0, leanAngle)
 end
 
 local TrialController = {}

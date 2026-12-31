@@ -1242,8 +1242,8 @@ check(
 		and string.find(serverSource, "function TrialService._devWarden", 1, true) ~= nil
 )
 check(
-	"r59 MenuUI build stamp reads BUILD 59",
-	string.find(fs.readFile("src/client/Menu/MenuUI.luau"), 'buildStamp.Text = "BUILD 59"', 1, true) ~= nil
+	"r60 MenuUI build stamp reads BUILD 60",
+	string.find(fs.readFile("src/client/Menu/MenuUI.luau"), 'buildStamp.Text = "BUILD 60"', 1, true) ~= nil
 )
 
 -- Round 55: effects pass. Visual only: no balance, cap, hitstop or copy change.
@@ -1374,9 +1374,7 @@ local bodyFile58 = fs.readFile("src/client/Trial/TrialBody.luau")
 check(
 	"r58 start ramp, release ease and turn lean are in the body",
 	string.find(bodyFile58, "moveRamp = math.min(1, moveRamp + dt * 9)", 1, true) ~= nil
-		and string.find(bodyFile58, "math.exp(-math.max(dt, 0.001) * 11)", 1, true) ~= nil
-		and string.find(bodyFile58, "targetLean = math.clamp(rate * 0.22, -1, 1)", 1, true) ~= nil
-		and string.find(bodyFile58, "leanApplied - leanNow", 1, true) ~= nil
+		and string.find(bodyFile58, "releaseLeft = 0.12", 1, true) ~= nil
 )
 check(
 	"r58 camera follow lag is tuned per DeviceTier and skipped by Reduce Motion",
@@ -1387,6 +1385,14 @@ check(
 check(
 	"r59 camera lag trails on both axes",
 	string.find(ctrlFile, "followLagZ += (tz - followLagZ) * k", 1, true) ~= nil
+)
+
+check(
+	"r60 stop ease ramps WalkSpeed and move vector; camera lean replaces root roll",
+	string.find(bodyFile58, "humanoid:Move(releaseDir * (releaseLeft / 0.12), false)", 1, true) ~= nil
+		and string.find(bodyFile58, "then releaseTop * (releaseLeft / 0.12)", 1, true) ~= nil
+		and string.find(ctrlFile, "CFrame.Angles(0, 0, leanAngle)", 1, true) ~= nil
+		and string.find(ctrlFile, "math.rad(5) * scale", 1, true) ~= nil
 )
 
 if failures > 0 then

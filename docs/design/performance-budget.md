@@ -2330,3 +2330,15 @@ Humanoid controller overrides the velocity and roll writes. Camera lag sign
 fixed (`followLagZ = +tz`). No new parts, lights, emitters, textures or copy.
 Caps unchanged. Items 2 to 5 of the brief and the flare hitch stay open; see
 `docs/design/bugfix-log-round59.md`.
+
+## Round 60: stop ease through input, camera-level lean; phone p95 17.87 ms
+
+Phone preset 568 x 378 viewport, one Play run on BUILD 60. p95 17.87 ms (round
+59: 17.93 / 18.01, mean 17.97); avg 16.67; max 20.22; frames over 33 ms 0, over
+20 ms 1. Start ramp unchanged (0.096 s to 90 percent, top 16.04). Stop ease now
+goes through WalkSpeed and the move vector: 0.132 s to under 0.3 studs/s, 0.54
+studs glide (round 59: 0.034 s, 0.03 studs). Turn lean moved from root roll to
+a camera roll around the look axis: 2.71 deg peak at walk in a circle, mean
+1.71 deg (round 59: 2.32 peak, 0.17 mean), visible in the phone still. No new
+parts, lights, emitters, textures or copy. Caps unchanged. Items 1, 2, 4 and 5
+of the brief stay open; see `docs/design/bugfix-log-round60.md`.
