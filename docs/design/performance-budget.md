@@ -2457,3 +2457,7 @@ Caps unchanged. Phone p95 not re-run (round 60: 17.87 ms).
 ## Round 80: arena stills (T1 very dark, T2 partial); BUILD 80 not published (check exit 1)
 
 Caps unchanged. Phone p95 not re-run (round 60: 17.87 ms).
+
+## Round 81: check clean, BUILD 81 live and reading BUILD 81; arena mouth readability work not done
+
+Caps unchanged. Phone p95 not re-run (round 60: 17.87 ms).
