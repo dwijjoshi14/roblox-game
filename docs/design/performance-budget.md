@@ -2437,3 +2437,7 @@ No usable menu still captured this round (snaps were the title card and black fr
 ## Round 75: capture polling; Font crash fixed (menu opened again); stamp set BUILD 75
 
 Caps unchanged. Cue amber not yet sampled. Phone p95 not re-run (round 60: 17.87 ms).
+
+## Round 76: cue rect printed (parent RouteGoldCue, pos 0,0); no code change
+
+Caps unchanged. Phone p95 not re-run (round 60: 17.87 ms).
