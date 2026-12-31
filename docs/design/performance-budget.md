@@ -2379,3 +2379,14 @@ strip, so only a no-save 568 preset capture was taken
 (`v64_menu_568_nosave_raw.png`). No annotated still at either size, no 360 x
 640 capture, no step 2 work. Phone p95 not re-run (round 60: 17.87 ms). See
 `docs/design/bugfix-log-round64.md`.
+
+## Round 65: 568 footer still measured on screen with a save strip; step 2 not done
+
+No layout change; stamp only. Seeded a save in Studio with the dev `grant
+{clearTrialOne=true, marks=120}` call and opened the menu with the dev `menu`
+command. Screen rects at 568 x 378 match the Round 63 table: pill bottom to
+primary top 36 px, save strip bottom to primary top 12 px, primary 420 x 46,
+secondary row 420 x 44, left/right edge 74 px, bottom gap 90 px. No 360 x 640
+still. Part B (gold next action, contrast, stills, timed note) not started.
+Phone p95 not re-run (round 60: 17.87 ms). See
+`docs/design/bugfix-log-round65.md`.
