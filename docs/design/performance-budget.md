@@ -2467,3 +2467,5 @@ Caps unchanged. Phone p95 not re-run (round 60: 17.87 ms).
 ## Round 83: Trial One mouth parts reverted; train at 230/230 cap, free budget belongs to TrialSet arena
 
 ## Round 84: TrialTrain swaps (ArmrestL/R -> vent mouths, VestibuleTrimRL -> rear mouth), 2 vent lights; train 102 static / 230 full wave, lights 8/12
+
+## Round 85: TrialTrain ArmrestL/R reshaped to 4.2 x 4.2 floor grates at vent points, vent lights 2.0/9; train 102 static / 230 full wave, lights 8/12

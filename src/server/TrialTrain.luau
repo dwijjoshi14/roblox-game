@@ -745,36 +745,33 @@ function TrialTrain.build(): Handles
 	local armrestL = newPart(
 		folder,
 		"ArmrestL",
-		Vector3.new(20, 0.14, 0.32),
-		CFrame.new(0, 0.57, -3.62),
-		brassWorn,
-		Enum.Material.Metal
+		Vector3.new(4.2, 0.12, 4.2),
+		CFrame.new(-10, 0.07, -3.0),
+		Color3.fromRGB(24, 52, 86),
+		Enum.Material.Neon
 	)
-	armrestL.Reflectance = 0.2
+	armrestL.Reflectance = 0
 	armrestL.CanCollide = false
 	armrestL.CastShadow = false
-	-- Round 84: left armrest swapped for the VentLeft mouth (same place and size):
-	-- Neon dark cold rim body with the existing brass_patina texture tinted hot cold blue.
-	armrestL.Color = Color3.fromRGB(24, 52, 86)
-	armrestL.Material = Enum.Material.Neon
+	-- Round 85: the old bench-length armrest strip is now a square floor grate at
+	-- the VentLeft point: dark cold rim body, existing brass_patina texture tinted
+	-- hot cold blue (120, 190, 255) on the top face, and a dim cold blue pool light.
 	MaterialLibrary.applyFace(armrestL, "brass_patina", Enum.NormalId.Top, Color3.fromRGB(120, 190, 255))
-	addLight(armrestL, "VentLeftLight", 7, 1.0, Color3.fromRGB(120, 190, 255))
+	addLight(armrestL, "VentLeftLight", 9, 2.0, Color3.fromRGB(120, 190, 255))
 	local armrestR = newPart(
 		folder,
 		"ArmrestR",
-		Vector3.new(20, 0.14, 0.32),
-		CFrame.new(0, 0.57, 3.62),
-		brassWorn,
-		Enum.Material.Metal
+		Vector3.new(4.2, 0.12, 4.2),
+		CFrame.new(10, 0.07, 3.0),
+		Color3.fromRGB(24, 52, 86),
+		Enum.Material.Neon
 	)
-	armrestR.Reflectance = 0.2
+	armrestR.Reflectance = 0
 	armrestR.CanCollide = false
 	armrestR.CastShadow = false
-	-- Round 84: right armrest swapped for the VentRight mouth (same place and size).
-	armrestR.Color = Color3.fromRGB(24, 52, 86)
-	armrestR.Material = Enum.Material.Neon
+	-- Round 85: square floor grate at the VentRight point, same cold blue language.
 	MaterialLibrary.applyFace(armrestR, "brass_patina", Enum.NormalId.Top, Color3.fromRGB(120, 190, 255))
-	addLight(armrestR, "VentRightLight", 7, 1.0, Color3.fromRGB(120, 190, 255))
+	addLight(armrestR, "VentRightLight", 9, 2.0, Color3.fromRGB(120, 190, 255))
 	local rackL =
 		newPart(folder, "RackL", Vector3.new(18, 0.16, 1.4), CFrame.new(-12, 5.55, -5.2), steel, Enum.Material.Metal)
 	rackL.CanCollide = false
