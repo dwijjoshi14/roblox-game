@@ -2473,3 +2473,5 @@ Caps unchanged. Phone p95 not re-run (round 60: 17.87 ms).
 ## Round 86: TrialTrain vent grates plain Neon cold blue (120,190,255) top, dark rim side texture; temp proof camera out of build; train 102 static / 230 full wave, lights 8/12
 
 ## Round 87: TrialSet 3 cold blue mouth parts (CarriageFront, CarriageRear, SpanEdge) + 2 cold blue lights; arena 170/170 parts, 12/12 lights, Trial Two full wave 194 parts
+
+## Round 88: BUILD 88 stamp only, no player-facing change; animation stills not captured (trial did not auto-start, flow=Menu); Trial Two has no visible entry point from spawn (recorded, not fixed)
