@@ -927,7 +927,8 @@ function TrialEffects.new(): Effects
 					local pool = math.min(span, 12)
 					flareZone.Size = Vector3.new(0.06, pool, pool)
 				end
-				flareZone.Transparency = 1 - 0.55 * sample.flareZone
+				-- Round 95: the pool fades out within a second like light, not a painted disc.
+				flareZone.Transparency = 1 - 0.5 * sample.flareZone * math.clamp(1 - sample.flareElapsed / 0.9, 0, 1)
 			end
 		else
 			if flareCore and flareCore.Transparency < 1 then
