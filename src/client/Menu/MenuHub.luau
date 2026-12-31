@@ -120,7 +120,9 @@ function MenuHub.build(stationSet: Instance, options: HubOptions?): HubHandles
 		BRASS,
 		Enum.Material.Metal
 	)
-	GoldMark.set(frame, options ~= nil and HubLogic.nextAction(options.progress, options.hasSave) == "kiosk")
+	local hubAction = if options ~= nil then HubLogic.nextAction(options.progress, options.hasSave) else nil
+	GoldMark.set(frame, hubAction == "kiosk")
+	print("[r73]", "hub nextAction", hubAction, "RecordFrame", frame.Color, frame.Material)
 	-- Round 32: the enamel mat steps back from SEAL to a dark teal. The lit
 	-- SEAL mat was the largest bright saturated slab in the hub frame and the
 	-- first thing the eye went to; the ticket, gold pinstripe and brass frame

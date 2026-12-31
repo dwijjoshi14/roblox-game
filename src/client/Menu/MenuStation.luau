@@ -749,12 +749,16 @@ function MenuStation.build(
 	routeCueGui.Name = "RouteGoldCue"
 	routeCueGui.AlwaysOnTop = true
 	routeCueGui.Enabled = false
-	local routeCueFrame = Instance.new("Frame")
-	routeCueFrame.Name = "Gold"
-	routeCueFrame.Size = UDim2.fromScale(1, 1)
-	routeCueFrame.BackgroundColor3 = GOLD
-	routeCueFrame.BorderSizePixel = 0
-	routeCueFrame.Parent = routeCueGui
+	-- Round 73: cue is a gold text row (same surface path as the board rows).
+	local routeCueText = Instance.new("TextLabel")
+	routeCueText.Name = "RouteGoldText"
+	routeCueText.BackgroundTransparency = 1
+	routeCueText.Size = UDim2.fromScale(1, 1)
+	routeCueText.Font = Theme.Font.Holo
+	routeCueText.Text = "CLAIM"
+	routeCueText.TextColor3 = GOLD
+	routeCueText.TextScaled = true
+	routeCueText.Parent = routeCueGui
 	local routeW = 461
 	local routeH = 307
 	local routeGui = addBoardCanvas(routeBoard, routeW, routeH, MenuData.Menu.RouteBoard.Title, nil)
@@ -1139,6 +1143,20 @@ function MenuStation.build(
 	-- Round 68: ROUTE BOARD header (menu-visible cue) on claim; TRIALS header on trial.
 	GoldMark.set(routeHeader, nextAction == "claim")
 	routeCueGui.Enabled = nextAction == "claim"
+	print(
+		"[r73]",
+		"menu nextAction",
+		nextAction,
+		"RouteHeader",
+		routeHeader.Color,
+		routeHeader.Material,
+		"cueEnabled",
+		routeCueGui.Enabled,
+		"canvas",
+		routeCueGui.CanvasSize,
+		"textAbs",
+		routeCueText.AbsoluteSize
+	)
 	GoldMark.set(trialHeader, nextAction == "trial")
 	local wing = MenuStationWing.build(set, lowTier, textures, lamps, nextAction)
 
