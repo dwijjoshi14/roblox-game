@@ -289,7 +289,29 @@ texture, mesh or sound was added.
 
 ## 7. Publish BUILD 54 and live join
 
-PUBLISH_PLACEHOLDER
+- Studio: `build/Place_r54.rbxlx` open from disk (the build after round 54
+  checks), Test tab, Publish As, MERIDIAN card, MERIDIAN row selected,
+  Overwrite. Studio showed the asset permission dialog ("Some assets need
+  permission to load"); "Grant Permissions and Publish" was clicked, as in
+  rounds 52 and 53. The Studio log reads `Go to
+  PublishGrantAssetsPermissions` at 08:36:48.861Z, `Go to PublishSuccessful`
+  at 08:36:51.560Z, `PublishToDifferentGame srcPlaceId=0,
+  dstPlaceId=72188282576032, srcUniverse=0, dstUniverse=10795591317` at
+  08:36:51.591Z, `Published "MERIDIAN" to Roblox.` at 08:36:51.601Z and
+  `PublishPlaceTime : 48.0578 sec`. The Manage audience dialog ("MERIDIAN is
+  ready to test!") was closed with Done; the Studio window title changed to
+  "MERIDIAN - Roblox Studio". No audience setting was changed. As in rounds
+  50 to 53 the Studio log shows `Commit Failure: Publish Assets - HTTP 429`
+  lines from VersionHistory after the upload; the place publish itself
+  succeeded.
+- Live join: `roblox://placeId=72188282576032` in a fresh RobloxPlayerBeta.
+  At 1280 x 901 the hub menu shows `BUILD 54` at the bottom right
+  (`v54_live_1280x901_s0.png`, 4x crop `v54_build_1280x901.png`). At
+  1920 x 1080 the same stamp reads `BUILD 54` (`v54_live_1920x1080_s0.png`,
+  4x crop `v54_build_1920x1080.png`). All four files are in
+  `Pictures/RobloxPlaytestScreens`. The player was closed after the check.
+- Commit on main before publish: `df45d43`; the publish record update is the
+  next commit.
 
 ## 8. Open items and waiting on Dwij
 
