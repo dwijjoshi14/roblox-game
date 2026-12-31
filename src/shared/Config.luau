@@ -46,6 +46,11 @@ local Config = {
 		Settings = Enum.KeyCode.P,
 	},
 
+	-- Round 102: Trial Three Lamp Floor static set build flag. False for players.
+	-- The set is built only when this is true, so the menu and Trial One and
+	-- Trial Two do not change while the flag is off.
+	BuildLampFloor = false,
+
 	-- Round 18 dev readout. False by default. True prints one [HOVER] line per
 	-- second in the menu: pointer, primary button rectangle, hovered state.
 	HoverReadout = false,

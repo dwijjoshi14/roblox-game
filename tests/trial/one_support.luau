@@ -935,6 +935,64 @@ return function(check: (string, boolean) -> ())
 	end
 	check("train adds no texture id outside the library list", idCount == #realIds)
 
+	-- Round 102: Trial Three Lamp Floor static set (build step 1, flag off).
+	-- Same counting helper as the other two sets. Budget from the plan: 59
+	-- parts or fewer, 10 lights or fewer, 3 emitters or fewer, 0 new textures.
+	local TrialLampFloor = Mock.loadModule("src/server/TrialLampFloor.luau")
+	local lampFloor = TrialLampFloor.build()
+	local lampStats = stats(lampFloor.folder)
+	print(
+		`trial three lamp floor static: parts={lampStats.parts} lights={lampStats.lights} emitters={lampStats.emitters} textures={lampStats.textures}`
+	)
+	check("lamp floor folder is TrialThreeSet", lampFloor.folder.Name == "TrialThreeSet")
+	check(
+		"lamp floor static parts fit the plan budget",
+		lampStats.parts <= 59 and lampStats.parts == lampFloor.parts and lampFloor.parts == 58
+	)
+	check(
+		"lamp floor lights fit the plan budget",
+		lampStats.lights <= 10 and lampStats.lights == lampFloor.lights and lampFloor.lights == 6
+	)
+	check(
+		"lamp floor emitters fit the plan budget",
+		lampStats.emitters <= 3 and lampStats.emitters == lampFloor.emitters and lampFloor.emitters == 2
+	)
+	check(
+		"lamp floor has four Wick Posts, four rings and four Floor Gates",
+		#lampFloor.wickPosts == 4
+			and #lampFloor.gates == 4
+			and #lampFloor.hearthRim == 4
+			and lampFloor.hearthSlab ~= nil
+			and lampFloor.kiosk ~= nil
+	)
+	local ringBarsOk = true
+	for _, post in lampFloor.wickPosts do
+		if #post.ringBars ~= 4 or post.light == nil or post.lens == nil then
+			ringBarsOk = false
+		end
+	end
+	check("every Wick Post has a cold lens light and a four bar gold ring", ringBarsOk)
+	local lampTxOk = true
+	for _, child in lampFloor.folder:GetDescendants() do
+		if child:IsA("Texture") then
+			if string.sub(child.Name, 1, 4) ~= "Mrd_" or child.Texture == "" then
+				lampTxOk = false
+			end
+		end
+	end
+	check(
+		"lamp floor wears existing library textures only",
+		lampTxOk
+			and lampStats.emptyTextures == 0
+			and lampFloor.textureIds == 2
+			and lampFloor.textureInstances == lampStats.textures
+	)
+	check("lamp floor has no meshes", lampStats.meshes == 0)
+	check(
+		"lamp floor build flag exists in Config",
+		string.find(readSource("src/shared/Config.luau"), "BuildLampFloor =", 1, true) ~= nil
+	)
+
 	-- Shell: floor, ceiling, walls, pillars, glass and end walls hold the Bearers in.
 	local shellNames = {
 		"CarriageFloor",

@@ -34,6 +34,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Aftermath = require(Shared:WaitForChild("Aftermath"))
+local Config = require(Shared:WaitForChild("Config"))
 local HubLogic = require(Shared:WaitForChild("HubLogic"))
 local Net = require(Shared:WaitForChild("Net"))
 local Progress = require(Shared:WaitForChild("Progress"))
@@ -47,6 +48,7 @@ local RateLimiter = require(script.Parent.Parent:WaitForChild("RateLimiter"))
 local FlowSignals = require(script.Parent.Parent:WaitForChild("FlowSignals"))
 local TrialSet = require(script.Parent.Parent:WaitForChild("TrialSet"))
 local TrialTrain = require(script.Parent.Parent:WaitForChild("TrialTrain"))
+local TrialLampFloor = require(script.Parent.Parent:WaitForChild("TrialLampFloor"))
 local DevShared = require(Shared:WaitForChild("DevHook"))
 local DevHook = require(script.Parent.Parent:WaitForChild("DevHook"))
 
@@ -216,6 +218,7 @@ local TrialService = {}
 
 local trainHandles: TrialTrain.Handles? = nil
 local platformHandles: TrialSet.Handles? = nil
+local lampFloorHandles: TrialLampFloor.Handles? = nil
 local trials: { [Player]: Trial } = {}
 local rooms: { [number]: Room } = {}
 local nextRoomId = 0
@@ -240,6 +243,15 @@ local function platformSet(): TrialSet.Handles
 		platformHandles = TrialSet.build()
 	end
 	return platformHandles :: TrialSet.Handles
+end
+
+-- Round 102: Trial Three set cache. Built only when Config.BuildLampFloor is
+-- true. No room, menu entry or hub row points at it in this step.
+local function lampFloorSet(): TrialLampFloor.Handles
+	if lampFloorHandles == nil then
+		lampFloorHandles = TrialLampFloor.build()
+	end
+	return lampFloorHandles :: TrialLampFloor.Handles
 end
 
 -- Trial Two runs on the long platform. The Trial One carriage set is removed from
@@ -2813,6 +2825,12 @@ function TrialService.init()
 	local set = trainSet()
 	print(`[TrialService] Trial One train: {set.parts} parts, {set.lights} lights, {set.emitters} emitters`)
 	print(`[TrialService] {TextData.TrialTwo.Station} opens after Trial One clears`)
+	if Config.BuildLampFloor == true then
+		local lamp = lampFloorSet()
+		print(
+			`[TrialService] Trial Three Lamp Floor: {lamp.parts} parts, {lamp.lights} lights, {lamp.emitters} emitters`
+		)
+	end
 	Net.TrialAction.OnServerEvent:Connect(function(player: Player, action: unknown, value: unknown)
 		local results = table.pack(pcall(onAction, player, action, value))
 		if not results[1] then
