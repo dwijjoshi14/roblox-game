@@ -754,7 +754,7 @@ function MenuStation.build(
 	routeCueText.Name = "RouteGoldText"
 	routeCueText.BackgroundTransparency = 1
 	routeCueText.Size = UDim2.fromScale(1, 1)
-	routeCueText.Font = Theme.Font.Holo
+	routeCueText.FontFace = Theme.Font.Holo
 	routeCueText.Text = "CLAIM"
 	routeCueText.TextColor3 = GOLD
 	routeCueText.TextScaled = true

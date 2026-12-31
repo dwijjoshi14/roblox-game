@@ -2433,3 +2433,7 @@ Cue existed and was enabled (480x600 canvas, frame 244.8x29.8 px) but invisible.
 ## Round 74: GoldMark to deep amber #FFA51F SmoothPlastic; CLAIM text on routeGui canvas
 
 No usable menu still captured this round (snaps were the title card and black frames). Caps unchanged. Phone p95 not re-run (round 60: 17.87 ms).
+
+## Round 75: capture polling; Font crash fixed (menu opened again); stamp set BUILD 75
+
+Caps unchanged. Cue amber not yet sampled. Phone p95 not re-run (round 60: 17.87 ms).
