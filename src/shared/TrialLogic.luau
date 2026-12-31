@@ -9,6 +9,7 @@
 
 -- Works in Roblox (script.Parent) and in Lune (relative path) with no fake script.
 local TrialData = if script ~= nil then require(script.Parent.TrialData) else require("./TrialData")
+local TrialThreeRules = if script ~= nil then require(script.Parent.TrialThreeRules) else require("./TrialThreeRules")
 
 local TrialLogic = {}
 
@@ -43,8 +44,9 @@ function TrialLogic.waveCount(waveIndex: number, bearers: number): number
 end
 
 -- How many can enter now while staying under the alive cap (8 for the car).
-function TrialLogic.spawnAllowed(wanted: number, alive: number): number
-	local room = TrialData.Silt.Cap - math.max(0, math.floor(alive))
+function TrialLogic.spawnAllowed(wanted: number, alive: number, cap: number?): number
+	local maxAlive = if cap ~= nil then cap else TrialData.Silt.Cap
+	local room = maxAlive - math.max(0, math.floor(alive))
 	return math.clamp(math.floor(wanted), 0, math.max(0, room))
 end
 
@@ -296,6 +298,9 @@ end
 function TrialLogic.clearReward(trialId: string?, allStanding: boolean): number
 	if trialId == "trial-two" then
 		return TrialLogic.trialTwoClearMarks(allStanding)
+	end
+	if trialId == "trial-three" then
+		return TrialThreeRules.clearReward(allStanding)
 	end
 	return TrialLogic.clearMarks(allStanding)
 end

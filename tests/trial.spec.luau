@@ -10,6 +10,7 @@
 --]]
 
 local TrialCold = require("../src/shared/TrialCold")
+local TrialThreeRules = require("../src/shared/TrialThreeRules")
 local TrialData = require("../src/shared/TrialData")
 local TrialLayout = require("../src/shared/TrialLayout")
 local TrialLogic = require("../src/shared/TrialLogic")
@@ -1243,9 +1244,9 @@ check(
 		and string.find(serverSource, "function TrialService._devWarden", 1, true) ~= nil
 )
 check(
-	"r79 build stamp single source BuildInfo (Number 79, MenuUI uses BuildInfo.Stamp)",
+	"r79 build stamp single source BuildInfo (Number 105, MenuUI uses BuildInfo.Stamp)",
 	string.find(fs.readFile("src/client/Menu/MenuUI.luau"), "buildStamp.Text = BuildInfo.Stamp", 1, true) ~= nil
-		and string.find(fs.readFile("src/shared/BuildInfo.luau"), "Number = 104", 1, true) ~= nil
+		and string.find(fs.readFile("src/shared/BuildInfo.luau"), "Number = 105", 1, true) ~= nil
 )
 
 -- Round 55: effects pass. Visual only: no balance, cap, hitstop or copy change.
@@ -1471,6 +1472,64 @@ check("one second past grace takes 4 health", g3 == 16 and d3 == 4)
 local g4, d4 = TrialCold.step(15, true, 1)
 check("lit ground resets grace and stops drain", g4 == 0 and d4 == 0)
 check("tint fills to 1 by grace end", TrialCold.tint(0) == 0 and TrialCold.tint(1.5) == 0.5 and TrialCold.tint(3) == 1)
+
+-- ------------------------------------------------------------ Round 105: Trial Three run rules
+check(
+	"Trial Three rules constants are named and pinned",
+	TrialThreeRules.CLOCK_SECONDS == 300
+		and TrialThreeRules.WAVE_1_AT == 20
+		and TrialThreeRules.WAVE_2_AT == 95
+		and TrialThreeRules.WAVE_3_AT == 170
+		and TrialThreeRules.WAVE_4_AT == 235
+		and TrialThreeRules.NIGHT_BELL_AT == 170
+		and TrialThreeRules.FINAL_WARNING_AT == 270
+		and TrialThreeRules.SPAWN_STOP_AT == 270
+		and TrialThreeRules.CLEAR_AT == 300
+		and TrialThreeRules.ALIVE_CAP == 6
+		and TrialThreeRules.MAX_PLAYERS == 4
+		and TrialThreeRules.PURSE == 280
+		and TrialThreeRules.TEAM_BONUS == 50
+)
+local t3Counts = { Silt = 0, Soot = 0, Loam = 0 }
+local t3Total = 0
+for _, wave in TrialData.TrialThree.Waves do
+	for _, entry in wave.spawn do
+		t3Counts[entry.kind] = (t3Counts[entry.kind] or 0) + 1
+		t3Total += 1
+	end
+end
+check(
+	"Trial Three solo path is 9 Silt, 6 Soot, 6 Loam, 21 total",
+	t3Total == 21 and t3Counts.Silt == 9 and t3Counts.Soot == 6 and t3Counts.Loam == 6
+)
+check(
+	"Trial Three clear pays 330 solo with team, 280 without",
+	TrialThreeRules.clearReward(true) == 330 and TrialThreeRules.clearReward(false) == 280
+)
+check(
+	"TrialLogic clearReward routes Trial Three and keeps Trial One and Two",
+	TrialLogic.clearReward("trial-three", true) == 330
+		and TrialLogic.clearReward("trial-three", false) == 280
+		and TrialLogic.clearReward("trial-one", true) == TrialLogic.clearMarks(true)
+		and TrialLogic.clearReward("trial-two", true) == TrialLogic.trialTwoClearMarks(true)
+)
+check(
+	"Trial Logic spawnAllowed accepts cap 6",
+	TrialLogic.spawnAllowed(10, 4, 6) == 2
+		and TrialLogic.spawnAllowed(10, 6, 6) == 0
+		and TrialLogic.spawnAllowed(10, 7, 6) == 0
+)
+local halfPosts: { TrialCold.Post } = {}
+check(
+	"half Hearth is 4 x 4 at x and z 2",
+	TrialCold.isLit(2, -2, halfPosts, true) and not TrialCold.isLit(2.1, 0, halfPosts, true)
+)
+local t3Record = Progress.recordTrialThreeClear(Progress.empty(), 300, 330, 10)
+check(
+	"Trial Three clear records once and adds 330 marks",
+	t3Record.marks == 330 and t3Record.trialThreeClearCount == 1 and t3Record.trialThreeBestSeconds == 300
+)
+check("Trial Three clear after 300 keeps the 300 best", t3Record.trialThreeBestSeconds == 300)
 
 if failures > 0 then
 	print(`trial spec: {failures} FAILED`)

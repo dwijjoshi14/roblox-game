@@ -149,6 +149,7 @@ local EVENT_SOUNDS: { [string]: string } = {
 	-- cut toast plays the soft message cue.
 	[TrialData.Events.Hidden] = TrialData.Sounds.Warning,
 	[TrialData.Events.CoreCut] = TrialData.Sounds.Message,
+	[TrialData.Events.NightBell] = TrialData.Sounds.Warning,
 	[TrialData.Events.Buy] = TrialData.Sounds.Pickup,
 	[TrialData.Events.Error] = TrialData.Sounds.Error,
 	[TrialData.Events.Bandage] = TrialData.Sounds.Confirm,

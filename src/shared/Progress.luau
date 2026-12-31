@@ -350,6 +350,26 @@ function Progress.recordTrialTwoClear(save: SaveData, elapsedSeconds: number, re
 	return out
 end
 
+-- Round 105: record one cleared Trial Three run. Adds the reward once, counts
+-- the clear and keeps the best clock time.
+function Progress.recordTrialThreeClear(save: SaveData, elapsedSeconds: number, reward: number, now: number): SaveData
+	local out = Progress.sanitize(save)
+	local cleanReward = if typeof(reward) == "number" and math.isfinite(reward)
+		then math.max(0, math.floor(reward))
+		else 0
+	out.marks = clampInt(out.marks + cleanReward, 0, Progress.MaxMarks, 0)
+	out.trialThreeClearCount = clampInt(out.trialThreeClearCount + 1, 0, Progress.MaxClearCount, 0)
+	if typeof(elapsedSeconds) == "number" and math.isfinite(elapsedSeconds) and elapsedSeconds > 0 then
+		local cleanTime = math.min(elapsedSeconds, TrialData.TrialThree.Clock.Seconds, Progress.MaxBestSeconds)
+		if out.trialThreeBestSeconds <= 0 or cleanTime < out.trialThreeBestSeconds then
+			out.trialThreeBestSeconds = cleanTime
+		end
+	end
+	out.lastResult = "clear"
+	out.savedAt = math.max(0, math.floor(now))
+	return out
+end
+
 -- Record one failed run for the platform beat. The purse, goods and records
 -- stay untouched. A held Patron Mark carries the player back one more time.
 -- Round 20: a free carry from the fourth clear brings back one Trial Two fall

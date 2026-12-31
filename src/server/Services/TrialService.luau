@@ -42,6 +42,7 @@ local TextData = require(Shared:WaitForChild("TextData"))
 local TrialData = require(Shared:WaitForChild("TrialData"))
 local TrialLogic = require(Shared:WaitForChild("TrialLogic"))
 local TrialCold = require(Shared:WaitForChild("TrialCold"))
+local TrialThreeRules = require(Shared:WaitForChild("TrialThreeRules"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local FlowService = require(script.Parent:WaitForChild("FlowService"))
@@ -70,6 +71,8 @@ type Enemy = {
 	bob: number,
 	charging: boolean,
 	hurtLeft: number,
+	-- Round 105: seconds before this Soot can snuff another lit post.
+	snuffLock: number?,
 	poseBase: CFrame,
 	-- Round 53: true on the wave 3 Trial Two Loam at SpanEdge (the Warden).
 	warden: boolean,
@@ -217,6 +220,8 @@ type Room = {
 	spots: { [string]: boolean },
 	-- Round 104: which of the four Wick Posts are lit (index matches the set).
 	wickLit: { boolean },
+	-- Round 105: true after the Night Bell halves the Hearth to 4 x 4.
+	hearthHalf: boolean,
 }
 
 local TrialService = {}
@@ -317,14 +322,6 @@ local function resetWicks(set: TrialLampFloor.Handles)
 	for _, post in set.wickPosts do
 		paintWick(post, false)
 	end
-end
-
-local function wickPostList(room: Room, set: TrialLampFloor.Handles): { TrialCold.Post }
-	local posts: { TrialCold.Post } = {}
-	for i, post in set.wickPosts do
-		posts[i] = { x = post.ringCenter.X, z = post.ringCenter.Z, lit = room.wickLit[i] == true }
-	end
-	return posts
 end
 
 local function setFor(trialId: string): any
@@ -691,6 +688,75 @@ local function flatDistance(a: Vector3, b: Vector3): number
 	return math.sqrt(dx * dx + dz * dz)
 end
 
+-- Round 105: Night Bell halves the Hearth to 4 x 4. Same slab and four rim
+-- bars, no new part; the rim stays 0.30 tall so the half edge still reads.
+local function shrinkHearth(set: TrialLampFloor.Handles)
+	set.hearthSlab.Size = Vector3.new(4, set.hearthSlab.Size.Y, 4)
+	for _, bar in set.hearthRim do
+		local y = bar.Position.Y
+		if bar.Name == "HearthRimN" then
+			bar.Size = Vector3.new(4.4, bar.Size.Y, 0.22)
+			bar.CFrame = CFrame.new(0, y, -2.2)
+		elseif bar.Name == "HearthRimS" then
+			bar.Size = Vector3.new(4.4, bar.Size.Y, 0.22)
+			bar.CFrame = CFrame.new(0, y, 2.2)
+		elseif bar.Name == "HearthRimW" then
+			bar.Size = Vector3.new(0.22, bar.Size.Y, 4.4)
+			bar.CFrame = CFrame.new(-2.2, y, 0)
+		elseif bar.Name == "HearthRimE" then
+			bar.Size = Vector3.new(0.22, bar.Size.Y, 4.4)
+			bar.CFrame = CFrame.new(2.2, y, 0)
+		end
+	end
+end
+
+local function resetHearth(set: TrialLampFloor.Handles)
+	set.hearthSlab.Size = Vector3.new(8, set.hearthSlab.Size.Y, 8)
+	for _, bar in set.hearthRim do
+		local y = bar.Position.Y
+		if bar.Name == "HearthRimN" then
+			bar.Size = Vector3.new(8.4, bar.Size.Y, 0.22)
+			bar.CFrame = CFrame.new(0, y, -4.2)
+		elseif bar.Name == "HearthRimS" then
+			bar.Size = Vector3.new(8.4, bar.Size.Y, 0.22)
+			bar.CFrame = CFrame.new(0, y, 4.2)
+		elseif bar.Name == "HearthRimW" then
+			bar.Size = Vector3.new(0.22, bar.Size.Y, 8.4)
+			bar.CFrame = CFrame.new(-4.2, y, 0)
+		elseif bar.Name == "HearthRimE" then
+			bar.Size = Vector3.new(0.22, bar.Size.Y, 8.4)
+			bar.CFrame = CFrame.new(4.2, y, 0)
+		end
+	end
+end
+
+-- Round 105: nearest lit Wick Post for a Soot. Returns index and post centre.
+local function nearestLitPost(room: Room, fromPos: Vector3): (number?, Vector3?)
+	local set = setFor("trial-three")
+	local best: number? = nil
+	local bestPos: Vector3? = nil
+	local bestD = math.huge
+	for i, post in set.wickPosts do
+		if room.wickLit[i] then
+			local d = flatDistance(fromPos, post.ringCenter)
+			if d < bestD then
+				best = i
+				bestPos = post.ringCenter
+				bestD = d
+			end
+		end
+	end
+	return best, bestPos
+end
+
+local function wickPostList(room: Room, set: TrialLampFloor.Handles): { TrialCold.Post }
+	local posts: { TrialCold.Post } = {}
+	for i, post in set.wickPosts do
+		posts[i] = { x = post.ringCenter.X, z = post.ringCenter.Z, lit = room.wickLit[i] == true }
+	end
+	return posts
+end
+
 local function teleportToSpawn(player: Player, spawn: CFrame)
 	local character = player.Character
 	if character then
@@ -736,6 +802,8 @@ local function lookFor(kind: string): any
 		return TrialData.MothLook
 	elseif kind == "Loam" then
 		return TrialData.LoamLook
+	elseif kind == "Soot" then
+		return TrialData.TrialThree.SootLook
 	end
 	return TrialData.SiltLook
 end
@@ -775,6 +843,16 @@ local function spawnEnemy(room: Room, wave: number, kind: string, pointName: str
 	local id = room.nextEnemyId
 	room.nextEnemyId += 1
 	local rig = makeRig(kind, set.folder, id)
+	if kind == "Soot" then
+		-- Same Silt rig and stats. Dark body and ember marks so Soot reads.
+		local dark = Color3.fromRGB(26, 28, 34)
+		for _, part in rig.parts do
+			part.Color = dark
+		end
+		for _, mark in rig.marks do
+			mark.Color = Color3.fromRGB(255, 112, 56)
+		end
+	end
 	local pos = Vector3.new(point.X, 0.45, point.Z)
 	local focus = if room.trialId == "trial-two" then Vector3.new(0, 0.45, 4) else Vector3.new(0, 0.45, 0)
 	local base = CFrame.lookAt(pos, focus)
@@ -949,6 +1027,7 @@ local function createRoom(trialId: string, def: any): Room
 		allStanding = true,
 		spots = spots,
 		wickLit = { false, false, false, false },
+		hearthHalf = false,
 	}
 	rooms[room.id] = room
 	return room
@@ -1109,6 +1188,7 @@ local function startTrial(player: Player, trialId: string, retry: boolean)
 	-- Round 104: a fresh Lamp Floor run starts with every Wick Post cold.
 	if open == nil and trialId == "trial-three" then
 		resetWicks(lampFloorSet())
+		resetHearth(lampFloorSet())
 	end
 	local trial = makeMember(player, room, trialId, def, progress, retry)
 	-- A shared run is never held: joining a paused solo room resumes it at once.
@@ -1388,6 +1468,7 @@ local function clearRoom(room: Room)
 	room.phase = "Clear"
 	local def = room.def
 	local isTwo = room.trialId == "trial-two"
+	local isThree = room.trialId == "trial-three"
 	local clearSeconds = math.min(def.Clock.Seconds, math.max(0.1, room.elapsed))
 	room.elapsed = def.Clock.Seconds
 	clearEnemies(room)
@@ -1414,16 +1495,27 @@ local function clearRoom(room: Room)
 			local progress
 			if isTwo then
 				progress = Progress.recordTrialTwoClear(record.data.progress, clearSeconds, reward, os.time())
+			elseif isThree then
+				progress = Progress.recordTrialThreeClear(record.data.progress, clearSeconds, reward, os.time())
 			else
 				progress = Progress.recordClear(record.data.progress, clearSeconds, reward, os.time())
 			end
 			record.data.progress = progress
 			record.data.hasSave = true
 			DataService.touch(player)
+			if isThree then
+				print(
+					`[TrialThree] clear elapsed={string.format("%.1f", clearSeconds)} reward={reward} marks={progress.marks} t3clears={progress.trialThreeClearCount}`
+				)
+			end
 			if isTwo then
 				-- Every Trial Two clear offers a fresh Patron choice.
 				trial.patronChosen = ""
 				trial.patronDone = false
+			elseif isThree then
+				-- Round 105: no Trial Three Patron Call yet. Clear card stays plain.
+				trial.patronChosen = "none"
+				trial.patronDone = true
 			else
 				trial.patronChosen = progress.patron
 				trial.patronDone = progress.patron ~= ""
@@ -1435,7 +1527,9 @@ local function clearRoom(room: Room)
 			-- held the Lamplighter pays 20 Marks and grants one free carry for the
 			-- next Trial Two fall. With no mark the Tallyman pays 5 Marks.
 			-- Trial Two keeps its own Patron Call and has no aftermath yet.
-			local stage = if isTwo then "" else (Aftermath.stage(progress.clearCount, progress.patronMarkHeld) or "")
+			local stage = if isTwo or isThree
+				then ""
+				else (Aftermath.stage(progress.clearCount, progress.patronMarkHeld) or "")
 			local gain = 0
 			if stage == "favor" then
 				gain = Aftermath.ThirdMarks
@@ -1457,7 +1551,7 @@ local function clearRoom(room: Room)
 				record.data.progress = progress
 			end
 			trial.aftermathStage = stage
-			trial.aftermathDone = false
+			trial.aftermathDone = isThree
 			trial.aftermathChoice = ""
 			trial.aftermathGain = gain
 			trial.aftermathPlain = stage == "close" and progress.patronCarried <= 0
@@ -1540,7 +1634,7 @@ local TRAIN_MIN_Z = -3.4
 local TRAIN_MAX_Z = 3.4
 
 local function aimPoint(room: Room, enemy: Enemy, targetPos: Vector3): Vector3
-	if room.trialId == "trial-one" then
+	if room.trialId == "trial-one" or room.trialId == "trial-three" then
 		return Vector3.new(targetPos.X, 0, targetPos.Z)
 	end
 	local set = platformSet()
@@ -1576,6 +1670,10 @@ local function moveEnemy(room: Room, enemy: Enemy, aim: Vector3, dt: number, spe
 		-- Inside the car: the benches and walls keep every enemy in the aisle.
 		nextX = math.clamp(nextX, TRAIN_MIN_X, TRAIN_MAX_X)
 		nextZ = math.clamp(nextZ, TRAIN_MIN_Z, TRAIN_MAX_Z)
+	elseif room.trialId == "trial-three" then
+		-- Lamp Floor: open room, walls clamp at the 44 x 44 bounds.
+		nextX = math.clamp(nextX, -20.6, 20.6)
+		nextZ = math.clamp(nextZ, -20.6, 20.6)
 	elseif enemy.pos.Z < DOOR_Z then
 		-- Inside the Trial Two carriage: walls clamp, the doorway corridor lets Silt through.
 		nextX = math.clamp(nextX, -11.3, 11.3)
@@ -1800,9 +1898,43 @@ local function updateEnemies(room: Room, dt: number)
 		if enemy.hurtLeft > 0 then
 			enemy.hurtLeft = math.max(0, enemy.hurtLeft - dt)
 		end
+		if enemy.snuffLock ~= nil and enemy.snuffLock > 0 then
+			enemy.snuffLock = math.max(0, enemy.snuffLock - dt)
+		end
 		local target, targetPos = nearestMember(room, enemy.pos)
 		if target == nil or targetPos == nil then
 			continue
+		end
+		-- Round 105: Soot hunts the nearest lit Wick Post and snuffs it. With
+		-- no lit post it falls through to the normal Silt chase.
+		if
+			room.trialId == "trial-three"
+			and enemy.kind == "Soot"
+			and enemy.stunLeft <= 0
+			and enemy.state ~= "Windup"
+			and (enemy.snuffLock == nil or enemy.snuffLock <= 0)
+		then
+			local postIndex, postPos = nearestLitPost(room, enemy.pos)
+			if postIndex ~= nil and postPos ~= nil then
+				enemy.attackCooldown = 0
+				moveEnemy(room, enemy, Vector3.new(postPos.X, 0, postPos.Z), dt, edef.Speed)
+				if flatDistance(enemy.pos, postPos) <= 1.3 then
+					room.wickLit[postIndex] = false
+					enemy.snuffLock = 3.0
+					local set = setFor("trial-three")
+					local post = set.wickPosts[postIndex]
+					if post then
+						paintWick(post, false)
+					end
+					print(
+						`[TrialThree] Soot snuffed Wick Post {postIndex} at elapsed={string.format("%.1f", room.elapsed)}`
+					)
+					roomSay(room, `Soot snuffs Wick Post {postIndex}. The ring goes cold.`)
+					roomDirty(room)
+				end
+				poseEnemy(room, enemy, postPos)
+				continue
+			end
 		end
 		if enemy.stunLeft > 0 then
 			enemy.stunLeft -= dt
@@ -1811,7 +1943,7 @@ local function updateEnemies(room: Room, dt: number)
 		elseif enemy.state == "Windup" then
 			enemy.windupLeft -= dt
 			if enemy.windupLeft <= 0 then
-				local sameZone = if room.trialId == "trial-one"
+				local sameZone = if room.trialId == "trial-one" or room.trialId == "trial-three"
 					then true
 					else (enemy.pos.Z < DOOR_Z) == (targetPos.Z < DOOR_Z)
 				if
@@ -1840,7 +1972,7 @@ local function updateEnemies(room: Room, dt: number)
 			end
 			local aim = aimPoint(room, enemy, targetPos)
 			moveEnemy(room, enemy, aim, dt, edef.Speed)
-			local sameZone = if room.trialId == "trial-one"
+			local sameZone = if room.trialId == "trial-one" or room.trialId == "trial-three"
 				then true
 				else (enemy.pos.Z < DOOR_Z) == (targetPos.Z < DOOR_Z)
 			if sameZone and enemy.attackCooldown <= 0 and flatDistance(enemy.pos, targetPos) <= edef.AttackRange then
@@ -1958,9 +2090,35 @@ local function activeTick(room: Room, dt: number)
 		return
 	end
 	if room.trialId == "trial-three" then
-		-- Round 104: light rules only. No clock, no waves, no enemies, no purse.
-		-- Hearth and lit Wick Posts are safe; outside them the Cold builds.
+		-- Round 105: full run. Clock, waves, Soot, Night Bell, Cold, clear.
+		local def = room.def
 		local set = setFor("trial-three")
+		room.elapsed = TrialLogic.heldElapsed(room.elapsed, dt, room.paused)
+		for _, member in memberList(room) do
+			local root = rootOf(member.player)
+			if root then
+				local p = root.Position
+				if p.Y < -12 or p.X < -21.4 or p.X > 21.4 or p.Z < -21.4 or p.Z > 21.4 or p.Y > 12 then
+					teleportToSpawn(member.player, member.spawn)
+				end
+			end
+		end
+		-- Night Bell at 170: Hearth halves, every Wick Post goes cold.
+		if not room.hearthHalf and room.elapsed >= TrialThreeRules.NIGHT_BELL_AT then
+			room.hearthHalf = true
+			shrinkHearth(set)
+			for i = 1, 4 do
+				room.wickLit[i] = false
+			end
+			resetWicks(set)
+			roomEvent(room, TrialData.Events.NightBell)
+			roomSay(room, def.Lines.Wave3)
+			print(
+				`[TrialThree] Night Bell at elapsed={string.format("%.1f", room.elapsed)} hearth=4x4 wicks=0 server={os.time()}`
+			)
+			roomDirty(room)
+		end
+		-- Cold tick with the current Hearth size.
 		local posts = wickPostList(room, set)
 		local safeDt = if room.paused then 0 else dt
 		for _, member in memberList(room) do
@@ -1971,7 +2129,7 @@ local function activeTick(room: Room, dt: number)
 					teleportToSpawn(member.player, member.spawn)
 					p = member.spawn.Position
 				end
-				local lit = TrialCold.isLit(p.X, p.Z, posts)
+				local lit = TrialCold.isLit(p.X, p.Z, posts, room.hearthHalf)
 				local before = member.coldGrace
 				local nextGrace, damage = TrialCold.step(before, lit, safeDt)
 				member.coldGrace = nextGrace
@@ -1992,6 +2150,70 @@ local function activeTick(room: Room, dt: number)
 				end
 			end
 		end
+		-- Waves start at the four times in the plan.
+		while room.nextWave <= #def.Waves do
+			local waveDef = def.Waves[room.nextWave]
+			if room.elapsed < waveDef.at then
+				break
+			end
+			local wave = room.nextWave
+			room.pending[wave] = waveSpawnList(room, wave)
+			room.nextWave += 1
+			room.wave = wave
+			print(
+				`[TrialThree] wave {wave} start elapsed={string.format("%.1f", room.elapsed)} server={os.time()} pending={#room.pending[wave]}`
+			)
+			roomEvent(room, TrialData.Events.Wave)
+			roomSay(room, def.Lines[`Wave{wave}`] or waveDef.name)
+		end
+		-- Spawn up to the alive cap 6 (Trial Three) until 4:30.
+		if room.elapsed < TrialThreeRules.SPAWN_STOP_AT then
+			for wave = 1, #def.Waves do
+				local pending = room.pending[wave]
+				while #pending > 0 do
+					local open = TrialLogic.spawnAllowed(#pending, #room.enemies, TrialThreeRules.ALIVE_CAP)
+					if open <= 0 then
+						break
+					end
+					for _ = 1, open do
+						if #pending == 0 then
+							break
+						end
+						local item = table.remove(pending, 1)
+						if item then
+							spawnEnemy(room, wave, item.kind, item.point, false)
+							room.spawned[wave] += 1
+							roomDirty(room)
+						end
+					end
+				end
+			end
+		end
+		for wave = 1, #def.Waves do
+			if
+				not room.waveCleared[wave]
+				and #room.pending[wave] == 0
+				and room.spawned[wave] > 0
+				and aliveInWave(room, wave) == 0
+			then
+				room.waveCleared[wave] = true
+				roomEvent(room, TrialData.Events.WaveClear)
+				roomSay(room, def.Lines.WaveClear)
+			end
+		end
+		if not room.finalWarned and room.elapsed >= TrialThreeRules.FINAL_WARNING_AT then
+			room.finalWarned = true
+			print(
+				`[TrialThree] final warning at elapsed={string.format("%.1f", room.elapsed)} spawns=stop server={os.time()}`
+			)
+			roomEvent(room, TrialData.Events.FinalWarning)
+			roomSay(room, def.Lines.FinalWarning)
+		end
+		if room.elapsed >= TrialThreeRules.CLEAR_AT or TrialLogic.isClockOverFor(def, room.elapsed) then
+			clearRoom(room)
+			return
+		end
+		updateEnemies(room, dt)
 		return
 	end
 	local def = room.def
@@ -3314,7 +3536,7 @@ function TrialService._devCold(player: Player): (boolean, string)
 		local set = lampFloorSet()
 		local root = rootOf(player)
 		litText = if root
-			then tostring(TrialCold.isLit(root.Position.X, root.Position.Z, wickPostList(room, set)))
+			then tostring(TrialCold.isLit(root.Position.X, root.Position.Z, wickPostList(room, set), room.hearthHalf))
 			else "noroot"
 	end
 	local wicks = 0
@@ -3323,16 +3545,60 @@ function TrialService._devCold(player: Player): (boolean, string)
 			wicks += 1
 		end
 	end
+	local elapsed = 0
+	if room.trialId == "trial-three" then
+		elapsed = room.elapsed
+	end
 	return true,
 		string.format(
-			"hp=%.1f cold=%.1f drain=%s lit=%s flares=%d wicks=%d",
+			"hp=%.1f cold=%.1f drain=%s lit=%s flares=%d wicks=%d elapsed=%.1f wave=%d alive=%d spawned=%d half=%s",
 			trial.health,
 			trial.coldGrace,
 			tostring(trial.coldGrace > TrialCold.COLD_GRACE),
 			litText,
 			trial.flares,
-			wicks
+			wicks,
+			elapsed,
+			room.wave,
+			#room.enemies,
+			room.spawned[1] + room.spawned[2] + room.spawned[3] + room.spawned[4],
+			tostring(room.hearthHalf)
 		)
+end
+
+-- Studio only (round 105): start a fresh Trial Three run after a clear so the
+-- proof can show a rerun pays nothing more until it clears again.
+function TrialService._devRerunThree(player: Player): (boolean, string)
+	if not DevHook.enabled() then
+		return false, "dev hook is off"
+	end
+	if not trialThreeOpen() then
+		return false, "trial three dev flag off"
+	end
+	startTrial(player, "trial-three", false)
+	local fresh = trials[player]
+	if fresh == nil or fresh.room == nil then
+		return false, "rerun did not start"
+	end
+	return true, `rerun started elapsed={string.format("%.1f", fresh.room.elapsed)} alive={#fresh.room.enemies}`
+end
+
+-- Studio only (round 105): spawn one Soot at the nearest gate for the snuff case.
+function TrialService._devSoot(player: Player, _arg: any): (boolean, string)
+	if not DevHook.enabled() then
+		return false, "dev hook is off"
+	end
+	local trial = trials[player]
+	if trial == nil or trial.room == nil or trial.room.phase ~= "Active" then
+		return false, "no active trial"
+	end
+	local room = trial.room
+	if room.trialId ~= "trial-three" then
+		return false, "trial three only"
+	end
+	spawnEnemy(room, room.wave, "Soot", "WestGate", false)
+	roomDirty(room)
+	return true, `soot spawned alive={#room.enemies}`
 end
 
 function TrialService._devHealth(player: Player, n: any): (boolean, string)
@@ -3397,6 +3663,12 @@ DevHook.register("health", function(player: Player, n: any): (boolean, string)
 end)
 DevHook.register("cold", function(player: Player, _arg: any): (boolean, string)
 	return TrialService._devCold(player)
+end)
+DevHook.register("soot", function(player: Player, arg: any): (boolean, string)
+	return TrialService._devSoot(player, arg)
+end)
+DevHook.register("rerun", function(player: Player, _arg: any): (boolean, string)
+	return TrialService._devRerunThree(player)
 end)
 DevHook.register("warden", function(player: Player, _arg: any): (boolean, string)
 	return TrialService._devWarden(player)

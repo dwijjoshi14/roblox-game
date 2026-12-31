@@ -469,7 +469,7 @@ DevHook.register("progress", function(player: Player, _arg: any): (boolean, stri
 	local progress = Progress.sanitize(record.data.progress)
 	return true,
 		string.format(
-			"marks=%d clears=%d patron=%s held=%s trialOne=%s t2clears=%d t2best=%.1f t2patron=%s carried=%d last=%s signal=%s",
+			"marks=%d clears=%d patron=%s held=%s trialOne=%s t2clears=%d t2best=%.1f t2patron=%s carried=%d last=%s signal=%s t3clears=%d t3best=%.1f",
 			progress.marks,
 			progress.clearCount,
 			progress.patron,
@@ -480,7 +480,9 @@ DevHook.register("progress", function(player: Player, _arg: any): (boolean, stri
 			progress.trialTwoPatron,
 			progress.patronCarried,
 			progress.lastResult,
-			tostring(progress.kiosk.signalFlare == true)
+			tostring(progress.kiosk.signalFlare == true),
+			progress.trialThreeClearCount,
+			progress.trialThreeBestSeconds
 		)
 end)
 

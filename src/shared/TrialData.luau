@@ -570,6 +570,7 @@ TrialData.Events = {
 	-- Round 53: the hidden trial banner and the Warden core cut toast.
 	Hidden = "Hidden",
 	CoreCut = "CoreCut",
+	NightBell = "NightBell",
 	Buy = "Buy",
 	Error = "Error",
 	Bandage = "Bandage",
@@ -999,7 +1000,29 @@ local T3Window = {
 	Forfeit = T2.Window.Forfeit,
 	Pages = T2.Window.Pages,
 }
+local Soot = table.clone(TrialData.Silt)
+local SootLook = table.clone(TrialData.SiltLook)
+SootLook.BodyColor = { 0.07, 0.08, 0.1 }
+SootLook.HemColor = { 0.03, 0.035, 0.045 }
+SootLook.MarkColor = { 1.0, 0.42, 0.18 }
 local T3Lines = table.clone(T2.Lines)
+T3Lines.Wave1 = "Wave 1. Silt at the gate. The dark waits."
+T3Lines.Wave2 = "Wave 2. The Cold turns on. Soot hunts the wicks."
+T3Lines.Wave3 = "Wave 3. The Night Bell rings. Half the Hearth is gone."
+T3Lines.Wave4 = "Wave 4. The Flood. Hold the Hearth and any wick."
+T3Lines.FinalWarning = "30 seconds left. No new Silt. Hold the light."
+T3Lines.Clear = "Trial cleared. 280 Marks, plus 50 for the team."
+T3Lines.WaveClear = "Wave clear. The line writes it down."
+local T3Hud: any = table.clone(T2.Hud)
+T3Hud.ClearGain = "+{gain} MARKS  (280 purse + 50 team bonus)"
+T3Hud.ClearGainSolo = "+{gain} MARKS  (280 purse)"
+local T3Clear: any = table.clone(T2.Clear)
+T3Clear.Title = "TRIAL CLEARED"
+T3Clear.Line = "The lamp holds. The dark is counted."
+T3Clear.PurseLine = "Paid in full: 280 Marks, and 50 for every Bearer standing."
+T3Clear.FailLine = "The cold takes what the lamp does not hold."
+local T3Service: any = table.clone(T2.Service)
+T3Service.ClearToast = "Trial cleared. +{reward} Marks."
 T3Lines.Arrived = "The Lamp Floor. The Hearth holds. The dark waits past the gold."
 T3Lines.Fall = "The cold takes what the lamp does not hold."
 T3Lines.Retry = "Back on the Hearth. The lamps are cold again."
@@ -1020,13 +1043,78 @@ TrialData.TrialThree = {
 	Baton = TrialData.Baton,
 	Silt = TrialData.Silt,
 	Loam = TrialData.TrialTwo.Loam,
-	Enemies = {},
+	Enemies = { Silt = TrialData.Silt, Soot = Soot, Loam = TrialData.TrialTwo.Loam },
 	SiltLook = TrialData.SiltLook,
+	SootLook = SootLook,
 	LoamLook = TrialData.TrialTwo.LoamLook,
 	Flare = TrialData.TrialTwo.Flare,
-	Waves = {} :: { any },
-	Purse = 0,
-	TeamBonus = 0,
+	MaxPlayers = 4,
+	ExtraPerBearer = 2,
+	Waves = {
+		{
+			at = 20,
+			name = "FIRST DARK",
+			spawn = {
+				{ kind = "Silt", point = "NorthGate" },
+				{ kind = "Silt", point = "SouthGate" },
+				{ kind = "Loam", point = "NorthGate" },
+			},
+			extra = {
+				{ kind = "Silt", point = "NorthGate" },
+				{ kind = "Soot", point = "SouthGate" },
+			},
+		},
+		{
+			at = 95,
+			name = "THE COLD",
+			spawn = {
+				{ kind = "Soot", point = "WestGate" },
+				{ kind = "Silt", point = "EastGate" },
+				{ kind = "Silt", point = "WestGate" },
+				{ kind = "Loam", point = "EastGate" },
+			},
+			extra = {
+				{ kind = "Silt", point = "WestGate" },
+				{ kind = "Soot", point = "EastGate" },
+			},
+		},
+		{
+			at = 170,
+			name = "THE NIGHT BELL",
+			spawn = {
+				{ kind = "Soot", point = "NorthGate" },
+				{ kind = "Soot", point = "WestGate" },
+				{ kind = "Soot", point = "EastGate" },
+				{ kind = "Silt", point = "NorthGate" },
+				{ kind = "Silt", point = "SouthGate" },
+				{ kind = "Loam", point = "WestGate" },
+				{ kind = "Loam", point = "EastGate" },
+			},
+			extra = {
+				{ kind = "Silt", point = "NorthGate" },
+				{ kind = "Soot", point = "SouthGate" },
+			},
+		},
+		{
+			at = 235,
+			name = "THE FLOOD",
+			spawn = {
+				{ kind = "Soot", point = "SouthGate" },
+				{ kind = "Soot", point = "WestGate" },
+				{ kind = "Silt", point = "NorthGate" },
+				{ kind = "Silt", point = "SouthGate" },
+				{ kind = "Silt", point = "EastGate" },
+				{ kind = "Loam", point = "NorthGate" },
+				{ kind = "Loam", point = "SouthGate" },
+			},
+			extra = {
+				{ kind = "Silt", point = "EastGate" },
+				{ kind = "Soot", point = "WestGate" },
+			},
+		},
+	} :: { any },
+	Purse = 280,
+	TeamBonus = 50,
 	StartingPurse = 0,
 	DeclineMarks = 0,
 	KioskMoment = T2.KioskMoment,
@@ -1036,10 +1124,10 @@ TrialData.TrialThree = {
 	PatronCall = TrialTwoPatronCall,
 	Patrons = TrialData.Patrons,
 	Lines = T3Lines,
-	Hud = T2.Hud,
-	Service = T2.Service,
+	Hud = T3Hud,
+	Service = T3Service,
 	Window = T3Window,
-	Clear = T2.Clear,
+	Clear = T3Clear,
 	Span = T2.Span,
 	Hidden = T2.Hidden,
 	Budget = {

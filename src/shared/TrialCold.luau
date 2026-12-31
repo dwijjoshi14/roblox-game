@@ -16,11 +16,13 @@ TrialCold.POST_RADIUS = 7 -- lit pool radius around a lit Wick Post
 TrialCold.COLD_GRACE = 3 -- seconds in the dark before health drains
 TrialCold.COLD_DRAIN = 4 -- health per second after grace
 TrialCold.RING_RADIUS = 1.7 -- inside this radius of a post is its gold ring
+TrialCold.HALF_HEARTH_RADIUS = 2 -- Hearth half width after the Night Bell
 
 export type Post = { x: number, z: number, lit: boolean }
 
-function TrialCold.inHearth(px: number, pz: number): boolean
-	return math.abs(px) <= TrialCold.HEARTH_RADIUS and math.abs(pz) <= TrialCold.HEARTH_RADIUS
+function TrialCold.inHearth(px: number, pz: number, half: boolean?): boolean
+	local r = if half == true then TrialCold.HALF_HEARTH_RADIUS else TrialCold.HEARTH_RADIUS
+	return math.abs(px) <= r and math.abs(pz) <= r
 end
 
 function TrialCold.inRing(px: number, pz: number, post: Post): boolean
@@ -29,8 +31,8 @@ function TrialCold.inRing(px: number, pz: number, post: Post): boolean
 	return dx * dx + dz * dz <= r * r
 end
 
-function TrialCold.isLit(px: number, pz: number, posts: { Post }): boolean
-	if TrialCold.inHearth(px, pz) then
+function TrialCold.isLit(px: number, pz: number, posts: { Post }, half: boolean?): boolean
+	if TrialCold.inHearth(px, pz, half) then
 		return true
 	end
 	local r = TrialCold.POST_RADIUS

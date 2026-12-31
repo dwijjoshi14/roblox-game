@@ -957,6 +957,33 @@ return function(check: (string, boolean) -> ())
 		"lamp floor emitters fit the plan budget",
 		lampStats.emitters <= 3 and lampStats.emitters == lampFloor.emitters and lampFloor.emitters == 2
 	)
+	-- Round 105: Lamp Floor full wave. Worst solo alive set under cap 6 is two
+	-- Loam (16 each) and four Silt or Soot (12 each): 80 enemy parts on 58
+	-- static = 138, under the 139 plan row and the 170 part cap.
+	local t3WaveFolder = Mock.Instance.new("Folder")
+	t3WaveFolder.Name = "TrialThreeWave"
+	t3WaveFolder.Parent = Mock.workspace
+	local t3LoamA = TrialSet.makeLoam(t3WaveFolder, 0)
+	local t3LoamB = TrialSet.makeLoam(t3WaveFolder, 1)
+	local t3SiltA = TrialSet.makeSilt(t3WaveFolder, 2)
+	local t3SiltB = TrialSet.makeSilt(t3WaveFolder, 3)
+	local t3SiltC = TrialSet.makeSilt(t3WaveFolder, 4)
+	local t3SiltD = TrialSet.makeSilt(t3WaveFolder, 5)
+	local _ = { t3LoamA, t3LoamB, t3SiltA, t3SiltB, t3SiltC, t3SiltD }
+	local t3WaveStats = stats(t3WaveFolder)
+	local t3FullParts = lampFloor.parts + t3WaveStats.parts
+	local t3FullLights = lampStats.lights + t3WaveStats.lights
+	local t3FullEmitters = lampStats.emitters + t3WaveStats.emitters
+	print(`trial three full wave: parts={t3FullParts} lights={t3FullLights} emitters={t3FullEmitters}`)
+	check(
+		"trial three full wave is 138 parts under 139 and 170",
+		t3FullParts == 138 and t3FullParts <= 139 and t3FullParts <= TrialData.Budget.ArenaParts
+	)
+	check(
+		"trial three full wave lights under 10 and 12",
+		t3FullLights == 6 and t3FullLights <= 10 and t3FullLights <= TrialData.Budget.ArenaLights
+	)
+	check("trial three full wave emitters under 3", t3FullEmitters == 2 and t3FullEmitters <= 3)
 	check(
 		"lamp floor has four Wick Posts, four rings and four Floor Gates",
 		#lampFloor.wickPosts == 4
