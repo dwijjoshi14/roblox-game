@@ -2390,3 +2390,10 @@ secondary row 420 x 44, left/right edge 74 px, bottom gap 90 px. No 360 x 640
 still. Part B (gold next action, contrast, stills, timed note) not started.
 Phone p95 not re-run (round 60: 17.87 ms). See
 `docs/design/bugfix-log-round65.md`.
+
+## Round 66: stamp-only build; gold next-action code not written
+
+No feature change. Gold states on the 3D station boards and signs were not
+built; contrast, stills, timed note and part delta are all absent. No new part,
+light or emitter. Phone p95 not re-run (round 60: 17.87 ms). See
+`docs/design/bugfix-log-round66.md`.
