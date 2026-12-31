@@ -2370,3 +2370,12 @@ moved; panel top rose 6 px (568 x 320) and 10 px (360 x 640). Sizes unchanged
 (primary 420 x 46 / 320 x 54, secondary 44 tall). No parts, lights, emitters,
 textures or copy changed. Annotated stills not taken; phone p95 not re-run
 (round 60: 17.87 ms). See `docs/design/bugfix-log-round63.md`.
+
+## Round 64: stamp-only build; annotated footer stills not finished
+
+No layout change. Studio Play on the "Small phone 568x320" preset reports a
+568 x 378 viewport with touch enabled; the menu opened only without a save
+strip, so only a no-save 568 preset capture was taken
+(`v64_menu_568_nosave_raw.png`). No annotated still at either size, no 360 x
+640 capture, no step 2 work. Phone p95 not re-run (round 60: 17.87 ms). See
+`docs/design/bugfix-log-round64.md`.
