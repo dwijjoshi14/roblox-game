@@ -149,6 +149,61 @@ return function(check: (string, boolean) -> ())
 	check("swing cooldown 0.6 s", TrialData.Baton.Cooldown == 0.6)
 	check("swing blocked during cooldown", not TrialLogic.canSwing(1.0, 1.4))
 	check("swing allowed after 0.6 s", TrialLogic.canSwing(1.0, 1.6))
+
+	-- Round 47: three-hit baton chain and its input window.
+	local chain = TrialData.Baton
+	check("chain has three swings", #chain.Swings == 3)
+	check("chain window is 300 ms", chain.ChainWindow == 0.3 and chain.ChainWindow > 0)
+	local firstOk, firstIndex = TrialLogic.swingStep(-10, 0, 0)
+	check("first press is swing 1", firstOk and firstIndex == 1)
+	local earlyOk = TrialLogic.swingStep(10.0, 1, 10.5)
+	check("swing 2 blocked before 0.6 s", not earlyOk)
+	local openOk, openIndex = TrialLogic.swingStep(10.0, 1, 10.6)
+	check("swing 2 opens at 0.6 s", openOk and openIndex == 2)
+	local edgeOk, edgeIndex = TrialLogic.swingStep(10.0, 1, 10.9)
+	check("swing 2 chains at the window edge (0.9 s)", edgeOk and edgeIndex == 2)
+	local lateOk, lateIndex = TrialLogic.swingStep(10.0, 1, 10.91)
+	check("a late press after the window resets to swing 1", lateOk and lateIndex == 1)
+	local thirdOk, thirdIndex = TrialLogic.swingStep(20.0, 2, 20.6)
+	check("swing 3 opens at 0.6 s after swing 2", thirdOk and thirdIndex == 3)
+	local heavyBlocked, heavyHeld = TrialLogic.swingStep(30.0, 3, 30.6)
+	check("swing 3 recovery blocks the next swing for 1.1 s", not heavyBlocked and heavyHeld == 3)
+	local wrapOk, wrapIndex = TrialLogic.swingStep(30.0, 3, 31.1)
+	check("chain wraps to swing 1 after swing 3", wrapOk and wrapIndex == 1)
+	check(
+		"damage per swing is 10 / 10 / 20",
+		TrialLogic.swingDamage(10, 1) == 10
+			and TrialLogic.swingDamage(10, 2) == 10
+			and TrialLogic.swingDamage(10, 3) == 20
+	)
+	check(
+		"Iron Baton damage per swing is 15 / 15 / 30",
+		TrialLogic.swingDamage(15, 1) == 15
+			and TrialLogic.swingDamage(15, 2) == 15
+			and TrialLogic.swingDamage(15, 3) == 30
+	)
+	check(
+		"Coupling Hook damage per swing is 13 / 13 / 26",
+		TrialLogic.swingDamage(13, 1) == 13
+			and TrialLogic.swingDamage(13, 2) == 13
+			and TrialLogic.swingDamage(13, 3) == 26
+	)
+	check(
+		"swing 3 is heavier: more reach and a longer recovery",
+		TrialLogic.swingReach(3) == 7.5
+			and TrialLogic.swingReach(3) > TrialLogic.swingReach(2)
+			and chain.Swings[3].Cooldown > chain.Swings[1].Cooldown
+			and TrialLogic.swingDamage(10, 3) > TrialLogic.swingDamage(10, 2)
+	)
+	check(
+		"swing 3 reaches beyond the old 6 stud reach",
+		TrialLogic.inSwingReach(7.0, 3) and not TrialLogic.inSwingReach(7.0, 1)
+	)
+	check(
+		"a full chain still drops a Silt (30) and a Moth (20) in two hits",
+		TrialLogic.swingDamage(10, 1) + TrialLogic.swingDamage(10, 2) + TrialLogic.swingDamage(10, 3) >= 30
+			and TrialLogic.swingDamage(10, 1) + TrialLogic.swingDamage(10, 2) >= 20
+	)
 	check("swing reach 6 studs", TrialLogic.inReach(6) and not TrialLogic.inReach(6.01) and TrialLogic.inReach(0))
 	check("Silt hit does 9", TrialData.Silt.Damage == 9)
 	check("Silt windup 0.6 s", TrialData.Silt.Windup == 0.6)

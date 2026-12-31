@@ -10,7 +10,8 @@
 
 	Player model: walks to search spots in the calm 0-20 s window, holds about
 	5 studs from the nearest enemy (inside the 6 stud swing reach, outside the
-	3.0-3.4 stud attack range), swings every 0.6 s while an enemy is in reach,
+	3.0-3.4 stud attack range), swings the three-hit chain as soon as it opens
+	while an enemy is in reach (0.6 / 0.6 / 1.2 s spacing, swing 3 double damage),
 	misses some swings, flees when an enemy gets too close, uses flares when
 	it gets rough and bandages when hurt. Four player profiles cover a solo
 	first-timer, a careless solo player, and weak and good four-player rooms.
@@ -233,6 +234,9 @@ type Player = {
 	bonusBandages: number,
 	flares: number,
 	swingTimer: number,
+	-- Round 47: chain state, same rule as TrialLogic.swingStep.
+	swingAt: number,
+	swingIndex: number,
 	reactTimer: number,
 	flareLock: number,
 	dirX: number,
@@ -286,6 +290,8 @@ local function newPlayer(slot: number, profile: Profile, seed: number): Player
 		bonusBandages = 0,
 		flares = baseFlares,
 		swingTimer = 0,
+		swingAt = -10,
+		swingIndex = 0,
 		reactTimer = 0,
 		flareLock = 0,
 		dirX = 0,
@@ -535,23 +541,28 @@ local function tickPlayer(
 		player.z = clamp(player.z + player.dirZ * step, PLAYER_MIN_Z, PLAYER_MAX_Z)
 	end
 
-	-- Swing every 0.6 s while an enemy is in reach. Some swings miss.
+	-- Round 47: three-hit chain, swung as soon as the next swing opens while an
+	-- enemy is in that swing's reach. Some swings miss. A late press resets to 1.
 	if player.swingTimer <= 0 then
+		local _, swingIndex = TrialLogic.swingStep(player.swingAt, player.swingIndex, elapsed)
 		local bestIndex = 0
 		local bestDist = math.huge
 		for i, enemy in enemies do
 			local d = flat(player.x, player.z, enemy.x, enemy.z)
-			if TrialLogic.inReach(d) and d < bestDist then
+			if TrialLogic.inSwingReach(d, swingIndex) and d < bestDist then
 				bestDist = d
 				bestIndex = i
 			end
 		end
 		if bestIndex > 0 then
-			player.swingTimer = TrialData.TrialOne.Baton.Cooldown
+			player.swingAt = elapsed
+			player.swingIndex = swingIndex
+			player.swingTimer = TrialLogic.swingConfig(swingIndex).Cooldown
 			player.swings += 1
 			if nextRandom(player.rng) >= player.whiff then
 				local enemy = enemies[bestIndex]
-				local damage = TrialLogic.weaponDamage(player.hasIron, player.hasHook)
+				local base = TrialLogic.weaponDamage(player.hasIron, player.hasHook)
+				local damage = TrialLogic.swingDamage(base, swingIndex)
 				enemy.health = TrialLogic.applyDamage(enemy.health, damage)
 				player.hitsLanded += 1
 				if enemy.health <= 0 then

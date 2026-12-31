@@ -1737,3 +1737,37 @@ both read `+0 MARKS  (joined late, no purse)`. BUILD 46 published to place
 fresh live joins read BUILD 46 at 1280x901 and 1920x1080 (`v46_live_*`). No
 phone frame-time runs this round. `bash scripts/check.sh` exit 0, ALL CHECKS
 PASSED.
+
+## Round 47 (BUILD 47)
+
+No existing count moved (menu 406 parts, touch 404, lights 12, emitters 8,
+beams 11, trial arena 163, trial train 230, cutscene set 373, city subset
+165). `build/Place_r47.rbxlx` 1,388,744 bytes (round 46: 1,370,424; growth
+is code). New runtime parts: `HandSwingArc` 1 part in the hand rig, and one
+pooled Neon marker part per living enemy in `workspace.TrialTelegraphs`
+(Trial One wave 1: 4; worst case is the alive cap of 8). No new lights,
+emitters, beams, textures or GUI instances.
+
+Per-frame work added: a `TrialController` RenderStepped hitstop clock (one
+`os.clock` read and up to three `setHeld` calls); `TrialEnemyAnim` places a
+marker and sets its transparency only while an enemy winds up (none when
+idle); the existing hand, body and enemy render loops return early on held
+frames. Hitstop never runs on the server and never holds the camera kick.
+
+Phone frame time (Studio Play, Small phone 568 x 320, viewport 568 x 378,
+Trial One wave 1 with flares, 4 enemies alive and on screen, 12 s
+RenderStepped sample, fresh Studio per run, one run = 685 frames):
+
+| Run | avg ms | p95 ms | p99 ms | max ms | frames > 20 ms | frames > 33 ms |
+| --- | ------ | ------ | ------ | ------ | -------------- | -------------- |
+| 1   | 16.66  | 18.45  | 19.21  | 20.97  | 2              | 0              |
+| 2   | 16.66  | 18.41  | 19.24  | 43.25  | 3              | 1              |
+| 3   | 16.66  | 18.21  | 18.94  | 20.09  | 1              | 0              |
+
+All three runs: hp 60 at the end, 3 flares fired (0.11 / 2.91 / 5.91 s),
+0 console errors. p95 is 18.2 to 18.5 ms, 0.2 to 0.5 ms over the 18 ms
+target and in the same band as the round 45 fresh hub (17.8 to 18.1 ms);
+average is 60.0 fps. Earlier samples taken with a leftover live
+RobloxPlayerBeta process on the host read p95 31.4 to 33.4 ms with the
+same 4 enemies, and 32.3 ms with no enemies on screen; after that process
+was closed, every sample read 18.2 to 18.5 ms.

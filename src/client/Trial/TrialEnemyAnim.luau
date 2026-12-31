@@ -26,6 +26,7 @@ local TrialData = require(Shared:WaitForChild("TrialData"))
 export type EnemyAnim = {
 	start: (self: EnemyAnim, trialId: string) -> (),
 	stop: (self: EnemyAnim) -> (),
+	setHeld: (self: EnemyAnim, held: boolean) -> (),
 	onEvent: (self: EnemyAnim, eventName: string, data: any) -> (),
 	destroy: (self: EnemyAnim) -> (),
 }
@@ -53,6 +54,8 @@ type Track = {
 	hitT: number,
 	parts: { [string]: BasePart? },
 	highlight: Highlight?,
+	-- Round 47: floor telegraph marker (ember disc, cyan blade, violet square).
+	marker: BasePart?,
 }
 
 type ScatterPart = {
@@ -90,9 +93,15 @@ function TrialEnemyAnim.new(): EnemyAnim
 	local folder = Instance.new("Folder")
 	folder.Name = "TrialDeathFx"
 	folder.Parent = workspace
+	-- Round 47: flat floor markers for enemy attack tells. One pooled part per
+	-- living enemy, no lights and no emitters.
+	local telegraphFolder = Instance.new("Folder")
+	telegraphFolder.Name = "TrialTelegraphs"
+	telegraphFolder.Parent = workspace
 
 	local bound = false
 	local active = false
+	local held = false
 	local elapsed = 0
 	local activeTrialId = "trial-one"
 	local tracks: { [Model]: Track } = {}
@@ -107,6 +116,12 @@ function TrialEnemyAnim.new(): EnemyAnim
 
 	local function restoreTrack(track: Track)
 		clearHighlight(track)
+		if track.marker ~= nil then
+			if track.marker.Parent ~= nil then
+				track.marker:Destroy()
+			end
+			track.marker = nil
+		end
 		local rim = track.model:FindFirstChild("EnemyRim")
 		if rim then
 			rim:Destroy()
@@ -142,6 +157,38 @@ function TrialEnemyAnim.new(): EnemyAnim
 			end
 		end
 		dying = {}
+	end
+
+	-- Round 47: the floor marker for an enemy tell. Each kind has its own
+	-- colour and shape (TrialData.Telegraph): Silt an ember disc, Moth a cold
+	-- cyan blade pointing at a Bearer, Loam a violet square. None is gold and
+	-- none is the player's gold swing arc.
+	local function newMarker(kind: string): BasePart
+		local tele = TrialData.Telegraph[kind]
+		local c = tele.Color
+		local part = Instance.new("Part")
+		part.Name = `Telegraph{kind}`
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.CastShadow = false
+		part.Material = Enum.Material.Neon
+		part.Color = Color3.new(c[1], c[2], c[3])
+		part.Transparency = 1
+		part.TopSurface = Enum.SurfaceType.Smooth
+		part.BottomSurface = Enum.SurfaceType.Smooth
+		if tele.Shape == "Disc" then
+			part.Shape = Enum.PartType.Cylinder
+			part.Size = Vector3.new(0.06, 2.4, 2.4)
+		elseif tele.Shape == "Blade" then
+			part.Size = Vector3.new(0.42, 0.06, 3.0)
+		else
+			part.Size = Vector3.new(3.2, 0.06, 3.2)
+		end
+		part.CFrame = CFrame.new(0, -20, 0)
+		part.Parent = telegraphFolder
+		return part
 	end
 
 	local function newTrack(model: Model, kind: string): Track
@@ -183,6 +230,7 @@ function TrialEnemyAnim.new(): EnemyAnim
 			hitT = 0,
 			parts = parts,
 			highlight = nil,
+			marker = newMarker(kind),
 		}
 	end
 
@@ -263,12 +311,17 @@ function TrialEnemyAnim.new(): EnemyAnim
 		end
 		local twitch = if math.floor(track.seed * 3) % 2 == 0 then 1 else -1
 		local step = math.sin(track.bob * 1.6 + track.seed) * 0.03 * math.clamp(track.moveSpeed / 4, 0, 1)
-		local rise = if track.charging then look.WindupRise * Ease.outQuad(charge) else 0
+		-- Round 47 tells: Silt dips low before the lunge; Loam plants and lowers
+		-- its head before the heavy swing (handled below).
+		local isSilt = track.kind == "Silt"
+		local rise = if track.charging
+			then (if isSilt then -(look.Dip or 0.2) * Ease.outQuad(charge) else look.WindupRise * Ease.outQuad(charge))
+			else 0
 		local lunge = if track.strikeT >= 0 then def.StrikeLunge * Ease.outCubic(strike) else 0
 		local pushBack = hurt * def.FlinchPush
 		local lean = look.Lean + rise * 0.25 - hurt * look.FlinchAngle
 		if track.charging then
-			lean -= 0.08 * charge
+			lean -= (if isSilt then 0.16 else 0.08) * charge
 		end
 		if track.strikeT >= 0 then
 			lean += 0.24 * Ease.outQuad(strike)
@@ -288,12 +341,14 @@ function TrialEnemyAnim.new(): EnemyAnim
 			body.CFrame = root * CFrame.new(0, idlePulse * 0.025, 0)
 		end
 		-- Hood and dark visor move as one piece so the eyes stay in the hood.
+		-- Loam lowers its head on the wind up (the heavy swing tell).
+		local headLower = if not isSilt and track.charging then charge * 0.26 else 0
 		local hoodPos = Vector3.new(
 			look.HoodOffset[1] + idlePulse * twitch * 0.1,
-			look.HoodOffset[2] + breath * 1.1 - hurt * 0.06,
+			look.HoodOffset[2] + breath * 1.1 - hurt * 0.06 - headLower * 0.7,
 			look.HoodOffset[3] - pushBack * 0.35
 		)
-		local hoodTilt = CFrame.Angles(-hurt * 0.24 + idlePulse * twitch * 0.3, 0, -sway * 0.5)
+		local hoodTilt = CFrame.Angles(-hurt * 0.24 + idlePulse * twitch * 0.3 + headLower, 0, -sway * 0.5)
 		local hood = parts.Hood
 		if hood ~= nil then
 			hood.CFrame = root * CFrame.new(hoodPos) * hoodTilt
@@ -308,8 +363,9 @@ function TrialEnemyAnim.new(): EnemyAnim
 				)
 				* hoodTilt
 		end
-		-- Shoulder mantle leans with the arm swing and lifts on the windup.
-		local shoulderY = look.ShoulderOffsetY + breath * 0.6 + hurt * 0.05 + charge * 0.1
+		-- Shoulder mantle leans with the arm swing and lifts on the windup
+		-- (Silt's shoulders drop instead: the lunge dip).
+		local shoulderY = look.ShoulderOffsetY + breath * 0.6 + hurt * 0.05 + charge * (if isSilt then -0.18 else 0.1)
 		local shoulderTilt = look.ShoulderTilt or 0.4
 		local shoulderL = parts.ShoulderL
 		if shoulderL ~= nil and look.ShoulderOffsetX ~= nil then
@@ -490,7 +546,8 @@ function TrialEnemyAnim.new(): EnemyAnim
 			+ (if track.strikeT >= 0 then Ease.outQuad(strike) * 0.35 else 0)
 		local tilt = look.WingTilt or 0.2
 		local lift = tilt + flap
-		local sweep = 0.14 + charge * 0.12
+		-- Round 47: the Moth folds its wings back before the dive.
+		local sweep = 0.14 + charge * 0.34
 		local wingL = parts.WingL
 		if wingL ~= nil then
 			wingL.CFrame = root
@@ -536,6 +593,36 @@ function TrialEnemyAnim.new(): EnemyAnim
 		end
 	end
 
+	-- Round 47: show and grow the floor tell marker while the enemy winds up.
+	local function updateMarker(track: Track, pos: Vector3, flat: Vector3, charging: boolean, pulse: number)
+		local marker = track.marker
+		if marker == nil then
+			return
+		end
+		if not charging or track.def == nil then
+			marker.Transparency = 1
+			return
+		end
+		local charge = Ease.clamp01(track.chargeT / track.def.Windup)
+		local tele = TrialData.Telegraph[track.kind]
+		local floorPos = Vector3.new(pos.X, 0.07, pos.Z)
+		if tele.Shape == "Disc" then
+			local d = 2.4 + 2.0 * charge
+			marker.Size = Vector3.new(0.06, d, d)
+			marker.CFrame = CFrame.new(floorPos) * CFrame.Angles(0, 0, math.rad(90))
+		elseif tele.Shape == "Blade" then
+			local len = 3.0 + 2.0 * charge
+			marker.Size = Vector3.new(0.42, 0.06, len)
+			local center = floorPos + flat * (1.0 + len * 0.5)
+			marker.CFrame = CFrame.lookAt(center, center + flat)
+		else
+			local side = 3.2 + 1.6 * charge
+			marker.Size = Vector3.new(side, 0.06, side)
+			marker.CFrame = CFrame.new(floorPos)
+		end
+		marker.Transparency = math.clamp(0.52 - 0.34 * charge + 0.08 * pulse, 0.1, 0.7)
+	end
+
 	local function animate(track: Track, dt: number, pulse: number): ()
 		local pivot = track.model:GetPivot()
 		local pos = pivot.Position
@@ -579,6 +666,10 @@ function TrialEnemyAnim.new(): EnemyAnim
 		track.moving = speed > 0.6
 		track.moveSpeed = Ease.damp(track.moveSpeed, if track.moving then math.clamp(speed, 0, 16) else 0, 12, dt)
 		local bobRate = if track.kind == "Loam" then 2.4 elseif track.kind == "Moth" then 9 else 3.5
+		-- Round 47: Moth wingbeat rate rises through the wind up (dive tell).
+		if track.kind == "Moth" and track.charging then
+			bobRate *= 1 + 1.4 * Ease.clamp01(track.chargeT / track.def.Windup)
+		end
 		track.bob += dt * (bobRate + track.moveSpeed * 0.35)
 
 		local charge = if track.charging then Ease.clamp01(track.chargeT / track.def.Windup) else 0
@@ -592,6 +683,7 @@ function TrialEnemyAnim.new(): EnemyAnim
 			poseSiltLike(track, clean, charge, strike, hurtEase)
 		end
 		setTell(track, charging, pulse)
+		updateMarker(track, pos, flat, charging, pulse)
 	end
 
 	local function updateDying(dt: number): ()
@@ -634,6 +726,10 @@ function TrialEnemyAnim.new(): EnemyAnim
 
 	local function onRender(dt: number)
 		if not active then
+			return
+		end
+		if held then
+			-- Round 47 hitstop: the target holds its pose and the dying parts hold.
 			return
 		end
 		elapsed += dt
@@ -724,6 +820,13 @@ function TrialEnemyAnim.new(): EnemyAnim
 		if #parts > 0 then
 			table.insert(dying, { parts = parts, t = 0, life = def.Death, delay = 0 })
 		end
+		-- Round 47: an enemy killed mid-windup takes its floor marker with it.
+		if track.marker ~= nil then
+			if track.marker.Parent ~= nil then
+				track.marker:Destroy()
+			end
+			track.marker = nil
+		end
 		tracks[model] = nil
 	end
 
@@ -746,11 +849,16 @@ function TrialEnemyAnim.new(): EnemyAnim
 				return
 			end
 			active = false
+			held = false
 			if bound then
 				bound = false
 				RunService:UnbindFromRenderStep(RENDER_NAME)
 			end
 			restoreAll()
+		end,
+		-- Round 47 hitstop: hold every enemy pose and the death scatter while true.
+		setHeld = function(_self: EnemyAnim, value: boolean)
+			held = value
 		end,
 		onEvent = function(_self: EnemyAnim, eventName: string, data: any)
 			if not active or typeof(data) ~= "table" then
@@ -772,6 +880,7 @@ function TrialEnemyAnim.new(): EnemyAnim
 		destroy = function(_self: EnemyAnim)
 			_self:stop()
 			folder:Destroy()
+			telegraphFolder:Destroy()
 		end,
 	}
 	return enemyAnim

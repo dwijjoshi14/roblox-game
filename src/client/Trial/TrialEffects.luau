@@ -708,8 +708,11 @@ function TrialEffects.new(): Effects
 	end
 
 	local function spawnDamage(data: Net.TrialSnapshot, kill: boolean)
-		-- Same server rule: Iron Baton 15, Coupling Hook 13, plain baton 10.
-		local amount = TrialLogic.weaponDamage(data.ironBaton == true, data.hasHook == true)
+		-- Same server rule: Iron Baton 15, Coupling Hook 13, plain baton 10, and
+		-- round 47 swing 3 deals double. The snapshot carries the swing index.
+		local base = TrialLogic.weaponDamage(data.ironBaton == true, data.hasHook == true)
+		local swingIndex = if typeof(data.swing) == "number" then data.swing else 1
+		local amount = TrialLogic.swingDamage(base, swingIndex)
 		local wx = if typeof(data.hitX) == "number" then data.hitX else 0
 		local wy = if typeof(data.hitY) == "number" then data.hitY else 1
 		local wz = if typeof(data.hitZ) == "number" then data.hitZ else 0

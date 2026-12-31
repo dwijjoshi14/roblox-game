@@ -17,6 +17,8 @@ export type State = {
 	kickStrength: number,
 	kickSeconds: number,
 	freeze: number,
+	-- Round 47: hitstop seconds left (client only, never stacks above the cap).
+	hitstop: number,
 	flash: number,
 	motes: number,
 	vignette: number,
@@ -33,6 +35,9 @@ export type Sample = {
 	kickYaw: number,
 	kickRoll: number,
 	frozen: boolean,
+	-- Round 47: hitstop left at the start of this frame. Above 0 means the
+	-- attacker and the target hold their pose for this frame.
+	hitstop: number,
 	flash: number,
 	motes: number,
 	vignette: number,
@@ -54,6 +59,7 @@ function TrialFeedback.new(): State
 		kickStrength = 0,
 		kickSeconds = 0,
 		freeze = 0,
+		hitstop = 0,
 		flash = 0,
 		motes = 0,
 		vignette = 0,
@@ -72,6 +78,20 @@ function TrialFeedback.onHit(state: State, kill: boolean?): ()
 	state.freeze = FB.HitFreezeSeconds
 	state.flash = 1
 	state.motes = if kill then FB.KillMotes else FB.HitMotes
+end
+
+-- Round 47: hitstop length for a kind ("hit", "heavy" or "kill"), capped.
+function TrialFeedback.hitstopSeconds(kind: string): number
+	local seconds = if kind == "kill" then FB.HitstopKill elseif kind == "heavy" then FB.HitstopHeavy else FB.HitstopHit
+	return math.min(seconds, FB.HitstopMax)
+end
+
+-- Round 47: hitstop stack guard. Take the longest request, never the sum, and
+-- never more than the cap (the kill value). Several hits in the same frame
+-- merge into one short freeze instead of adding up into a long one.
+function TrialFeedback.requestHitstop(state: State, kind: string): ()
+	local seconds = TrialFeedback.hitstopSeconds(kind)
+	state.hitstop = math.min(math.max(state.hitstop, seconds), FB.HitstopMax)
 end
 
 function TrialFeedback.onMiss(state: State): ()
@@ -116,6 +136,8 @@ function TrialFeedback.step(state: State, dt: number, cameraKickEnabled: boolean
 
 	local frozen = state.freeze > 0
 	state.freeze = math.max(0, state.freeze - delta)
+	local hitstopLeft = state.hitstop
+	state.hitstop = math.max(0, state.hitstop - delta)
 	state.flash = math.max(0, state.flash - delta / FB.HitFlashSeconds)
 	state.vignette = math.max(0, state.vignette - delta / FB.HurtVignetteSeconds)
 	state.desat = math.max(0, state.desat - delta / FB.HurtDesatSeconds)
@@ -154,6 +176,7 @@ function TrialFeedback.step(state: State, dt: number, cameraKickEnabled: boolean
 		kickYaw = amp * 0.28,
 		kickRoll = amp * 0.16,
 		frozen = frozen,
+		hitstop = hitstopLeft,
 		flash = state.flash,
 		motes = motes,
 		vignette = state.vignette,

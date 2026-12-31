@@ -175,6 +175,50 @@ function TrialLogic.canSwing(lastSwingAt: number, now: number): boolean
 	return now - lastSwingAt >= TrialData.Baton.Cooldown - 0.0001
 end
 
+-- Round 47: the three-hit baton chain. swingConfig clamps an index to 1..3.
+function TrialLogic.swingConfig(swingIndex: number): any
+	local swings = TrialData.Baton.Swings
+	local index = math.clamp(math.floor(swingIndex), 1, #swings)
+	return swings[index]
+end
+
+-- Chain damage: swing 3 deals 2x the weapon base (10 -> 20, Hook 13 -> 26,
+-- Iron Baton 15 -> 30); swings 1 and 2 deal the base.
+function TrialLogic.swingDamage(baseDamage: number, swingIndex: number): number
+	local scale = TrialLogic.swingConfig(swingIndex).DamageScale or 1
+	return math.floor(math.max(0, baseDamage) * scale + 0.5)
+end
+
+function TrialLogic.swingReach(swingIndex: number): number
+	return TrialLogic.swingConfig(swingIndex).Reach
+end
+
+function TrialLogic.inSwingReach(distance: number, swingIndex: number): boolean
+	return distance >= 0 and distance <= TrialLogic.swingReach(swingIndex)
+end
+
+-- Chain rule, shared by the server and the client prediction. lastIndex 0 means
+-- no swing yet. The next swing opens `Cooldown` after the last one; a press up
+-- to ChainWindow after that chains on (1 -> 2 -> 3 -> 1); a later press, or one
+-- before the next swing opens, does not chain. Returns (allowed, nextIndex).
+function TrialLogic.swingStep(lastSwingAt: number, lastIndex: number, now: number): (boolean, number)
+	local cfg = TrialData.Baton
+	local count = #cfg.Swings
+	local last = math.floor(lastIndex)
+	if last < 1 or last > count then
+		return true, 1
+	end
+	local since = now - lastSwingAt
+	local spacing = cfg.Swings[last].Cooldown
+	if since < spacing - 0.0001 then
+		return false, last
+	end
+	if since <= spacing + cfg.ChainWindow + 0.0001 then
+		return true, (last % count) + 1
+	end
+	return true, 1
+end
+
 function TrialLogic.inReach(distance: number): boolean
 	return distance >= 0 and distance <= TrialData.Baton.Reach
 end

@@ -72,6 +72,18 @@ TrialData.Baton = {
 	IronDamage = 15, -- 10 + 5 from the Iron Baton
 	Cooldown = 0.6,
 	Reach = 6,
+	-- Round 47: three-hit chain. Swings 1 and 2 keep the 0.6 s spacing and the
+	-- base damage. Swing 3 is the heavy overhead: 2x damage, 7.5 reach, 1.1 s
+	-- recovery. One full chain is 4 base hits in 2.3 s (old single swing: 4 hits
+	-- in 2.4 s). Balance: solo first-timer clear 50.4% (round 45: 50.3%).
+	-- A press inside ChainWindow after the next swing opens chains on; a press
+	-- after the window misses and resets to swing 1.
+	ChainWindow = 0.30,
+	Swings = {
+		{ Cooldown = 0.6, Reach = 6, DamageScale = 1, Windup = 0.10, Strike = 0.08, Recover = 0.32 },
+		{ Cooldown = 0.6, Reach = 6, DamageScale = 1, Windup = 0.08, Strike = 0.07, Recover = 0.22 },
+		{ Cooldown = 1.1, Reach = 7.5, DamageScale = 2, Windup = 0.18, Strike = 0.12, Recover = 0.50 },
+	},
 }
 
 TrialData.Silt = {
@@ -140,6 +152,13 @@ TrialData.Feedback = {
 	HurtKickSeconds = 0.24,
 	FlareKickSeconds = 0.32,
 	HitFreezeSeconds = 1 / 60,
+	-- Round 47: hitstop held on the client only. Light hit 0.06 s, swing 3
+	-- 0.10 s, a kill 0.14 s. The cap is the kill value, so hits in the same
+	-- frame merge and never add up into a long freeze.
+	HitstopHit = 0.06,
+	HitstopHeavy = 0.10,
+	HitstopKill = 0.14,
+	HitstopMax = 0.14,
 	HitFlashSeconds = 0.14,
 	HitMotes = 6,
 	KillMotes = 10,
@@ -578,6 +597,18 @@ local LoamLook = {
 
 TrialData.Loam = Loam
 TrialData.LoamLook = LoamLook
+
+-- Round 47: enemy attack telegraphs. Lead is the real windup from the enemy
+-- data (never shortened): Silt 0.6 s, Moth 0.5 s, Loam 1.0 s. Each kind gets
+-- its own floor marker colour and shape; the player's own swing arc is gold
+-- (#FFD66E), so the two never read the same.
+TrialData.Telegraph = {
+	MinLead = 0.35,
+	ArcColor = { 1.0, 0.84, 0.43 },
+	Silt = { Lead = TrialData.Silt.Windup, Shape = "Disc", Color = { 1.0, 0.36, 0.2 } },
+	Moth = { Lead = TrialData.Moth.Windup, Shape = "Blade", Color = { 0.44, 0.88, 1.0 } },
+	Loam = { Lead = Loam.Windup, Shape = "Square", Color = { 0.78, 0.49, 1.0 } },
+}
 
 TrialData.TrialOne = {
 	Id = "trial-one",

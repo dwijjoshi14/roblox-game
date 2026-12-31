@@ -8,9 +8,11 @@
 	    floor and never skate. Hold Shift, or push the touch stick far, to run.
 	  * Stop: the horizontal velocity is cut the same frame input ends, so the
 	    Bearer stops at once instead of sliding.
-	  * Baton swing: wind up (0.10 s), hit (0.08 s), recovery (0.32 s). The hit
-	    carries a small forward step and the recovery carries a follow through.
-	    Total 0.50 s, inside the 0.6 s server swing cooldown.
+	  * Baton swing chain (round 47): swing 1 wind up 0.10 s / hit 0.08 s /
+	    recovery 0.32 s; swing 2 a faster backhand (0.08 / 0.07 / 0.22); swing 3
+	    the heavy overhead (0.18 / 0.12 / 0.50). Each carries a small forward
+	    step and a follow through; swing 3 reaches further. Every swing fits its
+	    own spacing (0.6 / 0.6 / 1.1 s).
 
 	Only Motor6D C0 offsets and a small forward root step are changed. No part,
 	light or emitter is added. Every value comes from shared/Anim.luau.
@@ -30,6 +32,7 @@ export type Body = {
 	stop: (self: Body) -> (),
 	setReduceMotion: (self: Body, enabled: boolean) -> (),
 	setTouchMove: (self: Body, magnitude: number) -> (),
+	setHeld: (self: Body, held: boolean) -> (),
 	onEvent: (self: Body, eventName: string, data: any) -> (),
 	destroy: (self: Body) -> (),
 }
@@ -50,6 +53,8 @@ function TrialBody.new(): Body
 	local phase = 0
 	local swingT = -1
 	local swingStep = 0
+	local swingIndex = 1
+	local held = false
 	local character: Model? = nil
 	local joints: { [string]: Joint } = {}
 	local oldWalkSpeed: number? = nil
@@ -107,31 +112,38 @@ function TrialBody.new(): Body
 	end
 
 	local function swingAngle(): (number, number)
-		local swing = Anim.Player.Swing
+		local swing = Anim.Player.Chain[swingIndex] or Anim.Player.Swing
 		local rest = math.rad(10)
 		if swingT < 0 then
 			return rest, 0
 		end
+		-- Swing 1 and 2 sweep opposite ways; swing 3 lifts high overhead and
+		-- comes down hard.
+		local up = if swingIndex >= 3 then math.rad(-92) elseif swingIndex == 2 then math.rad(-48) else math.rad(-62)
+		local down = if swingIndex >= 3 then math.rad(158) elseif swingIndex == 2 then math.rad(112) else math.rad(134)
+		local side = if swingIndex == 2 then -1 else 1
+		local twistUp = math.rad(14) * side
+		local twistDown = math.rad(34) * side
 		local windupEnd = swing.Windup
 		local hitEnd = windupEnd + swing.Hit
 		local total = swing.Total
 		if swingT <= windupEnd then
 			local t = Ease.outQuad(swingT / windupEnd)
-			return rest + math.rad(-62) * t, math.rad(14) * t
+			return rest + up * t, twistUp * t
 		elseif swingT <= hitEnd then
 			local t = Ease.inQuad((swingT - windupEnd) / swing.Hit)
-			return rest + math.rad(-62) + math.rad(134) * t, math.rad(14) - math.rad(34) * t
+			return rest + up + down * t, twistUp - twistDown * t
 		elseif swingT <= total then
 			local t = (swingT - hitEnd) / swing.Recover
 			local back = 1 - Ease.outCubic(t)
 			local follow = math.sin(t * math.pi) * (1 - t) * math.rad(16)
-			return rest + math.rad(72) * back + follow, -math.rad(20) * back
+			return rest + (up + down) * back + follow, -twistDown * 0.6 * back
 		end
 		return rest, 0
 	end
 
 	local function stepFraction(): number
-		local swing = Anim.Player.Swing
+		local swing = Anim.Player.Chain[swingIndex] or Anim.Player.Swing
 		if swingT < 0 then
 			return 0
 		end
@@ -147,6 +159,10 @@ function TrialBody.new(): Body
 
 	local function onRender(dt: number)
 		if not active then
+			return
+		end
+		if held then
+			-- Round 47 hitstop: hold the pose (joints keep their last C0).
 			return
 		end
 		elapsed += dt
@@ -200,18 +216,19 @@ function TrialBody.new(): Body
 			phase = (phase + (speed * dt) / stride) % 1
 		end
 
-		-- Swing timing and the small forward step.
+		-- Swing timing and the small forward step (round 47: chain timings).
+		local swingDef = Anim.Player.Chain[swingIndex] or Anim.Player.Swing
 		local swinging = swingT >= 0
 		if swinging then
 			swingT += dt
-			if swingT >= Anim.Player.Swing.Total then
+			if swingT >= swingDef.Total then
 				swingT = -1
 				swinging = false
 			end
 		end
 		if swinging and not reduceMotion then
 			local fraction = stepFraction()
-			local delta = (fraction - swingStep) * Anim.Player.Swing.Step
+			local delta = (fraction - swingStep) * swingDef.Step
 			swingStep = fraction
 			if delta > 0 then
 				root.CFrame = root.CFrame * CFrame.new(0, 0, -delta)
@@ -261,6 +278,8 @@ function TrialBody.new(): Body
 			active = true
 			swingT = -1
 			swingStep = 0
+			swingIndex = 1
+			held = false
 			moveWeight = 0
 			runWeight = 0
 			phase = 0
@@ -293,6 +312,8 @@ function TrialBody.new(): Body
 			joints = {}
 			swingT = -1
 			swingStep = 0
+			swingIndex = 1
+			held = false
 			phase = 0
 			moveWeight = 0
 			runWeight = 0
@@ -303,7 +324,11 @@ function TrialBody.new(): Body
 		setTouchMove = function(_self: Body, magnitude: number)
 			touchMagnitude = magnitude
 		end,
-		onEvent = function(_self: Body, eventName: string, _data: any)
+		-- Round 47 hitstop: hold the pose while true.
+		setHeld = function(_self: Body, value: boolean)
+			held = value
+		end,
+		onEvent = function(_self: Body, eventName: string, data: any)
 			if not active then
 				return
 			end
@@ -314,6 +339,14 @@ function TrialBody.new(): Body
 			then
 				swingT = 0
 				swingStep = 0
+				local index = 1
+				if typeof(data) == "table" then
+					local raw = (data :: any).swing
+					if typeof(raw) == "number" then
+						index = math.clamp(math.floor(raw), 1, Anim.Player.ChainCount)
+					end
+				end
+				swingIndex = index
 			end
 		end,
 		destroy = function(_self: Body)

@@ -90,6 +90,10 @@ type Trial = {
 	hasHook: boolean,
 	bonusBandages: number,
 	lastSwing: number,
+	-- Round 47: index of the last swing (1..3) and the swing that made the
+	-- current event (sent to the client for the hitstop length and the pose).
+	lastSwingIndex: number,
+	swing: number,
 	line: string,
 	eventId: number,
 	event: string,
@@ -459,6 +463,7 @@ local function send(player: Player, trial: Trial, force: boolean)
 		hitX = trial.hitX,
 		hitY = trial.hitY,
 		hitZ = trial.hitZ,
+		swing = trial.swing,
 		flareId = trial.flareId,
 		fxX = trial.fxX,
 		fxY = trial.fxY,
@@ -758,6 +763,8 @@ local function makeMember(player: Player, room: Room, trialId: string, def: any,
 		hasHook = false,
 		bonusBandages = 0,
 		lastSwing = -10,
+		lastSwingIndex = 0,
+		swing = 1,
 		line = if retry then def.Lines.Retry else def.Lines.Arrived,
 		eventId = 0,
 		event = TrialData.Events.Start,
@@ -1519,14 +1526,23 @@ local function handleSwing(player: Player, trial: Trial)
 	if root == nil then
 		return
 	end
+	-- Round 47: the server owns the chain index. The client sends only "Swing";
+	-- the index follows from the server's own last swing time and index, so the
+	-- damage and reach per swing are never client-trusted.
+	local allowed, swingIndex = TrialLogic.swingStep(trial.lastSwing, trial.lastSwingIndex, now)
+	if not allowed then
+		return
+	end
 	local room = trial.room
 	trial.lastSwing = now
+	trial.lastSwingIndex = swingIndex
+	trial.swing = swingIndex
 	local origin = root.Position
 	local bestIndex = 0
 	local bestDist = math.huge
 	for i, enemy in room.enemies do
 		local dist = flatDistance(enemy.pos, origin)
-		if TrialLogic.inReach(dist) and math.abs(enemy.pos.Y - origin.Y) < 6 and dist < bestDist then
+		if TrialLogic.inSwingReach(dist, swingIndex) and math.abs(enemy.pos.Y - origin.Y) < 6 and dist < bestDist then
 			bestDist = dist
 			bestIndex = i
 		end
@@ -1539,7 +1555,8 @@ local function handleSwing(player: Player, trial: Trial)
 	local record = DataService.get(player)
 	local progress = if record then Progress.sanitize(record.data.progress) else Progress.empty()
 	local enemy = room.enemies[bestIndex]
-	local damage = TrialLogic.weaponDamage(progress.kiosk.ironBaton, trial.hasHook)
+	local base = TrialLogic.weaponDamage(progress.kiosk.ironBaton, trial.hasHook)
+	local damage = TrialLogic.swingDamage(base, swingIndex)
 	local hitPos = Vector3.new(enemy.pos.X, 0.8, enemy.pos.Z)
 	trial.hitId = enemy.id
 	trial.hitX = hitPos.X

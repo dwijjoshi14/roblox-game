@@ -15,7 +15,9 @@ local HapticService = game:GetService("HapticService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Net = require(Shared:WaitForChild("Net"))
 local TrialData = require(Shared:WaitForChild("TrialData"))
+local TrialFeedback = require(Shared:WaitForChild("TrialFeedback"))
 local TrialLayout = require(Shared:WaitForChild("TrialLayout"))
+local TrialLogic = require(Shared:WaitForChild("TrialLogic"))
 
 local AudioDirector = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("AudioDirector"))
 local TrialBody = require(script.Parent:WaitForChild("TrialBody"))
@@ -133,18 +135,63 @@ local function hideGameGui()
 end
 
 -- Round 45: when the local swing animation was predicted, so the server echo
--- of that same swing does not restart it.
+-- of that same swing does not restart it. Round 47: the prediction also keeps
+-- the chain index locally, using the same TrialLogic.swingStep rule as the
+-- server, so swing 1, 2 and 3 read right on the input frame.
 local predictedSwingAt = -10
+local chainIndex = 0
+local chainAt = -10
+
+-- Round 47: hitstop runs on the client only. Hits arrive as server events with
+-- the swing index; requestHitstop takes the longest request and caps it, then
+-- one RenderStepped clock holds or releases the attacker and the enemies.
+local hitstopState = TrialFeedback.new()
+local hitstopHeld = false
+
+local function setHeld(held: boolean)
+	if held == hitstopHeld then
+		return
+	end
+	hitstopHeld = held
+	if hands then
+		(hands :: TrialHands.Hands):setHeld(held)
+	end
+	if body then
+		(body :: TrialBody.Body):setHeld(held)
+	end
+	if enemyAnim then
+		(enemyAnim :: TrialEnemyAnim.EnemyAnim):setHeld(held)
+	end
+end
+
+local function resetChain()
+	chainIndex = 0
+	chainAt = -10
+	setHeld(false)
+	hitstopState = TrialFeedback.new()
+end
 
 local function sendAction(action: string, value: string?)
 	-- Round 45: local swing prediction. The baton moves on the input frame
 	-- instead of a server round trip later, which matters most on phones.
-	-- A rejected swing (cooldown, paused) shows one phantom swing; the server
-	-- still owns every number.
-	if action == "Swing" and sessionActive and hands then
-		predictedSwingAt = os.clock()
-		local handsNow = hands :: TrialHands.Hands
-		handsNow:onEvent(TrialData.Events.Swing, nil)
+	-- Round 47: the predicted swing follows the three-hit chain. A rejected
+	-- swing (cooldown, paused) shows one phantom swing; the server still owns
+	-- every number and computes the chain index from its own clock.
+	if action == "Swing" and sessionActive then
+		local now = os.clock()
+		local allowed, nextIndex = TrialLogic.swingStep(chainAt, chainIndex, now)
+		if allowed then
+			chainAt = now
+			chainIndex = nextIndex
+			predictedSwingAt = now
+			local eventData = { swing = nextIndex }
+			if hands then
+				(hands :: TrialHands.Hands):onEvent(TrialData.Events.Swing, eventData)
+			end
+			if body then
+				(body :: TrialBody.Body):onEvent(TrialData.Events.Swing, eventData)
+			end
+		end
 	end
 	Net.TrialAction:FireServer(action, value)
 end
@@ -288,6 +335,7 @@ local function stopSession()
 	lastFlareId = 0
 	lastPhase = ""
 	currentTrialId = ""
+	resetChain()
 end
 
 -- The route went back to the hub or the menu. Stop the session and destroy the
@@ -450,6 +498,12 @@ function TrialController.start()
 				lastEventId = 0
 				lastFlareId = 0
 			end
+			if data.phase ~= "Active" then
+				-- Round 47: a finished run resets the chain to swing 1.
+				chainIndex = 0
+				chainAt = -10
+				setHeld(false)
+			end
 			lastPhase = data.phase
 		end
 		ensureSession()
@@ -507,16 +561,30 @@ function TrialController.start()
 				AudioDirector.play(soundName)
 			end
 			effects:onEvent(data.event, data)
+			local isSwingEcho = data.event == TrialData.Events.Swing
+				or data.event == TrialData.Events.Hit
+				or data.event == TrialData.Events.Kill
+			local echoPredicted = isSwingEcho and os.clock() - predictedSwingAt < 0.3
+			-- Round 47: hitstop on a connect. Light 0.06 s, swing 3 0.10 s, kill
+			-- 0.14 s. requestHitstop merges same-frame hits and never stacks.
+			if data.event == TrialData.Events.Hit or data.event == TrialData.Events.Kill then
+				local swingIndex = if typeof(data.swing) == "number" then data.swing else 1
+				local kind = if data.event == TrialData.Events.Kill
+					then "kill"
+					elseif swingIndex >= 3 then "heavy"
+					else "hit"
+				TrialFeedback.requestHitstop(hitstopState, kind)
+			end
 			if body then
-				(body :: TrialBody.Body):onEvent(data.event, data)
+				-- Round 47: skip the body restart on the predicted swing echo.
+				if not echoPredicted then
+					(body :: TrialBody.Body):onEvent(data.event, data)
+				end
 			end
 			if hands then
 				-- Round 45: skip the hands restart when this echo is the swing
-				-- already predicted locally; effects/body still play in full.
-				local isSwingEcho = data.event == TrialData.Events.Swing
-					or data.event == TrialData.Events.Hit
-					or data.event == TrialData.Events.Kill
-				if not (isSwingEcho and os.clock() - predictedSwingAt < 0.3) then
+				-- already predicted locally; effects still play in full.
+				if not echoPredicted then
 					(hands :: TrialHands.Hands):onEvent(data.event, data)
 				end
 			end
@@ -547,6 +615,18 @@ function TrialController.start()
 		if typeof(flareId) == "number" and flareId ~= lastFlareId then
 			lastFlareId = flareId
 			effects:onFlare(data)
+		end
+	end)
+
+	-- Round 47: hitstop clock. One client-side timer; when it is above zero the
+	-- attacker and the enemies hold their pose. The camera kick keeps running.
+	RunService.RenderStepped:Connect(function(dt: number)
+		if not sessionActive then
+			return
+		end
+		if hitstopState.hitstop > 0 or hitstopHeld then
+			local sample = TrialFeedback.step(hitstopState, dt, false)
+			setHeld(sample.hitstop > 0)
 		end
 	end)
 

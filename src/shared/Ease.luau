@@ -33,7 +33,8 @@ Ease.Duration = {
 	Slow = 0.36,
 	Reveal = 0.7,
 	Held = 0.9,
-	-- Player baton swing: wind up, hit, recovery. Total 0.50 s, inside the 0.6 s cooldown.
+	-- Player baton swing 1: wind up, hit, recovery. Total 0.50 s, inside the 0.6 s
+	-- spacing. Round 47 swings 2 and 3 are defined in Anim.Player.Chain.
 	SwingWindup = 0.10,
 	SwingHit = 0.08,
 	SwingRecover = 0.32,

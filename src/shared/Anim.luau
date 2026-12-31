@@ -27,6 +27,14 @@ local SWING = {
 }
 SWING.Total = SWING.Windup + SWING.Hit + SWING.Recover
 
+-- Round 47: the three-hit baton chain. Swing 1 is the old horizontal swing.
+-- Swing 2 is a faster backhand. Swing 3 is the heavy overhead: longer wind up,
+-- longer strike, long follow through, sized to sit inside its 1.1 s spacing.
+local SWING2 = { Windup = 0.08, Hit = 0.07, Recover = 0.22, Step = 0.38 }
+SWING2.Total = SWING2.Windup + SWING2.Hit + SWING2.Recover
+local SWING3 = { Windup = 0.18, Hit = 0.12, Recover = 0.50, Step = 0.62 }
+SWING3.Total = SWING3.Windup + SWING3.Hit + SWING3.Recover
+
 Anim.Player = {
 	States = { "Idle", "Walk", "Run", "Swing" },
 	Idle = { Cycle = 2.4, Breath = 0.035, Sway = 0.02 },
@@ -34,6 +42,8 @@ Anim.Player = {
 	Run = { Speed = 24, Cycle = 0.56, Stride = 24 * 0.56, LegSwing = 0.72, ArmSwing = 0.58, Lean = 0.1, Bob = 0.09 },
 	StopSeconds = 0,
 	Swing = SWING,
+	Chain = { SWING, SWING2, SWING3 },
+	ChainCount = 3,
 }
 
 Anim.Enemies = {
@@ -164,6 +174,18 @@ function Anim.validate(): { string }
 	end
 	if Anim.Player.Swing.Total > TrialData.Baton.Cooldown + 0.0001 then
 		table.insert(problems, "baton swing is longer than the swing cooldown")
+	end
+	-- Round 47: every chain swing must fit inside its own server spacing.
+	local chain: any = Anim.Player.Chain
+	if type(chain) ~= "table" or #chain ~= #TrialData.Baton.Swings or #chain ~= 3 then
+		table.insert(problems, "baton chain must have three swings")
+	else
+		for index, swing in chain do
+			local spacing = TrialData.Baton.Swings[index].Cooldown
+			if swing.Total > spacing + 0.0001 then
+				table.insert(problems, `chain swing {index} is longer than its spacing`)
+			end
+		end
 	end
 	local tools: any = Anim.Tools
 	for _name, tool in tools do

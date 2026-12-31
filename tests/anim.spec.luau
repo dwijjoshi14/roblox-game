@@ -184,6 +184,71 @@ check(
 check("swing fits inside the swing cooldown", player.Swing.Total <= TrialData.Baton.Cooldown)
 check("swing takes a forward step", player.Swing.Step > 0 and player.Swing.Step <= 1)
 
+-- Round 47: three-hit baton chain and enemy telegraph leads.
+local chain = Anim.Player.Chain
+check("chain has three swings", type(chain) == "table" and #chain == 3 and Anim.Player.ChainCount == 3)
+if type(chain) == "table" and #chain == 3 then
+	check(
+		"each swing has its own wind up and follow through",
+		chain[1].Windup ~= chain[2].Windup
+			and chain[2].Windup ~= chain[3].Windup
+			and chain[1].Recover ~= chain[2].Recover
+			and chain[2].Recover ~= chain[3].Recover
+	)
+	check(
+		"swing 1 keeps the old 0.10 / 0.08 / 0.32 s parts",
+		near(chain[1].Windup, 0.1) and near(chain[1].Hit, 0.08) and near(chain[1].Recover, 0.32)
+	)
+	check(
+		"swing 2 is the faster backhand",
+		near(chain[2].Windup, 0.08) and near(chain[2].Hit, 0.07) and near(chain[2].Recover, 0.22)
+	)
+	check(
+		"swing 3 is the heavy overhead",
+		near(chain[3].Windup, 0.18) and near(chain[3].Hit, 0.12) and near(chain[3].Recover, 0.5)
+	)
+	check("swing 3 weighs more than swing 1", chain[3].Total > chain[1].Total and chain[3].Step > chain[2].Step)
+	for index, swing in chain do
+		check(
+			`chain swing {index} total is the sum of its parts`,
+			near(swing.Total, swing.Windup + swing.Hit + swing.Recover)
+		)
+		check(`chain swing {index} fits its spacing`, swing.Total <= TrialData.Baton.Swings[index].Cooldown)
+	end
+end
+local tele = TrialData.Telegraph
+check("telegraph minimum lead is 0.35 s", tele.MinLead == 0.35)
+check("Silt telegraph leads 0.6 s", near(tele.Silt.Lead, TrialData.Silt.Windup) and tele.Silt.Lead >= tele.MinLead)
+check("Moth telegraph leads 0.5 s", near(tele.Moth.Lead, TrialData.Moth.Windup) and tele.Moth.Lead >= tele.MinLead)
+check("Loam telegraph leads 1.0 s", near(tele.Loam.Lead, TrialData.Loam.Windup) and tele.Loam.Lead >= tele.MinLead)
+local teleShapes: { [string]: boolean } = {}
+for _, kind in { "Silt", "Moth", "Loam" } do
+	local colour = tele[kind].Color
+	local arc = tele.ArcColor
+	local dist = math.abs(colour[1] - arc[1]) + math.abs(colour[2] - arc[2]) + math.abs(colour[3] - arc[3])
+	check(`{kind} telegraph colour differs from the gold swing arc`, dist > 0.3)
+	teleShapes[tele[kind].Shape] = true
+end
+check(
+	"each enemy has its own telegraph marker shape",
+	teleShapes.Disc
+		and teleShapes.Blade
+		and teleShapes.Square
+		and tele.Silt.Shape ~= tele.Moth.Shape
+		and tele.Moth.Shape ~= tele.Loam.Shape
+)
+local enemyAnimSource = read("src/client/Trial/TrialEnemyAnim.luau")
+check(
+	"enemy telegraph draws a floor marker",
+	has(enemyAnimSource, "TrialTelegraphs") and has(enemyAnimSource, "updateMarker")
+)
+check(
+	"enemy telegraph reads its colour and shape from TrialData",
+	has(enemyAnimSource, "TrialData.Telegraph[track.kind]")
+)
+local handsSource = read("src/client/Trial/TrialHands.luau")
+check("player swing arc is its own part", has(handsSource, "HandSwingArc") and has(handsSource, "Anim.Player.Chain"))
+
 -- Tools: all five exist with use motions.
 for _, name in { "Baton", "IronBaton", "Hook", "Bandage", "Flare" } do
 	check(`tool {name} exists`, Anim.Tools[name] ~= nil)

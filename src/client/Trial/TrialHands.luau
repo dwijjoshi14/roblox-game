@@ -26,6 +26,7 @@ export type Hands = {
 	start: (self: Hands, trialId: string) -> (),
 	stop: (self: Hands) -> (),
 	setLoadout: (self: Hands, data: any) -> (),
+	setHeld: (self: Hands, held: boolean) -> (),
 	onEvent: (self: Hands, eventName: string, data: any) -> (),
 	destroy: (self: Hands) -> (),
 }
@@ -73,6 +74,12 @@ function TrialHands.new(): Hands
 	bandage.Shape = Enum.PartType.Cylinder
 	local flare = makePart(folder, "HandFlare", Vector3.new(0.85, 0.12, 0.12), GOLD, Enum.Material.Neon)
 	flare.Shape = Enum.PartType.Cylinder
+	-- Round 47: the player's swing arc. One pooled gold disc shown at chest
+	-- height for the strike frames of each swing (swing 3 is wider). Gold and in
+	-- the air, so it never reads as an enemy telegraph marker (those are flat on
+	-- the floor in ember, cyan and violet).
+	local swingArc = makePart(folder, "HandSwingArc", Vector3.new(0.08, 4.4, 4.4), GOLD, Enum.Material.Neon)
+	swingArc.Shape = Enum.PartType.Cylinder
 
 	local glow = Instance.new("Highlight")
 	glow.Name = "ToolSwitchGlow"
@@ -93,8 +100,55 @@ function TrialHands.new(): Hands
 	local switchT = -1
 	local useKind = ""
 	local useT = -1
+	local useSwing = 1
+	local held = false
+	local shownSwing = -1
+	local shownSwingT = -1
 	local bandages = 0
 	local flares = 0
+
+	-- Round 47: wrist snap per chain swing: wind up (pitch, twist), the strike
+	-- sweep, then the follow-through settle. Swings 1 and 2 sweep opposite
+	-- ways; swing 3 lifts high overhead and comes down hard.
+	local SWING_POSE = {
+		{
+			wp = math.rad(34),
+			wt = math.rad(18),
+			sp = -math.rad(86),
+			st = -math.rad(40),
+			rp = math.rad(52),
+			rt = math.rad(22),
+		},
+		{
+			wp = math.rad(26),
+			wt = math.rad(-34),
+			sp = -math.rad(74),
+			st = math.rad(80),
+			rp = math.rad(42),
+			rt = math.rad(-30),
+		},
+		{
+			wp = math.rad(74),
+			wt = math.rad(8),
+			sp = -math.rad(122),
+			st = -math.rad(14),
+			rp = math.rad(68),
+			rt = math.rad(10),
+		},
+	}
+
+	local function markSwing()
+		local t = if useKind == "Swing" and not held then useT else -1
+		local index = if t >= 0 then useSwing else 0
+		if index ~= shownSwing then
+			shownSwing = index
+			folder:SetAttribute("SwingIndex", index)
+		end
+		if t ~= shownSwingT then
+			shownSwingT = t
+			folder:SetAttribute("SwingT", t)
+		end
+	end
 
 	local function weaponParts(name: string): { BasePart }
 		if name == "Hook" then
@@ -116,7 +170,7 @@ function TrialHands.new(): Hands
 	end
 
 	local function hideAll()
-		for _, part in { baton, hookShaft, hookCurve, bandage, flare } do
+		for _, part in { baton, hookShaft, hookCurve, bandage, flare, swingArc } do
 			part.Transparency = 1
 		end
 	end
@@ -128,6 +182,11 @@ function TrialHands.new(): Hands
 
 	-- Draw the current loadout with the grip frame. Returns nothing.
 	local function draw(dt: number)
+		if held then
+			-- Round 47 hitstop: hold the pose (part CFrames stay), only mark it.
+			markSwing()
+			return
+		end
 		local character = Players.LocalPlayer.Character
 		local hand: BasePart? = nil
 		if character ~= nil then
@@ -207,32 +266,63 @@ function TrialHands.new(): Hands
 		end
 
 		-- Swinging the held weapon adds a wrist snap on top of the body swing.
+		-- Round 47: the chain swing uses its own wind up and follow through
+		-- (Anim.Player.Chain) and its own wrist sweep (SWING_POSE).
+		local arcShown = false
 		if useKind == "Swing" and useT >= 0 then
-			local tool = Anim.Tools[weapon] or Anim.Tools.Baton
+			local index = math.clamp(useSwing, 1, Anim.Player.ChainCount)
+			local tool = Anim.Player.Chain[index] or Anim.Player.Swing
+			local pose = SWING_POSE[index] or SWING_POSE[1]
 			local windupEnd = tool.Windup
 			local hitEnd = windupEnd + tool.Hit
 			local pitch = 0
 			local twist = 0
+			local arcT = 0
 			if useT <= windupEnd then
 				local t = Ease.outQuad(useT / windupEnd)
-				pitch = math.rad(34) * t
-				twist = math.rad(18) * t
+				pitch = pose.wp * t
+				twist = pose.wt * t
+				arcT = 0
 			elseif useT <= hitEnd then
 				local t = Ease.inQuad((useT - windupEnd) / tool.Hit)
-				pitch = math.rad(34) - math.rad(86) * t
-				twist = math.rad(18) - math.rad(40) * t
+				pitch = pose.wp + pose.sp * t
+				twist = pose.wt + pose.st * t
+				arcT = 0.15 + 0.85 * t
 			else
 				local t = Ease.clamp01((useT - hitEnd) / tool.Recover)
 				local back = 1 - Ease.outCubic(t)
-				pitch = -math.rad(52) * back + math.sin(t * math.pi) * (1 - t) * math.rad(10)
-				twist = -math.rad(22) * back
+				pitch = (pose.wp + pose.sp) * back + math.sin(t * math.pi) * (1 - t) * math.rad(12)
+				twist = (pose.wt + pose.st) * back
+				local fadeT = Ease.clamp01((useT - hitEnd) / 0.08)
+				if fadeT < 1 then
+					arcT = 1 - fadeT
+				end
 			end
 			grip = grip * CFrame.Angles(pitch, twist, 0)
+			-- Gold swing arc in front of the attacker at chest height.
+			if arcT > 0 and character ~= nil then
+				local root = character:FindFirstChild("HumanoidRootPart")
+				if root ~= nil and root:IsA("BasePart") then
+					local diameter = if index >= 3 then 5.6 else (if index == 2 then 4.2 else 4.6)
+					swingArc.Size = Vector3.new(0.08, diameter, diameter)
+					local side = if index == 2 then -0.35 else (if index == 1 then 0.3 else 0)
+					local forward = if index >= 3 then -2.9 else -2.1
+					local lift = if index >= 3 then 0.75 else 0.15
+					local tilt = if index >= 3 then math.rad(-24) else math.rad(-8)
+					local arcCF = root.CFrame * CFrame.new(side, lift, forward) * CFrame.Angles(tilt, 0, math.rad(90))
+					place(swingArc, arcCF, math.clamp(0.72 - 0.5 * arcT, 0.12, 0.9))
+					arcShown = true
+				end
+			end
 			if useT >= tool.Total then
 				useKind = ""
 				useT = -1
 			end
 		end
+		if not arcShown then
+			swingArc.Transparency = 1
+		end
+		markSwing()
 
 		-- Idle tilt keeps a held weapon alive without noise.
 		local idleTilt = math.sin(elapsed * 2.2) * 0.035
@@ -252,13 +342,13 @@ function TrialHands.new(): Hands
 			return
 		end
 
-		local held = grip * CFrame.Angles(idleTilt, 0, 0)
+		local heldPose = grip * CFrame.Angles(idleTilt, 0, 0)
 		if weapon == "Hook" then
-			place(hookShaft, held * CFrame.new(0, 0.32, 0) * CFrame.Angles(0, 0, math.rad(90)), 0)
-			place(hookCurve, held * CFrame.new(0.2, 0.9, 0) * CFrame.Angles(0, 0, math.rad(180)), 0)
+			place(hookShaft, heldPose * CFrame.new(0, 0.32, 0) * CFrame.Angles(0, 0, math.rad(90)), 0)
+			place(hookCurve, heldPose * CFrame.new(0.2, 0.9, 0) * CFrame.Angles(0, 0, math.rad(180)), 0)
 			glow.Adornee = hookShaft
 		else
-			place(baton, held * CFrame.new(0, 0.36, 0) * CFrame.Angles(0, 0, math.rad(90)), 0)
+			place(baton, heldPose * CFrame.new(0, 0.36, 0) * CFrame.Angles(0, 0, math.rad(90)), 0)
 			glow.Adornee = baton
 		end
 	end
@@ -267,7 +357,9 @@ function TrialHands.new(): Hands
 		if not active then
 			return
 		end
-		elapsed += dt
+		if not held then
+			elapsed += dt
+		end
 		draw(dt)
 	end
 
@@ -281,8 +373,12 @@ function TrialHands.new(): Hands
 			elapsed = 0
 			useKind = ""
 			useT = -1
+			useSwing = 1
+			held = false
 			switchT = -1
 			glow.Enabled = false
+			folder:SetAttribute("Held", false)
+			markSwing()
 			styleWeapon()
 			if not bound then
 				bound = true
@@ -303,7 +399,15 @@ function TrialHands.new(): Hands
 			glow.Adornee = nil
 			useKind = ""
 			useT = -1
+			held = false
 			switchT = -1
+			folder:SetAttribute("Held", false)
+			markSwing()
+		end,
+		-- Round 47 hitstop: hold every clock and pose while true.
+		setHeld = function(_self: Hands, value: boolean)
+			held = value
+			folder:SetAttribute("Held", value)
 		end,
 		setLoadout = function(_self: Hands, data: any)
 			if typeof(data) ~= "table" then
@@ -331,7 +435,7 @@ function TrialHands.new(): Hands
 				glow.OutlineTransparency = 0.08
 			end
 		end,
-		onEvent = function(_self: Hands, eventName: string, _data: any)
+		onEvent = function(_self: Hands, eventName: string, data: any)
 			if not active then
 				return
 			end
@@ -342,6 +446,14 @@ function TrialHands.new(): Hands
 			then
 				useKind = "Swing"
 				useT = 0
+				local index = 1
+				if typeof(data) == "table" then
+					local raw = (data :: any).swing
+					if typeof(raw) == "number" then
+						index = math.clamp(math.floor(raw), 1, Anim.Player.ChainCount)
+					end
+				end
+				useSwing = index
 			elseif eventName == TrialData.Events.Bandage then
 				useKind = "Bandage"
 				useT = 0

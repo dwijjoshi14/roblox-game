@@ -174,6 +174,8 @@ export type TrialSnapshot = {
 	hitX: number?,
 	hitY: number?,
 	hitZ: number?,
+	-- Round 47: swing index (1..3) of the Swing, Hit or Kill event.
+	swing: number?,
 	flareId: number?,
 	fxX: number?,
 	fxY: number?,

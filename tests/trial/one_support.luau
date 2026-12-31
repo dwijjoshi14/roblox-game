@@ -502,6 +502,55 @@ return function(check: (string, boolean) -> ())
 	check("camera kick setting turns kick off", hitOffPeak.pitch == 0 and hitOffPeak.yaw == 0 and hitOffPeak.roll == 0)
 	check("camera kick setting keeps the flash", hitOffPeak.flash > 0.5)
 
+	-- Round 47: hitstop lengths, stack guard and the camera staying free.
+	check(
+		"hitstop lengths are 0.06 light, 0.10 swing 3, 0.14 kill",
+		FB.HitstopHit == 0.06
+			and FB.HitstopHeavy == 0.1
+			and FB.HitstopKill == 0.14
+			and FB.HitstopMax == 0.14
+			and TrialFeedback.hitstopSeconds("hit") == 0.06
+			and TrialFeedback.hitstopSeconds("heavy") == 0.1
+			and TrialFeedback.hitstopSeconds("kill") == 0.14
+	)
+	local stackState = TrialFeedback.new()
+	for _ = 1, 5 do
+		TrialFeedback.requestHitstop(stackState, "hit")
+	end
+	check(
+		"five light hits in one frame give one 0.06 s freeze, not five",
+		math.abs(stackState.hitstop - FB.HitstopHit) < 0.0001
+	)
+	TrialFeedback.requestHitstop(stackState, "kill")
+	TrialFeedback.requestHitstop(stackState, "heavy")
+	TrialFeedback.requestHitstop(stackState, "kill")
+	check("same-frame kill, heavy and light hits stack only to the 0.14 s cap", stackState.hitstop == FB.HitstopMax)
+	local hsState = TrialFeedback.new()
+	TrialFeedback.requestHitstop(hsState, "hit")
+	local hsFrames = 0
+	local hsSeconds = 0
+	for _ = 1, 30 do
+		local sample = TrialFeedback.step(hsState, 1 / 60, true)
+		if sample.hitstop > 0 then
+			hsFrames += 1
+			hsSeconds += 1 / 60
+		end
+	end
+	check("light hitstop holds four 60 Hz frames (0.067 s)", hsFrames == 4 and hsSeconds < 0.07)
+	check(
+		"hitstop ends and does not stick",
+		hsState.hitstop == 0 and TrialFeedback.step(hsState, 1 / 60, true).hitstop == 0
+	)
+	local camFree = TrialFeedback.new()
+	TrialFeedback.onHit(camFree, false)
+	TrialFeedback.requestHitstop(camFree, "kill")
+	local camA = TrialFeedback.step(camFree, 1 / 60, true)
+	local camB = TrialFeedback.step(camFree, 1 / 60, true)
+	check(
+		"hitstop does not freeze the camera kick",
+		camA.hitstop > 0 and camB.hitstop > 0 and math.abs(camA.kickPitch - camB.kickPitch) > 0.0001
+	)
+
 	local killState = TrialFeedback.new()
 	TrialFeedback.onHit(killState, true)
 	check("kill sends more dark motes", killState.motes == FB.KillMotes and FB.KillMotes > FB.HitMotes)
@@ -982,6 +1031,27 @@ return function(check: (string, boolean) -> ())
 		"server uses the Hook weapon damage and the close call event",
 		string.find(serverSource, "TrialLogic.weaponDamage", 1, true) ~= nil
 			and string.find(serverSource, "TrialData.Events.CloseCall", 1, true) ~= nil
+	)
+	-- Round 47: server owns the chain index, hitstop is requested on connect and
+	-- the snapshot carries the swing index.
+	check(
+		"server validates the swing chain index and per-swing damage and reach",
+		string.find(serverSource, "TrialLogic.swingStep(trial.lastSwing, trial.lastSwingIndex, now)", 1, true) ~= nil
+			and string.find(serverSource, "TrialLogic.swingDamage(base, swingIndex)", 1, true) ~= nil
+			and string.find(serverSource, "TrialLogic.inSwingReach(dist, swingIndex)", 1, true) ~= nil
+			and string.find(serverSource, "swing = trial.swing,", 1, true) ~= nil
+	)
+	check(
+		"client asks for hitstop only on Hit and Kill and caps it by kind",
+		string.find(clientController, "TrialFeedback.requestHitstop(hitstopState, kind)", 1, true) ~= nil
+			and string.find(clientController, "setHeld(sample.hitstop > 0)", 1, true) ~= nil
+			and string.find(
+					clientController,
+					"local allowed, nextIndex = TrialLogic.swingStep(chainAt, chainIndex, now)",
+					1,
+					true
+				)
+				~= nil
 	)
 	check(
 		"server keeps a fallen Bearer out of the room and still lets the party clear",
