@@ -2301,3 +2301,20 @@ the first flare fire; the round 57 flare light pre-warm did not remove it and
 the cause is still open. Details and the partial items (traversal partial
 touch-only, phone controls audited only, hub and arena readability not done,
 stills not taken) are in `docs/design/bugfix-log-round57.md`.
+
+## Round 58: traversal pass finished in code; publish proof closed
+
+Per-frame work added: small. `TrialBody` adds a start ramp, a release ease
+decay and a turn-lean root roll; `TrialController` `framingOffset` adds a
+camera follow lag offset per DeviceTier (0.032 s low tier phone, 0.014 s
+desktop, 0 Reduce Motion). No new light, emitter, ScreenGui, mesh, texture or
+sound; no cap change (arena 167/170, 10/12, 3/8; menu 406/450; cutscene 373;
+train 230). Phone p95 was not re-measured on BUILD 58; round 57 read 17.93 /
+17.87 / 18.09 ms (mean 17.96, under 18).
+
+BUILD 58 is published and reads back from a live join at 1280 x 901 and
+1920 x 1080; the round 57 shots were read and carried BUILD 56 (BUILD 57 was
+never live). Still open: phone p95 on BUILD 58, stills of the traversal change,
+items 3 to 6 of the round 58 brief (controls overlap, hub gold states, arena
+readability, animation stills) and the early flare hitch; see
+`docs/design/bugfix-log-round58.md`.

@@ -1242,8 +1242,8 @@ check(
 		and string.find(serverSource, "function TrialService._devWarden", 1, true) ~= nil
 )
 check(
-	"r57 MenuUI build stamp reads BUILD 57",
-	string.find(fs.readFile("src/client/Menu/MenuUI.luau"), 'buildStamp.Text = "BUILD 57"', 1, true) ~= nil
+	"r58 MenuUI build stamp reads BUILD 58",
+	string.find(fs.readFile("src/client/Menu/MenuUI.luau"), 'buildStamp.Text = "BUILD 58"', 1, true) ~= nil
 )
 
 -- Round 55: effects pass. Visual only: no balance, cap, hitstop or copy change.
@@ -1366,6 +1366,22 @@ check(
 	string.find(ctrlFile, "local smoothMove = Vector3.zero", 1, true) ~= nil
 		and string.find(ctrlFile, "smoothMove = smoothMove:Lerp(target, k)", 1, true) ~= nil
 		and string.find(ctrlFile, "if target.Magnitude > 1 then", 1, true) ~= nil
+)
+
+-- Round 58: traversal feel (desktop and touch share the body ease), camera lag
+-- per tier, turn lean.
+local bodyFile58 = fs.readFile("src/client/Trial/TrialBody.luau")
+check(
+	"r58 start ramp, release ease and turn lean are in the body",
+	string.find(bodyFile58, "moveRamp = math.min(1, moveRamp + dt * 9)", 1, true) ~= nil
+		and string.find(bodyFile58, "math.exp(-math.max(dt, 0.001) * 11)", 1, true) ~= nil
+		and string.find(bodyFile58, "targetLean = math.clamp(rate * 0.22, -1, 1)", 1, true) ~= nil
+		and string.find(bodyFile58, "leanApplied - leanNow", 1, true) ~= nil
+)
+check(
+	"r58 camera follow lag is tuned per DeviceTier and skipped by Reduce Motion",
+	string.find(ctrlFile, "DeviceTier.isLowTier() then 0.032 else 0.014", 1, true) ~= nil
+		and string.find(ctrlFile, "if reduceMotionOn then 0 elseif DeviceTier.isLowTier()", 1, true) ~= nil
 )
 
 if failures > 0 then

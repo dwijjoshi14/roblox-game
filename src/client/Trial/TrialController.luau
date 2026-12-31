@@ -36,8 +36,35 @@ local TrialRide = require(script.Parent:WaitForChild("TrialRide"))
 -- side of the carriage. It is a camera offset only, removed when the trial ends.
 local FRAMING_RIGHT = 1.6
 local unbindFraming: (() -> ())? = nil
-local function framingOffset(_dt: number): CFrame
-	return CFrame.new(FRAMING_RIGHT, 0, 0)
+local reduceMotionOn = false
+-- Round 58: camera follow lag per DeviceTier. The camera trails the Bearer's
+-- horizontal speed by a short eased offset, wider on a low tier phone and
+-- tighter on desktop. Reduce Motion turns it off.
+local DeviceTier = require(Shared:WaitForChild("DeviceTier"))
+local followLagX = 0
+local followLagZ = 0
+local function framingOffset(dt: number): CFrame
+	local lag = if reduceMotionOn then 0 elseif DeviceTier.isLowTier() then 0.032 else 0.014
+	local tx, tz = 0, 0
+	local character = Players.LocalPlayer.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	local camera = workspace.CurrentCamera
+	if lag > 0 and root ~= nil and root:IsA("BasePart") and camera ~= nil then
+		local v = root.AssemblyLinearVelocity
+		local flat = Vector3.new(v.X, 0, v.Z)
+		tx = flat:Dot(camera.CFrame.RightVector) * lag
+		tz = flat:Dot(camera.CFrame.LookVector) * lag
+	end
+	local k = 1 - math.exp(-math.max(dt, 0.001) * 14)
+	followLagX += (-tx - followLagX) * k
+	followLagZ += (-tz - followLagZ) * k
+	if math.abs(followLagX) < 0.002 then
+		followLagX = 0
+	end
+	if math.abs(followLagZ) < 0.002 then
+		followLagZ = 0
+	end
+	return CFrame.new(FRAMING_RIGHT + followLagX, 0, followLagZ)
 end
 
 local TrialController = {}
@@ -61,7 +88,6 @@ local tunnelOn = false
 local sealOn = false
 local mothOn = false
 local cameraKickOn = true
-local reduceMotionOn = false
 local touchMode = TrialLayout.isTouch(UserInputService.TouchEnabled, UserInputService.KeyboardEnabled)
 local touchMove = Vector2.zero
 local touchWasMoving = false
