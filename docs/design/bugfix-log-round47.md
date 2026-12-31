@@ -190,7 +190,27 @@ chain runs, frame runs r2 to r4, desktop run).
 
 ## 6. Publish and live joins
 
-PENDING_PUBLISH
+- Route: Studio "Untitled" ribbon tab > Publish As > MERIDIAN card only >
+  "Overwrite or add a new place to MERIDIAN" > MERIDIAN row selected >
+  Overwrite > "Some assets need permission to load" > Grant Permissions and
+  Publish (the prompt showed twice: the first click opened "Upload in
+  progress", the second finished it) > Manage audience > Done. No other place
+  card was clicked and nothing was deleted. The desktop is 1280 x 800 and the
+  Roblox dialogs opened wider than the screen; each dialog was moved on screen
+  with SetWindowPos so its buttons could be clicked.
+- After Done: `list_roblox_studios` shows name "MERIDIAN (placeId:
+  72188282576032)", studio id ee15c224-da62-44f8-9a2d-03a110b7f75a, placeId
+  72188282576032, universeId 10795591317, mode Edit, `persistedToCloud: true`;
+  Studio window title "MERIDIAN - Roblox Studio"; document tab "MERIDIAN".
+  Still `v47_studio_published.png`.
+- Fresh live join (`roblox://placeId=72188282576032`, new RobloxPlayerBeta
+  process launched after the publish): shots at 1280 x 901 and 1920 x 1080 on
+  the hub, build stamp reads BUILD 47 in both, crops `v47_build_1280x901.png`
+  and `v47_build_1920x1080.png`; the live profile reads TRIAL ONE CLEARED 1
+  TIME, NO BEST TIME, MARKS 275. Saved `v47_live_1280x901_s0.png` and
+  `v47_live_1920x1080_s0.png` in `C:\Users\dwijj\Pictures\RobloxPlaytestScreens`
+  together with the key stills (`v47_tele_*`, `v47_t1_tele_*`, `v47_fps_r2..r4`,
+  `v47_desktop_m1`, `v47_studio_published`, `v47_build_*`).
 
 ## 7. Not proven, and residual
 
