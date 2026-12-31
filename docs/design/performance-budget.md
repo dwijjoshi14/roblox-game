@@ -2479,3 +2479,5 @@ Caps unchanged. Phone p95 not re-run (round 60: 17.87 ms).
 ## Round 89: BUILD 89 stamp only; menu click starts Trial One; 568 pose stills taken (swing, dodge, enemy tell, Warden rise) but none show the pose clearly; 1280x901 not taken
 
 ## Round 90: BUILD 90 stamp only; held-frame pose capture closed (swing held but body blocks arc; dodge/tell/Warden holds missed); no player-facing change
+
+## Round 92: FrontDoorMouth lengthened landing (arena 170/170 parts, 12/12 lights); phone p95 not measured (FR runner error, last valid 17.87 ms round 60); spawn still still shows no mouth (yellow floor flood)

@@ -389,11 +389,13 @@ function TrialSet.build(): Handles
 	-- Round 87: three cold blue mouths for the Trial Two entry points that had none:
 	-- CarriageFront (bay doorway threshold), CarriageRear (bay right wall base) and
 	-- SpanEdge (far deck step edge). Neon cold blue (120, 190, 255) hot inside.
+	-- Round 91: lengthened threshold strip across the bay front base (x -5.5..5.5) so
+	-- it shows on both sides of the Bearer from the spawn camera.
 	local frontMouth = newPart(
 		folder,
 		"FrontDoorMouth",
-		Vector3.new(5.0, 0.08, 0.6),
-		CFrame.new(0, 0.05, -7.9),
+		Vector3.new(11.0, 0.1, 0.7),
+		CFrame.new(0, 0.06, -7.72),
 		Color3.fromRGB(120, 190, 255),
 		Enum.Material.Neon
 	)
