@@ -22,6 +22,7 @@ local MenuTextures = require(script.Parent:WaitForChild("MenuTextures"))
 local MenuHub = require(script.Parent:WaitForChild("MenuHub"))
 local MenuStationWing = require(script.Parent:WaitForChild("MenuStationWing"))
 local HubLogic = require(Shared:WaitForChild("HubLogic"))
+local GoldMark = require(Shared:WaitForChild("GoldMark"))
 
 local SITE = Kit.SITE
 local CHARCOAL_DARK = Kit.CHARCOAL_DARK
@@ -733,14 +734,14 @@ function MenuStation.build(
 	local routeBoard =
 		part(set, "RouteBoard", Vector3.new(4.8, 3.2, 0.14), at(routeX, 3.6, -10.98), Color3.fromHex("0F384C"))
 	part(set, "RouteFrame", Vector3.new(4.96, 3.36, 0.1), at(routeX, 3.6, -11.02), BRASS, Enum.Material.Metal)
-	part(
+	local routeHeader = part(
 		set,
 		"RouteHeader",
 		Vector3.new(4.9, 0.32, 0.18),
 		at(routeX, 5.35, -10.96),
-		GOLD,
+		Color3.fromHex("#5A4A2E"),
 		Enum.Material.Metal,
-		{ Transparency = 0.15 }
+		{ Transparency = 0.2 }
 	)
 	local routeW = 461
 	local routeH = 307
@@ -787,14 +788,14 @@ function MenuStation.build(
 	local trialBoard =
 		part(set, "TrialsBoard", Vector3.new(4.2, 3.2, 0.14), at(trialX, 3.6, -10.98), Color3.fromHex("0F384C"))
 	part(set, "TrialsFrame", Vector3.new(4.36, 3.36, 0.1), at(trialX, 3.6, -11.02), BRASS, Enum.Material.Metal)
-	part(
+	local trialHeader = part(
 		set,
 		"TrialsHeader",
 		Vector3.new(4.3, 0.3, 0.18),
 		at(trialX, 5.34, -10.96),
-		GOLD,
+		Color3.fromHex("#5A4A2E"),
 		Enum.Material.Metal,
-		{ Transparency = 0.15 }
+		{ Transparency = 0.2 }
 	)
 	local trialW = 403
 	local trialH = 307
@@ -1123,6 +1124,9 @@ function MenuStation.build(
 	-- the concourse. Built after the hall so it can hang its light shafts on
 	-- the hall lamps.
 	local nextAction = if hubOptions ~= nil then HubLogic.nextAction(hubOptions.progress, hubOptions.hasSave) else nil
+	-- Round 68: ROUTE BOARD header (menu-visible cue) on claim; TRIALS header on trial.
+	GoldMark.set(routeHeader, nextAction == "claim")
+	GoldMark.set(trialHeader, nextAction == "trial")
 	local wing = MenuStationWing.build(set, lowTier, textures, lamps, nextAction)
 
 	return {

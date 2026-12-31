@@ -2405,3 +2405,7 @@ goes gold only when claim is next (code and check only; not seen on screen,
 the menu camera loop does not frame the ticket window). Part, light and emitter
 counts unchanged (train 230/230). Phone p95 not re-run (round 60: 17.87 ms).
 See `docs/design/bugfix-log-round67.md`.
+
+## Round 68: four more signs wired (ROUTE BOARD, TRIALS, record frame, train roof trim)
+
+Code wired and checked; only the claim state in the menu view was captured, and the gold on the ROUTE BOARD band was not confirmed by pixel sample. Caps unchanged. Phone p95 not re-run (round 60: 17.87 ms).

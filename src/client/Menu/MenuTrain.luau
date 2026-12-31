@@ -7,6 +7,8 @@
 --]]
 
 local Kit = require(script.Parent:WaitForChild("MenuKit"))
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local GoldMark = require(Shared:WaitForChild("GoldMark"))
 local MenuTextures = require(script.Parent:WaitForChild("MenuTextures"))
 
 local CHARCOAL_DARK = Kit.CHARCOAL_DARK
@@ -19,7 +21,6 @@ local BRASS_LIGHT = Kit.BRASS_LIGHT
 local WINDOW_WARM = Kit.WINDOW_WARM
 local BULB_WARM = Kit.BULB_WARM
 local SEAL = Kit.SEAL
-local GOLD = Kit.GOLD
 local PAPER = Kit.PAPER
 local CYAN = Kit.CYAN
 local at = Kit.at
@@ -33,7 +34,7 @@ export type TrainHandles = {
 
 local MenuTrain = {}
 
-function MenuTrain.build(folder: Instance, lowTier: boolean, textures: any): TrainHandles
+function MenuTrain.build(folder: Instance, lowTier: boolean, textures: any, nextAction: string?): TrainHandles
 	local trainModel = Instance.new("Model")
 	trainModel.Name = "Train"
 	trainModel.Parent = folder
@@ -66,17 +67,18 @@ function MenuTrain.build(folder: Instance, lowTier: boolean, textures: any): Tra
 			{ Shape = Enum.PartType.Cylinder }
 		)
 		-- Roof edge trims: gold hairline on the camera side, dark on the far side.
-		part(
+		local roofTrim = part(
 			trainModel,
 			"RoofTrim",
 			Vector3.new(carLength - 0.4, 0.07, 0.07),
 			at(cx, 4.64, 1.67),
-			GOLD,
+			Color3.fromHex("#5A4A2E"),
 			Enum.Material.Metal,
 			{
-				Transparency = 0.25,
+				Transparency = 0.2,
 			}
 		)
+		GoldMark.set(roofTrim, nextAction == "board")
 		part(trainModel, "RoofTrim", Vector3.new(carLength - 0.4, 0.07, 0.07), at(cx, 4.64, -1.67), TRIM_DARK)
 		-- Belt line trim and bogies.
 		part(trainModel, "BeltTrim", Vector3.new(carLength - 0.4, 0.1, 0.06), at(cx, 3.34, 1.72), TRIM_DARK)

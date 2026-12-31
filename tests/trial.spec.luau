@@ -1242,8 +1242,8 @@ check(
 		and string.find(serverSource, "function TrialService._devWarden", 1, true) ~= nil
 )
 check(
-	"r67 MenuUI build stamp reads BUILD 67",
-	string.find(fs.readFile("src/client/Menu/MenuUI.luau"), 'buildStamp.Text = "BUILD 67"', 1, true) ~= nil
+	"r68 MenuUI build stamp reads BUILD 68",
+	string.find(fs.readFile("src/client/Menu/MenuUI.luau"), 'buildStamp.Text = "BUILD 68"', 1, true) ~= nil
 )
 
 -- Round 55: effects pass. Visual only: no balance, cap, hitstop or copy change.
@@ -1405,6 +1405,31 @@ check(
 		and string.find(
 				fs.readFile("src/client/Menu/MenuStationWing.luau"),
 				'GoldMark.set(ticketStrip, nextAction == "claim")',
+				1,
+				true
+			)
+			~= nil
+)
+
+check(
+	"r68 four signs wired to GoldMark: RouteHeader claim, TrialsHeader trial, RecordFrame kiosk, RoofTrim board",
+	string.find(
+		fs.readFile("src/client/Menu/MenuStation.luau"),
+		'GoldMark.set(routeHeader, nextAction == "claim")',
+		1,
+		true
+	)
+			~= nil
+		and string.find(
+			fs.readFile("src/client/Menu/MenuStation.luau"),
+			'GoldMark.set(trialHeader, nextAction == "trial")',
+			1,
+			true
+		) ~= nil
+		and string.find(fs.readFile("src/client/Menu/MenuHub.luau"), '"kiosk")', 1, true) ~= nil
+		and string.find(
+				fs.readFile("src/client/Menu/MenuTrain.luau"),
+				'GoldMark.set(roofTrim, nextAction == "board")',
 				1,
 				true
 			)

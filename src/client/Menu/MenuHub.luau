@@ -14,6 +14,7 @@
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local HubLogic = require(Shared:WaitForChild("HubLogic"))
+local GoldMark = require(Shared:WaitForChild("GoldMark"))
 local Palette = require(Shared:WaitForChild("Palette"))
 local TextData = require(Shared:WaitForChild("TextData"))
 local Theme = require(Shared:WaitForChild("Theme"))
@@ -119,6 +120,7 @@ function MenuHub.build(stationSet: Instance, options: HubOptions?): HubHandles
 		BRASS,
 		Enum.Material.Metal
 	)
+	GoldMark.set(frame, options ~= nil and HubLogic.nextAction(options.progress, options.hasSave) == "kiosk")
 	-- Round 32: the enamel mat steps back from SEAL to a dark teal. The lit
 	-- SEAL mat was the largest bright saturated slab in the hub frame and the
 	-- first thing the eye went to; the ticket, gold pinstripe and brass frame
