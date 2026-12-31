@@ -2465,3 +2465,5 @@ Caps unchanged. Phone p95 not re-run (round 60: 17.87 ms).
 ## Round 82: T1 FrontDoor/DoorGap cold blue; no new parts or lights; phone p95 not re-run
 
 ## Round 83: Trial One mouth parts reverted; train at 230/230 cap, free budget belongs to TrialSet arena
+
+## Round 84: TrialTrain swaps (ArmrestL/R -> vent mouths, VestibuleTrimRL -> rear mouth), 2 vent lights; train 102 static / 230 full wave, lights 8/12

@@ -895,7 +895,7 @@ return function(check: (string, boolean) -> ())
 	-- Grand carriage: 56 first-build parts plus 54 structure, gear and bogie parts
 	-- and 2 end lamps with one light each.
 	check("train static parts are 102", trainStats.parts == 102 and train.parts == 102)
-	check("train lights are 6", trainStats.lights == 6 and train.lights == 6)
+	check("train lights are 8", trainStats.lights == 8 and train.lights == 8)
 	check("train emitters are 3", trainStats.emitters == 3 and train.emitters == 3)
 	check(
 		"train uses no meshes",

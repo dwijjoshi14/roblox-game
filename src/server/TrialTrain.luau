@@ -631,6 +631,11 @@ function TrialTrain.build(): Handles
 			)
 			trim.CanCollide = false
 			trim.CastShadow = false
+			if tag == "R" and ztag == "L" then
+				-- Round 84: rear vestibule doorway trim swapped for the RearDoor mouth.
+				trim.Color = Color3.fromRGB(120, 190, 255)
+				trim.Material = Enum.Material.Neon
+			end
 		end
 	end
 	for _, zs in { -1, 1 } do
@@ -748,7 +753,12 @@ function TrialTrain.build(): Handles
 	armrestL.Reflectance = 0.2
 	armrestL.CanCollide = false
 	armrestL.CastShadow = false
-	MaterialLibrary.applyFace(armrestL, "brass_patina", Enum.NormalId.Top, color(206, 190, 164))
+	-- Round 84: left armrest swapped for the VentLeft mouth (same place and size):
+	-- Neon dark cold rim body with the existing brass_patina texture tinted hot cold blue.
+	armrestL.Color = Color3.fromRGB(24, 52, 86)
+	armrestL.Material = Enum.Material.Neon
+	MaterialLibrary.applyFace(armrestL, "brass_patina", Enum.NormalId.Top, Color3.fromRGB(120, 190, 255))
+	addLight(armrestL, "VentLeftLight", 7, 1.0, Color3.fromRGB(120, 190, 255))
 	local armrestR = newPart(
 		folder,
 		"ArmrestR",
@@ -760,7 +770,11 @@ function TrialTrain.build(): Handles
 	armrestR.Reflectance = 0.2
 	armrestR.CanCollide = false
 	armrestR.CastShadow = false
-	MaterialLibrary.applyFace(armrestR, "brass_patina", Enum.NormalId.Top, color(206, 190, 164))
+	-- Round 84: right armrest swapped for the VentRight mouth (same place and size).
+	armrestR.Color = Color3.fromRGB(24, 52, 86)
+	armrestR.Material = Enum.Material.Neon
+	MaterialLibrary.applyFace(armrestR, "brass_patina", Enum.NormalId.Top, Color3.fromRGB(120, 190, 255))
+	addLight(armrestR, "VentRightLight", 7, 1.0, Color3.fromRGB(120, 190, 255))
 	local rackL =
 		newPart(folder, "RackL", Vector3.new(18, 0.16, 1.4), CFrame.new(-12, 5.55, -5.2), steel, Enum.Material.Metal)
 	rackL.CanCollide = false
