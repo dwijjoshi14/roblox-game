@@ -55,8 +55,12 @@ export type SiltRig = {
 export type Handles = {
 	folder: Folder,
 	spawn: CFrame,
+	-- Round 51: four co-op spawn CFrames on the near deck (slot 0 to 3), and the
+	-- four matching far-deck spawns for a Bearer who joins a broken room.
+	spawns: { CFrame },
 	-- Round 50: far-deck spawn used when the deck breaks at 150 s.
 	farSpawn: CFrame,
+	farSpawns: { CFrame },
 	doorOutside: Vector3,
 	doorInside: Vector3,
 	points: { [string]: Vector3 },
@@ -589,7 +593,23 @@ function TrialSet.build(): Handles
 	return {
 		folder = folder,
 		spawn = CFrame.new(0, 3, 4),
+		-- Round 51: co-op slots. Slot 0 is today's solo spawn; slots 1 to 3 are
+		-- still on the near deck, clear of the bay, the bench, the puddle and the
+		-- gap. farSpawns slot 0 is today's far spawn; slots 1 to 3 are clear of
+		-- the kiosk and the hall glow.
+		spawns = {
+			CFrame.new(0, 3, 4),
+			CFrame.new(-5, 3, 4),
+			CFrame.new(5, 3, 4),
+			CFrame.new(0, 3, 9),
+		},
 		farSpawn = CFrame.new(20, 3, 8),
+		farSpawns = {
+			CFrame.new(20, 3, 8),
+			CFrame.new(16, 3, 6),
+			CFrame.new(24, 3, 5),
+			CFrame.new(18, 3, 14),
+		},
 		doorOutside = Vector3.new(0, 0, -6.4),
 		doorInside = Vector3.new(0, 0, -9.4),
 		points = {

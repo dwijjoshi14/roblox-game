@@ -8,9 +8,11 @@
 	autosave beat.
 
 	Rooms:
-	  Trial One seats up to 4 Bearers in one shared room with one shared clock
-	  and one shared wave list. A newcomer joins an open Active room (fewer than
-	  4 members); otherwise a new room starts. Trial Two stays a fresh solo room.
+	  Trial One and Trial Two each seat up to 4 Bearers in one shared room with
+	  one shared clock and one shared wave list. A newcomer joins the oldest
+	  open Active room of the same trial (fewer than 4 seats); otherwise a new
+	  room starts. Round 51: Trial Two is a shared room too, with 4 spawn CFrames
+	  on the near deck and 4 far-deck spawns once the deck breaks at 150 s.
 	  A Bearer who falls leaves the room but their seat is still theirs to retry;
 	  the others can still clear, without the team bonus.
 
@@ -173,6 +175,9 @@ type Room = {
 	-- moved to the far deck, near enemies gone).
 	gapOpen: boolean,
 	broken: boolean,
+	-- Round 51: Studio dev only. Seats filled by simulated allies so one client
+	-- can prove 2 to 4 Bearer rooms. Always 0 in live play.
+	extraSeats: number,
 	enemies: { Enemy },
 	dying: { DyingEnemy },
 	nextEnemyId: number,
@@ -394,6 +399,12 @@ local function memberList(room: Room): { Trial }
 	return list
 end
 
+-- Round 51: seats in a room. Real Bearers plus Studio-only simulated seats.
+-- Equal to memberCount in live play (extraSeats is only set by a dev hook).
+local function seatCount(room: Room): number
+	return memberCount(room) + room.extraSeats
+end
+
 local function roomEvent(room: Room, eventName: string)
 	for _, member in room.members do
 		setEvent(member, eventName)
@@ -484,7 +495,7 @@ local function send(player: Player, trial: Trial, force: boolean)
 		paused = trial.paused,
 		-- Round 45: pause belongs to the room, not the whole server. A solo
 		-- Bearer can hold their run even while strangers run other trials.
-		canPause = TrialLogic.pauseAvailable(trial.phase, memberCount(room)),
+		canPause = TrialLogic.pauseAvailable(trial.phase, seatCount(room)),
 		secondsLeft = TrialLogic.secondsLeftFor(trial.def, room.elapsed),
 		endsAt = endsAt,
 		health = trial.health,
@@ -555,7 +566,9 @@ local function clearSilt(trial: Trial)
 	if room == nil then
 		return
 	end
-	if memberCount(room) > 0 then
+	-- Round 51: simulated seats keep a room open in Studio tests. In live play
+	-- extraSeats is 0, so this is memberCount.
+	if seatCount(room) > 0 then
 		return
 	end
 	clearEnemies(room)
@@ -669,12 +682,17 @@ local function spawnEnemy(room: Room, wave: number, kind: string, pointName: str
 end
 
 -- Trial One waves carry a base list and an extra pool: two extra enemies per extra
--- Bearer (TrialData.ExtraPerBearer). Trial Two waves list every spawn outright.
+-- Bearer (TrialData.ExtraPerBearer). Round 51: Trial Two waves use the shared
+-- list in TrialData.trialTwoWaveList, which adds two Silt per extra Bearer from
+-- that wave's Silt-only pool.
 local function waveSpawnList(room: Room, wave: number): { SpawnItem }
 	local waveDef = room.def.Waves[wave]
 	local items: { SpawnItem } = {}
 	if waveDef == nil then
 		return items
+	end
+	if room.trialId == "trial-two" then
+		return TrialData.trialTwoWaveList(wave, seatCount(room))
 	end
 	if waveDef.spawn then
 		for _, entry in waveDef.spawn do
@@ -775,6 +793,7 @@ local function createRoom(trialId: string, def: any): Room
 		waveCleared = waveCleared,
 		gapOpen = false,
 		broken = false,
+		extraSeats = 0,
 		enemies = {},
 		dying = {},
 		nextEnemyId = 0,
@@ -788,16 +807,18 @@ local function createRoom(trialId: string, def: any): Room
 	return room
 end
 
+-- Round 51: Trial Two shares rooms like Trial One. Oldest open Active room of
+-- the same trial with a free seat (round 51: real Bearers plus simulated seats).
 local function findOpenRoom(trialId: string): Room?
-	if trialId ~= "trial-one" then
+	if trialId ~= "trial-one" and trialId ~= "trial-two" then
 		return nil
 	end
 	local oldest: Room? = nil
 	for _, room in rooms do
 		if
-			room.trialId == "trial-one"
+			room.trialId == trialId
 			and room.phase == "Active"
-			and memberCount(room) < TrialData.MaxPlayers
+			and seatCount(room) < TrialData.MaxPlayers
 			and (oldest == nil or room.id < oldest.id)
 		then
 			oldest = room
@@ -812,9 +833,10 @@ local function makeMember(player: Player, room: Room, trialId: string, def: any,
 	local slot = freeSlot(room)
 	local spawn: CFrame
 	if isTwo then
-		-- Round 50: a Bearer who joins a room after the 150 s break lands on
-		-- the far deck.
-		spawn = if room.broken then set.farSpawn else set.spawn
+		-- Round 51: four spawns on the near deck. A Bearer who joins a room
+		-- after the 150 s break lands on the far deck's matching slot.
+		local list = if room.broken then set.farSpawns else set.spawns
+		spawn = list[slot + 1] or list[1]
 	else
 		spawn = set.spawns[slot + 1] or set.spawns[1]
 	end
@@ -896,7 +918,6 @@ local function startTrial(player: Player, trialId: string, retry: boolean)
 	end
 	if trialId == "trial-two" then
 		removeTrainSet()
-		resetPlatform(platformSet())
 	end
 	if trialId == "trial-one" then
 		-- First run: 40 Marks once, so a bandage is buyable before wave 1.
@@ -924,7 +945,15 @@ local function startTrial(player: Player, trialId: string, retry: boolean)
 	else
 		clearPatronMark(player)
 	end
-	local room = findOpenRoom(trialId) or createRoom(trialId, def)
+	-- Round 51: a new Trial Two room starts on a whole deck. A Bearer who joins
+	-- an open Trial Two room keeps its deck state (gold span or broken deck).
+	local open = findOpenRoom(trialId)
+	local room: Room = if open ~= nil then open else createRoom(trialId, def)
+	-- Round 51: a new Trial Two room starts on a whole deck. A Bearer who joins
+	-- an open Trial Two room keeps its deck state (gold span or broken deck).
+	if open == nil and trialId == "trial-two" then
+		resetPlatform(platformSet())
+	end
 	local trial = makeMember(player, room, trialId, def, progress, retry)
 	-- A shared run is never held: joining a paused solo room resumes it at once.
 	if room.paused then
@@ -1204,7 +1233,7 @@ local function clearRoom(room: Room)
 		-- member who joined after the first quarter of the clock (drop-in or
 		-- fail-and-retry into a nearly finished room) still sees the clear
 		-- card, but earns no Marks, no clear count and no aftermath stage.
-		local earnedRun = trial.joinedAtElapsed <= def.Clock.Seconds * 0.25
+		local earnedRun = TrialLogic.earnsClear(trial.joinedAtElapsed, def.Clock.Seconds)
 		local reward = if earnedRun then TrialLogic.clearReward(room.trialId, allStanding) else 0
 		trial.reward = reward
 		local record = DataService.get(player)
@@ -1817,7 +1846,7 @@ local function runTick(dt: number)
 	for _, trial in trials do
 		if trial.phase == "Active" and trial.paused then
 			local heldTooLong = trial.room.pausedAt > 0 and os.clock() - trial.room.pausedAt > 300
-			if memberCount(trial.room) > 1 or heldTooLong then
+			if seatCount(trial.room) > 1 or heldTooLong then
 				resumeTrial(trial)
 			end
 		end
@@ -2293,7 +2322,7 @@ local function togglePause(player: Player, trial: Trial)
 	if trial.paused then
 		resumeTrial(trial)
 	else
-		if not TrialLogic.pauseAvailable(trial.phase, memberCount(trial.room)) then
+		if not TrialLogic.pauseAvailable(trial.phase, seatCount(trial.room)) then
 			send(player, trial, true)
 			return
 		end
@@ -2554,6 +2583,104 @@ function TrialService._devLateJoin(player: Player): (boolean, string)
 	return true, "marked late join"
 end
 
+-- Studio only (round 51): seat n-1 simulated allies in the caller's room so a
+-- single client can check 2, 3 and 4 Bearer rooms: capacity, the pause rule and
+-- the two Silt per extra Bearer per wave. Simulated seats have no avatar, no
+-- input and no health. Never set in live play.
+function TrialService._devSeats(player: Player, n: any): (boolean, string)
+	if not DevHook.enabled() then
+		return false, "dev hook is off"
+	end
+	local trial = trials[player]
+	if trial == nil or trial.phase ~= "Active" or trial.room == nil then
+		return false, "no active trial"
+	end
+	local want = math.floor(tonumber(n) or 0)
+	if want < 1 or want > TrialData.MaxPlayers then
+		return false, "seats 1 to 4"
+	end
+	local room = trial.room
+	local real = memberCount(room)
+	room.extraSeats = math.clamp(want - real, 0, TrialData.MaxPlayers - real)
+	for _, member in memberList(room) do
+		send(member.player, member, true)
+	end
+	return true, `seats {seatCount(room)} extra {room.extraSeats}`
+end
+
+-- Studio only (round 51): read the caller's room state for proofs: seats, extra
+-- seats, wave, elapsed, broken flag, slot, join time and per wave counts.
+function TrialService._devRoom(player: Player): (boolean, string)
+	if not DevHook.enabled() then
+		return false, "dev hook is off"
+	end
+	local trial = trials[player]
+	if trial == nil or trial.room == nil then
+		return false, "no room"
+	end
+	local room = trial.room
+	local waves = {}
+	for wave = 1, #room.def.Waves do
+		local plan = if room.trialId == "trial-two"
+			then #TrialData.trialTwoWaveList(wave, seatCount(room))
+			else room.def.Waves[wave].count
+		table.insert(waves, `w{wave}={room.spawned[wave]}+{#room.pending[wave]}/{plan}`)
+	end
+	local root = rootOf(player)
+	local rx, rz = -99, -99
+	if root ~= nil then
+		rx, rz = root.Position.X, root.Position.Z
+	end
+	return true,
+		`seats={seatCount(room)} extra={room.extraSeats} members={memberCount(room)} wave={room.wave} elapsed={math.floor(
+			room.elapsed
+		)} broken={tostring(room.broken)} slot={trial.slot} joined={math.floor(trial.joinedAtElapsed)} root={string.format(
+			"%.1f,%.1f",
+			rx,
+			rz
+		)} [{table.concat(waves, " ")}]`
+end
+
+-- Studio only (round 51): re-enter the caller's open Trial Two room through the
+-- normal join path (findOpenRoom, makeMember, spawn pick, joinedAtElapsed), as
+-- a late joiner does. Seat a simulated ally first (dev seats 2 or more) so the
+-- room does not empty and close while the caller is out.
+function TrialService._devRejoin(player: Player): (boolean, string)
+	if not DevHook.enabled() then
+		return false, "dev hook is off"
+	end
+	local old = trials[player]
+	if old == nil or old.trialId ~= "trial-two" or old.room == nil or old.room.phase ~= "Active" then
+		return false, "no active trial-two room"
+	end
+	local room = old.room
+	detachMember(old)
+	old.phase = "Idle"
+	old.closed = true
+	old.dirty = true
+	send(player, old, true)
+	trials[player] = nil
+	startTrial(player, "trial-two", false)
+	local fresh = trials[player]
+	if fresh == nil then
+		return false, "rejoin did not start"
+	end
+	local spawn = fresh.spawn.Position
+	return true,
+		`same={tostring(fresh.room == room)} slot={fresh.slot} joined={math.floor(fresh.joinedAtElapsed)} broken={tostring(
+			fresh.room.broken
+		)} spawn={string.format("%.1f,%.1f,%.1f", spawn.X, spawn.Y, spawn.Z)}`
+end
+
+DevHook.register("seats", function(player: Player, n: any): (boolean, string)
+	return TrialService._devSeats(player, n)
+end)
+DevHook.register("room", function(player: Player, _arg: any): (boolean, string)
+	return TrialService._devRoom(player)
+end)
+DevHook.register("rejoin", function(player: Player, _arg: any): (boolean, string)
+	return TrialService._devRejoin(player)
+end)
 DevHook.register("late", function(player: Player, _arg: any): (boolean, string)
 	return TrialService._devLateJoin(player)
 end)

@@ -1923,3 +1923,53 @@ round 49 live join was rendering the live game on the same PC; the three
 runs above were recorded after it was closed. Studio Play is vsync-capped at
 60 fps and is not a phone; the piece 6 gate (three clean p95 runs under
 18 ms) is still open.
+
+## Round 51: Trial Two co-op rooms (piece 3 of 6)
+
+Per-frame work added: none. Trial Two rooms are shared (up to 4 Bearers, 4
+near spawn CFrames, 4 far spawns after the 150 s break); each extra Bearer
+adds two Silt per wave from that wave's Silt-only pool (`TrialTwo.ExtraPerBearer
+= 2`, Trial One's constant unchanged); late join pays 0 after 67.5 s
+(`TrialLogic.earnsClear`) and lands on the far deck after 150 s. No new part,
+light, emitter, ScreenGui, texture, mesh or sound. Budget unchanged: trial
+arena 167 of 170 with 10 Silt, 47 static parts, 9 lights measured (7 field),
+3 emitters, worst wave 191, no cap bump. Live Play on the built set: 47 parts
+at room start, 111 with 5 enemies, 151 with 8 enemies (4-Bearer wave 4).
+Alive cap 8 still throttles (4-Bearer wave 1 spawned 8 with 1 pending).
+
+Spawn totals: 1 Bearer 15 (3/4/4/4), 2: 23 (5/6/6/6), 3: 31 (7/8/8/8),
+4: 39 (9/10/10/10); 9 Silt and 6 Loam base, the rest Silt (33 Silt, 6 Loam
+at four). Proven in Studio Play with Studio-only simulated seats (`dev seats`,
+`dev room`, `dev rejoin`): one Play client is one Bearer, the extra seats
+have no avatar.
+
+Phone frame time (Studio Play, Small phone 568 x 320, viewport 568 x 378,
+12 s RenderStepped sample; solo runs = Trial One wave 1 with 4 enemies alive
+and on screen, flares at 0.10 to 0.12 / 2.90 to 2.92 / 5.90 to 5.92 s;
+51-4B = Trial Two 4-Bearer room, wave 4 on the far deck, 8 enemies alive and
+all 8 on screen, 151 parts, flares at 0.10 / 2.90 / 5.90 s). RobloxPlayerBeta
+was killed before the runs, so no leftover live join player drew on the PC.
+
+| Run | avg ms | p95 ms | p99 ms | max ms | frames > 20 ms | frames > 33 ms | hp |
+| --- | ------ | ------ | ------ | ------ | -------------- | -------------- | -- |
+| 49-1 | 16.67 | 18.45 | 19.39 | 19.86 | 0 | 0 | 60 |
+| 49-2 | 16.69 | 18.08 | 18.89 | 53.62 | 2 | 1 | 68 |
+| 49-3 | 16.69 | 18.31 | 19.17 | 52.93 | 3 | 1 | 68 |
+| 50-1 | 16.69 | 17.95 | 18.60 | 48.80 | 2 | 1 | 59 |
+| 50-2 | 16.69 | 18.08 | 18.96 | 32.73 | 4 | 0 | 68 |
+| 50-3 | 16.66 | 17.86 | 19.45 | 29.47 | 4 | 0 | 68 |
+| 51-1 solo | 16.67 | 18.48 | 19.20 | 20.84 | 2 | 0 | 68 |
+| 51-2 solo | 16.69 | 18.28 | 20.06 | 53.63 | 7 | 1 | 68 |
+| 51-3 solo | 16.69 | 17.91 | 18.53 | 52.31 | 3 | 1 | 59 |
+| 51-4B four Bearer | 16.67 | 18.11 | 18.74 | 21.13 | 1 | 0 | 77 |
+
+All four round 51 runs: 0 console errors; 684 to 685 frames. Solo p95 mean is
+18.22 ms (round 50: 17.96, round 49: 18.28) and under 18 ms in 1 of 3 runs.
+The four Bearer run read p95 18.11 ms (0.11 ms over) with 8 enemies alive and
+on screen, lower than the solo mean of the same build, so the co-op load did
+not push p95 up. p95 reached 18 ms or more; the numbers are reported as
+measured. Trial Two's `ExtraPerBearer` stays 2 (totals 15, 23, 31, 39): the
+spec fallback to 1 per extra Bearer (totals 15, 19, 23, 27) was not applied
+because the extra Silt showed no measurable frame cost. Studio Play is
+vsync-capped at 60 fps and is not a phone; the piece 6 gate (three clean solo
+p95 runs under 18 ms and a real 4-Bearer run) is still open.

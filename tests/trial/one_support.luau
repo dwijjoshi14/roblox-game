@@ -194,7 +194,7 @@ return function(check: (string, boolean) -> ())
 			and string.find(serverSource, "togglePause(player, trial)", 1, true) ~= nil
 			and string.find(serverSource, "if trial ~= nil and trial.paused then", 1, true) ~= nil
 			and string.find(serverSource, "trial.lastSwing += now - trial.pausedAt", 1, true) ~= nil
-			and string.find(serverSource, "memberCount(trial.room) > 1 or heldTooLong", 1, true) ~= nil
+			and string.find(serverSource, "seatCount(trial.room) > 1 or heldTooLong", 1, true) ~= nil
 			and string.find(serverSource, "resumeTrial(trial)", 1, true) ~= nil
 	)
 	check(
@@ -524,6 +524,42 @@ return function(check: (string, boolean) -> ())
 			and farSpawn.Z >= fb.minZ
 			and farSpawn.Z <= fb.maxZ
 	)
+	-- Round 51: four co-op spawns on the near deck, four far-deck spawns for a
+	-- late join after the 150 s break. Slot 0 keeps today's solo spawn.
+	local coSpawns = handles.spawns
+	local coFarSpawns = handles.farSpawns
+	local nearOk = coSpawns ~= nil and #coSpawns == 4 and tb ~= nil
+	if nearOk then
+		local seen: { [string]: boolean } = {}
+		for _, cf in coSpawns :: { CFrame } do
+			local key = string.format("%.1f,%.1f", cf.X, cf.Z)
+			if cf.Y ~= 3 or cf.X >= 9 or cf.X <= tb.minX + 0.5 or cf.Z <= -6.5 or cf.Z >= tb.maxZ or seen[key] then
+				nearOk = false
+			end
+			seen[key] = true
+		end
+		nearOk = nearOk
+			and coSpawns[1].X == handles.spawn.X
+			and coSpawns[1].Y == handles.spawn.Y
+			and coSpawns[1].Z == handles.spawn.Z
+	end
+	check("Trial Two carries four distinct near-deck co-op spawns, slot 0 is the solo spawn", nearOk)
+	local farOk = coFarSpawns ~= nil and #coFarSpawns == 4 and fb ~= nil
+	if farOk then
+		local seen: { [string]: boolean } = {}
+		for _, cf in coFarSpawns :: { CFrame } do
+			local key = string.format("%.1f,%.1f", cf.X, cf.Z)
+			if cf.Y ~= 3 or cf.X <= fb.minX or cf.X >= fb.maxX or cf.Z <= fb.minZ or cf.Z >= fb.maxZ or seen[key] then
+				farOk = false
+			end
+			seen[key] = true
+		end
+		farOk = farOk
+			and coFarSpawns[1].X == handles.farSpawn.X
+			and coFarSpawns[1].Y == handles.farSpawn.Y
+			and coFarSpawns[1].Z == handles.farSpawn.Z
+	end
+	check("Trial Two carries four distinct far-deck spawns for late joins, slot 0 is the far spawn", farOk)
 
 	-- Trial Two finish: kiosk sign and bay name board lettering drawn on existing parts.
 	local SharedText = Mock.loadModule("src/shared/TextData.luau")

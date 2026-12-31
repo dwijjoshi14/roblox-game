@@ -620,6 +620,180 @@ check(
 	TrialLayout.bannerRect(1280, 720).y == math.floor(720 * 0.09) and TrialLayout.bannerRect(1280, 720).w == 460
 )
 
+-- Round 51: Trial Two co-op rooms.
+check(
+	"r51 Trial Two seats 4 Bearers and adds 2 Silt per extra Bearer",
+	T2.MaxPlayers == 4
+		and T2.ExtraPerBearer == 2
+		and TrialData.ExtraPerBearer == 2
+		and TrialData.MaxPlayers == 4
+		and TrialLogic.maxPlayers() == 4
+)
+check(
+	"r51 Trial One extra rule and wave counts are unchanged",
+	TrialLogic.waveCount(1, 1) == 4
+		and TrialLogic.waveCount(4, 1) == 8
+		and TrialLogic.waveCount(1, 2) == 6
+		and TrialLogic.waveCount(1, 4) == 10
+		and TrialLogic.waveCount(4, 4) == 14
+)
+local function t2Key(wave: number, bearers: number): string
+	local out = {}
+	for _, entry in TrialData.trialTwoWaveList(wave, bearers) do
+		table.insert(out, entry.kind .. ":" .. entry.point)
+	end
+	return table.concat(out, ",")
+end
+check(
+	"r51 Trial Two solo wave lists are unchanged",
+	t2Key(1, 1) == "Silt:CarriageFront,Silt:PlatformLeft,Loam:PlatformRight"
+		and t2Key(2, 1) == "Silt:CarriageFront,Silt:CarriageRear,Silt:PlatformLeft,Loam:PlatformRight"
+		and t2Key(3, 1) == "Silt:KioskEnd,Loam:SpanEdge,Silt:FarBack,Loam:HallEnd"
+		and t2Key(4, 1) == "Silt:KioskEnd,Loam:SpanEdge,Silt:HallEnd,Loam:FarBack"
+		and t2Key(1, 0) == t2Key(1, 1)
+		and #TrialData.trialTwoWaveList(5, 4) == 0
+)
+check(
+	"r51 Trial Two wave sizes are 3/4/4/4 solo, 5/6/6/6, 7/8/8/8 and 9/10/10/10",
+	#TrialData.trialTwoWaveList(1, 1) == 3
+		and #TrialData.trialTwoWaveList(2, 1) == 4
+		and #TrialData.trialTwoWaveList(3, 1) == 4
+		and #TrialData.trialTwoWaveList(4, 1) == 4
+		and #TrialData.trialTwoWaveList(1, 2) == 5
+		and #TrialData.trialTwoWaveList(2, 2) == 6
+		and #TrialData.trialTwoWaveList(3, 2) == 6
+		and #TrialData.trialTwoWaveList(4, 2) == 6
+		and #TrialData.trialTwoWaveList(1, 3) == 7
+		and #TrialData.trialTwoWaveList(2, 3) == 8
+		and #TrialData.trialTwoWaveList(3, 3) == 8
+		and #TrialData.trialTwoWaveList(4, 3) == 8
+		and #TrialData.trialTwoWaveList(1, 4) == 9
+		and #TrialData.trialTwoWaveList(2, 4) == 10
+		and #TrialData.trialTwoWaveList(3, 4) == 10
+		and #TrialData.trialTwoWaveList(4, 4) == 10
+)
+check(
+	"r51 Trial Two wave spawn totals read 15, 23, 31 and 39",
+	TrialData.trialTwoWaveTotal(1) == 15
+		and TrialData.trialTwoWaveTotal(2) == 23
+		and TrialData.trialTwoWaveTotal(3) == 31
+		and TrialData.trialTwoWaveTotal(4) == 39
+)
+local function t2Kinds(bearers: number): (number, number)
+	local silt, loam = 0, 0
+	for wave = 1, 4 do
+		for _, entry in TrialData.trialTwoWaveList(wave, bearers) do
+			if entry.kind == "Silt" then
+				silt += 1
+			elseif entry.kind == "Loam" then
+				loam += 1
+			end
+		end
+	end
+	return silt, loam
+end
+check(
+	"r51 Trial Two adds Silt only: 9 Silt and 6 Loam base, 33 Silt and 6 Loam at four",
+	select(1, t2Kinds(1)) == 9
+		and select(2, t2Kinds(1)) == 6
+		and select(1, t2Kinds(2)) == 17
+		and select(2, t2Kinds(2)) == 6
+		and select(1, t2Kinds(3)) == 25
+		and select(2, t2Kinds(3)) == 6
+		and select(1, t2Kinds(4)) == 33
+		and select(2, t2Kinds(4)) == 6
+)
+local nearPts = {
+	CarriageFront = true,
+	CarriageRear = true,
+	PlatformLeft = true,
+	PlatformRight = true,
+}
+local farPts = { SpanEdge = true, KioskEnd = true, HallEnd = true, FarBack = true }
+local poolsOk = true
+local basePrefixOk = true
+for wave = 1, 4 do
+	local waveDef = T2.Waves[wave]
+	local pool = waveDef.extra
+	if pool == nil or #pool < 1 then
+		poolsOk = false
+	else
+		for _, entry in pool do
+			local pts = if wave <= 2 then nearPts else farPts
+			if entry.kind ~= "Silt" or pts[entry.point] == nil then
+				poolsOk = false
+			end
+		end
+	end
+	local list = TrialData.trialTwoWaveList(wave, 4)
+	for i, entry in waveDef.spawn do
+		if list[i] == nil or list[i].kind ~= entry.kind or list[i].point ~= entry.point then
+			basePrefixOk = false
+		end
+	end
+end
+check("r51 Trial Two extra pools are Silt only, near points for waves 1 and 2, far for 3 and 4", poolsOk)
+check("r51 Trial Two co-op lists start with the unchanged base list", basePrefixOk)
+check(
+	"r51 late join pays 0 after the first quarter of the clock",
+	TrialLogic.earnsClear(0, 270) == true
+		and TrialLogic.earnsClear(67.5, 270) == true
+		and TrialLogic.earnsClear(67.6, 270) == false
+		and TrialLogic.earnsClear(150, 270) == false
+		and TrialLogic.earnsClear(269, 270) == false
+		and TrialLogic.earnsClear(22.5, 90) == true
+		and TrialLogic.earnsClear(22.6, 90) == false
+)
+check(
+	"r51 server uses the shared late join rule",
+	string.find(serverSource, "TrialLogic.earnsClear(trial.joinedAtElapsed, def.Clock.Seconds)", 1, true) ~= nil
+		and string.find(serverSource, "trial.joinedAtElapsed <= def.Clock.Seconds * 0.25", 1, true) == nil
+)
+check(
+	"r51 findOpenRoom shares Trial Two rooms by seat count",
+	string.find(serverSource, 'trialId ~= "trial-one" and trialId ~= "trial-two"', 1, true) ~= nil
+		and string.find(serverSource, "room.trialId == trialId", 1, true) ~= nil
+		and string.find(serverSource, "seatCount(room) < TrialData.MaxPlayers", 1, true) ~= nil
+		and string.find(serverSource, "local function seatCount(room: Room): number", 1, true) ~= nil
+)
+check(
+	"r51 server builds Trial Two waves from the shared co-op list",
+	string.find(serverSource, "return TrialData.trialTwoWaveList(wave, seatCount(room))", 1, true) ~= nil
+		and string.find(
+				serverSource,
+				"local extraCount = TrialData.ExtraPerBearer * math.max(0, memberCount(room) - 1)",
+				1,
+				true
+			)
+			~= nil
+)
+check(
+	"r51 late join into a broken Trial Two room spawns on the far deck",
+	string.find(serverSource, "local list = if room.broken then set.farSpawns else set.spawns", 1, true) ~= nil
+		and string.find(serverSource, "spawn = list[slot + 1] or list[1]", 1, true) ~= nil
+)
+check(
+	"r51 a Trial Two room resets the deck only when it is new",
+	string.find(serverSource, "local open = findOpenRoom(trialId)", 1, true) ~= nil
+		and string.find(
+			serverSource,
+			"local room: Room = if open ~= nil then open else createRoom(trialId, def)",
+			1,
+			true
+		) ~= nil
+		and string.find(serverSource, 'if open == nil and trialId == "trial-two" then', 1, true) ~= nil
+		and string.find(serverSource, "\t\tresetPlatform(platformSet())\n\tend", 1, true) ~= nil
+)
+check(
+	"r51 co-op proof dev commands exist and are flag gated",
+	string.find(serverSource, 'DevHook.register("seats"', 1, true) ~= nil
+		and string.find(serverSource, 'DevHook.register("room"', 1, true) ~= nil
+		and string.find(serverSource, 'DevHook.register("rejoin"', 1, true) ~= nil
+		and string.find(serverSource, "function TrialService._devSeats", 1, true) ~= nil
+		and string.find(serverSource, "function TrialService._devRoom", 1, true) ~= nil
+		and string.find(serverSource, "function TrialService._devRejoin", 1, true) ~= nil
+)
+
 if failures > 0 then
 	print(`trial spec: {failures} FAILED`)
 	error("trial spec failed")

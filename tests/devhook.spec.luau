@@ -125,6 +125,23 @@ check(
 		and string.find(trialServiceSource, "function TrialService._devLateJoin", 1, true) ~= nil
 		and string.find(trialServiceSource, "trial.joinedAtElapsed = room.def.Clock.Seconds", 1, true) ~= nil
 )
+-- Round 51: co-op proof hooks (seats, room, rejoin) for one-client Studio runs.
+check(
+	"round 51 co-op dev commands exist and are flag gated",
+	string.find(trialServiceSource, 'DevHook.register("seats"', 1, true) ~= nil
+		and string.find(trialServiceSource, 'DevHook.register("room"', 1, true) ~= nil
+		and string.find(trialServiceSource, 'DevHook.register("rejoin"', 1, true) ~= nil
+		and string.find(trialServiceSource, "function TrialService._devSeats", 1, true) ~= nil
+		and string.find(trialServiceSource, "function TrialService._devRoom", 1, true) ~= nil
+		and string.find(trialServiceSource, "function TrialService._devRejoin", 1, true) ~= nil
+		and string.find(
+				trialServiceSource,
+				'if not DevHook.enabled() then\n\t\treturn false, "dev hook is off"\n\tend',
+				1,
+				true
+			)
+			~= nil
+)
 
 if failures == 0 then
 	print("devhook.spec: all checks passed")

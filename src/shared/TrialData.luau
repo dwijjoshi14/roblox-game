@@ -774,8 +774,14 @@ TrialData.TrialTwo = {
 	-- At 85 s the gap opens: EvenSpan turns gold Neon and stays collidable. At
 	-- 150 s the span and the near deck drop collision and fade over FadeSeconds.
 	Gap = { OpenAt = 85, BreakAt = 150, FadeSeconds = 0.4 },
+	-- Round 51: Trial Two is a shared room of up to 4 Bearers. Each extra Bearer
+	-- adds two Silt per wave (Silt only, from that wave's extra pool). Trial One
+	-- keeps its own TrialData.ExtraPerBearer.
+	MaxPlayers = TrialData.MaxPlayers,
+	ExtraPerBearer = 2,
 	-- Four waves at 0:20, 1:25, 2:30 and 3:35, inside 4:30.
-	-- 15 enemies total: 9 Silt and 6 Loam. Worst alive mix is 6 Loam + 4 Silt.
+	-- Solo: 15 enemies, 9 Silt and 6 Loam. Extra pools are Silt only. Spawn
+	-- totals: 1 Bearer 15, 2: 23, 3: 31, 4: 39. Alive cap 8 still throttles.
 	Waves = {
 		{
 			at = 20,
@@ -784,6 +790,10 @@ TrialData.TrialTwo = {
 				{ kind = "Silt", point = "CarriageFront" },
 				{ kind = "Silt", point = "PlatformLeft" },
 				{ kind = "Loam", point = "PlatformRight" },
+			},
+			extra = {
+				{ kind = "Silt", point = "CarriageFront" },
+				{ kind = "Silt", point = "PlatformLeft" },
 			},
 		},
 		{
@@ -794,6 +804,11 @@ TrialData.TrialTwo = {
 				{ kind = "Silt", point = "CarriageRear" },
 				{ kind = "Silt", point = "PlatformLeft" },
 				{ kind = "Loam", point = "PlatformRight" },
+			},
+			extra = {
+				{ kind = "Silt", point = "CarriageFront" },
+				{ kind = "Silt", point = "CarriageRear" },
+				{ kind = "Silt", point = "PlatformLeft" },
 			},
 		},
 		{
@@ -806,6 +821,10 @@ TrialData.TrialTwo = {
 				{ kind = "Silt", point = "FarBack" },
 				{ kind = "Loam", point = "HallEnd" },
 			},
+			extra = {
+				{ kind = "Silt", point = "KioskEnd" },
+				{ kind = "Silt", point = "FarBack" },
+			},
 		},
 		{
 			at = 215,
@@ -817,6 +836,10 @@ TrialData.TrialTwo = {
 				{ kind = "Loam", point = "SpanEdge" },
 				{ kind = "Silt", point = "HallEnd" },
 				{ kind = "Loam", point = "FarBack" },
+			},
+			extra = {
+				{ kind = "Silt", point = "KioskEnd" },
+				{ kind = "Silt", point = "HallEnd" },
 			},
 		},
 	} :: { any },
@@ -849,6 +872,39 @@ TrialData.TrialTwo = {
 		FullWaveParts = 191,
 	},
 }
+
+-- Round 51: Trial Two co-op wave list. The wave's base list plus ExtraPerBearer
+-- Silt per extra Bearer, taken from that wave's Silt-only pool. Solo (one
+-- Bearer) is the base list unchanged. Spawn totals: 1 Bearer 15, 2: 23,
+-- 3: 31, 4: 39 (9 Silt and 6 Loam base, the rest Silt).
+function TrialData.trialTwoWaveList(wave: number, bearers: number): { SpawnItemDef }
+	local waveDef: any = TrialData.TrialTwo.Waves[wave]
+	local items: { SpawnItemDef } = {}
+	if waveDef == nil then
+		return items
+	end
+	for _, entry in waveDef.spawn :: { SpawnItemDef } do
+		table.insert(items, { kind = entry.kind, point = entry.point })
+	end
+	local extra = math.max(0, math.floor(bearers) - 1)
+	local count = TrialData.TrialTwo.ExtraPerBearer * extra
+	local pool: { SpawnItemDef }? = waveDef.extra
+	if pool ~= nil and count > 0 then
+		for i = 1, count do
+			local entry = pool[((i - 1) % #pool) + 1]
+			table.insert(items, { kind = entry.kind, point = entry.point })
+		end
+	end
+	return items
+end
+
+function TrialData.trialTwoWaveTotal(bearers: number): number
+	local total = 0
+	for wave = 1, #TrialData.TrialTwo.Waves do
+		total += #TrialData.trialTwoWaveList(wave, bearers)
+	end
+	return total
+end
 
 TrialData.Trials = {
 	["trial-one"] = TrialData.TrialOne,

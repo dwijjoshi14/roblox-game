@@ -284,6 +284,14 @@ function TrialLogic.trialTwoClearMarks(allStanding: boolean): number
 	return TrialData.TrialTwo.Purse + (if allStanding then TrialData.TrialTwo.TeamBonus else 0)
 end
 
+-- Round 51: clear pay rule, same for both trials. A Bearer who joined within
+-- the first quarter of the clock (67.5 s on Trial Two's 270 s, 22.5 s on Trial
+-- One's 90 s) earns the clear. A later join clears with 0 Marks and no clear
+-- count.
+function TrialLogic.earnsClear(joinedAtElapsed: number, clockSeconds: number): boolean
+	return joinedAtElapsed <= clockSeconds * 0.25
+end
+
 -- Clear reward for either trial, selected by the snapshot trial id.
 function TrialLogic.clearReward(trialId: string?, allStanding: boolean): number
 	if trialId == "trial-two" then
