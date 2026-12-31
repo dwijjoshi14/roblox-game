@@ -430,4 +430,109 @@ function TrialLogic.patronWatchLine(patronName: string, template: string?): stri
 	end))
 end
 
+-- ------------------------------------------------------------------ round 48: dodge and hit response
+
+export type Bounds = { minX: number, maxX: number, minZ: number, maxZ: number }
+
+local EPS = 1e-6
+
+-- Flat direction for a dodge: the movement input when there is one, otherwise
+-- a backstep away from where the Bearer faces. Returns nil when both are zero.
+function TrialLogic.dodgeDirection(inputX: number, inputZ: number, lookX: number, lookZ: number): (number?, number?)
+	local magnitude = math.sqrt(inputX * inputX + inputZ * inputZ)
+	if magnitude > 0.12 then
+		return inputX / magnitude, inputZ / magnitude
+	end
+	local lookLength = math.sqrt(lookX * lookX + lookZ * lookZ)
+	if lookLength < 0.01 then
+		return nil, nil
+	end
+	return -lookX / lookLength, -lookZ / lookLength
+end
+
+-- A dodge is ready when the cooldown from the last dodge start has run out.
+function TrialLogic.canDodge(lastDodgeAt: number, now: number): boolean
+	return now - lastDodgeAt >= TrialData.Dodge.Cooldown - EPS
+end
+
+-- True while the dodge travel or its recovery is still running: no swing and
+-- no second dodge (the cooldown is longer than both).
+function TrialLogic.dodgeBusy(dodgeStartedAt: number, now: number): boolean
+	return now - dodgeStartedAt < TrialData.Dodge.Duration + TrialData.Dodge.Recovery - EPS
+end
+
+-- True inside the i-frame window: enemy hits miss the Bearer.
+function TrialLogic.dodgeInvulnerable(dodgeStartedAt: number, now: number): boolean
+	local elapsed = now - dodgeStartedAt
+	return elapsed >= TrialData.Dodge.IFrameStart - EPS and elapsed <= TrialData.Dodge.IFrameEnd + EPS
+end
+
+-- Travel for a dodge given the clear distance ahead: zero when the space is
+-- tighter than MinDistance (fails cleanly), otherwise the full step or what fits.
+function TrialLogic.dodgeTravel(clearDistance: number): number
+	if clearDistance < TrialData.Dodge.MinDistance then
+		return 0
+	end
+	return math.min(TrialData.Dodge.Distance, clearDistance)
+end
+
+-- Travel for a knockback push given the clear distance behind the Bearer.
+function TrialLogic.knockbackTravel(push: number, clearDistance: number): number
+	return math.max(0, math.min(push, clearDistance))
+end
+
+-- Distance an enemy kind wants to push the Bearer on a landed hit.
+function TrialLogic.knockbackDistance(kind: string): number
+	local value = (TrialData.Knockback :: any)[kind]
+	return if typeof(value) == "number" then value else TrialData.Knockback.Moth
+end
+
+-- Age the knockback budget by elapsed seconds. The used budget clears once
+-- the window runs out.
+function TrialLogic.knockbackDecay(used: number, windowLeft: number, elapsed: number): (number, number)
+	local left = math.max(0, windowLeft - math.max(0, elapsed))
+	if left <= EPS then
+		return 0, 0
+	end
+	return math.max(0, used), left
+end
+
+-- Spend the knockback budget: returns the push allowed now (never past Cap),
+-- the new used budget and the new window. Two hits in the same frame share the
+-- one cap, so the second push is cut to what is left.
+function TrialLogic.knockbackPush(used: number, windowLeft: number, wanted: number): (number, number, number)
+	local spent = if windowLeft <= EPS then 0 else math.max(0, used)
+	local allowed = math.max(0, math.min(math.max(0, wanted), TrialData.Knockback.Cap - spent))
+	if allowed <= EPS then
+		return 0, spent, windowLeft
+	end
+	return allowed, spent + allowed, TrialData.Knockback.Window
+end
+
+-- True while a landed hit's recovery window is still open: further hits are
+-- absorbed so a run of hits cannot chain.
+function TrialLogic.hurtRecovering(hurtUntil: number, now: number): boolean
+	return now < hurtUntil - EPS
+end
+
+-- Clear distance to the room edge along a flat direction, keeping margin from
+-- every wall. Zero when already at the edge.
+function TrialLogic.boundsRoom(x: number, z: number, dirX: number, dirZ: number, bounds: Bounds, margin: number): number
+	local room = math.huge
+	if dirX > EPS then
+		room = math.min(room, (bounds.maxX - margin - x) / dirX)
+	elseif dirX < -EPS then
+		room = math.min(room, (bounds.minX + margin - x) / dirX)
+	end
+	if dirZ > EPS then
+		room = math.min(room, (bounds.maxZ - margin - z) / dirZ)
+	elseif dirZ < -EPS then
+		room = math.min(room, (bounds.minZ + margin - z) / dirZ)
+	end
+	if room == math.huge then
+		return 0
+	end
+	return math.max(0, room)
+end
+
 return TrialLogic

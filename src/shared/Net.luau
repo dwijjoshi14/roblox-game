@@ -176,6 +176,12 @@ export type TrialSnapshot = {
 	hitZ: number?,
 	-- Round 47: swing index (1..3) of the Swing, Hit or Kill event.
 	swing: number?,
+	-- Round 48: flat unit direction of the last dodge, and the flat unit bearing
+	-- of the last enemy hit (from the Bearer toward the attacker).
+	dodgeX: number?,
+	dodgeZ: number?,
+	hurtX: number?,
+	hurtZ: number?,
 	flareId: number?,
 	fxX: number?,
 	fxY: number?,

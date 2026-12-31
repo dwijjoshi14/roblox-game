@@ -21,6 +21,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Anim = require(Shared:WaitForChild("Anim"))
 local Ease = require(Shared:WaitForChild("Ease"))
 local TrialData = require(Shared:WaitForChild("TrialData"))
+local TrialLogic = require(Shared:WaitForChild("TrialLogic"))
 
 export type Hands = {
 	start: (self: Hands, trialId: string) -> (),
@@ -28,6 +29,10 @@ export type Hands = {
 	setLoadout: (self: Hands, data: any) -> (),
 	setHeld: (self: Hands, held: boolean) -> (),
 	onEvent: (self: Hands, eventName: string, data: any) -> (),
+	-- Round 48: dodge trail (starts at clock time now toward dirX, dirZ) and
+	-- the graze flash when a hit misses inside the i-frame window.
+	onDodge: (self: Hands, now: number, dirX: number, dirZ: number) -> (),
+	onGraze: (self: Hands) -> (),
 	destroy: (self: Hands) -> (),
 }
 
@@ -80,6 +85,17 @@ function TrialHands.new(): Hands
 	-- the floor in ember, cyan and violet).
 	local swingArc = makePart(folder, "HandSwingArc", Vector3.new(0.08, 4.4, 4.4), GOLD, Enum.Material.Neon)
 	swingArc.Shape = Enum.PartType.Cylinder
+	-- Round 48: dodge trail. One pale cyan streak at hip height shown during
+	-- the dodge step, brightest across the i-frame window, fading in recovery
+	-- and flashing when a hit misses inside the window.
+	local trailColor = TrialData.Dodge.TrailColor
+	local dodgeTrail = makePart(
+		folder,
+		"HandDodgeTrail",
+		Vector3.new(2.0, 2.6, 3.4),
+		Color3.new(trailColor[1], trailColor[2], trailColor[3]),
+		Enum.Material.Neon
+	)
 
 	local glow = Instance.new("Highlight")
 	glow.Name = "ToolSwitchGlow"
@@ -106,6 +122,13 @@ function TrialHands.new(): Hands
 	local shownSwingT = -1
 	local bandages = 0
 	local flares = 0
+	local dodgeStart = -10
+	local dodgeDirX = 0
+	local dodgeDirZ = 1
+	local grazeAt = -10
+	local trailShown = false
+	local arcVisible = false
+	local glowTarget: Instance? = nil
 
 	-- Round 47: wrist snap per chain swing: wind up (pitch, twist), the strike
 	-- sweep, then the follow-through settle. Swings 1 and 2 sweep opposite
@@ -170,9 +193,11 @@ function TrialHands.new(): Hands
 	end
 
 	local function hideAll()
-		for _, part in { baton, hookShaft, hookCurve, bandage, flare, swingArc } do
+		for _, part in { baton, hookShaft, hookCurve, bandage, flare, swingArc, dodgeTrail } do
 			part.Transparency = 1
 		end
+		arcVisible = false
+		trailShown = false
 	end
 
 	local function place(part: BasePart, cf: CFrame, transparency: number)
@@ -312,6 +337,7 @@ function TrialHands.new(): Hands
 					local arcCF = root.CFrame * CFrame.new(side, lift, forward) * CFrame.Angles(tilt, 0, math.rad(90))
 					place(swingArc, arcCF, math.clamp(0.72 - 0.5 * arcT, 0.12, 0.9))
 					arcShown = true
+					arcVisible = true
 				end
 			end
 			if useT >= tool.Total then
@@ -320,7 +346,43 @@ function TrialHands.new(): Hands
 			end
 		end
 		if not arcShown then
-			swingArc.Transparency = 1
+			if arcVisible then
+				swingArc.Transparency = 1
+				arcVisible = false
+			end
+		end
+		-- Round 48: dodge trail drawn from the shared clock.
+		local now = os.clock()
+		local dodgeElapsed = now - dodgeStart
+		local dodgeEnd = TrialData.Dodge.Duration + TrialData.Dodge.Recovery
+		local trailAlpha = -1
+		if dodgeElapsed >= 0 and dodgeElapsed < dodgeEnd and character ~= nil then
+			local root = character:FindFirstChild("HumanoidRootPart")
+			if root ~= nil and root:IsA("BasePart") then
+				local inWindow = TrialLogic.dodgeInvulnerable(dodgeStart, now)
+				local travelT = Ease.clamp01(dodgeElapsed / TrialData.Dodge.Duration)
+				local recoverT = Ease.clamp01((dodgeElapsed - TrialData.Dodge.Duration) / TrialData.Dodge.Recovery)
+				local alpha = if inWindow
+					then 0.30
+					elseif dodgeElapsed <= TrialData.Dodge.Duration then 0.30 + 0.3 * travelT
+					else 0.60 + 0.4 * recoverT
+				local sinceGraze = now - grazeAt
+				if sinceGraze >= 0 and sinceGraze < TrialData.Dodge.TrailFlash then
+					alpha = math.min(alpha, 0.05 + 0.55 * (sinceGraze / TrialData.Dodge.TrailFlash))
+				end
+				local shrink = if dodgeElapsed <= TrialData.Dodge.Duration then 1 else 1 - 0.55 * recoverT
+				local dir = Vector3.new(dodgeDirX, 0, dodgeDirZ)
+				local center = root.Position + Vector3.new(0, 0.1, 0) - dir * (1.2 * shrink)
+				dodgeTrail.Size = Vector3.new(2.0, 2.6 * shrink, 3.4 * shrink)
+				dodgeTrail.CFrame = CFrame.lookAt(center, center + dir)
+				dodgeTrail.Transparency = alpha
+				trailShown = true
+				trailAlpha = alpha
+			end
+		end
+		if trailAlpha < 0 and trailShown then
+			dodgeTrail.Transparency = 1
+			trailShown = false
 		end
 		markSwing()
 
@@ -346,10 +408,16 @@ function TrialHands.new(): Hands
 		if weapon == "Hook" then
 			place(hookShaft, heldPose * CFrame.new(0, 0.32, 0) * CFrame.Angles(0, 0, math.rad(90)), 0)
 			place(hookCurve, heldPose * CFrame.new(0.2, 0.9, 0) * CFrame.Angles(0, 0, math.rad(180)), 0)
-			glow.Adornee = hookShaft
+			if glowTarget ~= hookShaft then
+				glowTarget = hookShaft
+				glow.Adornee = hookShaft
+			end
 		else
 			place(baton, heldPose * CFrame.new(0, 0.36, 0) * CFrame.Angles(0, 0, math.rad(90)), 0)
-			glow.Adornee = baton
+			if glowTarget ~= baton then
+				glowTarget = baton
+				glow.Adornee = baton
+			end
 		end
 	end
 
@@ -376,6 +444,11 @@ function TrialHands.new(): Hands
 			useSwing = 1
 			held = false
 			switchT = -1
+			dodgeStart = -10
+			dodgeDirX = 0
+			dodgeDirZ = 1
+			grazeAt = -10
+			trailShown = false
 			glow.Enabled = false
 			folder:SetAttribute("Held", false)
 			markSwing()
@@ -397,6 +470,9 @@ function TrialHands.new(): Hands
 			hideAll()
 			glow.Enabled = false
 			glow.Adornee = nil
+			glowTarget = nil
+			dodgeStart = -10
+			grazeAt = -10
 			useKind = ""
 			useT = -1
 			held = false
@@ -461,6 +537,14 @@ function TrialHands.new(): Hands
 				useKind = "Flare"
 				useT = 0
 			end
+		end,
+		onDodge = function(_self: Hands, now: number, dirX: number, dirZ: number)
+			dodgeStart = now
+			dodgeDirX = dirX
+			dodgeDirZ = dirZ
+		end,
+		onGraze = function(_self: Hands)
+			grazeAt = os.clock()
 		end,
 		destroy = function(_self: Hands)
 			_self:stop()

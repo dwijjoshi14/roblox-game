@@ -52,6 +52,8 @@ export type View = {
 export type TouchCallbacks = {
 	move: (Vector2) -> (),
 	look: (Vector2) -> (),
+	-- Round 48: phone dodge button.
+	dodge: (() -> ())?,
 }
 
 local TrialHud = {}
@@ -1474,6 +1476,19 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 	packBtn.ZIndex = 4
 	packBtn.TextSize = 12
 	packBtn.Visible = false
+	-- Round 48: phone dodge button. Sits in the free slot above PACK, inside
+	-- the right thumb arc, clear of the top bar, health and timer.
+	local dodgeBtn = makeButton(touchParent, "DodgeButton", Hud.Dodge, Palette.Paper, function()
+		if controlsBlocked then
+			return
+		end
+		if touchCallbacks ~= nil and touchCallbacks.dodge ~= nil then
+			touchCallbacks.dodge()
+		end
+	end)
+	dodgeBtn.ZIndex = 4
+	dodgeBtn.TextSize = 12
+	dodgeBtn.Visible = false
 
 	-- ------------------------------------------------------------ scene dim + modal card (result, Patron Call, kiosk)
 	-- Scene dim: comes up behind the gold window when the Patron is declined.
@@ -2161,6 +2176,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 		setRect(strikeBtn, layout.strikeBtn)
 		setRect(flareBtn, layout.flareBtn)
 		setRect(bandageBtn, layout.bandageBtn)
+		setRect(dodgeBtn, layout.dodgeBtn)
 		-- Pack panel: right side, clear of the top bar; USE and CLOSE share its foot.
 		local invW = math.min(300, W - 24)
 		local invH = 158
@@ -2418,6 +2434,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			else Hud.InventoryUseFlare
 		packBtn.Visible = touchMode and inTrial and snapshot.phase == "Active"
 		packBtn.Text = if invOpen then Hud.InventoryClose else Hud.Pack
+		dodgeBtn.Visible = touchMode and inTrial and snapshot.phase == "Active"
 		-- Round 8: the pack slides and scales in, and slides out before it hides.
 		local visibleNow = sessionShown and (invOpen or invClosing)
 		if invOpen and invClosing then
@@ -2621,6 +2638,7 @@ function TrialHud.new(onAction: (string, string?) -> (), touchCallbacks: TouchCa
 			stopPackOpen()
 			invPanel.Visible = false
 			packBtn.Visible = false
+			dodgeBtn.Visible = false
 			hintLabel.Visible = false
 			controlsBlocked = false
 			resetTouchInput()

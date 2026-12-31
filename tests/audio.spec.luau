@@ -130,7 +130,11 @@ for name, id in uploaded do
 	local cue = AudioData.Cues[name]
 	check(`uploaded id on {name}`, cue ~= nil and cue.Id == id)
 end
-local stillEmpty: { [string]: boolean } = {}
+-- Round 48: the dodge hook has a cue and an empty id slot on purpose (no new
+-- asset this round). It is the one known unwired cue.
+local stillEmpty: { [string]: boolean } = {
+	SFX_Dodge_01 = true,
+}
 for name, cue in AudioData.Cues do
 	if cue.Id ~= "" then
 		check(`{name} id is one of the uploaded files`, uploaded[name] == cue.Id)

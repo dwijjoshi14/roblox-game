@@ -1268,6 +1268,159 @@ return function(check: (string, boolean) -> ())
 	)
 	check("card state attribute is set", string.find(hudSource, 'SetAttribute("HudState", hudState)', 1, true) ~= nil)
 
+	-- ------------------------------------------------------------ round 48: dodge and hit response
+
+	local Dodge = TrialData.Dodge
+	local Knockback = TrialData.Knockback
+	check(
+		"dodge numbers",
+		Dodge.Distance == 8
+			and Dodge.Duration == 0.24
+			and Dodge.IFrameStart == 0.03
+			and Dodge.IFrameEnd == 0.20
+			and Dodge.Recovery == 0.18
+			and Dodge.Cooldown == 0.90
+			and Dodge.Cooldown > Dodge.Duration + Dodge.Recovery
+	)
+	-- Direction: movement input wins, standing still is a backstep.
+	local dx, dz = TrialLogic.dodgeDirection(1, 0, 0, -1)
+	check("dodge direction follows input", dx == 1 and dz == 0)
+	local normX, normZ = TrialLogic.dodgeDirection(0.3, 0.4, 0, -1)
+	check(
+		"dodge direction is unit length",
+		normX ~= nil and normZ ~= nil and math.abs(normX - 0.6) < 1e-6 and math.abs(normZ - 0.8) < 1e-6
+	)
+	local backX, backZ = TrialLogic.dodgeDirection(0, 0, 0, -1)
+	check("standing still dodges backward", backX == 0 and backZ == 1)
+	-- I-frame window: 30 ms to 200 ms after the dodge start.
+	local start = 100.0
+	check(
+		"dodge window opens late and closes early",
+		not TrialLogic.dodgeInvulnerable(start, start + 0.0)
+			and not TrialLogic.dodgeInvulnerable(start, start + 0.02)
+			and TrialLogic.dodgeInvulnerable(start, start + 0.03)
+			and TrialLogic.dodgeInvulnerable(start, start + 0.12)
+			and TrialLogic.dodgeInvulnerable(start, start + 0.20)
+			and not TrialLogic.dodgeInvulnerable(start, start + 0.21)
+			and not TrialLogic.dodgeInvulnerable(start, start + 0.24)
+	)
+	check(
+		"dodge window length",
+		math.abs((Dodge.IFrameEnd - Dodge.IFrameStart) - 0.17) < 1e-9 and Dodge.IFrameEnd < Dodge.Duration
+	)
+	-- Cooldown: 0.9 s from the dodge start; busy (travel and recovery) for 0.42 s.
+	check(
+		"dodge cooldown blocks a second dodge",
+		TrialLogic.canDodge(start, start + 0.5) == false
+			and TrialLogic.canDodge(start, start + 0.89) == false
+			and TrialLogic.canDodge(start, start + 0.90) == true
+			and TrialLogic.canDodge(start, start + 1.5) == true
+	)
+	check(
+		"dodge busy covers travel and recovery only",
+		TrialLogic.dodgeBusy(start, start + 0.10)
+			and TrialLogic.dodgeBusy(start, start + 0.24)
+			and TrialLogic.dodgeBusy(start, start + 0.41)
+			and not TrialLogic.dodgeBusy(start, start + 0.42)
+	)
+	-- Tight space: under MinDistance the dodge gives zero travel; otherwise what fits.
+	check(
+		"dodge fails cleanly in a tight space",
+		TrialLogic.dodgeTravel(0) == 0
+			and TrialLogic.dodgeTravel(Dodge.MinDistance - 0.01) == 0
+			and TrialLogic.dodgeTravel(Dodge.MinDistance) == Dodge.MinDistance
+			and TrialLogic.dodgeTravel(3.0) == 3.0
+			and TrialLogic.dodgeTravel(20.0) == Dodge.Distance
+	)
+	-- Bounds clamp keeps the body off the room walls.
+	local carriage = { minX = -27.28, maxX = 27.28, minZ = -6.68, maxZ = 6.68 }
+	check(
+		"bounds leave a body margin to the wall",
+		math.abs(TrialLogic.boundsRoom(0, 0, 1, 0, carriage, 1.2) - (27.28 - 1.2)) < 1e-6
+			and TrialLogic.boundsRoom(27.0, 0, 1, 0, carriage, 1.2) == 0
+			and math.abs(TrialLogic.boundsRoom(0, 0, 0, -1, carriage, 1.2) - (6.68 - 1.2)) < 1e-6
+			and TrialLogic.boundsRoom(0, 0, 0, 0, carriage, 1.2) == 0
+	)
+	-- Knockback cap: two enemies hitting in the same frame share the 4 stud cap.
+	local first, used1, left1 = TrialLogic.knockbackPush(0, 0, TrialLogic.knockbackDistance("Silt"))
+	local second, used2, left2 = TrialLogic.knockbackPush(used1, left1, TrialLogic.knockbackDistance("Silt"))
+	check(
+		"knockback kinds and cap",
+		TrialLogic.knockbackDistance("Moth") == 2.0
+			and TrialLogic.knockbackDistance("Silt") == 2.6
+			and TrialLogic.knockbackDistance("Loam") == 3.4
+			and Knockback.Cap == 4.0
+			and first == 2.6
+			and second == 1.4
+			and math.abs(used2 - Knockback.Cap) < 1e-9
+			and left2 == Knockback.Window
+	)
+	-- Two Loams and two Moths in one frame: total never passes the cap.
+	local a1, au1, al1 = TrialLogic.knockbackPush(0, 0, TrialLogic.knockbackDistance("Loam"))
+	local a2, au2, al2 = TrialLogic.knockbackPush(au1, al1, TrialLogic.knockbackDistance("Loam"))
+	local m1, mu1, ml1 = TrialLogic.knockbackPush(0, 0, TrialLogic.knockbackDistance("Moth"))
+	local m2, mu2, ml2 = TrialLogic.knockbackPush(mu1, ml1, TrialLogic.knockbackDistance("Moth"))
+	check(
+		"two enemies in one frame never pass the cap",
+		a1 == 3.4
+			and math.abs(a2 - 0.6) < 1e-9
+			and math.abs(au2 - 4.0) < 1e-9
+			and al2 == Knockback.Window
+			and m1 == 2.0
+			and m2 == 2.0
+			and mu2 == 4.0
+			and ml2 == Knockback.Window
+	)
+	local third, thirdUsed, thirdLeft = TrialLogic.knockbackPush(4.0, 0.2, 3.4)
+	check("spent budget blocks a third push in the window", third == 0 and thirdUsed == 4.0 and thirdLeft == 0.2)
+	-- Window decay: inside the window the budget stays, after it the budget resets.
+	local du, dl = TrialLogic.knockbackDecay(4.0, 0.45, 0.30)
+	check("budget holds inside the window", du == 4.0 and math.abs(dl - 0.15) < 1e-9)
+	local du2, dl2 = TrialLogic.knockbackDecay(4.0, 0.15, 0.15)
+	check("budget resets after the window", du2 == 0 and dl2 == 0)
+	local re1, reUsed, reLeft = TrialLogic.knockbackPush(du2, dl2, 3.4)
+	check("fresh window pays the full push again", re1 == 3.4 and reUsed == 3.4 and reLeft == Knockback.Window)
+	-- Wall clamp for knockback: what fits, never through the wall.
+	check(
+		"knockback travel stops at the wall",
+		TrialLogic.knockbackTravel(2.6, 0) == 0
+			and TrialLogic.knockbackTravel(2.6, 0.8) == 0.8
+			and TrialLogic.knockbackTravel(2.6, 6) == 2.6
+	)
+	-- Hurt recovery: 0.30 s.
+	check(
+		"hurt recovery absorbs follow-up hits",
+		TrialLogic.hurtRecovering(10.30, 10.0)
+			and TrialLogic.hurtRecovering(10.30, 10.29)
+			and not TrialLogic.hurtRecovering(10.30, 10.30)
+			and not TrialLogic.hurtRecovering(10.30, 10.5)
+	)
+	-- Phone dodge button at 568 x 320: in the right thumb arc, clear of the top
+	-- bar, health and timer, and a full 48 px target.
+	local phoneFight = TrialLayout.compute(568, 320, false, true)
+	local topLine = { phoneFight.timer, phoneFight.health, phoneFight.marks, phoneFight.wave, phoneFight.flares }
+	local topClean = true
+	for _, cell in topLine do
+		if TrialLayout.overlaps(phoneFight.dodgeBtn, cell) then
+			topClean = false
+		end
+	end
+	check(
+		"phone dodge button sits above PACK in the thumb arc",
+		phoneFight.dodgeBtn.x >= 360
+			and phoneFight.dodgeBtn.x + phoneFight.dodgeBtn.w <= 568 - 100
+			and phoneFight.dodgeBtn.y > phoneFight.timer.y + phoneFight.timer.h
+			and phoneFight.dodgeBtn.y < phoneFight.packBtn.y
+			and phoneFight.dodgeBtn.w >= 48
+			and phoneFight.dodgeBtn.h >= 48
+			and topClean
+			and not TrialLayout.overlaps(phoneFight.dodgeBtn, phoneFight.packBtn)
+			and not TrialLayout.overlaps(phoneFight.dodgeBtn, phoneFight.flareBtn)
+			and #TrialLayout.validate(phoneFight, 568, 320) == 0
+	)
+	local desktop = TrialLayout.compute(1280, 720, false, false)
+	check("desktop has no extra dodge button", desktop.dodgeBtn.w == 0 and desktop.dodgeBtn.h == 0)
+
 	-- ------------------------------------------------------------ sound cues: existing names only
 
 	local audioDataSource = fs.readFile("src/shared/AudioData.luau")

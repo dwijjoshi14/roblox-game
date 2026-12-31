@@ -1771,3 +1771,61 @@ average is 60.0 fps. Earlier samples taken with a leftover live
 RobloxPlayerBeta process on the host read p95 31.4 to 33.4 ms with the
 same 4 enemies, and 32.3 ms with no enemies on screen; after that process
 was closed, every sample read 18.2 to 18.5 ms.
+
+## Round 48 (BUILD 48)
+
+No existing count moved (menu 406 parts, touch 404, lights 12, emitters 8,
+beams 11, trial arena 163, trial train 230, cutscene set 373, city subset
+165). `build/Place_r48.rbxlx` 1,421,362 bytes (round 47: 1,388,744; growth
+is code). New runtime parts: one pooled pale cyan `HandDodgeTrail` part in
+the hand rig (client only). New GUI instances: `DodgeButton` (touch layer
+only, one TextButton) and the `HurtBearing` tick in TrialFeedbackGui (one
+Frame, one UICorner, one UIStroke). No new lights, emitters, beams, textures
+or server parts.
+
+Per-frame work removed (the headroom pass): `TrialEnemyAnim` no longer scans
+the set folder every frame (the scan runs on `ChildAdded`/`ChildRemoved` and
+the loop walks a cached track list), `setTell` writes the highlight and
+eye/mark colours only on a state edge and rounds the pulse to 1/40, and the
+telegraph marker is hidden only on the transition out of wind-up;
+`TrialEffects` overlay writes (vignette edges, desaturation, hit flash, gold
+flash and the low-health fan-out) are guarded by their last value so an idle
+frame touches no overlay property; `TrialHands` writes swing arc transparency
+and glow adornee only on change; `TrialBody` writes `WalkSpeed` only on
+change.
+
+Per-frame work added: a `TrialController` local dodge clock (one `os.clock`
+read per frame and the `dodgeBusyUntil` compare, no dodge active on most
+frames); `TrialBody` dodge pose only while a dodge or its recovery runs
+(0.42 s per dodge); `TrialHands` trail transparency only while visible
+(0.24 s per dodge, plus a 0.14 s graze flash); `TrialEffects` hurt tick on
+its 0.55 s window after a hurt event; `TrialHud` shows or hides the dodge
+button on snapshot phase. Hitstop and the telegraph leads are unchanged. On
+the server, one `Heartbeat` loop (`advanceMoves`) returns at once when no
+move is active.
+
+Phone frame time (Studio Play, Small phone 568 x 320, viewport 568 x 378,
+Trial One wave 1 with flares at 0.11 / 2.91 / 5.91 s, 4 enemies alive and on
+screen, 12 s RenderStepped sample; before = round 47 runs 2 to 4; after =
+round 48 runs 1 to 3, one Studio process, 683 to 686 frames each):
+
+| Run | avg ms | p95 ms | p99 ms | max ms | frames > 20 ms | frames > 33 ms |
+| --- | ------ | ------ | ------ | ------ | -------------- | -------------- |
+| 47-2 | 16.66 | 18.45 | 19.21 | 20.97 | 2 | 0 |
+| 47-3 | 16.66 | 18.41 | 19.24 | 43.25 | 3 | 1 |
+| 47-4 | 16.66 | 18.21 | 18.94 | 20.09 | 1 | 0 |
+| 48-1 | 16.69 | 18.04 | 19.04 | 57.09 | 2 | 1 |
+| 48-2 | 16.72 | 18.26 | 19.84 | 63.77 | 5 | 2 |
+| 48-3 | 16.67 | 17.93 | 18.79 | 26.94 | 1 | 0 |
+
+All three round 48 runs: hp read 68 at the end (the Bearer was alive; the
+sampler read Humanoid.Health), 4 enemies alive and on screen, 0 console
+errors. p95 mean is 18.08 ms against
+18.36 ms before (0.28 ms lower) and the target p95 below 18 ms was met in 1
+of 3 runs (17.93 ms), with 18.04 and 18.26 ms over. p99 mean is 19.22 against
+19.13 ms; frames over 20 ms 2 / 5 / 1 against 2 / 3 / 1; frames over 33 ms
+1 / 2 / 0 against 0 / 1 / 0, from two 57 and 64 ms outliers and one 27 ms
+outlier that were not traced. Average stayed 60.0 fps. Studio Play is
+vsync-capped at 60 fps, so the removed idle-frame writes do not show as a
+large p95 drop; the cuts are visible in the code and the remaining frame
+cost is mostly rendering. Measured in Studio on this PC, not on a phone.

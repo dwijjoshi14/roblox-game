@@ -73,6 +73,7 @@ This is the working list of every sound our Roblox game will need. No game conce
 | SFX_Hit_Heavy_01 | Heavy hit | Big hit or critical hit | 250-450 ms | Thick impact with low thump and small crackle | No | | Play with screen shake |
 | SFX_Swing_01 | Swing | Weapon or tool swing | 150-300 ms | Fast air whoosh | No | | |
 | SFX_Dash_01 | Dash or sprint | Quick movement ability | 200-400 ms | Short jet whoosh | No | | Optional |
+| SFX_Dodge_01 | Bearer dodge | Short step or roll out of a hit (round 48) | 120-220 ms | Fast cloth and air whoosh | No | | Hook only, slot empty |
 | SFX_Pickup_01 | Pickup | Collect a pickup | 120-250 ms | Rising blip | No | | Pitch up slightly on chains |
 | SFX_LevelUp_01 | Level up | Level or rank up | 700-1200 ms | Rising arpeggio, retro arcade | No | | Optional |
 | SFX_Fail_01 | Fail or lose | Action failed, no health | 400-700 ms | Descending tone, soft | No | | Not punishing |

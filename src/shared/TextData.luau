@@ -337,6 +337,8 @@ TextData.Trial = {
 		Baton = "BATON",
 		Kiosk = "KIOSK",
 		Search = "SEARCH",
+		-- Round 48: touch dodge button label.
+		Dodge = "DODGE",
 		-- Pack (inventory) panel, desktop key hints and touch pack button.
 		Pack = "PACK",
 		InventoryTitle = "PACK // WHAT YOU CARRY",
@@ -511,6 +513,8 @@ TextData.TrialTwo = {
 		Marks = "MARKS {marks}",
 		Flares = "FLARE {flares}",
 		Bandage = "BANDAGE {bandage}",
+		-- Round 48: touch dodge button label.
+		Dodge = "DODGE",
 		-- Pack (inventory) panel, desktop key hints and touch pack button.
 		Pack = "PACK",
 		InventoryTitle = "PACK // WHAT YOU CARRY",

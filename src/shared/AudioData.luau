@@ -677,6 +677,18 @@ AudioData.Cues = {
 		MaxDistance = 50,
 		Duck = false,
 	},
+	-- Round 48: dodge whoosh hook. Id is empty on purpose: no new asset this
+	-- round, the call is skipped quietly and logged once until a file lands here.
+	SFX_Dodge_01 = {
+		File = "dodge_step.mp3",
+		Id = "",
+		Looped = false,
+		Volume = 0.42,
+		PitchMin = 0.96,
+		PitchMax = 1.06,
+		MaxDistance = 0,
+		Duck = false,
+	},
 	SFX_Moth_Wings = {
 		File = "moth_wings.mp3",
 		Id = "107846615294313",

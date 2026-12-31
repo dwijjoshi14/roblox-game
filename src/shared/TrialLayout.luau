@@ -32,6 +32,8 @@ export type Layout = {
 	strikeBtn: Rect,
 	flareBtn: Rect,
 	bandageBtn: Rect,
+	-- Round 48: phone dodge button in the free slot above PACK. Zero on desktop.
+	dodgeBtn: Rect,
 	window: Rect,
 	movePad: Rect,
 	moveKnob: Rect,
@@ -331,6 +333,7 @@ local function computeDesktop(width: number, height: number, panelOpen: boolean,
 		strikeBtn = strikeBtn,
 		flareBtn = flareBtn,
 		bandageBtn = bandageBtn,
+		dodgeBtn = zero(),
 		window = modalRect(width, height),
 		movePad = zero(),
 		moveKnob = zero(),
@@ -408,6 +411,15 @@ local function computeTouch(width: number, height: number, panelOpen: boolean, c
 	-- thumb target. It used to be an 82 x 26 strip under the swing button that
 	-- overlapped the BATON hit area and swallowed the tap (round 6).
 	local packBtn = rect(bandageBtn.x, bandageBtn.y - GDIM - 48, bandageW, 48)
+	-- Round 48: dodge sits in the free slot above PACK, under the top-right
+	-- button row, inside the right thumb arc. It never touches the top bar,
+	-- the health cell or the timer. On a short landscape screen it fills the
+	-- slot exactly between the row and PACK.
+	local rowBottom = rowY + touchH
+	local dodgeGap = packBtn.y - GDIM - rowBottom
+	local dodgeH = math.clamp(dodgeGap, TOUCH_MIN, 64)
+	local dodgeY = rowBottom + math.max(0, math.min(GDIM, dodgeGap - dodgeH))
+	local dodgeBtn = rect(packBtn.x, dodgeY, 92, dodgeH)
 
 	return {
 		touch = true,
@@ -425,6 +437,7 @@ local function computeTouch(width: number, height: number, panelOpen: boolean, c
 		strikeBtn = swingBtn,
 		flareBtn = flareBtn,
 		bandageBtn = bandageBtn,
+		dodgeBtn = dodgeBtn,
 		window = modalRect(width, height),
 		movePad = movePad,
 		moveKnob = moveKnob,
@@ -473,6 +486,7 @@ function TrialLayout.validate(layout: Layout, W: number, H: number): { string }
 	}
 	if layout.touch then
 		interactive.packBtn = layout.packBtn
+		interactive.dodgeBtn = layout.dodgeBtn
 	end
 	local buttonNames = { "readBtn", "kioskBtn", "searchBtn", "strikeBtn", "flareBtn", "bandageBtn" }
 	local all: { [string]: Rect } = {
@@ -511,10 +525,12 @@ function TrialLayout.validate(layout: Layout, W: number, H: number): { string }
 		all.moveKnob = layout.moveKnob
 		all.pauseBtn = layout.pauseBtn
 		all.packBtn = layout.packBtn
+		all.dodgeBtn = layout.dodgeBtn
 		table.insert(names, "movePad")
 		table.insert(names, "moveKnob")
 		table.insert(names, "pauseBtn")
 		table.insert(names, "packBtn")
+		table.insert(names, "dodgeBtn")
 		interactive.movePad = layout.movePad
 		interactive.moveKnob = layout.moveKnob
 		interactive.pauseBtn = layout.pauseBtn
@@ -522,9 +538,11 @@ function TrialLayout.validate(layout: Layout, W: number, H: number): { string }
 		table.insert(buttonNames, "moveKnob")
 		table.insert(buttonNames, "pauseBtn")
 		table.insert(buttonNames, "packBtn")
+		table.insert(buttonNames, "dodgeBtn")
 		table.insert(boxes, "movePad")
 		table.insert(boxes, "pauseBtn")
 		table.insert(boxes, "packBtn")
+		table.insert(boxes, "dodgeBtn")
 	end
 	for _, name in names do
 		if not inside(all[name], W, H) then
@@ -542,7 +560,17 @@ function TrialLayout.validate(layout: Layout, W: number, H: number): { string }
 			table.insert(problems, "movePad below rest ring size")
 		end
 		for _, name in
-			{ "readBtn", "kioskBtn", "searchBtn", "strikeBtn", "flareBtn", "bandageBtn", "packBtn", "pauseBtn" }
+			{
+				"readBtn",
+				"kioskBtn",
+				"searchBtn",
+				"strikeBtn",
+				"flareBtn",
+				"bandageBtn",
+				"packBtn",
+				"pauseBtn",
+				"dodgeBtn",
+			}
 		do
 			if layout[name].w < TOUCH_MIN or layout[name].h < TOUCH_MIN then
 				table.insert(problems, `{name} below 48 px thumb target`)
@@ -557,6 +585,7 @@ function TrialLayout.validate(layout: Layout, W: number, H: number): { string }
 				"flareBtn",
 				"bandageBtn",
 				"packBtn",
+				"dodgeBtn",
 				"movePad",
 				"pauseBtn",
 			}

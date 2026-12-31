@@ -34,6 +34,8 @@ export type Body = {
 	setTouchMove: (self: Body, magnitude: number) -> (),
 	setHeld: (self: Body, held: boolean) -> (),
 	onEvent: (self: Body, eventName: string, data: any) -> (),
+	-- Round 48: start a dodge pose at clock time now toward flat (dirX, dirZ).
+	onDodge: (self: Body, now: number, dirX: number, dirZ: number) -> (),
 	destroy: (self: Body) -> (),
 }
 
@@ -55,6 +57,10 @@ function TrialBody.new(): Body
 	local swingStep = 0
 	local swingIndex = 1
 	local held = false
+	-- Round 48: dodge pose. Travel leans into the step, recovery eases back.
+	local dodgeStart = -10
+	local dodgeDirX = 0
+	local dodgeDirZ = 1
 	local character: Model? = nil
 	local joints: { [string]: Joint } = {}
 	local oldWalkSpeed: number? = nil
@@ -183,6 +189,23 @@ function TrialBody.new(): Body
 			collectJoints(model)
 		end
 
+		-- Round 48: dodge timeline from the shared clock. dodging covers travel
+		-- and recovery; the Bearer cannot walk or swing until it ends.
+		local now = os.clock()
+		local dodgeElapsed = now - dodgeStart
+		local dodgeTotal = TrialData.Dodge.Duration + TrialData.Dodge.Recovery
+		local dodging = dodgeElapsed >= 0 and dodgeElapsed < dodgeTotal
+		local dodgeW = 0
+		if dodging then
+			if dodgeElapsed <= TrialData.Dodge.Duration then
+				local t = Ease.clamp01(dodgeElapsed / (TrialData.Dodge.Duration * 0.42))
+				dodgeW = Ease.outQuad(t)
+			else
+				local t = Ease.clamp01((dodgeElapsed - TrialData.Dodge.Duration) / TrialData.Dodge.Recovery)
+				dodgeW = (1 - t) * (1 - t)
+			end
+		end
+
 		-- Run input: Shift on a keyboard, or a far push on the touch stick.
 		local shiftDown = UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
 		local wantsRun = shiftDown or touchMagnitude >= 0.88
@@ -190,6 +213,16 @@ function TrialBody.new(): Body
 		local moving = moveDir.Magnitude > 0.05
 		local velocity = root.AssemblyLinearVelocity
 		local groundSpeed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
+
+		if dodging then
+			-- The server drives the step. Kill drift during travel, and hold the
+			-- walk cycle so the legs do not run under the dodge pose.
+			if dodgeElapsed <= TrialData.Dodge.Duration and groundSpeed > 0.01 then
+				root.AssemblyLinearVelocity = Vector3.new(0, velocity.Y, 0)
+				groundSpeed = 0
+			end
+			moving = false
+		end
 
 		-- Stop at once: no carried horizontal slide when input ends.
 		if not moving and groundSpeed > 0.1 then
@@ -210,7 +243,10 @@ function TrialBody.new(): Body
 		local speed = if moving
 			then math.max(groundSpeed, if wantsRun then run.Speed * 0.6 else walk.Speed * 0.6)
 			else 0
-		humanoid.WalkSpeed = if wantsRun then run.Speed else walk.Speed
+		local walkSpeed = if dodging then 0 elseif wantsRun then run.Speed else walk.Speed
+		if humanoid.WalkSpeed ~= walkSpeed then
+			humanoid.WalkSpeed = walkSpeed
+		end
 		local stride = if wantsRun then run.Stride else walk.Stride
 		if moving then
 			phase = (phase + (speed * dt) / stride) % 1
@@ -226,7 +262,7 @@ function TrialBody.new(): Body
 				swinging = false
 			end
 		end
-		if swinging and not reduceMotion then
+		if swinging and not reduceMotion and not dodging then
 			local fraction = stepFraction()
 			local delta = (fraction - swingStep) * swingDef.Step
 			swingStep = fraction
@@ -267,6 +303,31 @@ function TrialBody.new(): Body
 				math.sin(elapsed * 1.6) * idle.Sway * motionScale
 			)
 		end
+
+		-- Round 48: dodge pose overrides the joints. The step direction in the
+		-- Bearer's own frame sets the lean: a forward step ducks in, a backstep
+		-- leans away, a side step rolls the shoulders. The baton arm tucks in.
+		if dodgeW > 0.001 then
+			local look = root.CFrame.LookVector
+			local fx, fz = look.X, look.Z
+			local fl = math.sqrt(fx * fx + fz * fz)
+			if fl > 0.01 then
+				fx, fz = fx / fl, fz / fl
+			else
+				fx, fz = 0, -1
+			end
+			local rx, rz = -fz, fx
+			local side = math.clamp(dodgeDirX * rx + dodgeDirZ * rz, -1, 1)
+			local fwd = math.clamp(dodgeDirX * fx + dodgeDirZ * fz, -1, 1)
+			local motionScaleDodge = if reduceMotion then 0.35 else 1
+			local w = dodgeW * motionScaleDodge
+			local tuck = math.rad(44) * w
+			setJoint("Waist", fwd * math.rad(30) * w, side * math.rad(-12) * w, side * math.rad(30) * w)
+			setJoint("LeftHip", tuck, 0, 0)
+			setJoint("RightHip", -tuck * 0.7, 0, 0)
+			setJoint("LeftShoulder", math.rad(-26) * w, 0, math.rad(-16) * w)
+			setJoint("RightShoulder", math.rad(-34) * w, 0, math.rad(14) * w)
+		end
 	end
 
 	local body: Body
@@ -280,6 +341,9 @@ function TrialBody.new(): Body
 			swingStep = 0
 			swingIndex = 1
 			held = false
+			dodgeStart = -10
+			dodgeDirX = 0
+			dodgeDirZ = 1
 			moveWeight = 0
 			runWeight = 0
 			phase = 0
@@ -314,6 +378,9 @@ function TrialBody.new(): Body
 			swingStep = 0
 			swingIndex = 1
 			held = false
+			dodgeStart = -10
+			dodgeDirX = 0
+			dodgeDirZ = 1
 			phase = 0
 			moveWeight = 0
 			runWeight = 0
@@ -348,6 +415,14 @@ function TrialBody.new(): Body
 				end
 				swingIndex = index
 			end
+		end,
+		-- Round 48: a dodge cancels any swing in flight and starts the dodge pose.
+		onDodge = function(_self: Body, now: number, dirX: number, dirZ: number)
+			dodgeStart = now
+			dodgeDirX = dirX
+			dodgeDirZ = dirZ
+			swingT = -1
+			swingStep = 0
 		end,
 		destroy = function(_self: Body)
 			_self:stop()

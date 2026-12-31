@@ -249,6 +249,8 @@ type Player = {
 	keepMul: number,
 	attackMul: number,
 	whiff: number,
+	-- Round 48: hurt recovery end time; hits inside it are absorbed.
+	hurtUntil: number,
 	hitsTaken: number,
 	swings: number,
 	hitsLanded: number,
@@ -305,6 +307,7 @@ local function newPlayer(slot: number, profile: Profile, seed: number): Player
 		keepMul = metaRandom(rng, 0.92, 1.08),
 		attackMul = metaRandom(rng, 0.95, 1.05),
 		whiff = clamp(profile.whiff * metaRandom(rng, 0.75, 1.25), 0, 0.7),
+		hurtUntil = -10,
 		hitsTaken = 0,
 		swings = 0,
 		hitsLanded = 0,
@@ -705,9 +708,10 @@ function Balance.run(profile: Profile, members: number, seed: number): RoomResul
 				enemy.windupLeft -= dt
 				if enemy.windupLeft <= 0 then
 					local d = flat(enemy.x, enemy.z, target.x, target.z)
-					if d <= def.AttackRange * 1.5 then
+					if d <= def.AttackRange * 1.5 and not TrialLogic.hurtRecovering(target.hurtUntil, elapsed) then
 						target.health = TrialLogic.applyDamage(target.health, def.Damage)
 						target.hitsTaken += 1
+						target.hurtUntil = elapsed + TrialData.Knockback.HurtRecovery
 						if TrialLogic.isFallen(target.health) then
 							target.alive = false
 							target.deathTime = elapsed

@@ -28,6 +28,7 @@
 --]]
 
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Aftermath = require(Shared:WaitForChild("Aftermath"))
@@ -76,6 +77,18 @@ type DyingEnemy = {
 }
 
 type Phase = "Idle" | "Active" | "Clear" | "Fail"
+
+-- Round 48: one server driven straight move for a Bearer: a dodge step or a
+-- knockback push, advanced on Heartbeat from the start to the target point.
+type Move = {
+	kind: string,
+	startedAt: number,
+	duration: number,
+	fromX: number,
+	fromZ: number,
+	toX: number,
+	toZ: number,
+}
 
 type SpawnItem = { kind: string, point: string }
 
@@ -127,6 +140,20 @@ type Trial = {
 	-- members who were present for the run, not last-second joiners.
 	joinedAtElapsed: number,
 	lastBandage: number,
+	-- Round 48: dodge and hit response. dodgeStart is the last dodge start
+	-- (cooldown and i-frames read from it), move is the active step or push,
+	-- knockUsed/knockWindow/knockAt hold the shared knockback budget and
+	-- hurtUntil is the recovery window that absorbs follow-up hits.
+	dodgeStart: number,
+	dodgeX: number,
+	dodgeZ: number,
+	move: Move?,
+	knockUsed: number,
+	knockWindow: number,
+	knockAt: number,
+	hurtUntil: number,
+	hurtX: number,
+	hurtZ: number,
 }
 
 type Room = {
@@ -464,6 +491,10 @@ local function send(player: Player, trial: Trial, force: boolean)
 		hitY = trial.hitY,
 		hitZ = trial.hitZ,
 		swing = trial.swing,
+		dodgeX = trial.dodgeX,
+		dodgeZ = trial.dodgeZ,
+		hurtX = trial.hurtX,
+		hurtZ = trial.hurtZ,
 		flareId = trial.flareId,
 		fxX = trial.fxX,
 		fxY = trial.fxY,
@@ -793,6 +824,16 @@ local function makeMember(player: Player, room: Room, trialId: string, def: any,
 		slot = slot,
 		joinedAtElapsed = room.elapsed,
 		lastBandage = -10,
+		dodgeStart = -10,
+		dodgeX = 0,
+		dodgeZ = 1,
+		move = nil,
+		knockUsed = 0,
+		knockWindow = 0,
+		knockAt = -10,
+		hurtUntil = -10,
+		hurtX = 0,
+		hurtZ = 0,
 	}
 	return trial
 end
@@ -899,18 +940,210 @@ local function failMember(trial: Trial, line: string)
 	end
 end
 
-local function damageBearer(trial: Trial, amount: number)
+-- ------------------------------------------------------------------ round 48: dodge and hit response
+
+local dodgeParams = RaycastParams.new()
+dodgeParams.FilterType = Enum.RaycastFilterType.Exclude
+dodgeParams.IgnoreWater = true
+
+-- Clear flat distance for a straight dodge step or knockback push from the
+-- root. One sphere sweep at hip height against the carriage walls and the
+-- train set, clamped to the room bounds with a body margin. Room characters
+-- are ignored so a teammate never blocks a dodge or a push.
+local function clearRun(
+	room: Room,
+	root: BasePart,
+	dirX: number,
+	dirZ: number,
+	maxDist: number,
+	clearance: number,
+	margin: number
+): number
+	local bounds = setFor(room.trialId).bounds
+	local origin = root.Position
+	local roomLeft = TrialLogic.boundsRoom(origin.X, origin.Z, dirX, dirZ, bounds, margin)
+	local limit = math.min(maxDist, roomLeft)
+	if limit <= 0.01 then
+		return 0
+	end
+	local filter: { Instance } = {}
+	for _, member in memberList(room) do
+		local character = member.player.Character
+		if character ~= nil then
+			table.insert(filter, character)
+		end
+	end
+	dodgeParams.FilterDescendantsInstances = filter
+	local lower = Vector3.new(origin.X, origin.Y - 1.0, origin.Z)
+	local hit = workspace:Spherecast(lower, clearance, Vector3.new(dirX, 0, dirZ) * limit, dodgeParams)
+	if hit ~= nil then
+		return math.clamp(hit.Distance, 0, limit)
+	end
+	return limit
+end
+
+-- Place the root flat at x, z and kill horizontal drift so the server driven
+-- path is the whole of the motion.
+local function placeFlat(root: BasePart, x: number, z: number)
+	local p = root.Position
+	if math.abs(p.X - x) < 0.001 and math.abs(p.Z - z) < 0.001 then
+		return
+	end
+	root.CFrame = CFrame.new(x, p.Y, z) * (root.CFrame - p)
+	local velocity = root.AssemblyLinearVelocity
+	if math.abs(velocity.X) > 0.01 or math.abs(velocity.Z) > 0.01 then
+		root.AssemblyLinearVelocity = Vector3.new(0, velocity.Y, 0)
+	end
+end
+
+-- One Heartbeat loop advances every active dodge step and knockback push.
+local function advanceMoves()
+	local now = os.clock()
+	for _, trial in trials do
+		local move = trial.move
+		if move ~= nil then
+			local root = rootOf(trial.player)
+			if root == nil then
+				trial.move = nil
+			else
+				local t = math.clamp((now - move.startedAt) / math.max(0.001, move.duration), 0, 1)
+				placeFlat(root, move.fromX + (move.toX - move.fromX) * t, move.fromZ + (move.toZ - move.fromZ) * t)
+				if t >= 1 then
+					trial.move = nil
+				end
+			end
+		end
+	end
+end
+RunService.Heartbeat:Connect(advanceMoves)
+
+-- Dodge: the client sends only a flat direction (or nothing). The server owns
+-- the cooldown, the step, the i-frames and the clear-space test.
+local function handleDodge(player: Player, trial: Trial, value: unknown)
 	if trial.phase ~= "Active" then
 		return
 	end
+	local now = os.clock()
+	if not TrialLogic.canDodge(trial.dodgeStart, now) or trial.move ~= nil then
+		return
+	end
+	local root = rootOf(player)
+	if root == nil then
+		return
+	end
+	local inX, inZ = 0, 0
+	if typeof(value) == "table" then
+		local rawX = (value :: any).x
+		local rawZ = (value :: any).z
+		if typeof(rawX) == "number" and typeof(rawZ) == "number" and rawX == rawX and rawZ == rawZ then
+			inX = math.clamp(rawX, -1, 1)
+			inZ = math.clamp(rawZ, -1, 1)
+		end
+	end
+	local look = root.CFrame.LookVector
+	local dirX, dirZ = TrialLogic.dodgeDirection(inX, inZ, look.X, look.Z)
+	if dirX == nil or dirZ == nil then
+		return
+	end
+	local free = clearRun(
+		trial.room,
+		root,
+		dirX,
+		dirZ,
+		TrialData.Dodge.Distance,
+		TrialData.Dodge.Clearance,
+		TrialData.Dodge.EdgeMargin
+	)
+	local travel = TrialLogic.dodgeTravel(free)
+	if travel <= 0 then
+		-- Tight space: fail cleanly. No cooldown spent, no i-frames, no step.
+		return
+	end
+	trial.dodgeStart = now
+	trial.dodgeX = dirX
+	trial.dodgeZ = dirZ
+	local pos = root.Position
+	trial.move = {
+		kind = "Dodge",
+		startedAt = now,
+		duration = TrialData.Dodge.Duration,
+		fromX = pos.X,
+		fromZ = pos.Z,
+		toX = pos.X + dirX * travel,
+		toZ = pos.Z + dirZ * travel,
+	}
+	setEvent(trial, TrialData.Events.Dodge)
+	send(player, trial, true)
+end
+
+local function damageBearer(trial: Trial, amount: number, kind: string?, enemyPos: Vector3?)
+	if trial.phase ~= "Active" then
+		return
+	end
+	local now = os.clock()
 	trial.health = TrialLogic.applyDamage(trial.health, amount)
 	mirrorHealth(trial.player, trial.health)
 	if TrialLogic.isFallen(trial.health) then
 		failMember(trial, trial.def.Lines.Fail)
-	else
-		setEvent(trial, TrialData.Events.Hurt)
-		trial.dirty = true
+		return
 	end
+	-- Round 48: short recovery after a landed hit. Any hit that arrives inside
+	-- it is absorbed, so a pack of enemies cannot chain hits frame after frame.
+	trial.hurtUntil = now + TrialData.Knockback.HurtRecovery
+	local root = rootOf(trial.player)
+	local px, pz = 0, 0
+	if root ~= nil then
+		local p = root.Position
+		px, pz = p.X, p.Z
+	end
+	-- Push flat away from the attacker; the bearing points back at the attacker.
+	local bx, bz = 0, 0
+	if enemyPos ~= nil then
+		local dx = px - enemyPos.X
+		local dz = pz - enemyPos.Z
+		local len = math.sqrt(dx * dx + dz * dz)
+		if len > 0.01 then
+			bx, bz = dx / len, dz / len
+		end
+	end
+	if bx == 0 and bz == 0 and root ~= nil then
+		local look = root.CFrame.LookVector
+		local flat = math.sqrt(look.X * look.X + look.Z * look.Z)
+		if flat > 0.01 then
+			bx, bz = look.X / flat, look.Z / flat
+		else
+			bx, bz = 0, 1
+		end
+	end
+	trial.hurtX = -bx
+	trial.hurtZ = -bz
+	-- Shared knockback budget inside a short window (cap 4 studs).
+	trial.knockUsed, trial.knockWindow =
+		TrialLogic.knockbackDecay(trial.knockUsed, trial.knockWindow, now - trial.knockAt)
+	trial.knockAt = now
+	local wanted = TrialLogic.knockbackDistance(if kind then kind else "Silt")
+	local push, used, windowLeft = TrialLogic.knockbackPush(trial.knockUsed, trial.knockWindow, wanted)
+	trial.knockUsed = used
+	trial.knockWindow = windowLeft
+	if push > 0.01 and root ~= nil then
+		local free =
+			clearRun(trial.room, root, bx, bz, push, TrialData.Knockback.Clearance, TrialData.Knockback.EdgeMargin)
+		local travel = TrialLogic.knockbackTravel(push, free)
+		if travel > 0.01 then
+			local p = root.Position
+			trial.move = {
+				kind = "Knock",
+				startedAt = now,
+				duration = TrialData.Knockback.Duration,
+				fromX = p.X,
+				fromZ = p.Z,
+				toX = p.X + bx * travel,
+				toZ = p.Z + bz * travel,
+			}
+		end
+	end
+	setEvent(trial, TrialData.Events.Hurt)
+	trial.dirty = true
 end
 
 -- Clock reached 2:00 (Trial One) or 4:30 (Trial Two): every standing member clears.
@@ -1304,7 +1537,14 @@ local function updateEnemies(room: Room, dt: number)
 					and target.player.Parent == Players
 					and flatDistance(enemy.pos, targetPos) <= edef.AttackRange * 1.5
 				then
-					damageBearer(target, edef.Damage)
+					local now = os.clock()
+					if TrialLogic.dodgeInvulnerable(target.dodgeStart, now) then
+						-- Round 48: the dodge window took the hit. No damage, no push.
+						setEvent(target, TrialData.Events.Graze)
+						target.dirty = true
+					elseif not TrialLogic.hurtRecovering(target.hurtUntil, now) then
+						damageBearer(target, edef.Damage, enemy.kind, enemy.pos)
+					end
 				end
 				enemy.state = "Walk"
 				enemy.attackCooldown = edef.Cooldown
@@ -1520,6 +1760,10 @@ local function handleSwing(player: Player, trial: Trial)
 	end
 	local now = os.clock()
 	if not TrialLogic.canSwing(trial.lastSwing, now) then
+		return
+	end
+	-- Round 48: no swing while a dodge step, its recovery or a knockback runs.
+	if trial.move ~= nil or TrialLogic.dodgeBusy(trial.dodgeStart, now) then
 		return
 	end
 	local root = rootOf(player)
@@ -2031,6 +2275,8 @@ local function onAction(player: Player, action: unknown, value: unknown)
 	end
 	if action == "Swing" then
 		handleSwing(player, trial)
+	elseif action == "Dodge" then
+		handleDodge(player, trial, value)
 	elseif action == "Flare" then
 		handleFlare(player, trial)
 	elseif action == "Bandage" then

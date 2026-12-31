@@ -279,6 +279,28 @@ function TrialEffects.new(): Effects
 	goldFlash.ZIndex = 1
 	goldFlash.Parent = gui
 
+	-- Round 48: hurt bearing. A gold tick sits near the screen edge on the side
+	-- the hit came from for 0.55 s, so the camera shake has a direction.
+	local hurtTick = Instance.new("Frame")
+	hurtTick.Name = "HurtBearing"
+	hurtTick.AnchorPoint = Vector2.new(0.5, 0.5)
+	hurtTick.Size = UDim2.fromOffset(72, 6)
+	hurtTick.BackgroundColor3 = Color3.fromRGB(255, 200, 87)
+	hurtTick.BorderSizePixel = 0
+	hurtTick.Visible = false
+	hurtTick.ZIndex = 6
+	hurtTick.Parent = gui
+	local hurtTickCorner = Instance.new("UICorner")
+	hurtTickCorner.CornerRadius = UDim.new(1, 0)
+	hurtTickCorner.Parent = hurtTick
+	local hurtTickStroke = Instance.new("UIStroke")
+	hurtTickStroke.Color = Color3.fromRGB(255, 240, 200)
+	hurtTickStroke.Thickness = 1
+	hurtTickStroke.Transparency = 0.4
+	hurtTickStroke.Parent = hurtTick
+	local hurtTickUntil = 0
+	local HURT_TICK_SECONDS = 0.55
+
 	local flash = Instance.new("Highlight")
 	flash.Name = "TrialHitFlash"
 	flash.FillColor = rgb(FB.HitFlashColor)
@@ -470,34 +492,109 @@ function TrialEffects.new(): Effects
 		end
 	end
 
-	local function updateOverlay(sample: TrialFeedback.Sample)
-		for _, edge in edges do
-			if sample.vignette > 0.01 then
-				edge.Visible = true
-				edge.BackgroundTransparency = 1 - 0.8 * sample.vignette
-			else
-				edge.Visible = false
-				edge.BackgroundTransparency = 1
-			end
+	-- Round 48: the hurt bearing tick. The server sends the flat unit vector from
+	-- the Bearer toward the attacker; it is turned into a screen angle against
+	-- the camera look and pinned near the viewport edge.
+	local function showHurtBearing(data: Net.TrialSnapshot)
+		local hx = if typeof(data.hurtX) == "number" then data.hurtX else nil
+		local hz = if typeof(data.hurtZ) == "number" then data.hurtZ else nil
+		if hx == nil or hz == nil or (hx == 0 and hz == 0) then
+			return
 		end
-
-		desat.Enabled = sample.desat > 0.01
-		desat.Saturation = -FB.HurtDesatAmount * sample.desat
-
-		if sample.flash > 0.01 and flash.Adornee ~= nil then
-			flash.Enabled = true
-			flash.FillTransparency = 1 - 0.92 * sample.flash
-			flash.OutlineTransparency = 1
-			if sample.frozen then
-				flash.FillTransparency = 0
-			end
+		local camera = workspace.CurrentCamera
+		local look = if camera then camera.CFrame.LookVector else Vector3.new(0, 0, -1)
+		local fx, fz = look.X, look.Z
+		local fl = math.sqrt(fx * fx + fz * fz)
+		if fl < 0.01 then
+			fx, fz = 0, -1
 		else
-			flash.Enabled = false
-			flash.FillTransparency = 1
+			fx, fz = fx / fl, fz / fl
+		end
+		local rx, rz = -fz, fx
+		local rightPart = hx * rx + hz * rz
+		local aheadPart = hx * fx + hz * fz
+		local angle = math.atan2(rightPart, aheadPart)
+		local viewport = if camera then camera.ViewportSize else Vector2.new(1280, 720)
+		local halfW = math.max(160, viewport.X * 0.5)
+		local halfH = math.max(120, viewport.Y * 0.5)
+		local sinA, cosA = math.sin(angle), math.cos(angle)
+		local across = if math.abs(sinA) > 1e-4 then (halfW * 0.86) / math.abs(sinA) else math.huge
+		local down = if math.abs(cosA) > 1e-4 then (halfH * 0.80) / math.abs(cosA) else math.huge
+		local edge = math.min(across, down)
+		hurtTick.Position = UDim2.new(0.5, sinA * edge, 0.5, -cosA * edge)
+		hurtTick.Rotation = math.deg(angle)
+		hurtTick.BackgroundTransparency = 0.1
+		hurtTick.Visible = true
+		hurtTickUntil = os.clock() + HURT_TICK_SECONDS
+	end
+
+	-- Round 48 frame budget: overlay writes are guarded by their last value, so
+	-- an idle frame touches no overlay property while nothing is fading.
+	local cVig = -1
+	local cDesat = -1
+	local cFlash = -1
+	local cFrozen = false
+	local cFlashOn = false
+	local cGold = -1
+
+	local function updateOverlay(sample: TrialFeedback.Sample)
+		if sample.vignette ~= cVig then
+			cVig = sample.vignette
+			if sample.vignette > 0.01 then
+				local alpha = 1 - 0.8 * sample.vignette
+				for _, edge in edges do
+					edge.Visible = true
+					edge.BackgroundTransparency = alpha
+				end
+			else
+				for _, edge in edges do
+					edge.Visible = false
+					edge.BackgroundTransparency = 1
+				end
+			end
 		end
 
-		goldFlash.Visible = sample.goldFlash > 0.01
-		goldFlash.BackgroundTransparency = 1 - 0.16 * sample.goldFlash
+		if sample.desat ~= cDesat then
+			cDesat = sample.desat
+			local on = sample.desat > 0.01
+			if desat.Enabled ~= on then
+				desat.Enabled = on
+			end
+			desat.Saturation = -FB.HurtDesatAmount * sample.desat
+		end
+
+		local flashOn = sample.flash > 0.01 and flash.Adornee ~= nil
+		if sample.flash ~= cFlash or sample.frozen ~= cFrozen or flashOn ~= cFlashOn then
+			cFlash = sample.flash
+			cFrozen = sample.frozen
+			cFlashOn = flashOn
+			if flashOn then
+				flash.Enabled = true
+				flash.FillTransparency = if sample.frozen then 0 else 1 - 0.92 * sample.flash
+				flash.OutlineTransparency = 1
+			else
+				flash.Enabled = false
+				flash.FillTransparency = 1
+			end
+		end
+
+		if sample.goldFlash ~= cGold then
+			cGold = sample.goldFlash
+			local show = sample.goldFlash > 0.01
+			if goldFlash.Visible ~= show then
+				goldFlash.Visible = show
+			end
+			goldFlash.BackgroundTransparency = 1 - 0.16 * sample.goldFlash
+		end
+
+		if hurtTick.Visible then
+			local left = hurtTickUntil - os.clock()
+			if left <= 0 then
+				hurtTick.Visible = false
+			else
+				hurtTick.BackgroundTransparency = 1 - 0.9 * math.clamp(left / HURT_TICK_SECONDS, 0, 1)
+			end
+		end
 
 		if sample.flareActive then
 			refreshFlareParts()
@@ -522,20 +619,32 @@ function TrialEffects.new(): Effects
 		end
 	end
 
+	-- Round 48 frame budget: low health edges only write when the pulse moves.
+	local cLow = 0
+
 	local function updateLowHealth()
 		local low = 0
 		if lowHealth and clockPhase == "Active" then
 			local depth = math.clamp((LOW_HEALTH_RATIO - healthRatio) / LOW_HEALTH_RATIO, 0, 1)
 			low = 0.3 + 0.35 * depth + 0.09 * math.sin(elapsedFx * 5.2)
 		end
-		local showLow = low > 0.01
-		for _, edge in lowEdges do
-			if showLow then
+		if low <= 0.01 then
+			if cLow ~= 0 then
+				cLow = 0
+				for _, edge in lowEdges do
+					edge.Visible = false
+					edge.BackgroundTransparency = 1
+				end
+			end
+			return
+		end
+		local rounded = math.floor(low * 40 + 0.5) / 40
+		if rounded ~= cLow then
+			cLow = rounded
+			local alpha = 1 - math.clamp(low, 0, 0.85)
+			for _, edge in lowEdges do
 				edge.Visible = true
-				edge.BackgroundTransparency = 1 - math.clamp(low, 0, 0.85)
-			else
-				edge.Visible = false
-				edge.BackgroundTransparency = 1
+				edge.BackgroundTransparency = alpha
 			end
 		end
 	end
@@ -870,10 +979,17 @@ function TrialEffects.new(): Effects
 				local bz = if typeof(data.hitZ) == "number" then data.hitZ else 0
 				spawnBurst(bx, by, bz)
 			end
-		elseif eventName == TrialData.Events.Swing or eventName == TrialData.Events.CloseCall then
-			-- A close call gives a small kick and no flash, like a near miss.
+		elseif
+			eventName == TrialData.Events.Swing
+			or eventName == TrialData.Events.CloseCall
+			or eventName == TrialData.Events.Graze
+		then
+			-- A close call or a graze gives a small kick and no flash, like a near miss.
 			TrialFeedback.onMiss(state)
-		elseif eventName == TrialData.Events.Hurt or eventName == TrialData.Events.Fail then
+		elseif eventName == TrialData.Events.Hurt then
+			TrialFeedback.onHurt(state)
+			showHurtBearing(data)
+		elseif eventName == TrialData.Events.Fail then
 			TrialFeedback.onHurt(state)
 		end
 		if
@@ -930,6 +1046,15 @@ function TrialEffects.new(): Effects
 			active = true
 			gui.Enabled = true
 			damageGui.Enabled = true
+			cVig = -1
+			cDesat = -1
+			cFlash = -1
+			cFrozen = false
+			cFlashOn = false
+			cGold = -1
+			cLow = 0
+			hurtTick.Visible = false
+			hurtTickUntil = 0
 			refreshFlareParts()
 			refreshLampStates()
 			refreshWarmLamps()
@@ -951,6 +1076,8 @@ function TrialEffects.new(): Effects
 			desat.Enabled = false
 			goldFlash.Visible = false
 			goldFlash.BackgroundTransparency = 1
+			hurtTick.Visible = false
+			hurtTickUntil = 0
 			waveBanner.Visible = false
 			waveBannerUntil = 0
 			for _, edge in edges do

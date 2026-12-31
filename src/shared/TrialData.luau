@@ -170,6 +170,42 @@ TrialData.Feedback = {
 	VignetteColor = { 0.82, 0.08, 0.10 },
 }
 
+-- Round 48: dodge. All times are seconds from the dodge start. Travel runs
+-- 0..Duration, the i-frame window opens at IFrameStart and closes at IFrameEnd,
+-- recovery runs after travel (no swing until it ends), and the cooldown runs
+-- from the dodge start to the next dodge that can begin.
+TrialData.Dodge = {
+	Distance = 8.0, -- studs at full step
+	Duration = 0.24, -- travel time
+	IFrameStart = 0.03, -- hits miss from here
+	IFrameEnd = 0.20, -- until here (170 ms window)
+	Recovery = 0.18, -- balance recovery after travel
+	Cooldown = 0.90, -- from dodge start to the next dodge
+	MinDistance = 1.5, -- tighter than this and the dodge fails cleanly
+	Clearance = 0.95, -- sphere radius used against carriage walls and the set
+	EdgeMargin = 1.2, -- keeps the body off the room bounds
+	TrailColor = { 0.82, 0.95, 1.0 }, -- pale cyan trail during the window
+	TrailFlash = 0.14, -- seconds the trail flashes after a graze
+}
+
+-- Round 48: knockback and hurt recovery. A landed hit pushes the Bearer away
+-- from the attacker by the kind distance; pushes inside Window share one Cap,
+-- so two enemies hitting in the same frame cannot throw the Bearer across the
+-- room. HurtRecovery absorbs any further hit inside it. It is one enemy tick
+-- (0.10 s): a longer recovery (0.30 s was tried in the balance model) lifts
+-- solo first-timer clears to 75.5 percent and breaks the round 7 band.
+TrialData.Knockback = {
+	Moth = 2.0,
+	Silt = 2.6,
+	Loam = 3.4,
+	Cap = 4.0,
+	Window = 0.45,
+	Duration = 0.14,
+	HurtRecovery = 0.10,
+	Clearance = 0.95,
+	EdgeMargin = 1.2,
+}
+
 TrialData.Ambient = {
 	AshPoint = { 0, 3.4, 5 },
 	AshRate = 12,
@@ -438,6 +474,9 @@ TrialData.Sounds = {
 	GuideAlert = "SFX_Guide_Alert_01",
 	FlareBlast = "SFX_Trial_Flare_Blast",
 	SiltAsh = "SFX_Silt_Ash",
+	-- Round 48: dodge whoosh hook. The cue has an empty id slot until an
+	-- uploaded file lands on it, so the call is skipped quietly for now.
+	Dodge = "SFX_Dodge_01",
 } :: { [string]: string }
 
 -- One-shot events the server sends in the state snapshot. The client maps each to a sound and a flash.
@@ -450,6 +489,8 @@ TrialData.Events = {
 	Hit = "Hit",
 	Kill = "Kill",
 	Swing = "Swing",
+	Dodge = "Dodge",
+	Graze = "Graze",
 	Hurt = "Hurt",
 	Flare = "Flare",
 	Stun = "Stun",

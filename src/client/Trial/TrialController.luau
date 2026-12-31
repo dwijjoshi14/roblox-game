@@ -142,6 +142,14 @@ local predictedSwingAt = -10
 local chainIndex = 0
 local chainAt = -10
 
+-- Round 48: dodge local mirror. dodgeAt is the last dodge start on this
+-- client, dodgeBusyUntil the end of travel and recovery (movement and swings
+-- hold until then), predictedDodgeAt the last locally predicted dodge so its
+-- server echo does not restart the pose or the sound.
+local dodgeAt = -10
+local dodgeBusyUntil = -10
+local predictedDodgeAt = -10
+
 -- Round 47: hitstop runs on the client only. Hits arrive as server events with
 -- the swing index; requestHitstop takes the longest request and caps it, then
 -- one RenderStepped clock holds or releases the attacker and the enemies.
@@ -171,7 +179,7 @@ local function resetChain()
 	hitstopState = TrialFeedback.new()
 end
 
-local function sendAction(action: string, value: string?)
+local function sendAction(action: string, value: any)
 	-- Round 45: local swing prediction. The baton moves on the input frame
 	-- instead of a server round trip later, which matters most on phones.
 	-- Round 47: the predicted swing follows the three-hit chain. A rejected
@@ -194,6 +202,95 @@ local function sendAction(action: string, value: string?)
 		end
 	end
 	Net.TrialAction:FireServer(action, value)
+end
+
+-- Round 48: dodge input direction in world space. Movement input first (touch
+-- stick or WASD), camera relative; standing still gives a backstep away from
+-- the view.
+local function moveInputWorld(): (number, number, boolean)
+	local camera = workspace.CurrentCamera
+	local look = if camera then camera.CFrame.LookVector else Vector3.new(0, 0, -1)
+	local forward = Vector3.new(look.X, 0, look.Z)
+	if forward.Magnitude < 0.01 then
+		forward = Vector3.new(0, 0, -1)
+	else
+		forward = forward.Unit
+	end
+	local right = Vector3.new(-forward.Z, 0, forward.X)
+	local ix, iz = 0, 0
+	if touchMode then
+		if touchMove.Magnitude >= 0.12 then
+			ix = touchMove.X
+			iz = touchMove.Y
+		end
+	else
+		if UserInputService:IsKeyDown(Enum.KeyCode.D) then
+			ix += 1
+		end
+		if UserInputService:IsKeyDown(Enum.KeyCode.A) then
+			ix -= 1
+		end
+		if UserInputService:IsKeyDown(Enum.KeyCode.W) then
+			iz += 1
+		end
+		if UserInputService:IsKeyDown(Enum.KeyCode.S) then
+			iz -= 1
+		end
+	end
+	local dir = right * ix + forward * iz
+	local mag = dir.Magnitude
+	if mag > 0.12 then
+		return dir.X / mag, dir.Z / mag, true
+	end
+	return -forward.X, -forward.Z, false
+end
+
+-- Round 48: request a dodge. The client predicts the pose, the trail and the
+-- sound, and only when the same clear-space test the server uses passes; the
+-- server still owns the cooldown, the step and the i-frames.
+local function tryDodge()
+	if not sessionActive then
+		return
+	end
+	local now = os.clock()
+	if not TrialLogic.canDodge(dodgeAt, now) or now < dodgeBusyUntil then
+		return
+	end
+	local character = Players.LocalPlayer.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if root == nil or not root:IsA("BasePart") then
+		return
+	end
+	local dirX, dirZ = moveInputWorld()
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.IgnoreWater = true
+	params.FilterDescendantsInstances = { character }
+	local pos = root.Position
+	local lower = Vector3.new(pos.X, pos.Y - 1.0, pos.Z)
+	local hit = workspace:Spherecast(
+		lower,
+		TrialData.Dodge.Clearance,
+		Vector3.new(dirX, 0, dirZ) * TrialData.Dodge.Distance,
+		params
+	)
+	local free = if hit then hit.Distance else TrialData.Dodge.Distance
+	local travel = TrialLogic.dodgeTravel(free)
+	if travel <= 0 then
+		-- Tight space: fail cleanly here too. Nothing shown, nothing spent.
+		return
+	end
+	dodgeAt = now
+	dodgeBusyUntil = now + TrialData.Dodge.Duration + TrialData.Dodge.Recovery
+	predictedDodgeAt = now
+	if body then
+		(body :: TrialBody.Body):onDodge(now, dirX, dirZ)
+	end
+	if hands then
+		(hands :: TrialHands.Hands):onDodge(now, dirX, dirZ)
+	end
+	AudioDirector.play(TrialData.Sounds.Dodge)
+	Net.TrialAction:FireServer("Dodge", { x = dirX, z = dirZ })
 end
 
 -- Round 45: short touch haptic pulse for hurt/kill/flare on phones.
@@ -266,6 +363,9 @@ local touchCallbacks: TrialHud.TouchCallbacks = {
 	move = function(vec: Vector2)
 		touchMove = vec
 	end,
+	dodge = function()
+		tryDodge()
+	end,
 	look = function(delta: Vector2)
 		local camera = workspace.CurrentCamera
 		if camera == nil or camera.CameraType == Enum.CameraType.Scriptable then
@@ -295,6 +395,9 @@ local function stopSession()
 	sessionToken += 1
 	touchMove = Vector2.zero
 	touchWasMoving = false
+	dodgeAt = -10
+	dodgeBusyUntil = -10
+	predictedDodgeAt = -10
 	setTouchControlsEnabled(true)
 	if view then
 		view:hide()
@@ -410,6 +513,9 @@ function TrialController.start()
 		hideGameGui()
 		lastEventId = 0
 		lastFlareId = 0
+		dodgeAt = -10
+		dodgeBusyUntil = -10
+		predictedDodgeAt = -10
 	end
 
 	local function applyTrialSettings(settings: any)
@@ -564,7 +670,32 @@ function TrialController.start()
 			local isSwingEcho = data.event == TrialData.Events.Swing
 				or data.event == TrialData.Events.Hit
 				or data.event == TrialData.Events.Kill
+			local isDodgeEcho = data.event == TrialData.Events.Dodge
+			local dodgeEcho = isDodgeEcho and os.clock() - predictedDodgeAt < 0.35
+			if isDodgeEcho and not dodgeEcho then
+				-- Server dodge this client did not predict (late event or reconnect).
+				local dx = if typeof(data.dodgeX) == "number" then data.dodgeX else 0
+				local dz = if typeof(data.dodgeZ) == "number" then data.dodgeZ else 1
+				local now = os.clock()
+				dodgeAt = now
+				dodgeBusyUntil = now + TrialData.Dodge.Duration + TrialData.Dodge.Recovery
+				if body then
+					(body :: TrialBody.Body):onDodge(now, dx, dz)
+				end
+				if hands then
+					(hands :: TrialHands.Hands):onDodge(now, dx, dz)
+				end
+				AudioDirector.play(TrialData.Sounds.Dodge)
+			elseif data.event == TrialData.Events.Graze then
+				-- A hit missed inside the dodge window: trail flash and a higher tick.
+				if hands then
+					(hands :: TrialHands.Hands):onGraze()
+				end
+				AudioDirector.play(TrialData.Sounds.Dodge, { Volume = 0.7, Pitch = 1.25 })
+				hapticPulse(0.3, 0.05)
+			end
 			local echoPredicted = isSwingEcho and os.clock() - predictedSwingAt < 0.3
+			local dodgeEvent = isDodgeEcho or data.event == TrialData.Events.Graze
 			-- Round 47: hitstop on a connect. Light 0.06 s, swing 3 0.10 s, kill
 			-- 0.14 s. requestHitstop merges same-frame hits and never stacks.
 			if data.event == TrialData.Events.Hit or data.event == TrialData.Events.Kill then
@@ -575,13 +706,13 @@ function TrialController.start()
 					else "hit"
 				TrialFeedback.requestHitstop(hitstopState, kind)
 			end
-			if body then
+			if body and not dodgeEvent then
 				-- Round 47: skip the body restart on the predicted swing echo.
 				if not echoPredicted then
 					(body :: TrialBody.Body):onEvent(data.event, data)
 				end
 			end
-			if hands then
+			if hands and not dodgeEvent then
 				-- Round 45: skip the hands restart when this echo is the swing
 				-- already predicted locally; effects still play in full.
 				if not echoPredicted then
@@ -641,6 +772,17 @@ function TrialController.start()
 		if humanoid == nil or humanoid.Health <= 0 then
 			return
 		end
+		-- Round 48: the thumbs are off while a dodge step or its recovery runs.
+		if os.clock() < dodgeBusyUntil then
+			if body then
+				(body :: TrialBody.Body):setTouchMove(0)
+			end
+			if touchWasMoving then
+				touchWasMoving = false
+				humanoid:Move(Vector3.zero, false)
+			end
+			return
+		end
 		if touchMove.Magnitude < 0.12 then
 			if body then
 				(body :: TrialBody.Body):setTouchMove(0)
@@ -689,6 +831,8 @@ function TrialController.start()
 		local key = input.KeyCode
 		if key == Enum.KeyCode.F then
 			sendAction("Swing", nil)
+		elseif key == Enum.KeyCode.Q then
+			tryDodge()
 		elseif key == Enum.KeyCode.P or key == Enum.KeyCode.I or key == Enum.KeyCode.Backspace then
 			if view then
 				view:toggleInventory()

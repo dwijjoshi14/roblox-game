@@ -56,6 +56,10 @@ type Track = {
 	highlight: Highlight?,
 	-- Round 47: floor telegraph marker (ember disc, cyan blade, violet square).
 	marker: BasePart?,
+	-- Round 48: cached tell and marker state so idle frames skip property writes.
+	tellOn: boolean,
+	tellPulse: number,
+	markerShown: boolean,
 }
 
 type ScatterPart = {
@@ -106,6 +110,13 @@ function TrialEnemyAnim.new(): EnemyAnim
 	local activeTrialId = "trial-one"
 	local tracks: { [Model]: Track } = {}
 	local dying: { Dying } = {}
+	-- Round 48 frame budget: the set folder is scanned again only when a child
+	-- is added or removed, not every frame, and the animate loop walks the
+	-- cached track list instead of GetChildren on a folder of 100+ parts.
+	local trackList: { Track } = {}
+	local setRef: Instance? = nil
+	local setDirty = true
+	local setConns: { RBXScriptConnection } = {}
 
 	local function clearHighlight(track: Track)
 		if track.highlight ~= nil and track.highlight.Parent ~= nil then
@@ -231,6 +242,9 @@ function TrialEnemyAnim.new(): EnemyAnim
 			parts = parts,
 			highlight = nil,
 			marker = newMarker(kind),
+			tellOn = false,
+			tellPulse = -1,
+			markerShown = false,
 		}
 	end
 
@@ -272,30 +286,45 @@ function TrialEnemyAnim.new(): EnemyAnim
 	local function setTell(track: Track, on: boolean, pulse: number)
 		local look = track.look
 		local parts = track.parts
+		local fresh = track.highlight == nil or track.highlight.Parent == nil
 		local highlight = ensureHighlight(track)
-		highlight.Enabled = on
-		if on then
-			highlight.OutlineTransparency = 0.04 + 0.14 * pulse
-			highlight.FillTransparency = 0.78 + 0.08 * pulse
+		if fresh then
+			track.tellOn = false
+			track.tellPulse = -1
 		end
-		if track.kind == "Moth" then
-			for _, name in { "Eye1", "Eye2" } do
-				local eye = parts[name]
-				if eye ~= nil then
-					eye.Color = if on then GOLD else colorOf(look.EyeColor)
+		-- Round 48: the tell colour and highlight only change on a state edge.
+		if on ~= track.tellOn then
+			track.tellOn = on
+			highlight.Enabled = on
+			if track.kind == "Moth" then
+				for _, name in { "Eye1", "Eye2" } do
+					local eye = parts[name]
+					if eye ~= nil then
+						eye.Color = if on then GOLD else colorOf(look.EyeColor)
+					end
 				end
+			else
+				for _, name in { "Mark1", "Mark2" } do
+					local mark = parts[name]
+					if mark ~= nil then
+						mark.Color = if on then GOLD else colorOf(look.MarkColor)
+					end
+				end
+				local brow = parts.Brow
+				if brow ~= nil and look.BrowColor ~= nil then
+					brow.Color = if on then GOLD else colorOf(look.BrowColor)
+				end
+			end
+		end
+		if on then
+			local rounded = math.floor(pulse * 40 + 0.5) / 40
+			if rounded ~= track.tellPulse then
+				track.tellPulse = rounded
+				highlight.OutlineTransparency = 0.04 + 0.14 * pulse
+				highlight.FillTransparency = 0.78 + 0.08 * pulse
 			end
 		else
-			for _, name in { "Mark1", "Mark2" } do
-				local mark = parts[name]
-				if mark ~= nil then
-					mark.Color = if on then GOLD else colorOf(look.MarkColor)
-				end
-			end
-			local brow = parts.Brow
-			if brow ~= nil and look.BrowColor ~= nil then
-				brow.Color = if on then GOLD else colorOf(look.BrowColor)
-			end
+			track.tellPulse = -1
 		end
 	end
 
@@ -600,7 +629,10 @@ function TrialEnemyAnim.new(): EnemyAnim
 			return
 		end
 		if not charging or track.def == nil then
-			marker.Transparency = 1
+			if track.markerShown then
+				track.markerShown = false
+				marker.Transparency = 1
+			end
 			return
 		end
 		local charge = Ease.clamp01(track.chargeT / track.def.Windup)
@@ -621,6 +653,7 @@ function TrialEnemyAnim.new(): EnemyAnim
 			marker.CFrame = CFrame.new(floorPos)
 		end
 		marker.Transparency = math.clamp(0.52 - 0.34 * charge + 0.08 * pulse, 0.1, 0.7)
+		track.markerShown = true
 	end
 
 	local function animate(track: Track, dt: number, pulse: number): ()
@@ -724,6 +757,30 @@ function TrialEnemyAnim.new(): EnemyAnim
 		end
 	end
 
+	local function bindSet(set: Instance?)
+		for _, conn in setConns do
+			conn:Disconnect()
+		end
+		setConns = {}
+		setRef = set
+		setDirty = true
+		if set == nil then
+			return
+		end
+		table.insert(
+			setConns,
+			set.ChildAdded:Connect(function()
+				setDirty = true
+			end)
+		)
+		table.insert(
+			setConns,
+			set.ChildRemoved:Connect(function()
+				setDirty = true
+			end)
+		)
+	end
+
 	local function onRender(dt: number)
 		if not active then
 			return
@@ -735,26 +792,41 @@ function TrialEnemyAnim.new(): EnemyAnim
 		elapsed += dt
 		local pulse = 0.5 + 0.5 * math.sin(elapsed * 18)
 		local set = workspace:FindFirstChild(if activeTrialId == "trial-two" then "TrialTwoSet" else "TrialOneSet")
+		if set ~= setRef then
+			bindSet(set)
+		end
 		if set ~= nil then
-			local seen: { [Model]: boolean } = {}
-			for _, child in set:GetChildren() do
-				if child:IsA("Model") then
-					local kind = kindOf(child.Name)
-					if kind ~= nil then
-						seen[child] = true
-						local track = tracks[child]
-						if track == nil then
-							track = newTrack(child, kind)
-							tracks[child] = track
+			if setDirty then
+				setDirty = false
+				local seen: { [Model]: boolean } = {}
+				local list: { Track } = {}
+				for _, child in set:GetChildren() do
+					if child:IsA("Model") then
+						local kind = kindOf(child.Name)
+						if kind ~= nil then
+							seen[child] = true
+							local track = tracks[child]
+							if track == nil then
+								track = newTrack(child, kind)
+								tracks[child] = track
+								animate(track, dt, pulse)
+							end
+							table.insert(list, track)
 						end
-						animate(track, dt, pulse)
 					end
 				end
-			end
-			for model, track in tracks do
-				if not seen[model] then
-					restoreTrack(track)
-					tracks[model] = nil
+				for model, track in tracks do
+					if not seen[model] then
+						restoreTrack(track)
+						tracks[model] = nil
+					end
+				end
+				trackList = list
+			else
+				for _, track in trackList do
+					if tracks[track.model] == track and track.model.Parent ~= nil then
+						animate(track, dt, pulse)
+					end
 				end
 			end
 		end
@@ -828,6 +900,8 @@ function TrialEnemyAnim.new(): EnemyAnim
 			track.marker = nil
 		end
 		tracks[model] = nil
+		trackList = {}
+		setDirty = true
 	end
 
 	local enemyAnim: EnemyAnim
@@ -854,6 +928,8 @@ function TrialEnemyAnim.new(): EnemyAnim
 				bound = false
 				RunService:UnbindFromRenderStep(RENDER_NAME)
 			end
+			bindSet(nil)
+			trackList = {}
 			restoreAll()
 		end,
 		-- Round 47 hitstop: hold every enemy pose and the death scatter while true.
