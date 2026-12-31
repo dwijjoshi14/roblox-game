@@ -6,13 +6,16 @@
 	Transparency 0; the normal colour, material and transparency are stored so
 	the part can be restored. No new parts, lights or emitters.
 ]]
-local Palette = if script ~= nil then require(script.Parent:WaitForChild("Palette")) else require("./Palette")
 
 local GoldMark = {}
 
 export type Base = { Color: Color3, Material: any, Transparency: number }
 
 local stored: { [BasePart]: Base } = {}
+
+-- Round 74: Neon bloomed to cream. Deep amber on SmoothPlastic keeps the hue.
+GoldMark.Gold = Color3.fromHex("#FFA51F")
+GoldMark.GoldMaterial = Enum.Material.SmoothPlastic
 
 function GoldMark.isGold(part: BasePart): boolean
 	return stored[part] ~= nil
@@ -23,8 +26,8 @@ function GoldMark.set(part: BasePart, active: boolean)
 		if stored[part] == nil then
 			stored[part] = { Color = part.Color, Material = part.Material, Transparency = part.Transparency }
 		end
-		part.Color = Palette.StarGold
-		part.Material = Enum.Material.Neon
+		part.Color = GoldMark.Gold
+		part.Material = GoldMark.GoldMaterial
 		part.Transparency = 0
 	else
 		local base = stored[part]

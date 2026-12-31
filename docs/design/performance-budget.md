@@ -2429,3 +2429,7 @@ Caps unchanged. Cue modal (158,172,123) vs CONTINUE sample (250,229,184). Phone 
 ## Round 73: runtime print; gold cue switched from Frame to TextLabel CLAIM
 
 Cue existed and was enabled (480x600 canvas, frame 244.8x29.8 px) but invisible. Text cue added; not yet seen/sampled. Caps unchanged. Phone p95 not re-run (round 60: 17.87 ms).
+
+## Round 74: GoldMark to deep amber #FFA51F SmoothPlastic; CLAIM text on routeGui canvas
+
+No usable menu still captured this round (snaps were the title card and black frames). Caps unchanged. Phone p95 not re-run (round 60: 17.87 ms).

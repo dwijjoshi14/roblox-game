@@ -1397,8 +1397,8 @@ check(
 
 check(
 	"r67 GoldMark helper and HubLogic.nextAction exist; TICKETS strip goes gold on claim",
-	string.find(fs.readFile("src/shared/GoldMark.luau"), "part.Color = Palette.StarGold", 1, true) ~= nil
-		and string.find(fs.readFile("src/shared/GoldMark.luau"), "part.Material = Enum.Material.Neon", 1, true) ~= nil
+	string.find(fs.readFile("src/shared/GoldMark.luau"), "part.Color = GoldMark.Gold", 1, true) ~= nil
+		and string.find(fs.readFile("src/shared/GoldMark.luau"), "part.Material = GoldMark.GoldMaterial", 1, true) ~= nil
 		and string.find(fs.readFile("src/shared/HubLogic.luau"), 'return "claim"', 1, true) ~= nil
 		and string.find(fs.readFile("src/shared/HubLogic.luau"), 'return "kiosk"', 1, true) ~= nil
 		and string.find(fs.readFile("src/shared/HubLogic.luau"), 'return "board"', 1, true) ~= nil
