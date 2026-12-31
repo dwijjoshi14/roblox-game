@@ -441,12 +441,24 @@ function TrialTrain.build(): Handles
 	local rearWall =
 		newPart(folder, "EndWallRear", Vector3.new(0.5, 7.2, 12.6), CFrame.new(24.15, 3.6, 0), color(26, 30, 38))
 	rearWall.Material = Enum.Material.Metal
-	local door =
-		newPart(folder, "FrontDoor", Vector3.new(0.3, 5.6, 3.2), CFrame.new(-23.75, 2.8, 2.3), color(58, 66, 78))
+	local door = newPart(
+		folder,
+		"FrontDoor",
+		Vector3.new(0.3, 5.6, 3.2),
+		CFrame.new(-23.75, 2.8, 2.3),
+		Color3.fromRGB(46, 98, 148)
+	)
 	door.Material = Enum.Material.Metal
 	door.CanCollide = false
-	local gap = newPart(folder, "DoorGap", Vector3.new(0.12, 5.6, 2.4), CFrame.new(-23.82, 2.8, -0.4), color(3, 5, 9))
-	gap.Material = Enum.Material.SmoothPlastic
+	local gap = newPart(
+		folder,
+		"DoorGap",
+		Vector3.new(0.12, 5.6, 2.4),
+		CFrame.new(-23.82, 2.8, -0.4),
+		Color3.fromRGB(120, 190, 255)
+	)
+	gap.Material = Enum.Material.Neon
+	-- Round 82: cold blue rim door and hotter cold blue gap so the mouth reads in the dark.
 	gap.CanCollide = false
 	gap.CastShadow = false
 

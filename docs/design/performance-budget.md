@@ -2461,3 +2461,5 @@ Caps unchanged. Phone p95 not re-run (round 60: 17.87 ms).
 ## Round 81: check clean, BUILD 81 live and reading BUILD 81; arena mouth readability work not done
 
 Caps unchanged. Phone p95 not re-run (round 60: 17.87 ms).
+
+## Round 82: T1 FrontDoor/DoorGap cold blue; no new parts or lights; phone p95 not re-run
