@@ -118,9 +118,34 @@ check("cleared save unlocks Trial Two", HubLogic.trialUnlocked(cleared, "trial-t
 check("cleared save can replay Trial One", HubLogic.continueTarget(cleared, "trial-one") == "trial-one")
 check("cleared save enters Trial Two", HubLogic.continueTarget(cleared, "trial-two") == "trial-two")
 check("unknown trial id falls back to platform", HubLogic.continueTarget(cleared, "trial-nine") == "platform")
--- Round 96: CONTINUE resumes the live trial; locked Trial Two never opens; both cleared ends on platform.
+-- Round 103: four Trial Three unlock cases. Continue and nextAction must agree.
+local noCleared = table.clone(started) :: any
+noCleared.lastResult = ""
+check("r103 no trials cleared: Trial One", HubLogic.continueTarget(noCleared) == "trial-one")
+check("r103 no trials cleared: nextAction trial", HubLogic.nextAction(noCleared, true) == "trial")
+check("r103 no trials cleared: Trial Three locked", HubLogic.trialUnlocked(noCleared, "trial-three") == false)
+local oneCleared = table.clone(cleared) :: any
+oneCleared.lastResult = ""
+check("r103 trial one only: Trial Two", HubLogic.continueTarget(oneCleared) == "trial-two")
+check("r103 trial one only: nextAction trial", HubLogic.nextAction(oneCleared, true) == "trial")
+check("r103 trial one only: Trial Three locked", HubLogic.trialUnlocked(oneCleared, "trial-three") == false)
 local t2cleared = Progress.recordTrialTwoClear(cleared, 200, 240, 300)
-check("both cleared continues to platform", HubLogic.continueTarget(t2cleared) == "platform")
+local bothCleared = table.clone(Progress.sanitize(t2cleared)) :: any
+bothCleared.lastResult = ""
+check("r103 both cleared: Trial Three", HubLogic.continueTarget(bothCleared) == "trial-three")
+check("r103 both cleared: nextAction trial", HubLogic.nextAction(bothCleared, true) == "trial")
+check("r103 both cleared: Trial Three unlocked", HubLogic.trialUnlocked(bothCleared, "trial-three") == true)
+local t3cleared = table.clone(bothCleared) :: any
+t3cleared.trialThreeClearCount = 1
+t3cleared.trialThreeBestSeconds = 240
+t3cleared.lastResult = ""
+check("r103 all three cleared: platform", HubLogic.continueTarget(t3cleared) == "platform")
+check("r103 all three cleared: nextAction board", HubLogic.nextAction(t3cleared, true) == "board")
+local oldSave = Progress.sanitize({ marks = 12, clearCount = 2 })
+check(
+	"r103 old save without Trial Three fields loads clean",
+	oldSave.trialThreeClearCount == 0 and oldSave.trialThreeBestSeconds == 0
+)
 check(
 	"mid Trial One resumes Trial One on a cleared save",
 	HubLogic.continueTarget(cleared, nil, "trial-one") == "trial-one"
@@ -139,7 +164,7 @@ check("nextAction with Trial One cleared is trial", HubLogic.nextAction(claimedO
 check("nextAction mid trial is trial", HubLogic.nextAction(claimedOne, true, "trial-one") == "trial")
 local claimedTwo = table.clone(t2cleared) :: any
 claimedTwo.lastResult = ""
-check("nextAction both cleared is board", HubLogic.nextAction(claimedTwo, true) == "board")
+check("nextAction both cleared is Trial Three", HubLogic.nextAction(claimedTwo, true) == "trial")
 
 -- 7. Doors: two lines, Nocturne voice, no numbers, dates or promises.
 check("two sealed doors", #TextData.Hub.Doors == 2)

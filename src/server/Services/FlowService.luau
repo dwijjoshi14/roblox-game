@@ -51,6 +51,18 @@ function FlowService.setActiveTrialProbe(fn: (Player) -> any)
 	activeTrialOf = fn
 end
 
+-- Round 103: Trial Three stays shut for players while the flag is off. The
+-- Studio dev flag matches TrialService so the menu path can be tested.
+local function trialThreeOpen(): boolean
+	if Config.BuildLampFloor == true then
+		return true
+	end
+	if not game:GetService("RunService"):IsStudio() then
+		return false
+	end
+	return game:GetService("ServerScriptService"):GetAttribute("MeridianTrialThree") == true
+end
+
 local state: { [Player]: FlowState } = {}
 local limitBoot = RateLimiter.new(3, 10)
 local limitContinue = RateLimiter.new(4, 5)
@@ -225,6 +237,9 @@ local function onContinue(player: Player, requestedMode: unknown): Net.ContinueP
 			end
 		end
 		trialId = HubLogic.continueTarget(if hasSaved then progress else nil, nil, activeTrialId)
+		if trialId == "trial-three" and not trialThreeOpen() then
+			trialId = "platform"
+		end
 		if trialId == "platform" then
 			-- No save, or the next trial is still locked: stay on the platform.
 			setState(player, "Menu")

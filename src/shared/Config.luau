@@ -11,7 +11,7 @@ local Config = {
 
 	-- DataStore
 	DataStoreName = "PlayerProfile",
-	DataStoreVersion = 3,
+	DataStoreVersion = 4,
 	AutosaveSeconds = 120,
 	-- Studio uses a separate store name, so tests never touch live data.
 	StudioStoreSuffix = "_studio",

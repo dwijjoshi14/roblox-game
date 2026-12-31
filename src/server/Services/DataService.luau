@@ -240,7 +240,7 @@ function DataService.load(player: Player): Record
 	local source = if fallback then "memory fallback" else "DataStore"
 	local errText = if fallback then (sourceError or "none") else "none"
 	print(
-		`[Save] source={source} marks={loadedProgress.marks} cleared={loadedProgress.clearCount} trialTwoCleared={loadedProgress.trialTwoClearCount} trialTwoBest={loadedProgress.trialTwoBestSeconds} error={errText}`
+		`[Save] source={source} marks={loadedProgress.marks} cleared={loadedProgress.clearCount} trialTwoCleared={loadedProgress.trialTwoClearCount} trialTwoBest={loadedProgress.trialTwoBestSeconds} trialThreeCleared={loadedProgress.trialThreeClearCount} trialThreeBest={loadedProgress.trialThreeBestSeconds} error={errText}`
 	)
 	recordAdded:Fire(player)
 	return record

@@ -594,10 +594,12 @@ TextData.Hub = {
 		Title = "THE RECORD",
 		TrialOne = "TRIAL ONE: NEXT STOP",
 		TrialTwo = "TRIAL TWO: THE LONG PLATFORM",
+		TrialThree = "TRIAL THREE: THE LAMP FLOOR",
 		Cleared = "CLEARED {count} TIMES",
 		ClearedOne = "CLEARED 1 TIME",
 		NotCleared = "NOT YET CLEARED",
 		Locked = "SEALED BEHIND TRIAL ONE",
+		LockedThree = "CLEAR BOTH LINES FIRST",
 		Best = "BEST TIME  {time}",
 		NoBest = "NO BEST TIME",
 		-- Round 20: the Marks sit in their own place on the record board.

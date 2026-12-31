@@ -51,6 +51,10 @@ export type SaveData = {
 	trialTwoClearCount: number,
 	trialTwoPurseGranted: boolean,
 	trialTwoPatron: string,
+	-- Round 103: Trial Three clear record and best time. The shared lastResult
+	-- field carries its result too. No Trial Three purse this round.
+	trialThreeBestSeconds: number,
+	trialThreeClearCount: number,
 	-- Hub record: how many times a Patron Mark carried the player back after a
 	-- fall, and the last result ("", "clear" or "fail") for the platform beat.
 	patronCarried: number,
@@ -130,6 +134,8 @@ function Progress.empty(): SaveData
 		trialTwoClearCount = 0,
 		trialTwoPurseGranted = false,
 		trialTwoPatron = "",
+		trialThreeBestSeconds = 0,
+		trialThreeClearCount = 0,
 		patronCarried = 0,
 		lastResult = "",
 		freeCarry = false,
@@ -248,6 +254,15 @@ function Progress.sanitize(input: unknown): SaveData
 	end
 	out.trialTwoClearCount = clampInt(source.trialTwoClearCount, 0, Progress.MaxClearCount, 0)
 	out.trialTwoPurseGranted = source.trialTwoPurseGranted == true
+	-- Round 103: old saves without these fields load clean at zero.
+	out.trialThreeBestSeconds = if typeof(source.trialThreeBestSeconds) == "number"
+			and math.isfinite(source.trialThreeBestSeconds)
+		then math.clamp(source.trialThreeBestSeconds, 0, Progress.MaxBestSeconds)
+		else 0
+	if out.trialThreeBestSeconds > TrialData.TrialThree.Clock.Seconds then
+		out.trialThreeBestSeconds = 0
+	end
+	out.trialThreeClearCount = clampInt(source.trialThreeClearCount, 0, Progress.MaxClearCount, 0)
 	if typeof(source.trialTwoPatron) == "string" then
 		for _, id in Progress.PatronIds do
 			if source.trialTwoPatron == id then
@@ -270,6 +285,15 @@ function Progress.isTrialTwoUnlocked(save: SaveData?): boolean
 		return false
 	end
 	return Progress.sanitize(save).trialOneCleared == true
+end
+
+-- Round 103: Trial Three opens only after both earlier lines are cleared.
+function Progress.isTrialThreeUnlocked(save: SaveData?): boolean
+	if save == nil then
+		return false
+	end
+	local clean = Progress.sanitize(save)
+	return clean.trialOneCleared == true and clean.trialTwoClearCount > 0
 end
 
 -- Record one cleared trial: add reward up to the purse cap, count the clear,

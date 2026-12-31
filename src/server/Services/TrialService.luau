@@ -245,13 +245,29 @@ local function platformSet(): TrialSet.Handles
 	return platformHandles :: TrialSet.Handles
 end
 
--- Round 102: Trial Three set cache. Built only when Config.BuildLampFloor is
--- true. No room, menu entry or hub row points at it in this step.
+-- Round 102: Trial Three set cache. Round 103: built on the first entry into
+-- Trial Three, never at boot, so the boot thread stays light.
 local function lampFloorSet(): TrialLampFloor.Handles
 	if lampFloorHandles == nil then
 		lampFloorHandles = TrialLampFloor.build()
+		local built = lampFloorHandles :: TrialLampFloor.Handles
+		print(
+			`[TrialService] Trial Three Lamp Floor on entry: {built.parts} parts, {built.lights} lights, {built.emitters} emitters`
+		)
 	end
 	return lampFloorHandles :: TrialLampFloor.Handles
+end
+
+-- Round 103: Trial Three stays shut for players. A Studio dev flag opened by
+-- the dev command "t3 on" lets the menu path be tested while the flag is off.
+local function trialThreeOpen(): boolean
+	if Config.BuildLampFloor == true then
+		return true
+	end
+	if not RunService:IsStudio() then
+		return false
+	end
+	return game:GetService("ServerScriptService"):GetAttribute("MeridianTrialThree") == true
 end
 
 -- Trial Two runs on the long platform. The Trial One carriage set is removed from
@@ -278,6 +294,9 @@ end
 
 -- Each trial has its own set folder: the train for Trial One, the platform for Trial Two.
 local function setFor(trialId: string): any
+	if trialId == "trial-three" then
+		return lampFloorSet()
+	end
 	if trialId == "trial-two" then
 		return platformSet()
 	end
@@ -514,7 +533,7 @@ local function send(player: Player, trial: Trial, force: boolean)
 	local progress = if record then Progress.sanitize(record.data.progress) else Progress.empty()
 	local bag = progress.kiosk
 	local endsAt = 0
-	if trial.phase == "Active" and not trial.paused then
+	if trial.phase == "Active" and not trial.paused and trial.trialId ~= "trial-three" then
 		endsAt =
 			TrialLogic.resumeEndsAt(workspace:GetServerTimeNow(), TrialLogic.secondsLeftFor(trial.def, room.elapsed))
 	end
@@ -534,7 +553,9 @@ local function send(player: Player, trial: Trial, force: boolean)
 		-- Round 45: pause belongs to the room, not the whole server. A solo
 		-- Bearer can hold their run even while strangers run other trials.
 		canPause = TrialLogic.pauseAvailable(trial.phase, seatCount(room)),
-		secondsLeft = TrialLogic.secondsLeftFor(trial.def, room.elapsed),
+		secondsLeft = if trial.trialId == "trial-three"
+			then trial.def.Clock.Seconds
+			else TrialLogic.secondsLeftFor(trial.def, room.elapsed),
 		endsAt = endsAt,
 		health = trial.health,
 		maxHealth = trial.def.Health.Max,
@@ -998,6 +1019,9 @@ local function startTrial(player: Player, trialId: string, retry: boolean)
 	if trialId == "trial-two" and not Progress.isTrialTwoUnlocked(progress) then
 		return
 	end
+	if trialId == "trial-three" and (not trialThreeOpen() or not Progress.isTrialThreeUnlocked(progress)) then
+		return
+	end
 	local old = trials[player]
 	if old then
 		detachMember(old)
@@ -1006,7 +1030,7 @@ local function startTrial(player: Player, trialId: string, retry: boolean)
 		clearSilt(old)
 		trials[player] = nil
 	end
-	if trialId == "trial-two" then
+	if trialId == "trial-two" or trialId == "trial-three" then
 		removeTrainSet()
 	end
 	if trialId == "trial-one" then
@@ -1019,7 +1043,7 @@ local function startTrial(player: Player, trialId: string, retry: boolean)
 				saveRecord(player)
 			end)
 		end
-	elseif not progress.trialTwoPurseGranted then
+	elseif trialId == "trial-two" and not progress.trialTwoPurseGranted then
 		-- First Trial Two run: 60 Marks once. The carried purse is untouched.
 		progress.marks, progress.trialTwoPurseGranted =
 			TrialLogic.claimTrialTwoPurse(progress.marks, progress.trialTwoPurseGranted)
@@ -1416,6 +1440,23 @@ end
 -- Leave the trial and return to the menu scene. Stops the run and its audio on the client.
 local function returnToPlatform(player: Player, trial: Trial)
 	if trial.phase == "Active" then
+		if trial.trialId ~= "trial-three" then
+			return
+		end
+		-- Round 103: leaving the empty Lamp Floor returns the player to the platform.
+		trial.phase = "Idle"
+		trial.closed = true
+		local room = trial.room
+		if room then
+			room.members[player] = nil
+			if memberCount(room) == 0 then
+				rooms[room.id] = nil
+			end
+		end
+		trial.dirty = true
+		send(player, trial, true)
+		trials[player] = nil
+		FlowService.openMenu(player)
 		return
 	end
 	local room = trial.room
@@ -1872,6 +1913,19 @@ local spanTick: (Room, number, TrialSet.Handles) -> ()
 
 local function activeTick(room: Room, dt: number)
 	if room.phase ~= "Active" then
+		return
+	end
+	if room.trialId == "trial-three" then
+		-- Round 103: empty Lamp Floor walk only. No clock, no Cold, no waves.
+		for _, member in memberList(room) do
+			local root = rootOf(member.player)
+			if root then
+				local p = root.Position
+				if p.Y < -12 or p.X < -21.4 or p.X > 21.4 or p.Z < -21.4 or p.Z > 21.4 or p.Y > 12 then
+					teleportToSpawn(member.player, member.spawn)
+				end
+			end
+		end
 		return
 	end
 	local def = room.def
@@ -2825,12 +2879,7 @@ function TrialService.init()
 	local set = trainSet()
 	print(`[TrialService] Trial One train: {set.parts} parts, {set.lights} lights, {set.emitters} emitters`)
 	print(`[TrialService] {TextData.TrialTwo.Station} opens after Trial One clears`)
-	if Config.BuildLampFloor == true then
-		local lamp = lampFloorSet()
-		print(
-			`[TrialService] Trial Three Lamp Floor: {lamp.parts} parts, {lamp.lights} lights, {lamp.emitters} emitters`
-		)
-	end
+	print("[TrialService] Trial Three Lamp Floor builds on entry")
 	Net.TrialAction.OnServerEvent:Connect(function(player: Player, action: unknown, value: unknown)
 		local results = table.pack(pcall(onAction, player, action, value))
 		if not results[1] then
@@ -3242,6 +3291,22 @@ DevHook.register("wave", function(player: Player, wave: any): (boolean, string)
 end)
 DevHook.register("clear", function(player: Player, _arg: any): (boolean, string)
 	return TrialService._devClear(player)
+end)
+DevHook.register("t3", function(_player: Player, arg: any): (boolean, string)
+	if not RunService:IsStudio() then
+		return false, "studio only"
+	end
+	local on = arg ~= "off"
+	game:GetService("ServerScriptService"):SetAttribute("MeridianTrialThree", on)
+	return true, `trial three dev flag {if on then "on" else "off"}`
+end)
+DevHook.register("leave", function(player: Player, _arg: any): (boolean, string)
+	local trial = trials[player]
+	if trial == nil then
+		return false, "no trial"
+	end
+	onAction(player, "ReturnToPlatform", nil)
+	return true, "returned to platform"
 end)
 
 -- Read-only helpers for tests and the playtest checklist.

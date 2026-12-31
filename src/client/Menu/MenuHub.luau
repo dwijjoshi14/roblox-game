@@ -330,11 +330,14 @@ function MenuHub.build(stationSet: Instance, options: HubOptions?): HubHandles
 			)
 			rule(28, y + 64, 444, 2, GOLD, 0.7)
 		end
-		trialBlock(70, "trialOne", rowText.trialOne or "", "trialOneCleared", "trialOneBest")
-		trialBlock(142, "trialTwo", rowText.trialTwo or "", "trialTwoCleared", "trialTwoBest")
+		-- Round 103: three trial rows share the board, so each block sits a
+		-- little tighter and the marks band moves down with them.
+		trialBlock(46, "trialOne", rowText.trialOne or "", "trialOneCleared", "trialOneBest")
+		trialBlock(108, "trialTwo", rowText.trialTwo or "", "trialTwoCleared", "trialTwoBest")
+		trialBlock(170, "trialThree", rowText.trialThree or "", "trialThreeCleared", "trialThreeBest")
 
 		-- Marks block: the purse in large type, the carry line under it.
-		boardLabel("marks", rowText.marks or "", Theme.Font.Holo, GOLD, 28, 28, 216, 444, 36, Enum.TextXAlignment.Left)
+		boardLabel("marks", rowText.marks or "", Theme.Font.Holo, GOLD, 26, 28, 240, 444, 32, Enum.TextXAlignment.Left)
 		boardLabel(
 			"patron",
 			rowText.patron or "",
@@ -342,21 +345,21 @@ function MenuHub.build(stationSet: Instance, options: HubOptions?): HubHandles
 			WHITE_INK,
 			20,
 			28,
-			254,
+			272,
 			444,
 			24,
 			Enum.TextXAlignment.Left,
 			0.2
 		)
-		rule(28, 288, 444, 2, GOLD, 0.7)
+		rule(28, 298, 444, 2, GOLD, 0.7)
 
 		-- Patron row: the mark in gold on a dark enamel band, its own object.
 		local band = Instance.new("Frame")
 		band.Name = "RecordPatronBand"
 		band.BackgroundColor3 = SEAL
 		band.BorderSizePixel = 0
-		band.Position = UDim2.fromOffset(24, 302)
-		band.Size = UDim2.fromOffset(452, 68)
+		band.Position = UDim2.fromOffset(24, 308)
+		band.Size = UDim2.fromOffset(452, 64)
 		band.ZIndex = 2
 		band.Parent = boardGui
 		local bandCorner = Instance.new("UICorner")
@@ -375,7 +378,7 @@ function MenuHub.build(stationSet: Instance, options: HubOptions?): HubHandles
 			pip.BackgroundTransparency = 0.1
 			pip.BorderSizePixel = 0
 			pip.AnchorPoint = Vector2.new(0.5, 0.5)
-			pip.Position = UDim2.fromOffset(dx, 336)
+			pip.Position = UDim2.fromOffset(dx, 340)
 			pip.Size = UDim2.fromOffset(8, 8)
 			pip.Rotation = 45
 			pip.ZIndex = 3
@@ -388,9 +391,9 @@ function MenuHub.build(stationSet: Instance, options: HubOptions?): HubHandles
 			GOLD,
 			22,
 			40,
-			302,
+			308,
 			420,
-			68,
+			64,
 			Enum.TextXAlignment.Center
 		)
 		mark.ZIndex = 3

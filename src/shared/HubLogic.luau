@@ -94,6 +94,24 @@ function HubLogic.boardRows(save: any?, hasSave: boolean?): { BoardRow }
 				then fill(B.Best, { time = formatClock(progress.trialTwoBestSeconds) })
 				else B.NoBest,
 		},
+		-- Round 103: Trial Three row. Locked until both earlier lines are cleared.
+		{ key = "trialThree", text = B.TrialThree },
+		{
+			key = "trialThreeCleared",
+			text = if progress.trialThreeClearCount > 0
+				then fill(
+					if progress.trialThreeClearCount == 1 then B.ClearedOne else B.Cleared,
+					{ count = progress.trialThreeClearCount }
+				)
+				elseif not (progress.trialOneCleared and progress.trialTwoClearCount > 0) then B.LockedThree
+				else B.NotCleared,
+		},
+		{
+			key = "trialThreeBest",
+			text = if progress.trialThreeBestSeconds > 0
+				then fill(B.Best, { time = formatClock(progress.trialThreeBestSeconds) })
+				else B.NoBest,
+		},
 		{
 			-- Round 20: the purse sits in its own place on the record board.
 			key = "marks",
@@ -157,6 +175,12 @@ function HubLogic.trialUnlocked(save: any?, trialId: string): boolean
 		end
 		return Progress.isTrialTwoUnlocked(Progress.sanitize(save))
 	end
+	if trialId == "trial-three" then
+		if save == nil then
+			return false
+		end
+		return Progress.isTrialThreeUnlocked(Progress.sanitize(save))
+	end
 	return false
 end
 
@@ -176,13 +200,16 @@ function HubLogic.continueTarget(save: any?, requestedTrialId: string?, activeTr
 		return activeTrialId
 	end
 	local wanted = if requestedTrialId == nil or requestedTrialId == "" then nil else requestedTrialId
-	-- Round 96: CONTINUE with no live trial goes to the next uncleared trial in order:
-	-- fresh save -> Trial One, Trial One cleared -> Trial Two, both cleared -> platform.
+	-- Round 96: CONTINUE with no live trial goes to the next uncleared trial in order.
+	-- Round 103: fresh -> Trial One, Trial One cleared -> Trial Two, both cleared
+	-- -> Trial Three, all three cleared -> platform.
 	if wanted == nil then
 		if not progress.trialOneCleared then
 			wanted = "trial-one"
 		elseif progress.trialTwoClearCount == 0 then
 			wanted = "trial-two"
+		elseif progress.trialThreeClearCount == 0 then
+			wanted = "trial-three"
 		else
 			return "platform"
 		end

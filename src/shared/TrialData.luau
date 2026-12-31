@@ -987,6 +987,65 @@ TrialData.TrialTwo = {
 	},
 }
 
+-- Round 103: minimal Trial Three def so the empty Lamp Floor can start. No
+-- waves, no clock tick, no purse and no Cold yet. Copy tables are reused from
+-- Trial Two until the Trial Three copy round; only the title and clock differ.
+local T3Window = {
+	Title = "TRIAL THREE: THE LAMP FLOOR",
+	Grade = T2.Window.Grade,
+	Terms = T2.Window.Terms,
+	Clock = "5:00",
+	Purse = T2.Window.Purse,
+	Forfeit = T2.Window.Forfeit,
+	Pages = T2.Window.Pages,
+}
+TrialData.TrialThree = {
+	Id = "trial-three",
+	Name = "Trial Three: The Lamp Floor",
+	Title = "TRIAL THREE: THE LAMP FLOOR",
+	Station = "The Lamp Floor",
+	HasNext = false,
+	WalkOnly = true,
+	Clock = {
+		Seconds = 300,
+		WarningSeconds = 30,
+	},
+	Health = {
+		Max = 100,
+	},
+	Baton = TrialData.Baton,
+	Silt = TrialData.Silt,
+	Loam = TrialData.TrialTwo.Loam,
+	Enemies = {},
+	SiltLook = TrialData.SiltLook,
+	LoamLook = TrialData.TrialTwo.LoamLook,
+	Flare = TrialData.TrialTwo.Flare,
+	Waves = {} :: { any },
+	Purse = 0,
+	TeamBonus = 0,
+	StartingPurse = 0,
+	DeclineMarks = 0,
+	KioskMoment = T2.KioskMoment,
+	Kiosk = TrialTwoKiosk,
+	KioskList = { TrialTwoKiosk.Bandage, TrialTwoKiosk.IronBaton, TrialTwoKiosk.SignalFlare },
+	Bandage = TrialData.Bandage,
+	PatronCall = TrialTwoPatronCall,
+	Patrons = TrialData.Patrons,
+	Lines = T2.Lines,
+	Hud = T2.Hud,
+	Service = T2.Service,
+	Window = T3Window,
+	Clear = T2.Clear,
+	Span = T2.Span,
+	Hidden = T2.Hidden,
+	Budget = {
+		ArenaParts = 58,
+		ArenaLights = 6,
+		ArenaEmitters = 2,
+		FullWaveParts = 58,
+	},
+}
+
 -- Round 51: Trial Two co-op wave list. The wave's base list plus ExtraPerBearer
 -- Silt per extra Bearer, taken from that wave's Silt-only pool. Solo (one
 -- Bearer) is the base list unchanged. Spawn totals: 1 Bearer 15, 2: 23,
@@ -1023,6 +1082,7 @@ end
 TrialData.Trials = {
 	["trial-one"] = TrialData.TrialOne,
 	["trial-two"] = TrialData.TrialTwo,
+	["trial-three"] = TrialData.TrialThree,
 }
 
 function TrialData.getTrial(trialId: string?): any

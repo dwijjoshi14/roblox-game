@@ -179,7 +179,7 @@ check(
 
 -- 4. The board keeps its rows and adds the mark row once.
 local rows = HubLogic.boardRows(accepted, true)
-check("board has ten rows", #rows == 10)
+check("board has thirteen rows", #rows == 13)
 check("board carries a marks row", boardValue(accepted, "marks") == `MARKS  {accepted.marks}`)
 check("marks row sits before the Patron rows", rows[#rows - 2].key == "marks")
 check("mark row is last", rows[#rows].key == "patronMark")
