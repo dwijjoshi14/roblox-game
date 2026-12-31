@@ -1829,3 +1829,44 @@ outlier that were not traced. Average stayed 60.0 fps. Studio Play is
 vsync-capped at 60 fps, so the removed idle-frame writes do not show as a
 large p95 drop; the cuts are visible in the code and the remaining frame
 cost is mostly rendering. Measured in Studio on this PC, not on a phone.
+
+## Round 49: Trial Two copy and window (piece 1 of 6)
+
+Per-frame work added: none. The wave banner is placed from
+`TrialLayout.bannerRect(gui.AbsoluteSize)` and the title size from
+`TrialLayout.bannerTitleSize` only on a show event (about 2.5 s once per
+wave); the toast rect adds a few arithmetic ops in `TrialLayout.toastRect`
+on relayout, not per frame. New copy is static strings in `TextData`. No new
+parts, lights, emitters, ScreenGuis or textures: Trial arena 187 parts,
+9 lights, 3 emitters at the full wave, unchanged (the deck split in piece 2
+is what moves the budget to 47 static / 191 full wave).
+
+Phone frame time (Studio Play, Small phone 568 x 320, viewport 568 x 378,
+Trial One wave 1 with flares at 0.10 to 0.12 / 2.90 to 2.92 / 5.90 to 5.92 s,
+4 enemies alive and on screen, 12 s RenderStepped sample; before = round 48
+runs 1 to 3; after = round 49 runs 1 to 3, three fresh Play sessions, 684 to
+685 frames each):
+
+| Run | avg ms | p95 ms | p99 ms | max ms | frames > 20 ms | frames > 33 ms | hp |
+| --- | ------ | ------ | ------ | ------ | -------------- | -------------- | -- |
+| 48-1 | 16.69 | 18.04 | 19.04 | 57.09 | 2 | 1 | 68 |
+| 48-2 | 16.72 | 18.26 | 19.84 | 63.77 | 5 | 2 | 68 |
+| 48-3 | 16.67 | 17.93 | 18.79 | 26.94 | 1 | 0 | 68 |
+| 49-1 | 16.67 | 18.45 | 19.39 | 19.86 | 0 | 0 | 60 |
+| 49-2 | 16.69 | 18.08 | 18.89 | 53.62 | 2 | 1 | 68 |
+| 49-3 | 16.69 | 18.31 | 19.17 | 52.93 | 3 | 1 | 68 |
+
+All three round 49 runs: 4 enemies alive and on screen at the end, flares
+fired at 0.10 to 0.12 / 2.90 to 2.92 / 5.90 to 5.92 s, 0 console errors. hp
+is `Humanoid.Health` at the end (Roblox regeneration lifts it between hits).
+p95 mean is 18.28 ms against 18.08 ms in round 48 (0.20 ms higher) and 18.36
+ms in round 47. The target p95 under 18 ms was met in 0 of 3 runs (best
+18.08 ms, 0.08 ms over; round 48 met it in 1 of 3). p99 mean is 19.15 against
+19.22 ms; average 16.68 against 16.69 ms; frames over 20 ms 0 / 2 / 3
+against 2 / 5 / 1; frames over 33 ms 0 / 1 / 1 against 1 / 2 / 0, from two
+outliers at 53.62 and 52.93 ms that were not traced. The 0.20 ms p95 shift
+is inside the run-to-run spread of both rounds (0.33 ms in round 48, 0.37 ms
+in round 49) and no per-frame work was added, so there is no round 49 cost
+to cut. Studio Play is vsync-capped at 60 fps, so the remaining frame cost
+is mostly rendering. Measured in Studio on this PC, not on a phone; the spec
+gate for piece 6 (three clean p95 runs under 18 ms) is still open.

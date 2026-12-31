@@ -633,15 +633,85 @@ function TrialLayout.safeArea(
 	return rect(math.floor(left), math.floor(top), w, h)
 end
 
+-- ------------------------------------------------------------ wave banner (round 49)
+
+-- Wave banner metrics. One plate under the top bar: 44 percent of the width
+-- clamped to 240..460, 54 px tall. On a landscape phone the 9 percent slot
+-- sat on the top bar (timer and health), so the banner starts below the bar
+-- (bar bottom + gap, y 41 at 568 wide) and stays above the DODGE button
+-- (top 118 at 568 x 320, 113 at 568 x 276). A long title shrinks to fit one
+-- line; the hidden trial title is 32 characters.
+-- Studio TextService widths: GothamBold 15 gives WAVE 3/4 65 px, CLOSE CALL
+-- 82 px, FINAL WARNING 110 px, HIDDEN TRIAL // THE WARDEN BELOW 258 px
+-- (0.54 em a character; 0.56 leaves a margin). Code 10 gives 280 px for the
+-- 55 character hidden line (0.51 em a character; 0.55 leaves a margin).
+TrialLayout.Banner = {
+	Height = 54,
+	MinW = 240,
+	MaxW = 460,
+	TitleSize = 15,
+	MinTitleSize = 9,
+	TitleTrack = 0.56,
+	LineSize = 10,
+	LineTrack = 0.55,
+	LinePad = 20,
+	LineMaxLines = 2,
+}
+
+-- Rect of the wave banner inside the safe area of a W x H screen.
+function TrialLayout.bannerRect(W: number, H: number): Rect
+	local width = math.max(320, math.floor(W))
+	local height = math.max(240, math.floor(H))
+	local w = math.clamp(math.floor(width * 0.44), TrialLayout.Banner.MinW, TrialLayout.Banner.MaxW)
+	local y = math.floor(height * 0.09)
+	if width > height then
+		y = math.max(y, INSET + BAR_H + GDIM)
+	end
+	return rect(math.floor((width - w) / 2), y, w, TrialLayout.Banner.Height)
+end
+
+-- Title size so the banner title stays on one line inside a bannerW plate.
+function TrialLayout.bannerTitleSize(title: string, bannerW: number): number
+	local b = TrialLayout.Banner
+	local inner = math.max(1, bannerW - b.LinePad)
+	local guess = math.max(1, #title) * b.TitleSize * b.TitleTrack
+	if guess <= inner then
+		return b.TitleSize
+	end
+	return math.max(b.MinTitleSize, math.floor(b.TitleSize * inner / guess))
+end
+
+-- Lines the banner line wraps to inside a bannerW plate.
+function TrialLayout.bannerLineLines(line: string, bannerW: number): number
+	local b = TrialLayout.Banner
+	return TrialLayout.wrapCount(line, math.max(1, bannerW - b.LinePad), b.LineSize * b.LineTrack)
+end
+
 -- Rect of the toast strip, under the top bar and right of the scenario column.
 -- On a portrait screen the card is nearly full width, so the toast goes in the
 -- free band right of the READ button instead (landscape keeps it beside the card).
 -- Pass the same panel content the HUD shows: the card widens to fit its title,
 -- page label and body, and the toast must start right of the real card edge.
+-- Round 49: on a landscape touch screen the right thumb column starts at the
+-- DODGE button. The old strip ran under DODGE at 568 x 320 and also under
+-- FLARE at 568 x 276. The strip now stays in the free band between the move
+-- pad (or the open card) and the thumb column. Beside the open card at 568
+-- wide the strip is 139 px, so it takes a third line (40 px) there: the
+-- longest toast line is 72 chars and 139 / 5.5 = 25 chars a line.
 function TrialLayout.toastRect(W: number, H: number, panelOpen: boolean, touch: boolean?, content: PanelContent?): Rect
 	local layout = TrialLayout.compute(W, H, panelOpen, touch, content)
 	local width = math.max(320, math.floor(W))
 	if layout.touch then
+		if width > math.max(240, math.floor(H)) then
+			local left = if panelOpen
+				then layout.panel.x + layout.panel.w + GDIM
+				else layout.movePad.x + layout.movePad.w + GDIM
+			local right = layout.dodgeBtn.x - GDIM
+			local toastW = math.max(80, right - left)
+			local toastH = if panelOpen and toastW < 200 then 40 else 28
+			local y = layout.readBtn.y + layout.readBtn.h + GDIM + 1
+			return rect(left, y, toastW, toastH)
+		end
 		local y = layout.readBtn.y + layout.readBtn.h + GDIM + 1
 		local left = layout.panel.x + layout.panel.w + GDIM
 		return rect(left, y, math.max(80, width - INSET - left), 28)

@@ -416,7 +416,9 @@ TextData.TrialTwo = {
 	Window = {
 		Title = "TRIAL TWO: THE LONG PLATFORM",
 		Grade = "F",
-		Terms = "Stay standing until the Watchers finish the count.",
+		-- Round 49: the trial is the escape across the outer span; the title and
+		-- the save keys stay as they are. Page 2 gains the span clause.
+		Terms = "Cross the outer span and hold until the count ends.",
 		Clock = "4:30",
 		Purse = "200 Marks. Plus 40 if every Bearer still stands at the end.",
 		Forfeit = "Lose your feet. The count closes over you.",
@@ -425,7 +427,7 @@ TextData.TrialTwo = {
 				label = "PAGE 1 OF 2",
 				rows = {
 					{ label = "GRADE", value = "F" },
-					{ label = "TERMS", value = "Stay standing until the Watchers finish the count." },
+					{ label = "TERMS", value = "Cross the outer span and hold until the count ends." },
 					{ label = "CLOCK", value = "4:30" },
 					{ label = "PURSE", value = "200 Marks. Plus 40 if every Bearer still stands." },
 					{ label = "FORFEIT", value = "Lose your feet. The count closes over you." },
@@ -435,7 +437,8 @@ TextData.TrialTwo = {
 				label = "PAGE 2 OF 2",
 				rows = {
 					{ label = "CLAUSE", value = "The clay comes slower. It hits harder. Watch the brow." },
-					{ label = "FLARES", value = "Three flares wait in the rear cupboard. Light costs." },
+					{ label = "SPAN", value = "Alone, one flare. No flare: 20 Marks at clear." },
+					{ label = "FLARES", value = "Three to start. A Brass Flare adds one more." },
 					{ label = "CLOCK", value = "The clock is already running." },
 				},
 			},
@@ -455,6 +458,21 @@ TextData.TrialTwo = {
 		FailReach = "The count stopped at wave {wave} of {total}.",
 		NextSealed = "The count ends here. For now.",
 		AftermathSkip = "CLICK TO SKIP",
+	},
+	-- Round 49: Even Span and hidden trial copy. The span rule and the Warden
+	-- are built in later pieces; the words ship first. The Warden nameplate is
+	-- Hidden.Warden, used in the banner title and the Wave 3 line.
+	Span = {
+		Even = "SPAN 2/2. THE COUNT HOLDS.",
+		Odd = "SPAN 1/2. ONE FLARE LIGHTS TWO.",
+		FlareSpent = "FLARE SPENT. THE SPAN HOLDS TWO.",
+		Toll = "TOLL LIGHTS TWO. 20 MARKS AT CLEAR.",
+	},
+	Hidden = {
+		Title = "HIDDEN TRIAL // THE WARDEN BELOW",
+		Line = "The deck is gone. Cut the core. Climb back to the line.",
+		Warden = "THE WARDEN",
+		CoreCut = "Core cut. One flare returns to every coat.",
 	},
 	PatronCall = {
 		Title = "PATRON CALL",
@@ -486,8 +504,8 @@ TextData.TrialTwo = {
 	Lines = {
 		Arrived = "The Long Platform. 60 Marks. The Watchers have counted you.",
 		Wave1 = "Wave 1. Silt at the door. Something heavier behind them.",
-		Wave2 = "Wave 2. The long platform sends more from the dark.",
-		Wave3 = "Wave 3. Loam drags its feet. The brow burns before it strikes.",
+		Wave2 = "Wave 2. The outer span breaks. Cross on the light.",
+		Wave3 = "Wave 3. The Warden wears the brow. Cut the core.",
 		Wave4 = "Wave 4. The count closes. Hold your feet.",
 		FinalWarning = "30 seconds left. No new Silt. Stay on your feet.",
 		WaveClear = "Wave clear. The line writes it down.",
@@ -554,6 +572,11 @@ TextData.TrialTwo = {
 		DeclineCardLine = "A free seat. {cost} Marks. No debt at your back.",
 		ClearGain = "+{gain} MARKS  (200 purse + 40 team bonus)",
 		ClearGainLate = "+0 MARKS  (joined late, no purse)",
+		-- Round 49: the clear-card gain line when Toll paid the span fare
+		-- (20 Marks at clear). A fare, not a penalty. Filled line at 220 / 20:
+		-- "+220 MARKS  (200 purse + 40 team, 20 fare)", 42 chars, 281 px in
+		-- Roboto Mono 14 (the plain gain line is 261 px).
+		ClearGainToll = "+{gain} MARKS  (200 purse + 40 team, {toll} fare)",
 	},
 	Service = {
 		ClearToast = "Trial cleared. +{reward} Marks.",

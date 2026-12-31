@@ -10,6 +10,7 @@
 --]]
 
 local TrialData = require("../src/shared/TrialData")
+local TrialLayout = require("../src/shared/TrialLayout")
 local TrialLogic = require("../src/shared/TrialLogic")
 local Progress = require("../src/shared/Progress")
 local TextData = require("../src/shared/TextData")
@@ -213,6 +214,353 @@ check(
 check(
 	"Trial Two name and wave lines are at most 72 chars",
 	#TextData.TrialTwo.Title <= 72 and #T2.Lines.Wave3 <= 72 and #T2.Clear.NextSealed <= 72
+)
+
+-- ------------------------------------------------------------ Round 49: copy and window
+-- Piece 1 of the Trial Two rebuild: the terms page, Wave 2 and 3 lines, the
+-- hidden trial banner, the Warden nameplate, the core cut line, the four span
+-- toasts and the toll fare line on the clear card. Copy only: no wave, timer,
+-- reward or room rule changes in this round.
+
+local T2Text: any = TextData.TrialTwo
+
+local function fill(template: string, values: { [string]: string | number }): string
+	return (
+		string.gsub(template, "{(%w+)}", function(key: string): string
+			local value = values[key]
+			return if value ~= nil then tostring(value) else "{" .. key .. "}"
+		end)
+	)
+end
+
+local function has(haystack: string, needle: string): boolean
+	return string.find(haystack, needle, 1, true) ~= nil
+end
+
+-- Every new or changed Round 49 line: 72 characters or less, plain ASCII,
+-- no hyphen, no em dash, no exclamation mark, no ellipsis and no ORV
+-- character or work name.
+local r49Lines = {
+	{ "terms", T2Text.Window.Terms },
+	{ "terms row", T2Text.Window.Pages[1].rows[2].value },
+	{ "clause row", T2Text.Window.Pages[2].rows[1].value },
+	{ "span row", T2Text.Window.Pages[2].rows[2].value },
+	{ "flares row", T2Text.Window.Pages[2].rows[3].value },
+	{ "clock row", T2Text.Window.Pages[2].rows[4].value },
+	{ "wave 2", T2Text.Lines.Wave2 },
+	{ "wave 3", T2Text.Lines.Wave3 },
+	{ "hidden title", T2Text.Hidden.Title },
+	{ "hidden line", T2Text.Hidden.Line },
+	{ "warden nameplate", T2Text.Hidden.Warden },
+	{ "core cut", T2Text.Hidden.CoreCut },
+	{ "span even", T2Text.Span.Even },
+	{ "span odd", T2Text.Span.Odd },
+	{ "span flare spent", T2Text.Span.FlareSpent },
+	{ "span toll", T2Text.Span.Toll },
+	{ "toll gain template", T2Text.Hud.ClearGainToll },
+	{ "toll gain filled", fill(T2Text.Hud.ClearGainToll, { gain = 220, toll = 20 }) },
+}
+local orvNames = {
+	"dokja",
+	"sangah",
+	"myungoh",
+	"hyunsung",
+	"gilyoung",
+	"joonghyuk",
+	"namwoon",
+	"bihyung",
+	"omniscient",
+	"geumho",
+	"chungmuro",
+	"phantom prison",
+}
+for _, entry in r49Lines do
+	local name, line = entry[1], entry[2]
+	check(`r49 {name} is text`, type(line) == "string" and #line > 0)
+	check(`r49 {name} fits 72 ({#line})`, #line <= 72)
+	check(`r49 {name} has no hyphen`, not has(line, "-"))
+	check(`r49 {name} has no em dash`, string.find(line, "\226\128\148", 1, true) == nil)
+	check(`r49 {name} has no exclamation mark`, not has(line, "!"))
+	check(`r49 {name} has no ellipsis`, not has(line, "..."))
+	local lower = string.lower(line)
+	for _, bad in orvNames do
+		check(`r49 {name} has no ORV name ({bad})`, not has(lower, bad))
+	end
+	local plain = true
+	for i = 1, #line do
+		local b = string.byte(line, i)
+		if b < 32 or b > 126 then
+			plain = false
+		end
+	end
+	check(`r49 {name} is plain ASCII`, plain)
+end
+
+-- Window terms and page 2.
+check("r49 title is kept", T2Text.Title == "TRIAL TWO: THE LONG PLATFORM")
+check("r49 Trial Two reads the TextData window", T2.Window == T2Text.Window and #T2.Window.Pages == 2)
+check(
+	"r49 terms tell the escape across the outer span",
+	has(T2Text.Window.Terms, "outer span") and has(T2Text.Window.Terms, "count ends")
+)
+check("r49 terms row matches the window terms", T2Text.Window.Terms == T2Text.Window.Pages[1].rows[2].value)
+local page2: any = T2Text.Window.Pages[2]
+local page2Labels = {}
+for _, row in page2.rows do
+	table.insert(page2Labels, row.label)
+end
+check(
+	"r49 page 2 has four short rows: clause, span, flares, clock",
+	#page2.rows == 4
+		and page2Labels[1] == "CLAUSE"
+		and page2Labels[2] == "SPAN"
+		and page2Labels[3] == "FLARES"
+		and page2Labels[4] == "CLOCK"
+)
+check(
+	"r49 span row states the flare cost and the 20 Marks at clear",
+	has(page2.rows[2].value, "flare") and has(page2.rows[2].value, "20") and has(page2.rows[2].value, "clear")
+)
+check(
+	"r49 flares row keeps three flares and Brass Flare",
+	has(page2.rows[3].value, "Three") and has(page2.rows[3].value, "Brass Flare")
+)
+check("r49 clock row is kept", page2.rows[4].value == "The clock is already running.")
+
+-- Wave lines, hidden trial and Warden.
+check("r49 Trial Two reads the TextData wave lines", T2.Lines == T2Text.Lines)
+check("r49 wave 2 tells the span break", T2.Lines.Wave2 == "Wave 2. The outer span breaks. Cross on the light.")
+check("r49 wave 3 names the Warden and the core", T2.Lines.Wave3 == "Wave 3. The Warden wears the brow. Cut the core.")
+check("r49 Trial Two reads the TextData hidden and span copy", T2.Hidden == T2Text.Hidden and T2.Span == T2Text.Span)
+check(
+	"r49 hidden banner names the hidden trial and the Warden",
+	T2.Hidden.Title == "HIDDEN TRIAL // THE WARDEN BELOW" and has(T2.Hidden.Title, "HIDDEN TRIAL")
+)
+check(
+	"r49 hidden line tells the deck is gone and to cut the core",
+	has(T2.Hidden.Line, "deck is gone") and has(T2.Hidden.Line, "Cut the core")
+)
+check("r49 Warden nameplate is THE WARDEN", T2.Hidden.Warden == "THE WARDEN")
+check(
+	"r49 Warden nameplate is on the hidden banner and the Wave 3 line",
+	has(T2.Hidden.Title, T2.Hidden.Warden) and has(T2.Lines.Wave3, "Warden")
+)
+check(
+	"r49 core cut line names the core cut and the flare",
+	has(T2.Hidden.CoreCut, "Core cut") and has(T2.Hidden.CoreCut, "One flare") and has(T2.Hidden.CoreCut, "coat")
+)
+
+-- Even Span toasts: even crossing, odd crossing, flare spent, toll owed.
+check("r49 span even toast holds the count", has(T2.Span.Even, "SPAN 2/2") and has(T2.Span.Even, "COUNT HOLDS"))
+check("r49 span odd toast needs one flare", has(T2.Span.Odd, "SPAN 1/2") and has(T2.Span.Odd, "ONE FLARE"))
+check("r49 span flare spent toast names the flare", has(T2.Span.FlareSpent, "FLARE SPENT"))
+check(
+	"r49 span toll toast names Toll, 20 Marks and the clear",
+	has(T2.Span.Toll, "TOLL LIGHTS TWO") and has(T2.Span.Toll, "20 MARKS") and has(T2.Span.Toll, "CLEAR")
+)
+for _, entry in
+	{
+		{ "even", T2.Span.Even },
+		{ "odd", T2.Span.Odd },
+		{ "flare spent", T2.Span.FlareSpent },
+		{ "toll", T2.Span.Toll },
+		{ "core cut", T2.Hidden.CoreCut },
+	}
+do
+	check(`r49 span toast {entry[1]} is short ({#entry[2]})`, #entry[2] <= 44)
+end
+
+-- Toll fare line on the clear card. A fare, not a penalty: it names the fare
+-- and no penalty word, and keeps the 200 purse + 40 team numbers inside the
+-- plain gain line's length (the plain line is 41 characters, 261 px at
+-- Roboto Mono 14; the fare line at 220 / 20 is 42 characters, 281 px, and
+-- the best time label starts at x 390 on a 552 card, so 293 px clears it).
+local tollLine = fill(T2.Hud.ClearGainToll, { gain = 220, toll = 20 })
+check("r49 Trial Two reads the TextData HUD", T2.Hud == T2Text.Hud)
+check(
+	"r49 toll gain template takes gain and toll",
+	has(T2.Hud.ClearGainToll, "{gain}") and has(T2.Hud.ClearGainToll, "{toll}")
+)
+check(
+	"r49 toll gain line is a fare line",
+	tollLine == "+220 MARKS  (200 purse + 40 team, 20 fare)"
+		and has(tollLine, "fare")
+		and not has(string.lower(tollLine), "penalty")
+		and not has(string.lower(tollLine), "fine")
+		and not has(tollLine, "-")
+)
+check(
+	"r49 toll gain line keeps the purse, team and net numbers",
+	has(tollLine, "220") and has(tollLine, "200") and has(tollLine, "40") and has(tollLine, "20")
+)
+check(`r49 toll gain line stays within the plain line budget ({#tollLine} <= 43)`, #tollLine <= 43)
+check("r49 toll gain line fits before the best time label on a 552 card", 12 + #tollLine * 6.7 <= 552 - 12 - 150)
+
+-- Fit at 568 x 320 and the clamped 568 x 276 reference.
+local function pageBody(page: any): string
+	local lines = {}
+	for _, row in page.rows do
+		table.insert(lines, `{row.label}  {row.value}`)
+	end
+	return table.concat(lines, "\n")
+end
+
+local function clears(layout: any, rect: any, names: { string }): boolean
+	for _, name in names do
+		if TrialLayout.overlaps(rect, layout[name]) then
+			print(`  r49 overlap with {name}`)
+			return false
+		end
+	end
+	return true
+end
+
+local function cardCheck(tag: string, layout: any, content: any, H: number)
+	local innerW = layout.panel.w - 16
+	local wrapped = TrialLayout.wrapCount(content.body, innerW, 10 * 0.63)
+	local needH = layout.panelBodyTop + wrapped * 11 + 4
+	local problems = TrialLayout.validate(layout, 568, H)
+	check(
+		`r49 READ card {tag} fits its text without clipping ({layout.panel.h} >= {needH})`,
+		layout.panel.h >= needH and #problems == 0
+	)
+	check(
+		`r49 READ card {tag} stays clear of timer, health, DODGE, READ and KIOSK`,
+		clears(layout, layout.panel, { "timer", "health", "dodgeBtn", "readBtn", "kioskBtn", "searchBtn" })
+	)
+	if layout.touch then
+		check(
+			`r49 READ card {tag} stays above the move pad and left of DODGE`,
+			layout.panel.y + layout.panel.h <= layout.movePad.y - 2
+				and layout.panel.x + layout.panel.w <= layout.dodgeBtn.x - 5
+		)
+	end
+end
+
+for _, pageIndex in { 1, 2 } do
+	local page = T2.Window.Pages[pageIndex]
+	local content = { title = T2.Window.Title, page = page.label, body = pageBody(page) }
+	for _, H in { 320, 276 } do
+		for _, touch in { false, true } do
+			local layout = TrialLayout.compute(568, H, true, touch, content)
+			cardCheck(`page {pageIndex} 568x{H} touch={touch}`, layout, content, H)
+		end
+	end
+end
+
+local pageContent = {
+	title = T2.Window.Title,
+	page = T2.Window.Pages[1].label,
+	body = pageBody(T2.Window.Pages[1]),
+}
+local avoidToast = {
+	"bar",
+	"timer",
+	"health",
+	"wave",
+	"marks",
+	"flares",
+	"pauseBtn",
+	"readBtn",
+	"kioskBtn",
+	"searchBtn",
+	"dodgeBtn",
+	"packBtn",
+	"bandageBtn",
+	"flareBtn",
+	"strikeBtn",
+	"movePad",
+	"panel",
+}
+local spanToasts = { T2.Span.Even, T2.Span.Odd, T2.Span.FlareSpent, T2.Span.Toll, T2.Hidden.CoreCut }
+for _, H in { 320, 276 } do
+	for _, open in { false, true } do
+		local layout = TrialLayout.compute(568, H, open, true, pageContent)
+		local toast = TrialLayout.toastRect(568, H, open, true, pageContent)
+		local tag = `568x{H} touch open={open}`
+		check(
+			`r49 toast {tag} fits inside the screen`,
+			toast.x >= 0
+				and toast.x + toast.w <= 568
+				and toast.y >= 0
+				and toast.y + toast.h <= H
+				and (toast.h == 28 or toast.h == 40)
+		)
+		check(`r49 toast {tag} clears timer, health, DODGE and the thumb column`, clears(layout, toast, avoidToast))
+		-- Roboto Mono 11 measures 5.17 px a character in Studio; 5.5 leaves a
+		-- margin. A 28 px strip holds two Code lines, a 40 px strip three.
+		local stripLines = if toast.h >= 40 then 3 else 2
+		for _, text in spanToasts do
+			local wrapped = TrialLayout.wrapCount(text, toast.w, 11 * 0.5)
+			check(
+				`r49 toast {tag} holds "{text}" in {stripLines} lines (w={toast.w}, lines={wrapped})`,
+				wrapped <= stripLines and wrapped * 11 * 1.2 <= toast.h
+			)
+		end
+	end
+end
+
+-- Wave banner: below the top bar and above DODGE at both phone references; the
+-- hidden trial title shrinks to one line and the new lines wrap to two.
+local avoidBanner = {
+	"bar",
+	"timer",
+	"health",
+	"wave",
+	"marks",
+	"flares",
+	"pauseBtn",
+	"dodgeBtn",
+	"packBtn",
+	"bandageBtn",
+	"flareBtn",
+	"strikeBtn",
+	"movePad",
+}
+for _, H in { 320, 276 } do
+	local layout = TrialLayout.compute(568, H, false, true, pageContent)
+	local banner = TrialLayout.bannerRect(568, H)
+	local tag = `568x{H}`
+	check(
+		`r49 banner {tag} fits inside the screen`,
+		banner.x >= 0 and banner.x + banner.w <= 568 and banner.y >= 0 and banner.y + banner.h <= H
+	)
+	check(`r49 banner {tag} sits below the top bar`, banner.y >= layout.bar.y + layout.bar.h + 1)
+	check(`r49 banner {tag} sits above DODGE`, banner.y + banner.h <= layout.dodgeBtn.y)
+	check(`r49 banner {tag} clears timer, health, DODGE and the thumb column`, clears(layout, banner, avoidBanner))
+	local titles = {
+		{ "WAVE 1/4", 65 },
+		{ "WAVE 2/4", 65 },
+		{ "WAVE 3/4", 65 },
+		{ "WAVE 4/4", 65 },
+		{ "CLOSE CALL", 82 },
+		{ "FINAL WARNING", 110 },
+		{ T2.Hidden.Title, 258 },
+	}
+	for _, entry in titles do
+		local title: string = entry[1]
+		local measured: number = entry[2]
+		local size = TrialLayout.bannerTitleSize(title, banner.w)
+		check(
+			`r49 banner {tag} title "{title}" fits one line at {size} px`,
+			size >= TrialLayout.Banner.MinTitleSize
+				and size <= TrialLayout.Banner.TitleSize
+				and #title * size * TrialLayout.Banner.TitleTrack <= banner.w - 20
+				and measured * size / 15 <= banner.w - 20
+		)
+	end
+	local lines = { T2.Lines.Wave2, T2.Lines.Wave3, T2.Hidden.Line }
+	for _, line in lines do
+		check(
+			`r49 banner {tag} line wraps to two lines at most: "{line}"`,
+			TrialLayout.bannerLineLines(line, banner.w) <= TrialLayout.Banner.LineMaxLines
+		)
+	end
+	check(`r49 banner {tag} line box holds two Code 10 lines`, 2 * 10 * 1.2 <= TrialLayout.Banner.Height - 28)
+end
+check(
+	"r49 banner keeps the desktop slot at 1280 x 720",
+	TrialLayout.bannerRect(1280, 720).y == math.floor(720 * 0.09) and TrialLayout.bannerRect(1280, 720).w == 460
 )
 
 if failures > 0 then

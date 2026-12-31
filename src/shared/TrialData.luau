@@ -830,6 +830,9 @@ TrialData.TrialTwo = {
 	Service = T2.Service,
 	Window = T2.Window,
 	Clear = T2.Clear,
+	-- Round 49: Even Span and hidden trial copy (copy only this round).
+	Span = T2.Span,
+	Hidden = T2.Hidden,
 	Budget = {
 		ArenaParts = 41,
 		ArenaLights = 7,

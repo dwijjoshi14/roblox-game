@@ -27,6 +27,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Net = require(Shared:WaitForChild("Net"))
 local TrialData = require(Shared:WaitForChild("TrialData"))
 local TrialFeedback = require(Shared:WaitForChild("TrialFeedback"))
+local TrialLayout = require(Shared:WaitForChild("TrialLayout"))
 local TrialLogic = require(Shared:WaitForChild("TrialLogic"))
 local TrialCamera = require(script.Parent:WaitForChild("TrialCamera"))
 
@@ -221,9 +222,12 @@ function TrialEffects.new(): Effects
 	-- Wave banner: one glance read under the top bar, gold title and server line.
 	local waveBanner = Instance.new("Frame")
 	waveBanner.Name = "WaveBanner"
-	waveBanner.AnchorPoint = Vector2.new(0.5, 0)
-	waveBanner.Position = UDim2.fromScale(0.5, 0.09)
-	waveBanner.Size = UDim2.new(0.44, 0, 0, 54)
+	-- Round 49: placed from TrialLayout.bannerRect on every show, so the plate
+	-- sits below the top bar on a landscape phone (clear of the timer, health
+	-- and DODGE) and its title shrinks to stay on one line.
+	waveBanner.AnchorPoint = Vector2.new(0, 0)
+	waveBanner.Position = UDim2.fromOffset(0, 0)
+	waveBanner.Size = UDim2.new(0.44, 0, 0, TrialLayout.Banner.Height)
 	waveBanner.BackgroundColor3 = Color3.fromRGB(7, 14, 24)
 	waveBanner.BackgroundTransparency = 0.16
 	waveBanner.BorderSizePixel = 0
@@ -915,6 +919,11 @@ function TrialEffects.new(): Effects
 		elseif eventName == TrialData.Events.FinalWarning then
 			title = "FINAL WARNING"
 		end
+		local safe = gui.AbsoluteSize
+		local rect = TrialLayout.bannerRect(safe.X, safe.Y)
+		waveBanner.Position = UDim2.fromOffset(rect.x, rect.y)
+		waveBanner.Size = UDim2.fromOffset(rect.w, rect.h)
+		bannerTitle.TextSize = TrialLayout.bannerTitleSize(title, rect.w)
 		bannerTitle.Text = title
 		bannerLine.Text = data.line
 		bannerLine.Visible = data.line ~= ""
