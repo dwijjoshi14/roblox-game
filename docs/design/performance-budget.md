@@ -2103,3 +2103,73 @@ in `docs/design/bugfix-log-round53.md`; stills are in
 `Pictures/RobloxPlaytestScreens`. The piece 6 gate (three clean solo p95 runs
 under 18 ms and a real 4-Bearer run) still needs the real 4-Bearer run. Studio
 Play is vsync-capped at 60 fps and is not a phone.
+
+## Round 54: proof and close-out (piece 6 of 6)
+
+Per-frame work added: none. No gameplay change in this round: the only code
+edits are the `MenuUI` build stamp `BUILD 54` (and its test pin) and the
+Studio-only `progress` dev readout in `DataService` (behind the dev flag),
+which now also prints the saved Trial Two values (`t2clears t2best t2patron
+carried last signal`). No new part, light, emitter, ScreenGui, texture, mesh
+or sound. Budget unchanged: trial arena 167 of 170 with 10 Silt, 47 static
+parts, 9 lights measured (7 field), 3 emitters, worst wave 191, no cap bump.
+Live Play on the built set: 47 parts at room start; solo 87 with wave 1, 99
+with wave 2, 119 at the break (wave-2 far Loam plus the 4 wave-3 enemies,
+Warden included), 103 with wave 4; seats 2: 123 with wave 2, 143 at the
+break; seats 3 and 4: 147 with wave 2, 155 at the break; 9 lights, 3
+emitters.
+
+Phone frame time (Studio Play, Small phone 568 x 320, viewport 568 x 378, 12 s
+RenderStepped sample; solo = Trial One wave 1 with 4 enemies alive and on
+screen, flares at 0.11 to 0.12 / 2.91 to 2.92 / 5.91 to 5.92 s;
+RobloxPlayerBeta killed before each run). The sample also recorded per frame
+the Lua heap movement, each TrialState snapshot arrival and enemy spawns on
+the TrialOneSet.
+
+| Run | avg ms | p95 ms | p99 ms | max ms | frames > 20 ms | frames > 33 ms | hp | frames | snaps |
+| --- | ------ | ------ | ------ | ------ | -------------- | -------------- | -- | ------ | ----- |
+| 54-1 solo | 16.66 | 17.99 | 18.59 | 40.64 | 3 | 1 | 60 | 685 | 8 |
+| 54-2 solo | 16.69 | 18.12 | 18.74 | 53.39 | 3 | 1 | 68 | 684 | 7 |
+| 54-3 solo | 16.69 | 17.94 | 18.82 | 48.88 | 1 | 1 | 60 | 683 | 8 |
+
+All three runs: 0 console errors. Solo p95 mean is 18.02 ms (round 53: 17.96,
+round 52: 18.14, round 51: 18.22, round 50: 17.96); 2 of 3 runs under 18 ms
+(54-2 is 0.12 ms over).
+
+Long frame trace (frames of 25 ms or more, from the run's own sample):
+
+- 54-1: t = 1.15 s 31.9 ms (+3 KB), t = 1.19 s 40.6 ms (+3 KB). Nearest
+  snapshot: the first Flare event 969 / 1006 ms earlier. Nearest flare fire
+  1029 / 1066 ms earlier. No enemy spawn near.
+- 54-2: t = 0.70 s 53.4 ms (+3 KB). Nearest snapshot: the first Flare event
+  535 ms earlier. Nearest flare fire 588 ms earlier. No enemy spawn near.
+- 54-3: t = 1.05 s 48.9 ms (+3 KB). Nearest snapshot: the first Flare event
+  868 ms earlier. Nearest flare fire 928 ms earlier. No enemy spawn near.
+
+Studio frame breakdown attempt: the MicroProfiler overlay was confirmed on in
+the Studio viewport by desktop capture (`v54_mp2_before.png`). With it on, 4
+samples ran in one Play session: a full wave 1 sample (4 enemies alive and on
+screen) gave 685 frames, avg 16.67, p95 18.06, max 19.31, 0 frames over 33 ms;
+a second wave 1 sample (Bearer fell to the fail card at the end) gave p95
+18.00, max 19.57, 0 frames over 33 ms; two fail-card scene samples gave max
+18.75 and 19.04, 0 frames over 33 ms. None reproduced a frame of 33 ms or
+more (highest frame 19.57 ms), so no timeline spike existed to open and the
+cause of the 40.6, 53.4 and 48.9 ms frames is not named.
+
+Reading: all three clean runs had one frame of 33 ms or more, each 0.59 to
+1.07 s after the first flare fire and 0.53 to 1.00 s after the first Flare
+snapshot, each with a +3 KB Lua heap move (no GC drop). Round 53 had the same
+kind of single early hitch in 2 of 3 runs (49.9 and 51.8 ms, 0.49 to 0.55 s
+after the flare fire, one with a -76 KB heap drop). The trigger is
+intermittent, it shifts between about 0.5 and 1.1 s after the first flare, and
+it stays unnamed. Round 53's clean runs stand as the last three-under-18 set
+(17.98 / 17.88 / 18.03); this round's set is 2 of 3 under 18 ms.
+
+The Trial Two proof runs (solo end to end, Brass Flare, Patron accept and
+decline, 2/3/4 Bearers by simulated seats and rejoin, the re-check of the
+bite, clamp and core cut numbers, and the ORV copy check) are in
+`docs/design/bugfix-log-round54.md`; stills are in
+`Pictures/RobloxPlaytestScreens`. What is still open (real 4-Bearer run, real
+phone check, the unnamed long frame, three older ORV-coined copy lines) is in
+that log and in `docs/handover-buffy.md` section 6. Studio Play is
+vsync-capped at 60 fps and is not a phone.

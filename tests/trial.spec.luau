@@ -1242,8 +1242,8 @@ check(
 		and string.find(serverSource, "function TrialService._devWarden", 1, true) ~= nil
 )
 check(
-	"r53 MenuUI build stamp reads BUILD 53",
-	string.find(fs.readFile("src/client/Menu/MenuUI.luau"), 'buildStamp.Text = "BUILD 53"', 1, true) ~= nil
+	"r54 MenuUI build stamp reads BUILD 54",
+	string.find(fs.readFile("src/client/Menu/MenuUI.luau"), 'buildStamp.Text = "BUILD 54"', 1, true) ~= nil
 )
 
 if failures > 0 then

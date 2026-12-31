@@ -384,3 +384,84 @@ Every round, before calling it done:
 - [ ] Dwij told in one short line when a round lands or something needs him. No hyphen in
   messages to him, lowercase, short.
 
+
+## 6. Trial Two close-out (round 54, BUILD 54)
+
+Round 54 proved Trial Two end to end on one client and closed the rebuild
+(pieces 1 to 6, rounds 49 to 54). The full record is in
+`docs/design/bugfix-log-round54.md`; the counts and frame times are in
+`docs/design/performance-budget.md` (Round 49 to Round 54 blocks). No gameplay
+code changed in round 54; the proof found no gameplay bug.
+
+**What Trial Two now does.** `TRIAL TWO: THE LONG PLATFORM`, clock 4:30, four
+waves, 15 enemies solo (9 Silt, 6 Loam). Pay 60 Marks to enter; purse 200 Marks
+plus 40 when every Bearer still stands (+240 solo). Two Silt more per wave for
+each extra Bearer (2 Bearers 23, 3 Bearers 31, 4 Bearers 39). 85 to 150 s: the
+outer span opens on the gold light; near enemies hold at x 8.4 or less, far
+enemies at 13.6 or more. At 150 s the near deck falls away: every Bearer on it
+takes 15 damage and moves to the far deck; wave 3 is hidden and its SpanEdge
+Loam is the Warden (1.15 scale, 40 health, same rig). Kill the Warden once per
+run for the core cut: +1 flare to every standing Bearer (toast `Core cut. One
+flare returns to every coat.`). Wave 4 closes the count. A late join (after
+67.5 s) clears with +0 Marks and no Patron Call. The clear card offers the
+Patron Call: accept gives +50 Marks and a Mark that pledges one flare off every
+later Trial Two run; decline costs 20 Marks and stays clean. The kiosk sells
+Bandage 20, Iron Baton 60 and Brass Flare 80 (Brass Flare is owned for good
+and adds one flare to every run).
+
+**Numbers that back it** (Studio Play, small phone 568 x 320, one client,
+`build/Place_r54.rbxlx`):
+
+- Solo: Brass Flare bought 560 -> 480 Marks, flares 3 -> 4. Wave 2 clamp: near
+  Silt x 0.9, far Loam x 13.6. Break: health 100 -> 85, Bearer moved to far
+  slot 0 (20.0, 8.0), Warden `Loam8:w3:WARDEN:x1.15`, 1 warden. Core cut:
+  flare 4 -> 3 -> 4, marks stay 480, toast shown, `coreCut=true` kept into
+  wave 4; wave 4 has no Warden. Clear: +240 Marks (480 -> 720), saved
+  `t2clears=1 t2best=270.0` (4:30 clock end). Patron accept (Lamplighter):
+  +50 Marks (800 -> 850 in the clean repeat), saved `t2patron=lamplighter
+  held=true`; the next run starts with 2 flares (3 - 1 pledge). Patron
+  decline: -20 Marks (999 -> 979), saved `t2patron=none held=false`. Falls: 0
+  in every clear run.
+- 2, 3 and 4 Bearers by simulated seats and the rejoin hook (`dev seats`,
+  `dev rejoin`): wave plans 23 / 31 / 39; wave 2 spawned 6 / 8 / 8 + 2
+  pending; rejoin late at 100 s lands `same=true slot=0 joined=100
+  spawn=0.0,3.0,4.0`; break bite 100 -> 85 and move to far slot 0 in all
+  three; one Warden at x1.15 (second Loam); late clear +0 Marks with saved
+  `t2clears` and `t2best` unchanged; a fresh run after CONTINUE starts solo
+  (seats=1).
+- Copy: no manhwa character, station or group name in any player-readable
+  string. Three older lines carry ORV-coined terms (Dwij's own copy, kept,
+  listed below).
+- Phone frame time (Trial One wave 1, 12 s, three runs): p95 17.99 / 18.12 /
+  17.94 ms, mean 18.02 ms, 2 of 3 under 18 ms; one frame of 33 ms or more in
+  each run (40.6 / 53.4 / 48.9 ms); the MicroProfiler attempt did not
+  reproduce a 33 ms frame (highest 19.57 ms), cause unnamed. 0 console errors.
+
+**Still open** (what only Dwij or a later round can do):
+
+- Real 4-Bearer run on a live server (only Dwij can run it: four accounts or
+  devices). All 2 to 4 Bearer proof is simulated seats: a simulated seat only
+  adds +2 Silt per wave and keeps the room open. There is no second
+  character, so co-op bites, far-slot spawns for slots 1 to 3, enemy
+  targeting, the core-cut event and +1 flare to other standing Bearers, the
+  +40 team bonus with several real Bearers, each Bearer's own Patron
+  aftermath, and real network timing are code and test coverage only.
+- Real phone check of BUILD 54. Frame times are from this PC with the device
+  simulator; Studio Play is vsync-capped at 60 fps.
+- One frame of 33 ms or more in each of the three phone runs (40.6, 53.4,
+  48.9 ms), 0.59 to 1.07 s after the first flare; the MicroProfiler did not
+  catch a 33 ms frame; cause not named.
+- Copy: three ORV-coined terms from earlier rounds in shipped copy, kept
+  because Dwij set them. Loading screen (`TextData.Loading.FourthWall`, shown
+  every boot): `The Fourth Wall has your ticket.` / `The Fourth Wall says:
+  She counted the windows.` / `The Fourth Wall says: The reader is at the
+  glass.` Opening cutscene sky line (`TextData.Cutscene.Sky[1]`): `[The
+  Constellations are watching]`. Not drawn today: `TextData.Menu.SystemLines`
+  (`The Constellations are watching.` / `The Star Stream runs above the
+  line.` / `The Fourth Wall is still reading.`). One line edit each in
+  `TextData.luau` when Dwij says so; no gameplay change.
+- Co-op balance is unmodelled (extra counts only); the three design questions
+  in `trial-two-manhwa.md` section 5 (title, odd-crossing cost, end point) are
+  still Dwij's to confirm.
+- Next-run flare count with Brass Flare owned and a Patron Mark held
+  (3 - 1 + 1 = 3) is unit-tested only.
