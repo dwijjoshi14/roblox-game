@@ -2449,3 +2449,7 @@ Caps unchanged. Phone p95 not re-run (round 60: 17.87 ms).
 ## Round 78: brass #C9A45C default header colour (65 from gold), persistedToCloud true; visible stamp still reads BUILD 77
 
 Caps unchanged. Phone p95 not re-run (round 60: 17.87 ms).
+
+## Round 79: BuildInfo single stamp source (BUILD 79), persistedToCloud true; arena/animation stills left
+
+Caps unchanged. Phone p95 not re-run (round 60: 17.87 ms).

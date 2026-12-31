@@ -275,7 +275,7 @@ function MenuHub.build(stationSet: Instance, options: HubOptions?): HubHandles
 			"title",
 			rowText.title or "",
 			Theme.Font.Holo,
-			Color3.fromHex("#C9D3E0"),
+			Color3.fromHex("#C9A45C"),
 			24,
 			20,
 			16,

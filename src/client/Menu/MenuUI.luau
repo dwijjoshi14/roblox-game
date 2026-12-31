@@ -32,6 +32,7 @@ local Ease = require(Shared:WaitForChild("Ease"))
 local HubLogic = require(Shared:WaitForChild("HubLogic"))
 local MenuData = require(Shared:WaitForChild("MenuData"))
 local Palette = require(Shared:WaitForChild("Palette"))
+local BuildInfo = require(Shared:WaitForChild("BuildInfo"))
 local Progress = require(Shared:WaitForChild("Progress"))
 local Theme = require(Shared:WaitForChild("Theme"))
 
@@ -280,7 +281,7 @@ local function new(options: Options): MenuUI
 	buildStamp.AnchorPoint = Vector2.new(1, 1)
 	buildStamp.Position = UDim2.new(1, -16, 1, -10)
 	buildStamp.Size = UDim2.fromOffset(120, 18)
-	buildStamp.Text = "BUILD 77"
+	buildStamp.Text = BuildInfo.Stamp
 	buildStamp.FontFace = Theme.Font.Mono
 	buildStamp.TextSize = 14
 	buildStamp.TextColor3 = PAPER
