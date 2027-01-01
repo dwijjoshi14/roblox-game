@@ -1,12 +1,12 @@
 # MERIDIAN state (single source of truth)
 
-Last updated: round 125, 2027-01-01.
+Last updated: round 126, 2027-01-01.
 
 ## Build
 
-- Repo BUILD: **125** (BUILD 125, `src/shared/BuildInfo.luau`, `Number = 125`).
-- Last live BUILD verified on a real join: **125** (round 125). Place `72188282576032`, universe `10795591317`. Live stamp read BUILD 125 at 1280x901 and 1920x1080 (`~/Pictures/v125_stamp_both_sizes.png`); live frames show the PIER NINE button, Patron shrines, Retrace booth and gold lantern.
-- Previous live build: BUILD 124, commit `91fa2d9`. Round 125 commit: the WLD-01 commit on main carrying this note.
+- Repo BUILD: **126** (BUILD 126, `src/shared/BuildInfo.luau`, `Number = 126`).
+- Last live BUILD verified on a real join: **126** (round 126). Place `72188282576032`, universe `10795591317`. Published via Studio `Publish Experience` (`MERIDIAN is ready to test!`); live join read BUILD 126 at 1280x901 and 1920x1080 (`~/Pictures/v126_stamp_both_sizes.png`). Round 126 publish and live join proof are recorded in `docs/design/bugfix-log-round126.md`.
+- Previous live build: BUILD 125 (commit `2e5e551`, round 125 WLD-01). Round 126 commit: the BOS-01 commit on main carrying this note.
 
 ## Config flags (current state)
 
@@ -14,7 +14,7 @@ All values live in `src/shared/Config.luau`. Published builds ship with every bu
 
 | Flag | State | What it opens |
 | --- | --- | --- |
-| `Config.BuildLampFloor` | `false` | Trial Three: The Lamp Floor set and run. Studio only: dev hook `t3 on` / `t3 off` sets the `ServerScriptService` attribute `MeridianTrialThree`. |
+| `Config.BuildLampFloor` | `true` | Trial Three: The Lamp Floor set and run, including The Conductor ending at 4:10. Opens for players once Trial One and Trial Two are cleared. Studio gate remains `t3 on` / `t3 off` (attribute `MeridianTrialThree`). |
 | `Config.BuildTrialTwoRework` | `true` | Trial Two burning-platform rework (turned on in round 125 Step 0). Studio only: `t2 on` / `t2 off` sets the attribute `MeridianTrialTwoRun`; `t2fx on` / `t2fx off` turns the fire look and roar off and on for the phone A/B test. |
 | `Config.HoverReadout` | `false` | One `[HOVER]` menu line per second for pointer and button layout checks. |
 | `Config.Cutscene.Enabled` | `true` | The opening cutscene. Mandatory, plays once per player, ever. |
@@ -34,7 +34,7 @@ Player settings defaults (`src/shared/Settings.luau`, not build flags): MusicVol
 - **Trial One: Next Stop**: 1:30 clock (90 s), warning 20 s; purse 120 + 25 team bonus; starting purse 40; 3 flares (stun 3 s); Tin Bandage 20 Marks (heals 30); Iron Baton 60 Marks (15 damage); Silt hit 9; Moth health 30 (round 114; 3 plain baton/hook hits, 2 Iron Baton hits); 3 Patrons.
 - **Trial Two: The Long Platform (legacy)**: 4:30 clock (270 s), warning 30 s; waves at 20, 85, 150 and 215 s; Even Span opens at 85 s, deck breaks at 150 s, toll 20 Marks; purse 200 + 40 team bonus; starting purse 60; alive cap 8; 9 Silt and 6 Loam solo.
 - **Trial Two rework (flag on, round 125)**: fire speed 5.5 studs/s, grace 1.5 s, panel lead 1.5 s, 8 panels x 7 studs, run 54 studs (x -26 to 28), fire start x -31, catch margin 0.8, alive cap 6, health 100, purse 200 + 40, 8 Silt + 4 Loam in 4 groups, up to 4 Bearers. Fire look (r120): FireWall loop in FxData/FxKit, three layers FireDeep `A8240A` (1.90/2.3/jitter .26), FireOrange `FF7A1F` (2.20/3.2/.34), FireGold `FFD15C` (2.50/4.3/.44), 10 wide, 3/4/6 segments, 12 pooled parts on medium; embers FireEmbers rate 4/10/16, smoke FireSmoke rate 0/9/14 on FireSmokeAnchor y 5.0; one light RimLight on FireFxAnchor range 18, brightness 2.4, RGB 255,124,42; melt strip 0.55 x 0.08 at 0.9 ahead; panel shudder last 0.35 s (amp 0.09, tilt 0.02); heat edge 4..26 studs, off on LOW; roar fallback `139487082562952` with guarded `RoarId`, crackle layer reuses `123733201769741`.
-- **Trial Three: The Lamp Floor (flag off)**: 5:00 clock (300 s); waves at 20, 95, 170 and 235 s; Night Bell at 170 s; final warning and spawn stop at 270 s; clear at 300 s; purse 280 + 50 team bonus; alive cap 6; 21 solo enemies (9 Silt, 6 Soot, 6 Loam); Cold grace 3 s, then 4 health/s; Hearth 8x8 (radius 4) shrinks to 4x4 (radius 2); Wick Ring radius 1.7; lit post pool radius 7.
+- **Trial Three: The Lamp Floor (flag on, round 126)**: 5:00 run clock; waves at 20, 95, 170 and 235 s; Night Bell at 170 s; final spawn stops when The Conductor takes the floor at 250 s (BOSS_AT); the 300 s clock clear is removed and only his death clears the room; purse 280 + 50 team bonus; alive cap 6; 21 solo enemies (9 Silt, 6 Soot, 6 Loam); Cold grace 3 s, then 4 health/s; Hearth 8x8 (radius 4) shrinks to 4x4 (radius 2); Wick Ring radius 1.7; lit post pool radius 7. Static set 60 parts / 7 lights / 3 emitters after the round 126 flare handles.
 - **Loading and save**: MinLoadingSeconds 1.2 s; loading line typing 0.045 s per character, line gap 0.25 s, third line gap 1.0 s; autosave 120 s; hub autosave 60 s; session lock 180 s; DataStore version 7 (schema v7, adds `patronPick` default `"none"`, values none / lamplighter / tallyman / moth; v6 shape kept with `stats = {health, speed, recovery}` levels 0..5, `trials[id] = {clears,best,patron}`, `gifts`, `records`, `pages`).
 - **Stamp**: `BuildInfo.Stamp = "BUILD {Number}"`; the menu reads it from `BuildInfo` only.
 
@@ -83,9 +83,24 @@ Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01 (done
 - Studio Play proof (BUILD 125): Hub kiosk K/StatsPanel, Board start (Trial One via UI, Trial Two unlocked and started via UI), Shrine Lamplighter pick synced to StatsPanel (`Lantern Ring // Lamplighter`), Bench and Retrace (empty and after clear), post-clear world change (gold Watchers and lantern, doors 1/2 open, doors 3/4 sealed) and Trial Two fire budget `61 parts / 12 lights / 3 emitters` with roar, panel drop, fire kill and fail logs. The `HubDock`/panel safe-inset fix was added after that probe and passed checks; its layout was not re-probed in Studio.
 - Live publish: BUILD 125 published to place `72188282576032` (`universeId 10795591317`) via `Publish Experience` (`MERIDIAN is ready to test!`); live join read **BUILD 125** at 1280x901 and 1920x1080 (`~/Pictures/v125_stamp_both_sizes.png`). The fixed PIER NINE dock is visible top-left on both live frames; the 568x320 Studio Play layout was not re-probed after the inset fix.
 
+## Round 126 (BOS-01): The Conductor, first real boss
+
+- Placement: **Trial Three ending**. `Config.BuildLampFloor` turns **on** so the run opens for players after Trial One and Trial Two clears. `TrialThreeRules.BOSS_AT = 250` (4:10); the old 300 s clock clear is gone and only the Conductor's death calls `clearRoom`. `Patrons.clearRoom` refuses Trial Three payout unless `room.bossDefeated == true`.
+- Boss data: `src/shared/BossData.luau` (phases, attacks, seat profiles, phase-floor clamp, Lantern Ring slow, False Light decoy lookup, rig budget, phase cues). Server: `src/server/Trial/Boss.luau` (state machine, server-owned damage, phases, gifts, death). Client: `src/client/Trial/BossView.luau` (12 body parts, 13 cold blue arc/line/ring tell parts, one baton light, health bar, coat off in phase 3). Wired through `Waves`, `Combat`, `Snapshot`, `Rooms`, `Patrons`, `DevCommands`, `TrialService`, `TrialEffects`, `TrialController` (phase music and tell/resolve cues via `AudioDirector` / AudioMixer) and `HubUI` (Retrace beat).
+- Three phases, each with own tells and own music cue: 1 READING (`MUS_Conductor_Read`; `read_arc` 0.75 s, `read_line` 0.85 s), 2 CALLING THE LINE (`MUS_Conductor_Call`; `call_arc` 0.8 s, `held_ring` 1.6 s, `read_line`), 3 DEPARTURE (`MUS_Conductor_Finale`; coat off; `frayed_arc` 0.55 s, `last_call` 0.65 s, `departure_ring` 1.2 s). Shortest tell 0.55 s >= 0.35 s floor. Cues reuse existing uploaded ids.
+- Seat scaling from room seats only: 1 = 600 HP / 1.00x, 2 = 900 / 1.15x, 3 = 1200 / 1.30x, 4 = 1500 / 1.45x. Tells do not shorten with seats.
+- Gifts true in numbers: Last Train 4x base, 6x in phase 3, stagger 0.8 s vs 2.0 s, HP clamped to phase floor (phase 3 to 1 HP) so it cannot finish a phase; Lantern Ring 40 Charge / 14 s / 4 s / radius 4 / slow 25% slows boss movement and windup (`held_ring` 1.6 s -> 2.133 s); False Light 35 Charge / 16 s / 3 s / lure 12 eats one targeted line within lure range and is consumed.
+- Ending: boss death pays through `Progress.recordTrialThreeClear` (280 + 50 team = 330), autosaves, fires `HubLogic.worldState` (door three open, gold Watcher eyes, stage 3) and writes the Retrace beat `THE CONDUCTOR FELL. THE LINE RUNS QUIET.` from the existing clear record. No new save keys.
+- Budget: worst Trial Three wave 140 + boss 25 (12 body + 13 tells, 1 light, 0 emitters, 0 beams) = **165 <= 170** arena cap; lights 7+1=8 <= 12, emitters 3 <= 8, beams 0 <= 14. Lamp Floor set 60 parts / 7 lights / 3 emitters after the round 126 flare fix (+2 parts, +1 light, +1 emitter so the kiosk signal flare works live).
+- Studio Play proof: real hub UI entry (Trial Three unlocked), camera Custom, 12-part rig and 4 visible arc tells in phase 1, phase 3 coat/tail hidden (`Transparency=1`) with torso skin and `MUS_Conductor_Finale` on the Music lane; Last Train phase 3 `damage=60 stagger=2 cannotFinish=true` and clamp `hpBefore=20 hpAfter=1`; Lantern Ring `held_ring` resolve `slowed=true`; False Light `[Gift] false_light absorbed boss=conductor line=read_line ... damage=16` with `hits=0`; `seats 4` -> `hp=1500 damageMult=1.45`; kill payout `reward=330 marks=830 t3clears=1`; hub doors 3/4 `OPEN` and Watcher eyes gold; Retrace beat `THE CONDUCTOR FELL. THE LINE RUNS QUIET.`; flare fired and `leave` returned to platform with no Rooms error.
+- Flare fix found in Studio: Lamp Floor set lacked flare handles (`FlareZone`, `FlareCore`, `FlareLight`, `FlareSmoke`), so `Combat.fireFlare` and `Rooms.resetFlareSet` errored on Trial Three; added the handles and nil guards, updated pinned counts (`tests/trial/one_support.luau`, `tests/performance.spec.luau`, `tests/round126.spec.luau`).
+- Docs: `docs/design/boss-conductor.md` (design notes and placement choice), `docs/design/bugfix-log-round126.md`. Tests: `tests/round126.spec.luau` covers three phases, seat scaling, all three gift interactions, payout/world/Retrace beat and budget; `scripts/check.sh` runs it. BUILD 126.
+- Live publish: BUILD 126 published to place `72188282576032` (`universeId 10795591317`); live join read **BUILD 126** at 1280x901 and 1920x1080 (`~/Pictures/v126_stamp_both_sizes.png`).
+- Weakest thing a player would notice: the Conductor is blocky primitive parts that glide and tilt, with no real walk or attack frames; the cold-blue tells carry more of the fight than his body does.
+
 ## Next roadmap task
 
-WLD-01 is done in round 125. Next: BOS-01.
+BOS-01 is done in round 126. Next: QA-01.
 
 ## Save schema v5 (DAT-01, round 111)
 

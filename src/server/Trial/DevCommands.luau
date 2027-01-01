@@ -9,6 +9,7 @@ local GiftData = require(Shared:WaitForChild("GiftData"))
 local TrialData = require(Shared:WaitForChild("TrialData"))
 local TrialCold = require(Shared:WaitForChild("TrialCold"))
 local TrialTwoRules = require(Shared:WaitForChild("TrialTwoRunRules"))
+local TrialThreeRules = require(Shared:WaitForChild("TrialThreeRules"))
 local TrialTwoRun = require(script.Parent.Parent:WaitForChild("TrialTwoRun"))
 local DevShared = require(Shared:WaitForChild("DevHook"))
 local DevHook = require(script.Parent.Parent:WaitForChild("DevHook"))
@@ -18,6 +19,8 @@ type Room = Hub.Room
 
 local rooms = Hub.rooms
 local trials = Hub.trials
+local bossDevSetHp: any = nil
+local bossEnter: any = nil
 local clearEnemies: any = nil
 local detachMember: any = nil
 local insideSpan: any = nil
@@ -92,12 +95,68 @@ local function _devClear(player: Player): (boolean, string)
 	if room.phase ~= "Active" then
 		return false, "room is not active"
 	end
+	-- Round 126 BOS-01: Trial Three clears only when the Conductor falls.
+	if trial.trialId == "trial-three" then
+		if room.boss == nil then
+			bossEnter(room)
+		end
+		bossDevSetHp(room, 0)
+		return true, "boss down"
+	end
 	local plan = DevShared.clearJump(room.def.Clock.Seconds, #room.def.Waves)
 	if plan == nil then
 		return false, "no clock"
 	end
 	applyWavePlan(room, plan)
 	return true, "clear next tick"
+end
+
+-- Studio only (round 126): jump to the Conductor or read his live phase/HP.
+local function _devBoss(player: Player, arg: any): (boolean, string)
+	if not DevHook.enabled() then
+		return false, "dev hook is off"
+	end
+	local trial = trials[player]
+	if trial == nil or trial.phase ~= "Active" or trial.room == nil then
+		return false, "no active trial"
+	end
+	local room = trial.room
+	if trial.trialId ~= "trial-three" then
+		return false, "not trial-three"
+	end
+	if arg == "kill" then
+		if room.boss == nil then
+			bossEnter(room)
+		end
+		bossDevSetHp(room, 0)
+		return true, "conductor down"
+	end
+	room.elapsed = math.max(room.elapsed, TrialThreeRules.BOSS_AT)
+	return true, "boss enters next tick"
+end
+
+local function _devBossHp(player: Player, n: any): (boolean, string)
+	if not DevHook.enabled() then
+		return false, "dev hook is off"
+	end
+	local trial = trials[player]
+	if trial == nil or trial.phase ~= "Active" or trial.room == nil then
+		return false, "no active trial"
+	end
+	local room = trial.room
+	if trial.trialId ~= "trial-three" then
+		return false, "not trial-three"
+	end
+	if room.boss == nil then
+		bossEnter(room)
+	end
+	local hp = math.max(0, math.floor(tonumber(n) or 0))
+	bossDevSetHp(room, hp)
+	local boss = room.boss
+	return true,
+		`boss hp={boss.hp}/{boss.maxHp} phase={boss.phase} state={boss.state} seats={boss.seatCount} coatOff={tostring(
+			boss.coatOff == true
+		)}`
 end
 
 -- Studio only: mark the caller as a late join (after the first quarter of the
@@ -648,6 +707,12 @@ end)
 DevHook.register("clear", function(player: Player, _arg: any): (boolean, string)
 	return _devClear(player)
 end)
+DevHook.register("boss", function(player: Player, arg: any): (boolean, string)
+	return _devBoss(player, arg)
+end)
+DevHook.register("bosshp", function(player: Player, n: any): (boolean, string)
+	return _devBossHp(player, n)
+end)
 DevHook.register("t3", function(_player: Player, arg: any): (boolean, string)
 	if not RunService:IsStudio() then
 		return false, "studio only"
@@ -689,6 +754,8 @@ function DevCommands.install(S: any)
 end
 
 function DevCommands.bind(S: any)
+	bossDevSetHp = S.bossDevSetHp
+	bossEnter = S.bossEnter
 	clearEnemies = S.clearEnemies
 	detachMember = S.detachMember
 	insideSpan = S.insideSpan

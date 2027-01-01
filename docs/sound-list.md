@@ -83,6 +83,9 @@ Fire wall close detail cue: `Trial_Fire_Crackle` (HIGH only).
 | `CUT_VO_Toll_Line1` | `CUT_VO_Toll_Line1.mp3` | `73847036230874` | Uploaded | No | 0.65 | 1-1 | - | Yes (narration) |
 | `CUT_VO_Toll_Line2` | `CUT_VO_Toll_Line2.mp3` | `114879876634507` | Uploaded | No | 0.65 | 1-1 | - | Yes (narration) |
 | `Guide_Blip` | `guide_blip.mp3` | `99823332959141` | Uploaded | No | 0.22 | 0.98-1.02 | - | No |
+| `MUS_Conductor_Read` | `meridian_window.mp3` | `97343996530510` | Uploaded | Yes | 0.26 | 0.94-0.94 | Lane: Music | No |
+| `MUS_Conductor_Call` | `menu_theme.mp3` | `96428153467573` | Uploaded | Yes | 0.24 | 0.86-0.86 | Lane: Music | No |
+| `MUS_Conductor_Finale` | `meridian_theme.mp3` | `117750375199372` | Uploaded | Yes | 0.34 | 1.04-1.04 | Lane: Music | No |
 | `MUS_Menu_Theme_01` | `menu_theme.mp3` | `96428153467573` | Uploaded | Yes | 0.12 | 1-1 | - | No |
 | `SFX_Dodge_01` | `dodge_step.mp3` | `9120713942` | Library, needs device listen | No | 0.42 | 0.96-1.06 | - | No |
 | `SFX_Fail_01` | `stinger_defeat.mp3` | `101552644291690` | Uploaded | No | 0.5 | 1-1 | - | No |

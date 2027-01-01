@@ -15,6 +15,7 @@ local HapticService = game:GetService("HapticService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local AudioData = require(Shared:WaitForChild("AudioData"))
 local AudioMixer = require(Shared:WaitForChild("AudioMixer"))
+local BossData = require(Shared:WaitForChild("BossData"))
 local GiftData = require(Shared:WaitForChild("GiftData"))
 local InputGlyphs = require(Shared:WaitForChild("InputGlyphs"))
 local InputMap = require(Shared:WaitForChild("InputMap"))
@@ -133,6 +134,12 @@ local mothOn = false
 -- whose volume follows the gap between the local Bearer and the fire front.
 local fireRoarOn = false
 local firePanelsSeen: { [Instance]: boolean } = {}
+-- Round 126 BOS-01: Conductor phase music through the round 124 AudioMixer
+-- (AudioDirector Music channel) and his tell / resolve one-shots.
+local bossCueName = ""
+local bossCuePhase = 0
+local bossAttackSeen = 0
+local bossResolveSeen = 0
 local cameraKickOn = true
 local touchMode = TrialLayout.isTouch(UserInputService.TouchEnabled, UserInputService.KeyboardEnabled)
 -- Round 118 UI-01: Effects Quality. Default resolves to medium on a phone and
@@ -738,6 +745,60 @@ end
 
 -- Tear the trial session down: hide the HUD, stop effects, restore the grade and
 -- stop every trial sound. A later trial can start again on the same objects.
+-- Stop every Conductor phase cue and reset the tell trackers.
+local function stopBossAudio()
+	if bossCueName ~= "" then
+		AudioDirector.fadeOut(bossCueName, 0.3)
+		bossCueName = ""
+	end
+	bossCuePhase = 0
+	bossAttackSeen = 0
+	bossResolveSeen = 0
+end
+
+-- One Conductor snapshot: swap the phase music cue, play the readable tell and
+-- the attack's resolve cue. All cues go through AudioDirector -> AudioMixer.
+local function syncBossAudio(data: Net.TrialSnapshot)
+	local trialId = data.trialId or "trial-one"
+	local boss = data.boss
+	if trialId ~= "trial-three" or boss == nil then
+		stopBossAudio()
+		return
+	end
+	if boss.dead == true then
+		if bossCueName ~= "" then
+			AudioDirector.fadeOut(bossCueName, 0.6)
+			bossCueName = ""
+		end
+		bossCuePhase = 0
+		return
+	end
+	if boss.phase ~= bossCuePhase then
+		if bossCueName ~= "" then
+			AudioDirector.fadeOut(bossCueName, 0.35)
+		end
+		local def = BossData.Phases[math.clamp(boss.phase, 1, 3)]
+		local cue = if def ~= nil then def.musicCue else ""
+		if cue ~= "" and AudioDirector.fadeIn(cue, 0.45) then
+			bossCueName = cue
+		else
+			bossCueName = ""
+		end
+		bossCuePhase = boss.phase
+		AudioDirector.play("SFX_Sys_Warning_01", { Volume = 0.5, Pitch = 1.08 - boss.phase * 0.05 })
+	end
+	if boss.attackId ~= bossAttackSeen then
+		bossAttackSeen = boss.attackId
+		AudioDirector.play("SFX_Tell_Close", { Volume = 0.95, Pitch = 0.92 + boss.phase * 0.04 })
+	end
+	if boss.resolveId ~= bossResolveSeen then
+		bossResolveSeen = boss.resolveId
+		local attack = BossData.attack(boss.attack)
+		local cue = if attack ~= nil and attack.sound ~= nil then attack.sound else "CUT_SFX_Crack"
+		AudioDirector.play(cue, { Volume = 0.9, Pitch = if boss.phase >= 3 then 1.12 else 0.95 })
+	end
+end
+
 local function stopSession()
 	if not sessionActive then
 		return
@@ -795,6 +856,7 @@ local function stopSession()
 	sealOn = false
 	mothOn = false
 	fireRoarOn = false
+	stopBossAudio()
 	table.clear(firePanelsSeen)
 	-- Round 45: beds fade into the menu instead of cutting to silence.
 	AudioDirector.fadeOutAll(0.4)
@@ -1027,6 +1089,8 @@ function TrialController.start()
 		-- Round 104: trial-three only Cold tint; other trials pass zero.
 		local coldOn = data.trialId == "trial-three"
 		effects:setCold(if coldOn then (data.cold or 0) else 0, coldOn and data.coldDrain == true)
+		-- Round 126 BOS-01: phase music, tell and resolve audio for the Conductor.
+		syncBossAudio(data)
 		-- Round 123 GFT-01 part 2: every snapshot drives passive and loop FX.
 		effects:onSnapshot(data)
 		if hands then

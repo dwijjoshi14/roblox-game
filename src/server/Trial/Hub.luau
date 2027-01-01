@@ -292,9 +292,12 @@ export type Room = {
 	wickLit: { boolean },
 	-- Round 105: true after the Night Bell halves the Hearth to 4 x 4.
 	hearthHalf: boolean,
-	-- Round 116 CMB-02: future boss phase hook. When true, poise break never
-	-- starts a stagger. Always false on current rooms.
+	-- Round 116 CMB-02: boss phase hook. When true, poise break never starts a
+	-- stagger. Round 126 BOS-01 sets it while the Conductor is on the floor.
 	bossPhase: boolean,
+	-- Round 126 BOS-01: the Conductor server state for Trial Three, nil elsewhere.
+	boss: any,
+	bossDefeated: boolean,
 	-- Round 106: Trial Two burning-platform run state.
 	twoRework: boolean,
 	runFireX: number,
@@ -307,6 +310,10 @@ export type Room = {
 
 local Hub = {}
 
+-- Round 126 BOS-01: the Conductor module publishes its server API here in
+-- Boss.bind so sibling Trial modules can call it without requiring each other.
+local bossApi: { [string]: any } = {}
+Hub.bossApi = bossApi
 Hub.trials = {} :: { [Player]: Trial }
 Hub.rooms = {} :: { [number]: Room }
 Hub.limitAction = RateLimiter.new(30, 1)

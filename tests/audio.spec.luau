@@ -135,6 +135,10 @@ local uploaded: { [string]: string } = {
 	SFX_Hit_Heavy_Far = "88393296530277",
 	SFX_Tell_Close = "99823332959141",
 	SFX_Tell_Far = "99823332959141",
+	-- Round 126 BOS-01: Conductor phase cues reuse uploaded MERIDIAN tracks.
+	MUS_Conductor_Read = "97343996530510",
+	MUS_Conductor_Call = "96428153467573",
+	MUS_Conductor_Finale = "117750375199372",
 	Trial_Fire_Far = "139487082562952",
 	AMB_Trial_Rain_Loop = "92313950092826",
 	AMB_Trial_Train_Loop = "98116012307729",

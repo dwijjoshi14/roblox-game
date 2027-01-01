@@ -36,6 +36,7 @@ local FxData = require(Shared:WaitForChild("FxData"))
 local FxKit = require(script.Parent.Parent:WaitForChild("Fx"):WaitForChild("FxKit"))
 local AudioDirector = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("AudioDirector"))
 local TrialCamera = require(script.Parent:WaitForChild("TrialCamera"))
+local BossView = require(script.Parent:WaitForChild("BossView"))
 
 local FB = TrialData.Feedback
 local FX = TrialData.Fx
@@ -432,6 +433,8 @@ function TrialEffects.new(): Effects
 	-- Round 119 VFX-01: FxKit owns all pooled combat FX parts and emitters.
 	-- The deck light timers and Warden auras stay local to this module.
 	local fxKit: FxKit.Kit
+	-- Round 126 BOS-01: the Conductor's client rig, tells and health bar.
+	local bossView = BossView.new()
 	local highlightUntil = 0
 	local counterMarkUntil = -1
 	local counterMarkSpan = 0.25
@@ -715,6 +718,7 @@ function TrialEffects.new(): Effects
 			fxKit:setLoop("RedEntryMark", false)
 			fxKit:setLoop("FalseLight", false)
 			AudioDirector.fadeOut("CUT_SFX_Gold_Window_Hum", 0.2)
+			bossView:stop()
 			clearStunRings()
 			clearWardenAuras()
 			stopCombatFx()
@@ -1437,6 +1441,7 @@ function TrialEffects.new(): Effects
 		updateFireWall()
 		updateLanternRing()
 		updateGiftLoops()
+		bossView:update(dt)
 		fxKit:update(dt)
 		-- Round 57: pre-warm the flare light and core for the first 0.15 s of a
 		-- trial, so the renderer builds the flare light path during the fade-in
@@ -1877,6 +1882,7 @@ function TrialEffects.new(): Effects
 	local function onSnapshot(data: Net.TrialSnapshot)
 		local rid = if typeof(data.roomId) == "number" then data.roomId else activeRoomId
 		setActiveTrial(data.trialId, rid)
+		bossView:onSnapshot(data)
 		local activeNow = data.active == true
 		local root = bearerRoot()
 		-- Compound Interest ledger tick.
@@ -2009,6 +2015,7 @@ function TrialEffects.new(): Effects
 				return
 			end
 			active = false
+			bossView:stop()
 			if unbindCamera then
 				unbindCamera()
 				unbindCamera = nil

@@ -693,6 +693,13 @@ local function new(options: Options): HubUI
 			patron.Position = UDim2.fromOffset(10, y + 20)
 			patron.Size = UDim2.fromOffset(contentW - 20, 10)
 			patron.TextTruncate = Enum.TextTruncate.AtEnd
+			if entry.beatText ~= nil then
+				-- Round 126 BOS-01: the Conductor ending beat, written with the clear.
+				local beat = addLabel(shutter, "RetraceBeat" .. index, entry.beatText, Theme.Font.Mono, 7, GOLD, 65)
+				beat.Position = UDim2.fromOffset(10, y + 29)
+				beat.Size = UDim2.fromOffset(contentW - 20, 10)
+				beat.TextTruncate = Enum.TextTruncate.AtEnd
+			end
 		end
 		local note = addLabel(shutter, "RetraceNote", HUB.Retrace.Note, Theme.Font.Mono, 7, COLD, 64)
 		note.Position = UDim2.fromOffset(10, contentH - 11)

@@ -236,9 +236,15 @@ local function resetFlareSet(room: Room)
 	if set == nil then
 		return
 	end
-	set.flareZone.Transparency = 1
-	set.flareCore.Transparency = 1
-	set.flareLight.Brightness = 0
+	if set.flareZone ~= nil then
+		set.flareZone.Transparency = 1
+	end
+	if set.flareCore ~= nil then
+		set.flareCore.Transparency = 1
+	end
+	if set.flareLight ~= nil then
+		set.flareLight.Brightness = 0
+	end
 end
 
 -- ------------------------------------------------------------------ rooms and members
@@ -337,6 +343,9 @@ local function createRoom(trialId: string, def: any): Room?
 		wickLit = { false, false, false, false },
 		hearthHalf = false,
 		bossPhase = false,
+		-- Round 126 BOS-01: The Conductor state and ending flag.
+		boss = nil,
+		bossDefeated = false,
 		twoRework = false,
 		runFireX = TrialTwoRules.FIRE_START_X,
 		panelWarned = {},

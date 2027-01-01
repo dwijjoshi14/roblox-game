@@ -14,6 +14,7 @@ local TrialSet = require(script.Parent.Parent:WaitForChild("TrialSet"))
 local TrialTwoRun = require(script.Parent.Parent:WaitForChild("TrialTwoRun"))
 
 local Hub = require(script.Parent:WaitForChild("Hub"))
+local Boss: any = Hub.bossApi
 type SpawnItem = Hub.SpawnItem
 type Trial = Hub.Trial
 type Room = Hub.Room
@@ -434,8 +435,9 @@ local function activeTick(room: Room, dt: number)
 			roomEvent(room, TrialData.Events.Wave)
 			roomSay(room, def.Lines[`Wave{wave}`] or waveDef.name)
 		end
-		-- Spawn up to the alive cap 6 (Trial Three) until 4:30.
-		if room.elapsed < TrialThreeRules.SPAWN_STOP_AT then
+		-- Spawn up to the alive cap 6 (Trial Three) until 4:30. Once the
+		-- Conductor takes the floor at 4:10, no more wave enemies spawn.
+		if room.elapsed < TrialThreeRules.SPAWN_STOP_AT and room.boss == nil then
 			for wave = 1, #def.Waves do
 				local pending = room.pending[wave]
 				while #pending > 0 do
@@ -469,7 +471,7 @@ local function activeTick(room: Room, dt: number)
 				roomSay(room, def.Lines.WaveClear)
 			end
 		end
-		if not room.finalWarned and room.elapsed >= TrialThreeRules.FINAL_WARNING_AT then
+		if not room.finalWarned and room.boss == nil and room.elapsed >= TrialThreeRules.FINAL_WARNING_AT then
 			room.finalWarned = true
 			print(
 				`[TrialThree] final warning at elapsed={string.format("%.1f", room.elapsed)} spawns=stop server={os.time()}`
@@ -477,8 +479,10 @@ local function activeTick(room: Room, dt: number)
 			roomEvent(room, TrialData.Events.FinalWarning)
 			roomSay(room, def.Lines.FinalWarning)
 		end
-		if room.elapsed >= TrialThreeRules.CLEAR_AT or TrialLogic.isClockOverFor(def, room.elapsed) then
-			clearRoom(room)
+		-- Round 126 BOS-01: the clock no longer clears Trial Three. The
+		-- Conductor takes the floor at 4:10 and only his fall calls clearRoom.
+		Boss.tick(room, dt)
+		if room.phase ~= "Active" then
 			return
 		end
 		updateEnemies(room, dt)

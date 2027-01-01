@@ -16,6 +16,7 @@ local FlowService = require(script.Parent.Parent:WaitForChild("Services"):WaitFo
 local TrialTrain = require(script.Parent.Parent:WaitForChild("TrialTrain"))
 
 local Hub = require(script.Parent:WaitForChild("Hub"))
+local Boss: any = Hub.bossApi
 type Trial = Hub.Trial
 type Room = Hub.Room
 
@@ -448,6 +449,42 @@ local function resolveLastTrain(trial: Trial, now: number): ()
 	local staggered = 0
 	local originX, originZ = trial.giftLaneX, trial.giftLaneZ
 	local lookY = trial.giftLaneY + 3.0
+	-- Round 126 BOS-01: Last Train also runs down the Conductor's lane. He
+	-- takes 4x weapon base (6x in phase 3), is staggered (longer in phase 3)
+	-- and cannot be finished or pushed through a phase by it.
+	if Boss.isActive(room) then
+		local boss = room.boss
+		if
+			math.abs(boss.pos.Y - lookY) <= GiftData.LastTrain.MaxHeight
+			and GiftData.inLane(
+				originX,
+				originZ,
+				trial.giftLaneDirX,
+				trial.giftLaneDirZ,
+				boss.pos.X,
+				boss.pos.Z,
+				trial.giftLaneLength,
+				trial.giftLaneHalfWidth
+			)
+		then
+			if
+				Boss.lastTrain(
+					room,
+					trial,
+					base,
+					originX,
+					originZ,
+					trial.giftLaneDirX,
+					trial.giftLaneDirZ,
+					trial.giftLaneLength,
+					trial.giftLaneHalfWidth
+				)
+			then
+				hits += 1
+				staggered += 1
+			end
+		end
+	end
 	for i = #room.enemies, 1, -1 do
 		local enemy = room.enemies[i]
 		if
@@ -620,16 +657,79 @@ local function handleSwing(player: Player, trial: Trial, fromBuffer: boolean?)
 			bestIndex = i
 		end
 	end
+	-- Round 126 BOS-01: the Conductor is a valid baton target too. He is not
+	-- in room.enemies; the server uses his own state, HP and phase rules.
+	local bossTarget = false
+	if Boss.isActive(room) then
+		local boss = room.boss
+		local dist = flatDistance(boss.pos, origin)
+		local dx = boss.pos.X - origin.X
+		local dz = boss.pos.Z - origin.Z
+		if
+			TrialLogic.inSwingReach(dist, swingIndex)
+			and TrialLogic.inFacingArc(lookX, lookZ, dx, dz, swingIndex)
+			and math.abs(boss.pos.Y - origin.Y) < 6
+			and dist < bestDist
+		then
+			bestDist = dist
+			bestIndex = 0
+			bossTarget = true
+		end
+	end
 	if bestIndex == 0 then
-		trial.swingTurnActive = false
-		trial.hitId = 0
-		trial.counterHit = false
-		trial.poiseBreak = false
-		setEvent(trial, TrialData.Events.Swing)
-		return
+		if not bossTarget then
+			trial.swingTurnActive = false
+			trial.hitId = 0
+			trial.counterHit = false
+			trial.poiseBreak = false
+			setEvent(trial, TrialData.Events.Swing)
+			return
+		end
 	end
 	local record = DataService.get(player)
 	local progress = if record then Progress.sanitize(record.data.progress) else Progress.empty()
+	if bossTarget then
+		local boss = room.boss
+		local counter = Boss.canCounter(room, now)
+		local toX, toZ = boss.pos.X - origin.X, boss.pos.Z - origin.Z
+		local toLen = math.sqrt(toX * toX + toZ * toZ)
+		local faceX, faceZ = toX, toZ
+		if toLen > 0.001 then
+			faceX, faceZ = toX / toLen, toZ / toLen
+		else
+			faceX, faceZ = lookX, lookZ
+		end
+		if flatLen > 0.001 and math.abs(faceX - lookX) + math.abs(faceZ - lookZ) > 0.001 then
+			trial.swingTurnActive = true
+			trial.swingTurnFromX = lookX
+			trial.swingTurnFromZ = lookZ
+			trial.swingTurnToX = faceX
+			trial.swingTurnToZ = faceZ
+		end
+		local base = TrialLogic.weaponDamage(progress.kiosk.ironBaton, trial.hasHook)
+		local damage = if counter
+			then TrialLogic.counterDamage(base, swingIndex)
+			else TrialLogic.swingDamage(base, swingIndex)
+		local swingPassive = GiftData.passiveFor(trial.patronPick)
+		if swingPassive ~= nil and swingPassive.id == "compound_interest" and trial.compoundBonus > 0 then
+			damage = GiftData.compoundDamage(damage, trial.compoundBonus)
+		end
+		local hitPos = Vector3.new(boss.pos.X, 0.8, boss.pos.Z)
+		trial.hitId = 1
+		trial.hitX = hitPos.X
+		trial.hitY = hitPos.Y
+		trial.hitZ = hitPos.Z
+		trial.counterHit = counter
+		trial.poiseBreak = false
+		local _, killed = Boss.hit(room, trial, damage, counter)
+		addCharge(trial, if counter then "counter" else "hit")
+		emitMotes(setFor(room), hitPos, TrialData.Feedback.HitMotes)
+		if not killed then
+			setEvent(trial, if counter then TrialData.Events.Counter else TrialData.Events.Hit)
+		end
+		trial.dirty = true
+		return
+	end
 	local enemy = room.enemies[bestIndex]
 	-- Round 116 CMB-02: the server measures the counter against the target's
 	-- own attack start time. Only a target still in Windup can be countered.

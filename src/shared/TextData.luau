@@ -707,6 +707,7 @@ TextData.Hub = {
 		ClearsOne = "CLEARED 1 TIME  //  BEST {best}",
 		Patron = "PATRON PLEDGED: {name}",
 		NoPatron = "NO PATRON PLEDGED",
+		ConductorBeat = "THE CONDUCTOR FELL. THE LINE RUNS QUIET.",
 		Note = "READ FROM YOUR SAVE: CLEAR COUNT, BEST TIME, PATRON.",
 	},
 	Kiosk = {

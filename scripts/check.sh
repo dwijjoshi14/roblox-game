@@ -37,6 +37,7 @@ step "charge, patrons and Lantern Ring tests (lune)" lune run tests/round122.spe
 step "all Patron gifts tests (lune)" lune run tests/round123.spec.luau
 step "audio gaps, layers and mixer tests (lune)" lune run tests/round124.spec.luau
 step "Pier Nine hub and fire flag tests (lune)" lune run tests/round125.spec.luau
+step "Conductor boss tests (lune)" lune run tests/round126.spec.luau
 step "split module wiring tests (lune)" lune run tests/split.spec.luau
 step "balance simulation (lune)" lune run tests/balance.spec.luau
 step "hub memory tests (lune)" lune run tests/hub.spec.luau

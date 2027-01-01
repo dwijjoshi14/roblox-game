@@ -109,6 +109,39 @@ AudioData.Cues = {
 		MaxDistance = 0,
 		Duck = false,
 	},
+	-- Round 126 BOS-01: The Conductor's three phase cues. Each is its own cue
+	-- on the AudioMixer Music channel, built from an uploaded MERIDIAN track
+	-- (no new upload): phase 1 reads, phase 2 calls the line, phase 3 departs.
+	MUS_Conductor_Read = {
+		File = "meridian_window.mp3",
+		Id = "97343996530510",
+		Looped = true,
+		Volume = 0.26,
+		PitchMin = 0.94,
+		PitchMax = 0.94,
+		MaxDistance = 0,
+		Duck = false,
+	},
+	MUS_Conductor_Call = {
+		File = "menu_theme.mp3",
+		Id = "96428153467573",
+		Looped = true,
+		Volume = 0.24,
+		PitchMin = 0.86,
+		PitchMax = 0.86,
+		MaxDistance = 0,
+		Duck = false,
+	},
+	MUS_Conductor_Finale = {
+		File = "meridian_theme.mp3",
+		Id = "117750375199372",
+		Looped = true,
+		Volume = 0.34,
+		PitchMin = 1.04,
+		PitchMax = 1.04,
+		MaxDistance = 0,
+		Duck = false,
+	},
 	SFX_Loading_Dial_Snap = {
 		File = "loading_dial_snap.mp3",
 		Id = "110154146404961",

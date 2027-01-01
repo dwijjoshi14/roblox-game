@@ -48,10 +48,10 @@ local Config = {
 		Stats = Enum.KeyCode.K,
 	},
 
-	-- Round 102: Trial Three Lamp Floor static set build flag. False for players.
-	-- The set is built only when this is true, so the menu and Trial One and
-	-- Trial Two do not change while the flag is off.
-	BuildLampFloor = false,
+	-- Round 126 BOS-01: Trial Three "The Lamp Floor" is ON for players. The
+	-- Conductor is its ending, so the floor opens once Trial One and Trial Two
+	-- are cleared (and in Studio through the t3 dev flag).
+	BuildLampFloor = true,
 
 	-- Round 125: Trial Two burning-platform rework is ON for players.
 	-- The running fire, floor panels and door clear build only when this is true.

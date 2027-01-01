@@ -150,9 +150,37 @@ export type FlowSnapshot = {
 	watcherLine: string?,
 }
 
+-- Round 126 BOS-01: The Conductor. Server-owned boss state for the client rig,
+-- tells, health bar and phase music cues. The client never writes these.
+export type BossSnapshot = {
+	active: boolean,
+	dead: boolean,
+	hp: number,
+	maxHp: number,
+	phase: number,
+	seats: number,
+	state: string,
+	attack: string,
+	attackId: number,
+	resolveId: number,
+	x: number,
+	y: number,
+	z: number,
+	faceX: number,
+	faceZ: number,
+	tellLeft: number,
+	tellTotal: number,
+	tellEndsAt: number,
+	coatOff: boolean,
+	slowed: boolean,
+	phaseId: number,
+}
+
 -- Trial One server -> client snapshot. The server owns every value; the client
 -- only draws it and counts the clock down from secondsLeft.
 export type TrialSnapshot = {
+	-- Round 126 BOS-01: nil outside the Conductor fight.
+	boss: BossSnapshot?,
 	active: boolean,
 	trialId: string?,
 	-- Round 110: the room's own set folder is TrialRoom_<roomId>.

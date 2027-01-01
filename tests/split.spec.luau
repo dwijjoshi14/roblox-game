@@ -62,6 +62,7 @@ local function count(text: string, needle: string): number
 end
 
 local SERVER_MODULES = {
+	"Boss",
 	"Combat",
 	"DevCommands",
 	"EnemyBrain",

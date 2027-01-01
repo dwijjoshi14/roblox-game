@@ -296,6 +296,8 @@ export type RetraceEntry = {
 	clearsText: string,
 	bestText: string,
 	patronText: string,
+	-- Round 126 BOS-01: the Trial Three ending beat read from the clear record.
+	beatText: string?,
 }
 
 export type WorldState = {
@@ -563,6 +565,8 @@ function HubLogic.retraceEntries(save: any?, hasSave: boolean?): { RetraceEntry 
 				patronText = if patronName ~= ""
 					then fill(TextData.Hub.Retrace.Patron, { name = patronName })
 					else TextData.Hub.Retrace.NoPatron,
+				-- The Conductor fall is written with the Trial Three clear record.
+				beatText = if def.id == "trial-three" and clears > 0 then TextData.Hub.Retrace.ConductorBeat else nil,
 			})
 		end
 	end

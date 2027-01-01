@@ -1064,7 +1064,7 @@ local SootLook = table.clone(TrialData.SiltLook)
 SootLook.BodyColor = { 0.07, 0.08, 0.1 }
 SootLook.HemColor = { 0.03, 0.035, 0.045 }
 SootLook.MarkColor = { 1.0, 0.42, 0.18 }
-local T3Lines = table.clone(T2.Lines)
+local T3Lines: { [string]: string } = table.clone(T2.Lines)
 T3Lines.Wave1 = "Wave 1. Silt at the gate. The dark waits."
 T3Lines.Wave2 = "Wave 2. The Cold turns on. Soot hunts the wicks."
 T3Lines.Wave3 = "Wave 3. The Night Bell rings. Half the Hearth is gone."
@@ -1085,6 +1085,12 @@ T3Service.ClearToast = "Trial cleared. +{reward} Marks."
 T3Lines.Arrived = "The Lamp Floor. The Hearth holds. The dark waits past the gold."
 T3Lines.Fall = "The cold takes what the lamp does not hold."
 T3Lines.Retry = "Back on the Hearth. The lamps are cold again."
+-- Round 126 BOS-01: The Conductor's ending beats.
+T3Lines.BossIn = "The Conductor steps onto the Lamp Floor. The baton is up."
+T3Lines.BossPhase2 = "The Conductor calls the line. The room answers cold."
+T3Lines.BossPhase3 = "The coat comes off. He is not calm now."
+T3Lines.BossDown = "The Conductor falls. The Line runs quiet."
+T3Clear.Line = "The Conductor is down. The Line runs quiet."
 TrialData.TrialThree = {
 	Id = "trial-three",
 	Name = "Trial Three: The Lamp Floor",
@@ -1190,10 +1196,20 @@ TrialData.TrialThree = {
 	Span = T2.Span,
 	Hidden = T2.Hidden,
 	Budget = {
-		ArenaParts = 58,
-		ArenaLights = 6,
-		ArenaEmitters = 2,
-		FullWaveParts = 58,
+		-- Round 126 BOS-01: +2 flare parts (FlareZone, FlareCore), +1 light and
+		-- +1 emitter so Trial Three's kiosk flare works live.
+		ArenaParts = 60,
+		ArenaLights = 7,
+		ArenaEmitters = 3,
+		FullWaveParts = 140,
+		-- Round 126 BOS-01: the Conductor body 12 + tells 13, one light, no
+		-- emitter and no beam. 140 worst wave + 25 = 165, under the 170 cap;
+		-- total stays under 450 parts, 12 lights, 8 emitters and 14 beams.
+		BossParts = 25,
+		BossLights = 1,
+		BossEmitters = 0,
+		BossBeams = 0,
+		ArenaPartsCap = 170,
 	},
 }
 

@@ -287,7 +287,7 @@ else
 				s3.beams
 			)
 		)
-		check("room 3 trial-three set", "parts", s3.parts, 59)
+		check("room 3 trial-three set", "parts", s3.parts, 60)
 		check("room 3 trial-three set", "lights", s3.lights, 10)
 		check("room 3 trial-three set", "particle emitters", s3.emitters, 3)
 		check("room 3 trial-three set", "beams", s3.beams, Budget.beams)

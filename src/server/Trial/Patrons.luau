@@ -81,6 +81,10 @@ local function clearRoom(room: Room)
 	if room.phase ~= "Active" then
 		return
 	end
+	-- Round 126 BOS-01: Trial Three pays only when the Conductor falls.
+	if room.trialId == "trial-three" and room.bossDefeated ~= true then
+		return
+	end
 	room.phase = "Clear"
 	local def = room.def
 	local isTwo = room.trialId == "trial-two"

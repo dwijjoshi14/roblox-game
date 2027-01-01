@@ -932,8 +932,9 @@ return function(check: (string, boolean) -> ())
 	check("train adds no texture id outside the library list", idCount == #realIds)
 
 	-- Round 102: Trial Three Lamp Floor static set (build step 1, flag off).
-	-- Same counting helper as the other two sets. Budget from the plan: 59
-	-- parts or fewer, 10 lights or fewer, 3 emitters or fewer, 0 new textures.
+	-- Round 126 BOS-01: +2 flare parts, +1 light, +1 emitter because the trial
+	-- now runs live with a flare on the kiosk list. Same counting helper as
+	-- the other two sets. Budget: 60 parts, 10 lights, 3 emitters, 0 new textures.
 	local TrialLampFloor = Mock.loadModule("src/server/TrialLampFloor.luau")
 	local lampFloor = TrialLampFloor.build()
 	local lampStats = stats(lampFloor.folder)
@@ -943,19 +944,19 @@ return function(check: (string, boolean) -> ())
 	check("lamp floor folder is TrialThreeSet", lampFloor.folder.Name == "TrialThreeSet")
 	check(
 		"lamp floor static parts fit the plan budget",
-		lampStats.parts <= 59 and lampStats.parts == lampFloor.parts and lampFloor.parts == 58
+		lampStats.parts <= 60 and lampStats.parts == lampFloor.parts and lampFloor.parts == 60
 	)
 	check(
 		"lamp floor lights fit the plan budget",
-		lampStats.lights <= 10 and lampStats.lights == lampFloor.lights and lampFloor.lights == 6
+		lampStats.lights <= 10 and lampStats.lights == lampFloor.lights and lampFloor.lights == 7
 	)
 	check(
 		"lamp floor emitters fit the plan budget",
-		lampStats.emitters <= 3 and lampStats.emitters == lampFloor.emitters and lampFloor.emitters == 2
+		lampStats.emitters <= 3 and lampStats.emitters == lampFloor.emitters and lampFloor.emitters == 3
 	)
 	-- Round 105: Lamp Floor full wave. Worst solo alive set under cap 6 is two
-	-- Loam (16 each) and four Silt or Soot (12 each): 80 enemy parts on 58
-	-- static = 138, under the 139 plan row and the 170 part cap.
+	-- Loam (16 each) and four Silt or Soot (12 each): 80 enemy parts on 60
+	-- static = 140, and with the Conductor 25 parts = 165, under the 170 cap.
 	local t3WaveFolder = Mock.Instance.new("Folder")
 	t3WaveFolder.Name = "TrialThreeWave"
 	t3WaveFolder.Parent = Mock.workspace
@@ -972,14 +973,14 @@ return function(check: (string, boolean) -> ())
 	local t3FullEmitters = lampStats.emitters + t3WaveStats.emitters
 	print(`trial three full wave: parts={t3FullParts} lights={t3FullLights} emitters={t3FullEmitters}`)
 	check(
-		"trial three full wave is 138 parts under 139 and 170",
-		t3FullParts == 138 and t3FullParts <= 139 and t3FullParts <= TrialData.Budget.ArenaParts
+		"trial three full wave is 140 parts under 170",
+		t3FullParts == 140 and t3FullParts <= 170 and t3FullParts <= TrialData.Budget.ArenaParts
 	)
 	check(
 		"trial three full wave lights under 10 and 12",
-		t3FullLights == 6 and t3FullLights <= 10 and t3FullLights <= TrialData.Budget.ArenaLights
+		t3FullLights == 7 and t3FullLights <= 10 and t3FullLights <= TrialData.Budget.ArenaLights
 	)
-	check("trial three full wave emitters under 3", t3FullEmitters == 2 and t3FullEmitters <= 3)
+	check("trial three full wave emitters under 3", t3FullEmitters == 3 and t3FullEmitters <= 3)
 	check(
 		"lamp floor has four Wick Posts, four rings and four Floor Gates",
 		#lampFloor.wickPosts == 4

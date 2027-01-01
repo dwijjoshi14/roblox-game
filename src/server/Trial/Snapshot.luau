@@ -14,6 +14,7 @@ local DataService = require(script.Parent.Parent:WaitForChild("Services"):WaitFo
 local TrialLampFloor = require(script.Parent.Parent:WaitForChild("TrialLampFloor"))
 
 local Hub = require(script.Parent:WaitForChild("Hub"))
+local Boss: any = Hub.bossApi
 type Trial = Hub.Trial
 type Room = Hub.Room
 
@@ -245,6 +246,8 @@ local function send(player: Player, trial: Trial, force: boolean)
 		end
 	end
 	local snapshot: Net.TrialSnapshot = {
+		-- Round 126 BOS-01: The Conductor state, nil outside his fight.
+		boss = if trial.trialId == "trial-three" then Boss.snapshot(room, serverNow) else nil,
 		active = trial.phase == "Active",
 		trialId = trial.trialId,
 		roomId = room.id,

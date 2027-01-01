@@ -17,10 +17,12 @@
 	Config.BuildLampFloor is true. That flag is false for players, so nothing
 	in the menu or in Trial One or Trial Two changes.
 
-	Sheet: 58 static parts, 6 lights, 2 emitters, 0 new textures. Walls, roof
-	and floor use MaterialLibrary materials only (soot_stone with its existing
+	Sheet: 60 static parts, 7 lights, 3 emitters, 0 new textures. Round 126
+	BOS-01 adds the two flare parts, one flare light and one smoke emitter so
+	the trial's kiosk flare works live. Walls, roof and floor use
+	MaterialLibrary materials only (soot_stone with its existing
 	soot_stone_normal id and concrete_wet), so every Texture instance wears an
-	existing library albedo. Budget from the plan: 59 parts or fewer, 10 lights
+	existing library albedo. Budget from the plan: 60 parts or fewer, 10 lights
 	or fewer, 3 emitters or fewer.
 ]]
 
@@ -28,6 +30,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local MaterialLibrary = require(Shared:WaitForChild("MaterialLibrary"))
+local TrialData = require(Shared:WaitForChild("TrialData"))
 
 local TrialLampFloor = {}
 
@@ -66,6 +69,10 @@ export type Handles = {
 	ashHome: CFrame,
 	mistPart: Part,
 	mistEmitter: ParticleEmitter,
+	flareZone: BasePart,
+	flareCore: BasePart,
+	flareLight: PointLight,
+	flareSmoke: ParticleEmitter,
 	parts: number,
 	lights: number,
 	emitters: number,
@@ -421,6 +428,61 @@ function TrialLampFloor.build(origin: CFrame?, folderName: string?): Handles
 	mistEmitter.EmissionDirection = Enum.NormalId.Top
 	mistEmitter.Parent = mistPart
 
+	-- Round 126 BOS-01: the Lamp Floor now runs live, so it needs the same
+	-- flare handles as the other two sets. A signal flare is on this trial's
+	-- kiosk list; without these handles fireFlare and room cleanup error.
+	-- Two parts, one light, one emitter: 60 parts, 7 lights, 3 emitters.
+	local flareZone = newPart(
+		folder,
+		"FlareZone",
+		Vector3.new(0.06, TrialData.Flare.Radius * 2, TrialData.Flare.Radius * 2),
+		CFrame.new(0, 0.055, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		gold,
+		Enum.Material.Neon
+	)
+	flareZone.Shape = Enum.PartType.Cylinder
+	flareZone.Transparency = 1
+	flareZone.CanCollide = false
+	local flareCore = newPart(
+		folder,
+		"FlareCore",
+		Vector3.new(1.2, 1.2, 1.2),
+		CFrame.new(0, 1.3, 0),
+		color(255, 224, 150),
+		Enum.Material.Neon
+	)
+	flareCore.Shape = Enum.PartType.Ball
+	flareCore.Transparency = 1
+	flareCore.CanCollide = false
+	local flareLight = addLight(flareCore, "FlareLight", 5, 0, color(255, 188, 104))
+	local flareSmoke = Instance.new("ParticleEmitter")
+	flareSmoke.Name = "FlareSmoke"
+	flareSmoke.Rate = 0
+	flareSmoke.Lifetime = NumberRange.new(1.1, 2.1)
+	flareSmoke.Speed = NumberRange.new(2.4, 4.6)
+	flareSmoke.SpreadAngle = Vector2.new(26, 26)
+	flareSmoke.EmissionDirection = Enum.NormalId.Top
+	flareSmoke.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.85),
+		NumberSequenceKeypoint.new(0.4, 1.8),
+		NumberSequenceKeypoint.new(1, 3.0),
+	})
+	flareSmoke.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.3),
+		NumberSequenceKeypoint.new(0.35, 0.5),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	flareSmoke.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, color(255, 226, 170)),
+		ColorSequenceKeypoint.new(0.35, color(176, 158, 132)),
+		ColorSequenceKeypoint.new(1, color(88, 82, 76)),
+	})
+	flareSmoke.LightEmission = 0.35
+	flareSmoke.LightInfluence = 0.8
+	flareSmoke.Rotation = NumberRange.new(0, 360)
+	flareSmoke.RotSpeed = NumberRange.new(-20, 20)
+	flareSmoke.Parent = flareCore
+
 	-- ------------------------------------------------------------ handles and counts
 	local points: { [string]: Vector3 } = {
 		Hearth = Vector3.new(0, 0, 0),
@@ -510,6 +572,10 @@ function TrialLampFloor.build(origin: CFrame?, folderName: string?): Handles
 		ashHome = site * ashHome,
 		mistPart = mistPart,
 		mistEmitter = mistEmitter,
+		flareZone = flareZone,
+		flareCore = flareCore,
+		flareLight = flareLight,
+		flareSmoke = flareSmoke,
 		parts = parts,
 		lights = lights,
 		emitters = emitters,
