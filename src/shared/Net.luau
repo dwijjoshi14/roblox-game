@@ -120,12 +120,34 @@ export type ContinuePayload = {
 	progress: SaveProgress,
 }
 
+-- Round 125 WLD-01: the hub trial board asks the server to start one trial.
+export type HubStartResult = {
+	ok: boolean,
+	-- "" on success, or "missing", "state", "unknown", "sealed", "closed", "busy"
+	reason: string,
+	message: string,
+	target: "trial" | "platform"?,
+	trialId: string?,
+	saved: boolean?,
+	progress: SaveProgress?,
+}
+
+-- Round 125 WLD-01: server push after a Patron pick keeps both pickers in step.
+export type PatronPickChanged = {
+	patronPick: string,
+	marks: number,
+	saved: boolean,
+}
+
 export type FlowSnapshot = {
 	route: "Cutscene" | "Menu",
 	hasSave: boolean,
 	cutsceneSeen: boolean,
 	fallback: boolean,
 	progress: SaveProgress,
+	-- Round 125 WLD-01: server-read hub state for the board and the Watchers.
+	trialThreeOpen: boolean?,
+	watcherLine: string?,
 }
 
 -- Trial One server -> client snapshot. The server owns every value; the client
@@ -280,6 +302,9 @@ local Net = {
 	BuyStat = getRemote("RemoteFunction", Config.Remotes.BuyStat) :: RemoteFunction,
 	-- Round 122 GFT-01: client sends only the Patron id; server validates and saves.
 	PickPatron = getRemote("RemoteFunction", Config.Remotes.PickPatron) :: RemoteFunction,
+	-- Round 125 WLD-01: client sends only the trial id; server validates and starts.
+	HubStartTrial = getRemote("RemoteFunction", Config.Remotes.HubStartTrial) :: RemoteFunction,
+	PatronPickChanged = getRemote("RemoteEvent", Config.Remotes.PatronPickChanged) :: RemoteEvent,
 	-- Client -> server notification, no reply
 	Ping = getRemote("RemoteEvent", Config.Remotes.Ping) :: RemoteEvent,
 	-- Server -> client

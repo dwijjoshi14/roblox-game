@@ -53,9 +53,9 @@ local Config = {
 	-- Trial Two do not change while the flag is off.
 	BuildLampFloor = false,
 
-	-- Round 106: Trial Two burning-platform rework. False for players. The
-	-- running fire, floor panels and door clear build only when this is true.
-	BuildTrialTwoRework = false,
+	-- Round 125: Trial Two burning-platform rework is ON for players.
+	-- The running fire, floor panels and door clear build only when this is true.
+	BuildTrialTwoRework = true,
 
 	-- Round 18 dev readout. False by default. True prints one [HOVER] line per
 	-- second in the menu: pointer, primary button rectangle, hovered state.
@@ -86,6 +86,10 @@ local Config = {
 		BuyStat = "BuyStat",
 		-- Round 122 GFT-01: hub Patron pick (RemoteFunction, client sends Patron id only).
 		PickPatron = "PickPatron",
+		-- Round 125 WLD-01: hub trial board start (RemoteFunction, client sends trial id only).
+		HubStartTrial = "HubStartTrial",
+		-- Round 125 WLD-01: server tells the hub when the Patron pick changes.
+		PatronPickChanged = "PatronPickChanged",
 	},
 } :: any
 

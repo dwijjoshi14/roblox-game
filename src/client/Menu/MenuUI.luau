@@ -24,6 +24,7 @@
 --]]
 
 local Players = game:GetService("Players")
+local GuiService = game:GetService("GuiService")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
@@ -33,9 +34,11 @@ local Ease = require(Shared:WaitForChild("Ease"))
 local HubLogic = require(Shared:WaitForChild("HubLogic"))
 local InputMap = require(Shared:WaitForChild("InputMap"))
 local MenuData = require(Shared:WaitForChild("MenuData"))
+local Net = require(Shared:WaitForChild("Net"))
 local Palette = require(Shared:WaitForChild("Palette"))
 local BuildInfo = require(Shared:WaitForChild("BuildInfo"))
 local Progress = require(Shared:WaitForChild("Progress"))
+local TextData = require(Shared:WaitForChild("TextData"))
 local Theme = require(Shared:WaitForChild("Theme"))
 
 local function fill(template: string, values: { [string]: string | number }): string
@@ -51,6 +54,7 @@ local MenuButtons = require(script.Parent:WaitForChild("MenuButtons"))
 local MenuFx = require(script.Parent:WaitForChild("MenuFx"))
 local MenuPanels = require(script.Parent:WaitForChild("MenuPanels"))
 local MenuSky = require(script.Parent:WaitForChild("MenuSky"))
+local HubUI = require(script.Parent:WaitForChild("HubUI"))
 local UIKit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("UIKit"))
 
 local GOLD = Palette.Gold
@@ -61,14 +65,18 @@ export type Options = {
 	hasSave: boolean,
 	fallback: boolean,
 	progress: Progress.SaveData,
+	watcherLine: string?,
+	trialThreeOpen: boolean?,
 	onEnter: () -> (),
 	onContinue: () -> (),
+	onStartTrial: (trialId: string) -> (),
 }
 
 export type MenuUI = {
 	gui: ScreenGui,
 	setBusy: (busy: boolean, message: string?) -> (),
 	showQuiet: (message: string) -> (),
+	setHubStatus: (message: string) -> (),
 	destroy: () -> (),
 }
 
@@ -77,6 +85,7 @@ local function new(options: Options): MenuUI
 	-- Touch only devices drop the heavy motion and keep the composition readable.
 	local lowTier = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 	local cleanProgress = Progress.sanitize(options.progress)
+	local currentProgress = cleanProgress
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "MenuGui"
@@ -95,6 +104,7 @@ local function new(options: Options): MenuUI
 	local modal: string? = nil
 	local elapsed = 0
 	local destroyed = false
+	local menuBusy = false
 
 	-- The whole menu sits in one CanvasGroup so it can ease in as one piece.
 	local stage = Instance.new("CanvasGroup")
@@ -196,6 +206,7 @@ local function new(options: Options): MenuUI
 			MenuData.Ledger.Marks .. "  " .. tostring(cleanProgress.marks),
 		}
 	end
+	local saveCellLabels: { TextLabel? } = {}
 	for index, text in saveCells do
 		if index > 1 then
 			local dot = Instance.new("Frame")
@@ -225,6 +236,7 @@ local function new(options: Options): MenuUI
 		cell.TextYAlignment = Enum.TextYAlignment.Center
 		cell.ZIndex = 12
 		cell.Parent = saveStrip
+		table.insert(saveCellLabels, cell)
 	end
 	saveStrip.Visible = options.hasSave
 
@@ -349,15 +361,40 @@ local function new(options: Options): MenuUI
 
 	local buttons = MenuButtons.new()
 	local panels: MenuPanels.Panels
+	local hub: HubUI.HubUI = nil :: any
+	local hubDock: Frame? = nil
+	local hubRecord: MenuButtons.ButtonRecord? = nil
 
 	local function refreshSelection()
 		buttons.refresh()
 	end
 
+	local function refreshSaveNote()
+		local hasSaveNow = Progress.isMeaningful(currentProgress)
+		saveNote.Text = if hasSaveNow
+			then `SAVE: {currentProgress.marks} marks, cleared {currentProgress.trialTwoClearCount}  //  {saveSource}`
+			else `SAVE: none yet  //  {saveSource}`
+		local marksCell = saveCellLabels[3]
+		if marksCell ~= nil then
+			marksCell.Text = MenuData.Ledger.Marks .. "  " .. tostring(currentProgress.marks)
+		end
+	end
+
 	local function closeModal()
+		if modal == "Hub" and hub ~= nil then
+			hub.close()
+		end
 		modal = nil
 		panels.close()
 		buttons.setModal(false)
+	end
+
+	local function applyProgress(nextProgress: Progress.SaveData)
+		currentProgress = Progress.sanitize(nextProgress)
+		if hub ~= nil then
+			hub.setProgress(currentProgress)
+		end
+		refreshSaveNote()
 	end
 
 	panels = MenuPanels.new({
@@ -368,6 +405,14 @@ local function new(options: Options): MenuUI
 		end,
 		onRefresh = function()
 			refreshSelection()
+		end,
+		onProgress = function(nextProgress: Progress.SaveData)
+			applyProgress(nextProgress)
+		end,
+		onPatronPick = function(_pick: string)
+			if hub ~= nil then
+				hub.setProgress(currentProgress)
+			end
 		end,
 	})
 
@@ -381,8 +426,22 @@ local function new(options: Options): MenuUI
 	local primaryRecord = buttons.add(primaryText, "Primary", 4, true, primaryHandler, panel)
 
 	local function openStats()
+		if hub ~= nil then
+			hub.close()
+		end
 		modal = "Stats"
 		panels.showStats()
+		buttons.setModal(true)
+		refreshSelection()
+	end
+
+	local function openHub(tab: string?)
+		if menuBusy or hub == nil then
+			return
+		end
+		modal = "Hub"
+		panels.close()
+		hub.open(tab or "Board")
 		buttons.setModal(true)
 		refreshSelection()
 	end
@@ -414,6 +473,42 @@ local function new(options: Options): MenuUI
 			refreshSelection()
 		end, secondaryRow)
 	)
+
+	-- Round 125 WLD-01: the hub overlay and its touch / keyboard / gamepad entry.
+	hub = HubUI.new({
+		gui = gui,
+		progress = cleanProgress,
+		hasSave = options.hasSave,
+		watcherLine = options.watcherLine,
+		trialThreeOpen = options.trialThreeOpen,
+		lowTier = lowTier,
+		onOpenKiosk = function()
+			openStats()
+		end,
+		onStartTrial = function(trialId: string)
+			options.onStartTrial(trialId)
+		end,
+		onPickPatron = function(patron: string, done: (boolean, string, string) -> ())
+			panels.choosePatron(patron, done)
+		end,
+	})
+	hub.setCloseHandler(function()
+		closeModal()
+	end)
+
+	local hubDockFrame = Instance.new("Frame")
+	hubDockFrame.Name = "HubDock"
+	hubDockFrame.BackgroundTransparency = 1
+	hubDockFrame.BorderSizePixel = 0
+	hubDockFrame.Size = UDim2.fromOffset(128, Theme.TouchTarget)
+	hubDockFrame.ZIndex = 12
+	-- Parented straight to the ScreenGui so the floating button sits at real
+	-- screen top-left; Stage carries a device safe-area offset.
+	hubDockFrame.Parent = gui
+	hubDock = hubDockFrame
+	hubRecord = buttons.add(TextData.Hub.Buttons.Hub, "Hub", 5, false, function()
+		openHub("Board")
+	end, hubDockFrame)
 
 	-- ------------------------------------------------------------ responsive layout
 
@@ -512,6 +607,27 @@ local function new(options: Options): MenuUI
 			record.button.Size = UDim2.fromOffset(math.max(72, textWidth), Theme.TouchTarget)
 			record.label.TextSize = secondaryTextSize
 		end
+		local dock = hubDock
+		local record = hubRecord
+		if dock ~= nil and record ~= nil then
+			local dockX = if isCompact then 8 else 20
+			local dockY = if isCompact then 8 else 18
+			local dockW = if isCompact then 112 else 142
+			-- Match the Stats panel safe-area rule: the ScreenGui origin can sit
+			-- under the top bar (y -58 in the Studio phone), so offset by the real
+			-- inset. The floating PIER NINE button stays on screen on every device.
+			local guiPos = gui.AbsolutePosition
+			local inset = GuiService:GetGuiInset()
+			local targetX = dockX + math.max(0, inset.X)
+			local targetY = dockY + math.max(0, inset.Y)
+			dock.Position = UDim2.fromOffset(targetX - guiPos.X, targetY - guiPos.Y)
+			dock.Size = UDim2.fromOffset(dockW, Theme.TouchTarget)
+			record.button.Size = UDim2.fromOffset(dockW, Theme.TouchTarget)
+			record.label.TextSize = if isCompact then 11 else 13
+		end
+		if hub ~= nil then
+			hub.layout()
+		end
 		quiet.Position = UDim2.new(0.5, 0, 1, -8)
 		quiet.TextSize = if isCompact then 10 else 12
 		-- Round 43: the desktop build stamp matches the phone style, 14 px at 0.2
@@ -545,6 +661,24 @@ local function new(options: Options): MenuUI
 			return
 		end
 		local keyName = input.KeyCode.Name
+		if modal == "Hub" and hub ~= nil then
+			if InputMap.matchesUi("Back", keyName) or InputMap.matchesUi("Menu", keyName, "gamepad") then
+				closeModal()
+			elseif input.KeyCode == Config.Keybinds.Stats then
+				openStats()
+			elseif InputMap.matchesUi("Left", keyName) then
+				hub.moveTab(-1)
+			elseif InputMap.matchesUi("Right", keyName) then
+				hub.moveTab(1)
+			elseif InputMap.matchesUi("Up", keyName) then
+				hub.moveFocus(-1)
+			elseif InputMap.matchesUi("Down", keyName) then
+				hub.moveFocus(1)
+			elseif InputMap.matchesUi("Confirm", keyName) then
+				hub.activate()
+			end
+			return
+		end
 		if modal then
 			if InputMap.matchesUi("Back", keyName) or InputMap.matchesUi("Menu", keyName, "gamepad") then
 				closeModal()
@@ -581,7 +715,24 @@ local function new(options: Options): MenuUI
 		end
 		if input.KeyCode == Enum.KeyCode.Thumbstick1 then
 			local y = input.Position.Y
-			if math.abs(y) > 0.6 then
+			local x = input.Position.X
+			if modal == "Hub" and hub ~= nil then
+				if math.abs(y) > 0.6 and math.abs(y) >= math.abs(x) then
+					local dir = if y > 0 then -1 else 1
+					if stickNav ~= dir then
+						stickNav = dir
+						hub.moveFocus(dir)
+					end
+				elseif math.abs(x) > 0.6 then
+					local dir = if x > 0 then 1 else -1
+					if stickNav ~= dir * 3 then
+						stickNav = dir * 3
+						hub.moveTab(dir)
+					end
+				elseif math.abs(y) < 0.3 and math.abs(x) < 0.3 then
+					stickNav = 0
+				end
+			elseif math.abs(y) > 0.6 then
 				local dir = if y > 0 then -1 else 1
 				if stickNav ~= dir then
 					stickNav = dir
@@ -591,6 +742,29 @@ local function new(options: Options): MenuUI
 			elseif math.abs(y) < 0.3 then
 				stickNav = 0
 			end
+		end
+	end)
+
+	-- Round 125 WLD-01: server push keeps the hub shrines and the Stats panel
+	-- picker on the same v7 Patron pick even if the pick came from elsewhere.
+	local patronConnection: RBXScriptConnection? = Net.PatronPickChanged.OnClientEvent:Connect(function(data: any)
+		if destroyed or typeof(data) ~= "table" then
+			return
+		end
+		if typeof(data.patronPick) == "string" then
+			currentProgress = Progress.sanitize(currentProgress)
+			currentProgress.patronPick = data.patronPick
+			if typeof(data.marks) == "number" and math.isfinite(data.marks) then
+				currentProgress.marks = math.clamp(math.floor(data.marks), 0, Progress.MaxMarks)
+			end
+			if Progress.isMeaningful(currentProgress) then
+				saveStrip.Visible = true
+			end
+			panels.refreshProgress(currentProgress)
+			if hub ~= nil then
+				hub.setProgress(currentProgress)
+			end
+			refreshSaveNote()
 		end
 	end)
 
@@ -617,6 +791,7 @@ local function new(options: Options): MenuUI
 	screen = {
 		gui = gui,
 		setBusy = function(isBusy: boolean, message: string?)
+			menuBusy = isBusy
 			buttons.setBusy(isBusy)
 			if message then
 				quietToken += 1
@@ -625,6 +800,11 @@ local function new(options: Options): MenuUI
 			end
 		end,
 		showQuiet = showQuiet,
+		setHubStatus = function(message: string)
+			if hub ~= nil then
+				hub.setStatus(message)
+			end
+		end,
 		destroy = function()
 			if destroyed then
 				return
@@ -635,6 +815,12 @@ local function new(options: Options): MenuUI
 			sizeConnection:Disconnect()
 			inputConnection:Disconnect()
 			moveConnection:Disconnect()
+			if patronConnection ~= nil then
+				patronConnection:Disconnect()
+			end
+			if hub ~= nil then
+				hub.destroy()
+			end
 			gui:Destroy()
 		end,
 	}

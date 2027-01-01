@@ -295,6 +295,13 @@ function TrialService.init()
 		result.patronPick = nextProgress.patronPick
 		result.marks = nextProgress.marks
 		result.saved = ok and saved == true
+		-- Round 125 WLD-01: tell the hub so the shrines and the Signal panel keep
+		-- the same Patron pick without reopening the scene.
+		Net.PatronPickChanged:FireClient(player, {
+			patronPick = nextProgress.patronPick,
+			marks = nextProgress.marks,
+			saved = result.saved,
+		})
 		return result
 	end
 	print("[TrialService] Per-room sets build when a room starts and destroy when it empties")

@@ -32,6 +32,10 @@ export type Options = {
 	progress: Progress.SaveData,
 	onClose: () -> (),
 	onRefresh: () -> (),
+	-- Round 125 WLD-01: keep the hub overlay's board, bench, Retrace and shrine
+	-- state on the same save as the Stats panel.
+	onProgress: ((Progress.SaveData) -> ())?,
+	onPatronPick: ((string) -> ())?,
 }
 
 export type Panels = {
@@ -41,6 +45,8 @@ export type Panels = {
 	showLedger: () -> (),
 	showSettings: () -> (),
 	showStats: () -> (),
+	choosePatron: (pick: string, onDone: ((boolean, string, string) -> ())?) -> (),
+	refreshProgress: (progress: Progress.SaveData) -> (),
 	close: () -> (),
 }
 
@@ -476,7 +482,15 @@ local function new(options: Options): Panels
 	-- Round 122 GFT-01: Signal panel Patron picker and one gift slot. Free pick,
 	-- hub only; the server owns the save and the active gift in trial.
 	local GiftCopy = TextData.Gift
-	local choosePatron: (string) -> () = function(_pick: string) end
+	local choosePatron: (string, ((boolean, string, string) -> ())?) -> () = function(
+		_pick: string,
+		_onDone: ((
+			boolean,
+			string,
+			string
+		) -> ())?
+	)
+	end
 	local pickTitle = panelLabel(
 		statsPanel,
 		GiftCopy.PickLabel,
@@ -854,8 +868,11 @@ local function new(options: Options): Panels
 		refreshGiftSlot()
 	end
 
-	choosePatron = function(pick: string)
+	choosePatron = function(pick: string, onDone: ((boolean, string, string) -> ())?)
 		if statBusy then
+			if onDone then
+				onDone(false, "busy", statsState.patronPick)
+			end
 			return
 		end
 		statBusy = true
@@ -880,17 +897,34 @@ local function new(options: Options): Panels
 					end
 					refreshStats()
 					options.onRefresh()
+					-- Round 125 WLD-01: one pick updates the shrines and the bench too.
+					if options.onProgress then
+						options.onProgress(statsState)
+					end
+					if options.onPatronPick then
+						options.onPatronPick(statsState.patronPick)
+					end
+					if onDone then
+						onDone(true, "", statsState.patronPick)
+					end
 					return
 				end
-				if data.reason == "trial" then
+				local reason = if typeof(data.reason) == "string" then data.reason else "patron"
+				if reason == "trial" then
 					statsMessage.Text = GiftCopy.PickTrial
 				else
 					statsMessage.Text = GiftCopy.PickFailed
 				end
 				refreshStats()
+				if onDone then
+					onDone(false, reason, statsState.patronPick)
+				end
 			else
 				statsMessage.Text = GiftCopy.PickFailed
 				refreshStats()
+				if onDone then
+					onDone(false, "request", statsState.patronPick)
+				end
 			end
 		end)
 	end
@@ -914,6 +948,10 @@ local function new(options: Options): Panels
 					statsState.marks = if typeof(data.marks) == "number" then data.marks else statsState.marks
 					refreshStats(line, oldLevel + 1)
 					options.onRefresh()
+					-- Round 125 WLD-01: the bench reads the new Marks at once.
+					if options.onProgress then
+						options.onProgress(statsState)
+					end
 					return
 				end
 				statsMessage.Text = if data.reason == "max" then StatCopy.Highest else StatCopy.NotEnough
@@ -1081,6 +1119,16 @@ local function new(options: Options): Panels
 			layoutStats()
 			refreshStats()
 			statsPanel.Visible = true
+		end,
+		choosePatron = function(pick: string, onDone: ((boolean, string, string) -> ())?)
+			choosePatron(pick, onDone)
+		end,
+		refreshProgress = function(nextProgress: Progress.SaveData)
+			local clean = Progress.sanitize(nextProgress)
+			statsState.patronPick = clean.patronPick
+			statsState.marks = clean.marks
+			statsState.stats = clean.stats
+			refreshStats()
 		end,
 		close = function()
 			ledgerPanel.Visible = false

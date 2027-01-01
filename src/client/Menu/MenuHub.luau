@@ -43,7 +43,11 @@ export type HubOptions = {
 
 export type HubHandles = {
 	board: { frame: Part, paper: Part, labels: { TextLabel } },
-	doors: { { door: Part, label: TextLabel } },
+	doors: { { door: Part, label: TextLabel, open: boolean } },
+	shrines: { { id: string, orb: Part, plaque: Part, label: TextLabel, picked: boolean } },
+	retrace: { body: Part, shutter: BasePart, label: TextLabel },
+	lantern: { post: Part, bulb: Part, cap: Part, lit: boolean },
+	world: HubLogic.WorldState,
 	watchers: { { head: Part, eyes: Part, baseHead: CFrame, baseEyes: CFrame, headPos: Vector3 } },
 	wallLamps: { { light: PointLight, bulb: Part, baseBrightness: number, boostBrightness: number } },
 	beams: { Beam },
@@ -95,6 +99,10 @@ end
 function MenuHub.build(stationSet: Instance, options: HubOptions?): HubHandles
 	local opts: HubOptions = options or {}
 	local boardRows = HubLogic.boardRows(opts.progress, opts.hasSave == true)
+	local world = HubLogic.worldState(opts.progress, opts.hasSave == true)
+	local patronPick = if typeof(opts.progress) == "table" and typeof(opts.progress.patronPick) == "string"
+		then opts.progress.patronPick
+		else "none"
 	local hubModel = Instance.new("Model")
 	hubModel.Name = "HubMemory"
 	hubModel.Parent = stationSet
@@ -402,14 +410,17 @@ function MenuHub.build(stationSet: Instance, options: HubOptions?): HubHandles
 	-- ============================================================== sealed doors
 	-- Two doors past Trial Two at the right end of the hall wall, each with one
 	-- line in the station's enamel and brass, and a shared brass lintel above.
-	local doors: { { door: Part, label: TextLabel } } = {}
+	local doors: { { door: Part, label: TextLabel, open: boolean } } = {}
 	for index, line in TextData.Hub.Doors do
 		local dx = 22.0 + (index - 1) * 2.7
+		local isOpen = if index == 1 then world.doorTwoOpen else world.doorThreeOpen
+		local hinge = CFrame.new(Kit.SITE.X + dx - 1.1, 2.4, Kit.SITE.Z - 10.94)
+		local swing = if isOpen then math.rad(74) else 0
 		local door = part(
 			parent,
 			`SealedDoor{index + 2}`,
 			Vector3.new(2.2, 4.6, 0.26),
-			at(dx, 2.4, -10.94),
+			hinge * CFrame.new(1.1, 0, 0) * CFrame.Angles(0, swing, 0),
 			SEAL,
 			Enum.Material.Metal
 		)
@@ -417,14 +428,14 @@ function MenuHub.build(stationSet: Instance, options: HubOptions?): HubHandles
 		local label = addLabel(
 			gui,
 			"DoorLine",
-			line,
+			if isOpen then TextData.Hub.DoorOpen else line,
 			Theme.Font.Mono,
-			GOLD,
+			if isOpen then Kit.BRASS_LIGHT else GOLD,
 			10,
 			UDim2.fromOffset(9, 20),
 			UDim2.new(1, -18, 1, -40)
 		)
-		table.insert(doors, { door = door, label = label })
+		table.insert(doors, { door = door, label = label, open = isOpen })
 	end
 	part(parent, "SealedLintel", Vector3.new(5.7, 0.28, 0.34), at(23.35, 4.9, -10.92), BRASS, Enum.Material.Metal)
 
@@ -503,12 +514,13 @@ function MenuHub.build(stationSet: Instance, options: HubOptions?): HubHandles
 		local baseHead = CFrame.lookAt(headPos, headPos + Vector3.new(0, 0, 1))
 		local head = part(parent, `WatcherHead{index}`, Vector3.new(0.44, 0.5, 0.44), baseHead, PAPER)
 		local baseEyes = baseHead * CFrame.new(0, 0.02, -0.23)
+		local eyeSize = Vector3.new(0.32, 0.07 + 0.008 * math.min(3, world.clearTotal), 0.05)
 		local eyes = part(
 			parent,
 			`WatcherEyes{index}`,
-			Vector3.new(0.32, 0.07, 0.05),
+			if world.watcherEyesGold then eyeSize else Vector3.new(0.32, 0.07, 0.05),
 			baseEyes,
-			Kit.BRASS_LIGHT,
+			if world.watcherEyesGold then GOLD else Kit.BRASS_LIGHT,
 			Enum.Material.Neon
 		)
 		table.insert(
@@ -666,6 +678,157 @@ function MenuHub.build(stationSet: Instance, options: HubOptions?): HubHandles
 		end
 	end
 
+	-- ============================================================== Patron shrines
+	-- Round 125 WLD-01: three wall shrines left of the record board, one per
+	-- Patron, each with a round plinth, a slim enamel stem, a glass orb and a
+	-- small brass plaque carrying its name. The chosen Patron's orb burns gold.
+	local shrineSpecs = {
+		{ id = "lamplighter", name = "LAMPLIGHTER", x = -9.4, color = GOLD },
+		{ id = "tallyman", name = "TALLYMAN", x = -11.4, color = Kit.BRASS_LIGHT },
+		{ id = "moth", name = "MOTH", x = -13.4, color = COLD_LAMP },
+	}
+	local shrines: { { id: string, orb: Part, plaque: Part, label: TextLabel, picked: boolean } } = {}
+	for index, spec in shrineSpecs do
+		part(
+			parent,
+			`ShrinePlinth_{spec.id}`,
+			Vector3.new(0.22, 1.0, 1.0),
+			at(spec.x, 0.12, -10.62) * CFrame.Angles(0, 0, math.rad(90)),
+			BRASS,
+			Enum.Material.Metal,
+			{ Shape = Enum.PartType.Cylinder }
+		)
+		part(
+			parent,
+			`ShrineStem_{spec.id}`,
+			Vector3.new(3.0, 0.18, 0.18),
+			at(spec.x, 1.65, -10.66) * CFrame.Angles(0, 0, math.rad(90)),
+			Color3.fromHex("#0F384C"),
+			Enum.Material.Metal,
+			{ Shape = Enum.PartType.Cylinder }
+		)
+		local picked = patronPick == spec.id
+		local orb = part(
+			parent,
+			`ShrineOrb_{spec.id}`,
+			Vector3.new(0.62, 0.62, 0.62),
+			at(spec.x, 3.32, -10.6),
+			if picked then GOLD else spec.color,
+			if picked then Enum.Material.Neon else Enum.Material.Glass,
+			{ Shape = Enum.PartType.Ball, Transparency = if picked then 0.05 else 0.32 }
+		)
+		local plaque = part(
+			parent,
+			`ShrinePlaque_{spec.id}`,
+			Vector3.new(1.5, 0.44, 0.08),
+			at(spec.x, 4.0, -10.7),
+			Color3.fromHex("#071129"),
+			Enum.Material.Metal
+		)
+		local gui = addSurface(plaque, 80)
+		local label = addLabel(
+			gui,
+			"ShrineName",
+			spec.name,
+			Theme.Font.Holo,
+			if picked then GOLD else Kit.BRASS_LIGHT,
+			10,
+			UDim2.fromOffset(6, 4),
+			UDim2.new(1, -12, 1, -8)
+		)
+		table.insert(shrines, { id = spec.id, orb = orb, plaque = plaque, label = label, picked = picked })
+		local _ = index
+	end
+
+	-- ============================================================== Retrace booth
+	-- Round 125 WLD-01: a round ticket booth with a steel roller shutter and a
+	-- gold RETRACE sign. The hub overlay reads the saved clear records through
+	-- it, with no new save keys.
+	local rx = -15.9
+	local retraceBody = part(
+		parent,
+		"RetraceBody",
+		Vector3.new(2.7, 2.5, 2.5),
+		at(rx, 1.25, -9.9) * CFrame.Angles(0, 0, math.rad(90)),
+		Color3.fromHex("#0F384C"),
+		Enum.Material.Metal,
+		{ Shape = Enum.PartType.Cylinder }
+	)
+	part(
+		parent,
+		"RetraceRoof",
+		Vector3.new(0.28, 2.96, 2.96),
+		at(rx, 2.64, -9.9) * CFrame.Angles(0, 0, math.rad(90)),
+		BRASS,
+		Enum.Material.Metal,
+		{ Shape = Enum.PartType.Cylinder }
+	)
+	local retraceShutter = MenuTextures.bakedPart(
+		parent,
+		"RetraceShutter",
+		"SteelPlateAlbedo",
+		Vector3.new(1.9, 1.7, 0.1),
+		at(rx, 1.55, -8.62),
+		Color3.fromHex("#2A3242")
+	)
+	for index, sy in { 1.02, 1.62, 2.22 } do
+		part(
+			parent,
+			`RetraceSlat{index}`,
+			Vector3.new(2.02, 0.07, 0.14),
+			at(rx, sy, -8.55),
+			Kit.TRIM_DARK,
+			Enum.Material.Metal
+		)
+	end
+	local retraceSign =
+		part(parent, "RetraceSign", Vector3.new(2.1, 0.6, 0.1), at(rx, 3.18, -8.6), Color3.fromHex("#071129"))
+	local retraceGui = addSurface(retraceSign, 80)
+	local retraceLabel = addLabel(
+		retraceGui,
+		"RetraceName",
+		TextData.Hub.Retrace.Title,
+		Theme.Font.Holo,
+		GOLD,
+		13,
+		UDim2.fromOffset(6, 4),
+		UDim2.new(1, -12, 1, -8)
+	)
+
+	-- ============================================================== gold lantern
+	-- Round 125 WLD-01: one tall brass lantern between the board and the shrines.
+	-- Before any clear its glass is cold and dark; after a clear it stays lit in
+	-- warm gold with no new light, so the phone light budget is unchanged.
+	local lx = -7.55
+	part(
+		parent,
+		"HubLanternPost",
+		Vector3.new(3.5, 0.12, 0.12),
+		at(lx, 1.75, -10.62) * CFrame.Angles(0, 0, math.rad(90)),
+		BRASS,
+		Enum.Material.Metal,
+		{ Shape = Enum.PartType.Cylinder }
+	)
+	part(parent, "HubLanternArm", Vector3.new(0.1, 0.1, 0.7), at(lx, 3.38, -10.32), BRASS, Enum.Material.Metal)
+	local lanternBulb = part(
+		parent,
+		"HubLanternBulb",
+		Vector3.new(0.46, 0.54, 0.46),
+		at(lx, 3.12, -10.04),
+		if world.lanternLit then GOLD else Color3.fromHex("#20303F"),
+		if world.lanternLit then Enum.Material.Neon else Enum.Material.Glass,
+		{ Shape = Enum.PartType.Ball, Transparency = if world.lanternLit then 0.05 else 0.35 }
+	)
+	local lanternCap = part(
+		parent,
+		"HubLanternCap",
+		Vector3.new(0.46, 0.18, 0.46),
+		at(lx, 3.54, -10.04),
+		BRASS,
+		Enum.Material.Metal,
+		{ Shape = Enum.PartType.Ball }
+	)
+
 	local parts, lights = 0, 0
 	for _, child in parent:GetDescendants() do
 		if child:IsA("BasePart") then
@@ -678,6 +841,15 @@ function MenuHub.build(stationSet: Instance, options: HubOptions?): HubHandles
 	return {
 		board = { frame = frame, paper = paper, labels = labels },
 		doors = doors,
+		shrines = shrines,
+		retrace = { body = retraceBody, shutter = retraceShutter, label = retraceLabel },
+		lantern = {
+			post = parent:FindFirstChild("HubLanternPost") :: Part,
+			bulb = lanternBulb,
+			cap = lanternCap,
+			lit = world.lanternLit,
+		},
+		world = world,
 		watchers = watchers,
 		wallLamps = wallLamps,
 		beams = beams,

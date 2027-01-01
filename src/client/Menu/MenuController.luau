@@ -160,6 +160,43 @@ local function choose(mode: string)
 	end)
 end
 
+local function startTrialFromHub(trialId: string)
+	if busy or not open then
+		return
+	end
+	busy = true
+	if ui then
+		ui.setBusy(true, TextData.Hub.BoardPanel.Starting)
+	end
+	task.spawn(function()
+		local ok, result = pcall(function()
+			return Net.HubStartTrial:InvokeServer(trialId)
+		end)
+		busy = false
+		if ok and typeof(result) == "table" and result.ok == true then
+			local message = if typeof(result.message) == "string" then result.message else ""
+			if result.target == "trial" then
+				local handler = onResult
+				exitThroughVeil(message, handler)
+				return
+			end
+			if ui then
+				ui.setBusy(false)
+				ui.setHubStatus(message)
+			end
+			return
+		end
+		local message = TextData.Hub.BoardPanel.StartFailed
+		if ok and typeof(result) == "table" and typeof(result.message) == "string" then
+			message = result.message
+		end
+		if ui then
+			ui.setBusy(false)
+			ui.setHubStatus(message)
+		end
+	end)
+end
+
 function MenuController.open(snapshot: Net.FlowSnapshot, resultHandler: ((string) -> ())?)
 	if open then
 		return
@@ -231,11 +268,16 @@ function MenuController.open(snapshot: Net.FlowSnapshot, resultHandler: ((string
 		hasSave = snapshot.hasSave == true,
 		fallback = snapshot.fallback == true,
 		progress = snapshot.progress,
+		watcherLine = snapshot.watcherLine,
+		trialThreeOpen = snapshot.trialThreeOpen == true,
 		onEnter = function()
 			choose("Enter")
 		end,
 		onContinue = function()
 			choose("Continue")
+		end,
+		onStartTrial = function(trialId: string)
+			startTrialFromHub(trialId)
 		end,
 	})
 

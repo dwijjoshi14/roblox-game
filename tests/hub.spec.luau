@@ -207,11 +207,10 @@ check("flow server returns platform target", string.find(flowService, '"platform
 check("trial server records a fail", string.find(trialService, "Progress.recordFail", 1, true) ~= nil)
 check("trial server gates TrialRequested", string.find(trialService, "HubLogic.continueTarget", 1, true) ~= nil)
 check("payload carries target and trial id", string.find(netSource, "target:", 1, true) ~= nil)
-check(
-	"Continue stays the only menu remote",
-	string.find(netSource, "Config.Remotes.Continue", 1, true) ~= nil
-		and string.find(netSource, "Remotes.Hub", 1, true) == nil
-)
+-- Round 125 WLD-01 adds HubStartTrial and PatronPickChanged for the Pier Nine
+-- hub; Continue is still the menu choice remote.
+check("Continue remote still exists", string.find(netSource, "Config.Remotes.Continue", 1, true) ~= nil)
+check("hub start remote exists", string.find(netSource, "Config.Remotes.HubStartTrial", 1, true) ~= nil)
 
 -- 9. Part and light cost through the real scene builder mock.
 local Mock = require("../tools/perf/mock")
@@ -229,7 +228,8 @@ for _, child in folder:GetDescendants() do
 	end
 end
 print(`hub additions: parts={parts} lights={lights}`)
-check("hub adds under 40 parts", parts <= 40 and parts == handles.parts)
+-- Round 125 WLD-01: shrines, retrace booth and lantern raise the hub from 40 to 63 parts.
+check("hub adds under 64 parts", parts <= 64 and parts == handles.parts)
 check("hub adds at most 2 lights", lights <= 2 and lights == handles.lights)
 check("hub uses no billboard GUI", billboards == 0)
 check("hub board has labels with one clear", #handles.board.labels > 0)

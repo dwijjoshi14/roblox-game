@@ -317,6 +317,8 @@ local function new(options: MenuSceneOptions?): MenuScene
 	local connection: RBXScriptConnection? = nil
 	local elapsed = 0
 	local idleClock = 0
+	local watcherClock = 0
+	local watcherDt = 0
 	local lastSnap = 0
 	local snapUntil = -1
 	local started = false
@@ -383,9 +385,15 @@ local function new(options: MenuSceneOptions?): MenuScene
 				local settle = Ease.inOutSine(math.clamp(elapsed / 2.8, 0, 1))
 				local swell = 0.5 + 0.5 * math.sin(elapsed * 0.17 + 0.6)
 				for _, lamp in hub.wallLamps do
-					lamp.light.Brightness = lamp.baseBrightness * (0.6 + 0.4 * settle)
-						+ (lamp.boostBrightness - lamp.baseBrightness) * 0.3 * swell * settle
-					lamp.bulb.Transparency = 0.16 - 0.04 * settle
+					if hub.world.lampBoost then
+						-- Round 125 WLD-01: a saved clear keeps the hall lamps up.
+						lamp.light.Brightness = lamp.boostBrightness * (0.94 + 0.06 * swell)
+						lamp.bulb.Transparency = 0.06
+					else
+						lamp.light.Brightness = lamp.baseBrightness * (0.6 + 0.4 * settle)
+							+ (lamp.boostBrightness - lamp.baseBrightness) * 0.3 * swell * settle
+						lamp.bulb.Transparency = 0.16 - 0.04 * settle
+					end
 				end
 			end
 			for _, beam in hub.beams do
@@ -394,38 +402,48 @@ local function new(options: MenuSceneOptions?): MenuScene
 		end
 
 		-- Watchers never freeze: the eye blinks on the shared timer and, once the
-		-- return beat is done, the head turns softly to follow the camera.
-		if camera ~= nil then
-			local camPos = camera.CFrame.Position
-			local blinkCycle = elapsed % Anim.Watcher.BlinkPeriod
-			local blinkStart = Anim.Watcher.BlinkPeriod - Anim.Watcher.BlinkSeconds
-			local blink = 0
-			if blinkCycle >= blinkStart then
-				local b = (blinkCycle - blinkStart) / Anim.Watcher.BlinkSeconds
-				local close = if b < 0.45 then Ease.inQuad(b / 0.45) else 1 - Ease.outQuad((b - 0.45) / 0.55)
-				blink = close
-			end
-			for index, watcher in hub.watchers do
-				local state = watcherTrack[index]
-				if state == nil then
-					state = { cf = watcher.baseHead, eyeSize = watcher.eyes.Size }
-					watcherTrack[index] = state
+		-- return beat is done, the head turns softly to follow the camera. Round
+		-- 125 WLD-01: this is throttled to 20 Hz and reuses one state table per
+		-- watcher, so the hub creates no parts and does no per-frame allocations.
+		watcherClock += dt
+		watcherDt += dt
+		if watcherClock >= 0.05 then
+			watcherClock = 0
+			local wdt = watcherDt
+			watcherDt = 0
+			if camera ~= nil then
+				local camPos = camera.CFrame.Position
+				local blinkCycle = elapsed % Anim.Watcher.BlinkPeriod
+				local blinkStart = Anim.Watcher.BlinkPeriod - Anim.Watcher.BlinkSeconds
+				local blink = 0
+				if blinkCycle >= blinkStart then
+					local b = (blinkCycle - blinkStart) / Anim.Watcher.BlinkSeconds
+					local close = if b < 0.45 then Ease.inQuad(b / 0.45) else 1 - Ease.outQuad((b - 0.45) / 0.55)
+					blink = close
 				end
-				if beatDone then
-					local desired = CFrame.lookAt(watcher.headPos, Vector3.new(camPos.X, watcher.headPos.Y, camPos.Z))
-					local alphaTrack = 1 - math.exp(-0.55 * dt)
-					state.cf = state.cf:Lerp(desired, alphaTrack)
-					watcher.head.CFrame = state.cf
-					watcher.eyes.CFrame = state.cf * watcher.baseHead:ToObjectSpace(watcher.baseEyes)
-					local baseSize = state.eyeSize
-					watcher.eyes.Size = Vector3.new(
-						baseSize.X * (1 - 0.25 * blink),
-						math.max(0.015, baseSize.Y * (1 - 0.82 * blink)),
-						baseSize.Z
-					)
-					watcher.eyes.Transparency = 0.04 + 0.3 * blink
-				else
-					state.cf = watcher.head.CFrame
+				for index, watcher in hub.watchers do
+					local state = watcherTrack[index]
+					if state == nil then
+						state = { cf = watcher.baseHead, eyeSize = watcher.eyes.Size }
+						watcherTrack[index] = state
+					end
+					if beatDone then
+						local desired =
+							CFrame.lookAt(watcher.headPos, Vector3.new(camPos.X, watcher.headPos.Y, camPos.Z))
+						local alphaTrack = 1 - math.exp(-0.55 * wdt)
+						state.cf = state.cf:Lerp(desired, alphaTrack)
+						watcher.head.CFrame = state.cf
+						watcher.eyes.CFrame = state.cf * watcher.baseHead:ToObjectSpace(watcher.baseEyes)
+						local baseSize = state.eyeSize
+						watcher.eyes.Size = Vector3.new(
+							baseSize.X * (1 - 0.25 * blink),
+							math.max(0.015, baseSize.Y * (1 - 0.82 * blink)),
+							baseSize.Z
+						)
+						watcher.eyes.Transparency = 0.04 + 0.3 * blink
+					else
+						state.cf = watcher.head.CFrame
+					end
 				end
 			end
 		end

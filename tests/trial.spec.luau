@@ -1255,7 +1255,7 @@ check(
 check(
 	"r79 build stamp single source BuildInfo (Number 113, MenuUI uses BuildInfo.Stamp)",
 	string.find(fs.readFile("src/client/Menu/MenuUI.luau"), "buildStamp.Text = BuildInfo.Stamp", 1, true) ~= nil
-		and string.find(fs.readFile("src/shared/BuildInfo.luau"), "Number = 124", 1, true) ~= nil
+		and string.find(fs.readFile("src/shared/BuildInfo.luau"), "Number = 125", 1, true) ~= nil
 )
 
 -- Round 55: effects pass. Visual only: no balance, cap, hitstop or copy change.
@@ -1606,8 +1606,8 @@ check(
 )
 local configSource = fs.readFile("src/shared/Config.luau")
 check(
-	"r106 rework stays behind an off build flag and Studio dev gate",
-	string.find(configSource, "BuildTrialTwoRework = false", 1, true) ~= nil
+	"r106 rework flag is on from round 125 and keeps the Studio dev gate",
+	string.find(configSource, "BuildTrialTwoRework = true", 1, true) ~= nil
 		and string.find(serverSource, "local function trialTwoReworkOpen", 1, true) ~= nil
 		and string.find(serverSource, 'GetAttribute("MeridianTrialTwoRun") == true', 1, true) ~= nil
 		and string.find(serverSource, 'DevHook.register("t2"', 1, true) ~= nil

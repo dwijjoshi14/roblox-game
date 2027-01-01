@@ -1,12 +1,12 @@
 # MERIDIAN state (single source of truth)
 
-Last updated: round 124, 2027-01-01.
+Last updated: round 125, 2027-01-01.
 
 ## Build
 
-- Repo BUILD: **124** (`src/shared/BuildInfo.luau`, `Number = 124`).
-- Last live BUILD verified on a real join: **124**. Place `72188282576032`, universe `10795591317`, `persistedToCloud` true. Live stamp read BUILD 124 at 1280x901 and 1920x1080 (`~/Pictures/v124_stamp_both_sizes.png`).
-- Previous live build: BUILD 123, commit `1bf7d8f`.
+- Repo BUILD: **125** (BUILD 125, `src/shared/BuildInfo.luau`, `Number = 125`).
+- Last live BUILD verified on a real join: **125** (round 125). Place `72188282576032`, universe `10795591317`. Live stamp read BUILD 125 at 1280x901 and 1920x1080 (`~/Pictures/v125_stamp_both_sizes.png`); live frames show the PIER NINE button, Patron shrines, Retrace booth and gold lantern.
+- Previous live build: BUILD 124, commit `91fa2d9`. Round 125 commit: the WLD-01 commit on main carrying this note.
 
 ## Config flags (current state)
 
@@ -15,7 +15,7 @@ All values live in `src/shared/Config.luau`. Published builds ship with every bu
 | Flag | State | What it opens |
 | --- | --- | --- |
 | `Config.BuildLampFloor` | `false` | Trial Three: The Lamp Floor set and run. Studio only: dev hook `t3 on` / `t3 off` sets the `ServerScriptService` attribute `MeridianTrialThree`. |
-| `Config.BuildTrialTwoRework` | `false` | Trial Two burning-platform rework. Studio only: `t2 on` / `t2 off` sets the attribute `MeridianTrialTwoRun`; `t2fx on` / `t2fx off` turns the fire look and roar off and on for the phone A/B test. |
+| `Config.BuildTrialTwoRework` | `true` | Trial Two burning-platform rework (turned on in round 125 Step 0). Studio only: `t2 on` / `t2 off` sets the attribute `MeridianTrialTwoRun`; `t2fx on` / `t2fx off` turns the fire look and roar off and on for the phone A/B test. |
 | `Config.HoverReadout` | `false` | One `[HOVER]` menu line per second for pointer and button layout checks. |
 | `Config.Cutscene.Enabled` | `true` | The opening cutscene. Mandatory, plays once per player, ever. |
 
@@ -33,7 +33,7 @@ Player settings defaults (`src/shared/Settings.luau`, not build flags): MusicVol
 
 - **Trial One: Next Stop**: 1:30 clock (90 s), warning 20 s; purse 120 + 25 team bonus; starting purse 40; 3 flares (stun 3 s); Tin Bandage 20 Marks (heals 30); Iron Baton 60 Marks (15 damage); Silt hit 9; Moth health 30 (round 114; 3 plain baton/hook hits, 2 Iron Baton hits); 3 Patrons.
 - **Trial Two: The Long Platform (legacy)**: 4:30 clock (270 s), warning 30 s; waves at 20, 85, 150 and 215 s; Even Span opens at 85 s, deck breaks at 150 s, toll 20 Marks; purse 200 + 40 team bonus; starting purse 60; alive cap 8; 9 Silt and 6 Loam solo.
-- **Trial Two rework (flag off)**: fire speed 5.5 studs/s, grace 1.5 s, panel lead 1.5 s, 8 panels x 7 studs, run 54 studs (x -26 to 28), fire start x -31, catch margin 0.8, alive cap 6, health 100, purse 200 + 40, 8 Silt + 4 Loam in 4 groups, up to 4 Bearers. Fire look (r120): FireWall loop in FxData/FxKit, three layers FireDeep `A8240A` (1.90/2.3/jitter .26), FireOrange `FF7A1F` (2.20/3.2/.34), FireGold `FFD15C` (2.50/4.3/.44), 10 wide, 3/4/6 segments, 12 pooled parts on medium; embers FireEmbers rate 4/10/16, smoke FireSmoke rate 0/9/14 on FireSmokeAnchor y 5.0; one light RimLight on FireFxAnchor range 18, brightness 2.4, RGB 255,124,42; melt strip 0.55 x 0.08 at 0.9 ahead; panel shudder last 0.35 s (amp 0.09, tilt 0.02); heat edge 4..26 studs, off on LOW; roar fallback `139487082562952` with guarded `RoarId`, crackle layer reuses `123733201769741`.
+- **Trial Two rework (flag on, round 125)**: fire speed 5.5 studs/s, grace 1.5 s, panel lead 1.5 s, 8 panels x 7 studs, run 54 studs (x -26 to 28), fire start x -31, catch margin 0.8, alive cap 6, health 100, purse 200 + 40, 8 Silt + 4 Loam in 4 groups, up to 4 Bearers. Fire look (r120): FireWall loop in FxData/FxKit, three layers FireDeep `A8240A` (1.90/2.3/jitter .26), FireOrange `FF7A1F` (2.20/3.2/.34), FireGold `FFD15C` (2.50/4.3/.44), 10 wide, 3/4/6 segments, 12 pooled parts on medium; embers FireEmbers rate 4/10/16, smoke FireSmoke rate 0/9/14 on FireSmokeAnchor y 5.0; one light RimLight on FireFxAnchor range 18, brightness 2.4, RGB 255,124,42; melt strip 0.55 x 0.08 at 0.9 ahead; panel shudder last 0.35 s (amp 0.09, tilt 0.02); heat edge 4..26 studs, off on LOW; roar fallback `139487082562952` with guarded `RoarId`, crackle layer reuses `123733201769741`.
 - **Trial Three: The Lamp Floor (flag off)**: 5:00 clock (300 s); waves at 20, 95, 170 and 235 s; Night Bell at 170 s; final warning and spawn stop at 270 s; clear at 300 s; purse 280 + 50 team bonus; alive cap 6; 21 solo enemies (9 Silt, 6 Soot, 6 Loam); Cold grace 3 s, then 4 health/s; Hearth 8x8 (radius 4) shrinks to 4x4 (radius 2); Wick Ring radius 1.7; lit post pool radius 7.
 - **Loading and save**: MinLoadingSeconds 1.2 s; loading line typing 0.045 s per character, line gap 0.25 s, third line gap 1.0 s; autosave 120 s; hub autosave 60 s; session lock 180 s; DataStore version 7 (schema v7, adds `patronPick` default `"none"`, values none / lamplighter / tallyman / moth; v6 shape kept with `stats = {health, speed, recovery}` levels 0..5, `trials[id] = {clears,best,patron}`, `gifts`, `records`, `pages`).
 - **Stamp**: `BuildInfo.Stamp = "BUILD {Number}"`; the menu reads it from `BuildInfo` only.
@@ -73,9 +73,19 @@ Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01 (done
 - **Real phone run**: phone p95 is measured only in the Studio device emulator (Small phone 568x320). Last valid A/B, round 107 at 568 wide: fire ON mean p95 18.02 ms, fire OFF 18.18 ms, worst frame 19.65 ms ON. Run the live game on a real phone.
 - **Public release**: the game is private and unrated. Public release needs Dwij's go and his audience and rating answers.
 
+## Round 125 (WLD-01): Pier Nine hub + Trial Two fire on
+
+- Step 0: `Config.BuildTrialTwoRework = true`; round 120 fire cases and round 106 cases pass with the flag on. Phone budget unchanged at 61 parts / 12 lights / 3 emitters for Trial Two.
+- Hub overlay `HubUI` on the 3D Pier Nine waiting hall: Kiosk (existing round 121 StatsPanel, K and footer KIOSK still work), Trial Board (best and clear count from save, START asks server `Net.HubStartTrial`), Shrines (Lamplighter, Tallyman, Moth with own lines; same save v7 `patronPick` path as the Signal picker via `Net.PickPatron` + `Progress.choosePatron`, pushed with `Net.PatronPickChanged`), Bench (records + Marks), Retrace booth (existing save records, no new keys).
+- 3D hub additions: three Patron shrines, round Retrace booth, brass lantern (lit in gold after a Trial One clear with no new light). Post-clear world state from `HubLogic.worldState`: lamp boost, gold Watcher eyes, doors swing open after Trial Two / Three clears; persists through save and later fails. Watcher look throttled to 20 Hz with cached state tables.
+- Menu scene cost: **429 parts, 12 lights, 8 emitters, 11 beams** (touch low tier 427 parts), inside 450 / 12 / 8 / 14. Phone layout: `HubLogic.panelRect(568, 320)` = 552 x 184 at 8, 8.
+- Tests: `tests/round125.spec.luau` covers board, shrines, Patron sync, bench, Retrace, post-clear world state, Watcher lines, hub build cost and UI wiring. `bash scripts/check.sh` result and live publish recorded in `docs/design/bugfix-log-round125.md`.
+- Studio Play proof (BUILD 125): Hub kiosk K/StatsPanel, Board start (Trial One via UI, Trial Two unlocked and started via UI), Shrine Lamplighter pick synced to StatsPanel (`Lantern Ring // Lamplighter`), Bench and Retrace (empty and after clear), post-clear world change (gold Watchers and lantern, doors 1/2 open, doors 3/4 sealed) and Trial Two fire budget `61 parts / 12 lights / 3 emitters` with roar, panel drop, fire kill and fail logs. The `HubDock`/panel safe-inset fix was added after that probe and passed checks; its layout was not re-probed in Studio.
+- Live publish: BUILD 125 published to place `72188282576032` (`universeId 10795591317`) via `Publish Experience` (`MERIDIAN is ready to test!`); live join read **BUILD 125** at 1280x901 and 1920x1080 (`~/Pictures/v125_stamp_both_sizes.png`). The fixed PIER NINE dock is visible top-left on both live frames; the 568x320 Studio Play layout was not re-probed after the inset fix.
+
 ## Next roadmap task
 
-AUD-01 is done in round 124. Next: WLD-01.
+WLD-01 is done in round 125. Next: BOS-01.
 
 ## Save schema v5 (DAT-01, round 111)
 

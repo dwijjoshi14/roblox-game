@@ -32,6 +32,7 @@ local HubLogic = require(Shared:WaitForChild("HubLogic"))
 local Net = require(Shared:WaitForChild("Net"))
 local Progress = require(Shared:WaitForChild("Progress"))
 local TextData = require(Shared:WaitForChild("TextData"))
+local WatcherLines = require(Shared:WaitForChild("WatcherLines"))
 
 local RateLimiter = require(script.Parent.Parent:WaitForChild("RateLimiter"))
 local FlowSignals = require(script.Parent.Parent:WaitForChild("FlowSignals"))
@@ -66,6 +67,7 @@ end
 local state: { [Player]: FlowState } = {}
 local limitBoot = RateLimiter.new(3, 10)
 local limitContinue = RateLimiter.new(4, 5)
+local limitHubStart = RateLimiter.new(6, 1)
 
 local function setState(player: Player, value: FlowState)
 	state[player] = value
@@ -81,12 +83,16 @@ local function flowSnapshot(player: Player): Net.FlowSnapshot?
 	if not record then
 		return nil
 	end
+	local hasSave = record.data.hasSave == true and Progress.isMeaningful(record.data.progress)
 	return {
 		route = Flow.route(record.data),
-		hasSave = record.data.hasSave == true and Progress.isMeaningful(record.data.progress),
+		hasSave = hasSave,
 		cutsceneSeen = record.data.cutsceneSeen == true,
 		fallback = record.fallback,
 		progress = progressCopy(record),
+		-- Round 125 WLD-01: the server reads the hub board gate and one Watcher line.
+		trialThreeOpen = trialThreeOpen(),
+		watcherLine = WatcherLines.forSave(record.data.progress, hasSave),
 	}
 end
 
@@ -273,6 +279,66 @@ local function onContinue(player: Player, requestedMode: unknown): Net.ContinueP
 	return payload(player, if continuing then "Continue" else "Enter", saved, message, "trial", trialId)
 end
 
+-- Round 125 WLD-01: the hub trial board asks the server to start one trial.
+-- The client sends only the trial id. The server checks the hub state, the save
+-- gates and the Lamp Floor flag, writes the checkpoint, and fires TrialRequested
+-- through the same path Continue uses.
+local function onHubStartTrial(player: Player, requestedTrialId: unknown): Net.HubStartResult
+	local record = DataService.get(player)
+	if record == nil then
+		return { ok = false, reason = "missing", message = MenuData.Quiet.Fresh }
+	end
+	if state[player] ~= "Menu" then
+		return { ok = false, reason = "state", message = MenuData.LineError }
+	end
+	if activeTrialOf ~= nil then
+		local live = activeTrialOf(player)
+		if typeof(live) == "table" then
+			return { ok = false, reason = "state", message = MenuData.LineError }
+		end
+	end
+	local progress = Progress.sanitize(record.data.progress)
+	local hasSaved = record.data.hasSave == true and Progress.isMeaningful(progress)
+	local chosen, reason =
+		HubLogic.pickTrial(if hasSaved then progress else nil, hasSaved, requestedTrialId, trialThreeOpen() == true)
+	if chosen == nil then
+		local message = TextData.Hub.BoardPanel.StartFailed
+		if reason == "sealed" then
+			message = TextData.Hub.BoardPanel.LockedTwo
+			if requestedTrialId == "trial-three" then
+				local unlocked = Progress.isTrialThreeUnlocked(progress)
+				message = if unlocked then TextData.Hub.BoardPanel.SealedThree else TextData.Hub.BoardPanel.LockedThree
+			end
+		elseif reason == "closed" then
+			message = TextData.Hub.BoardPanel.SealedThree
+		end
+		return { ok = false, reason = reason, message = message }
+	end
+	local now = os.time()
+	if chosen == "trial-one" and not hasSaved then
+		local fresh = Progress.applyBeat(record.data.progress, "AfterCutscene", now)
+		if fresh then
+			record.data.progress = fresh
+			record.data.hasSave = true
+		end
+	end
+	record.data.progress = Progress.touchSavedAt(Progress.sanitize(record.data.progress), now)
+	setState(player, "Playing")
+	DataService.touch(player)
+	local saved = saveRecord(player)
+	local message = if saved then TextData.Hub.BoardPanel.Starting else MenuData.Quiet.SaveFailed
+	FlowSignals.TrialRequested:Fire(player, chosen)
+	return {
+		ok = true,
+		reason = "",
+		message = message,
+		target = "trial",
+		trialId = chosen,
+		saved = saved,
+		progress = progressCopy(record),
+	}
+end
+
 -- The cutscene reached its end on the client. CutsceneService already saved
 -- cutsceneSeen. Write the Trial One start checkpoint and hand the trial over.
 local function onCutsceneCompleted(player: Player)
@@ -319,6 +385,18 @@ function FlowService.init()
 		if not ok then
 			warn(`[FlowService] continue failed: {result}`)
 			return nil
+		end
+		return result
+	end
+
+	Net.HubStartTrial.OnServerInvoke = function(player: Player, requestedTrialId: unknown): Net.HubStartResult
+		if not limitHubStart.allow(player) then
+			return { ok = false, reason = "state", message = MenuData.LineError }
+		end
+		local ok, result = pcall(onHubStartTrial, player, requestedTrialId)
+		if not ok then
+			warn(`[FlowService] hub trial start failed: {result}`)
+			return { ok = false, reason = "missing", message = TextData.Hub.BoardPanel.StartFailed }
 		end
 		return result
 	end
