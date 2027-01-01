@@ -38,6 +38,18 @@ Player settings defaults (`src/shared/Settings.luau`, not build flags): MusicVol
 - **Loading and save**: MinLoadingSeconds 1.2 s; loading line typing 0.045 s per character, line gap 0.25 s, third line gap 1.0 s; autosave 120 s; hub autosave 60 s; session lock 180 s; DataStore version 4.
 - **Stamp**: `BuildInfo.Stamp = "BUILD {Number}"`; the menu reads it from `BuildInfo` only.
 
+## Approved roadmap
+
+The five approved roadmap documents live unchanged in `docs/roadmap/`:
+
+- `docs/roadmap/FREEBUFF_MASTER_ROADMAP.md` (master and authority)
+- `docs/roadmap/IMPLEMENTATION_ROADMAP.md` (task list per task)
+- `docs/roadmap/GAME_VISION_AND_ART_BIBLE.md`
+- `docs/roadmap/VFX_AND_ANIMATION_BLUEPRINT.md`
+- `docs/roadmap/UI_UX_DESIGN.md`
+
+Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01, NET-01, BAL-01, CMB-01, CMB-02, INP-01, UI-01, VFX-01, TRL-02, ST-01, GFT-01, AUD-01, WLD-01, BOS-01, QA-01.
+
 ## Hard rules (from the approved roadmap)
 
 - The server owns damage and rewards. The client sends intent only; the server validates and decides.
@@ -57,4 +69,4 @@ Player settings defaults (`src/shared/Settings.luau`, not build flags): MusicVol
 
 ## Next roadmap task
 
-Next roadmap task: not named on file yet. DOC-01 and DEC-01 are done; round 109 takes the next item in the approved roadmap order once Dwij adds the roadmap or names the task id.
+Next roadmap task: ARC-01, split `TrialService` and `TrialHud` (round 109). Then ARC-02, per-room sets.
