@@ -83,6 +83,20 @@ export type SaveProgress = {
 	trials: { [string]: { clears: number, best: number, patron: string } },
 	records: { patronCarried: number, lastResult: string },
 	pages: { [string]: boolean },
+	-- Round 121 ST-01: hub stat levels 0..5.
+	stats: { health: number, speed: number, recovery: number },
+}
+
+export type StatBuyResult = {
+	ok: boolean,
+	-- "" on success, or "marks", "max", "line", "missing" when refused.
+	reason: string,
+	line: string,
+	level: number,
+	marks: number,
+	cost: number,
+	saved: boolean,
+	stats: { health: number, speed: number, recovery: number },
 }
 
 export type ContinuePayload = {
@@ -120,6 +134,10 @@ export type TrialSnapshot = {
 	endsAt: number,
 	health: number,
 	maxHealth: number,
+	-- Round 121 ST-01: server-owned trial numbers from the bought stat levels.
+	walkSpeed: number?,
+	dodgeCooldown: number?,
+	bandageTime: number?,
 	wave: number,
 	waveCount: number,
 	marks: number,
@@ -197,6 +215,8 @@ local Net = {
 	-- Client -> server requests (guarded on the server)
 	RequestProfile = getRemote("RemoteFunction", Config.Remotes.RequestProfile) :: RemoteFunction,
 	SetSetting = getRemote("RemoteFunction", Config.Remotes.SetSetting) :: RemoteFunction,
+	-- Round 121 ST-01: client sends only the stat line name; server validates and spends.
+	BuyStat = getRemote("RemoteFunction", Config.Remotes.BuyStat) :: RemoteFunction,
 	-- Client -> server notification, no reply
 	Ping = getRemote("RemoteEvent", Config.Remotes.Ping) :: RemoteEvent,
 	-- Server -> client

@@ -8,6 +8,8 @@ local Ease = require(Shared:WaitForChild("Ease"))
 local Palette = require(Shared:WaitForChild("Palette"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local TextData = require(Shared:WaitForChild("TextData"))
+local Stats = require(Shared:WaitForChild("Stats"))
+local TrialData = require(Shared:WaitForChild("TrialData"))
 local TrialLayout = require(Shared:WaitForChild("TrialLayout"))
 local TrialLogic = require(Shared:WaitForChild("TrialLogic"))
 local AudioDirector = require(script.Parent.Parent.Parent:WaitForChild("Audio"):WaitForChild("AudioDirector"))
@@ -65,14 +67,48 @@ function Refresh.build(V: any)
 				then math.max(0, V.snapshot.endsAt - workspace:GetServerTimeNow())
 				else V.snapshot.secondsLeft
 		)
-		local ratio = math.clamp(V.snapshot.health / math.max(1, V.snapshot.maxHealth), 0, 1)
+		-- Round 121 ST-01: read the server's real trial numbers; base values only
+		-- when an old snapshot lacks them.
+		local maxHealth = if typeof(V.snapshot.maxHealth) == "number"
+			then V.snapshot.maxHealth
+			else TrialData.Health.Max
+		local walkSpeed = if typeof(V.snapshot.walkSpeed) == "number" then V.snapshot.walkSpeed else Stats.BaseWalkSpeed
+		local dodgeCooldown = if typeof(V.snapshot.dodgeCooldown) == "number"
+			then V.snapshot.dodgeCooldown
+			else Stats.BaseDodgeCooldown
+		local bandageTime = if typeof(V.snapshot.bandageTime) == "number"
+			then V.snapshot.bandageTime
+			else Stats.BaseBandageTime
+		local ratio = math.clamp(V.snapshot.health / math.max(1, maxHealth), 0, 1)
 		-- Round 118 UI-01: diamond health badge. The rim drains cold blue to red
 		-- and the number sits inside the diamond.
 		local coldNow = V.snapshot.coldDrain == true
 		V.ghostRatio = ratio
-		V.updateHealthBadge(ratio, V.snapshot.health, coldNow)
+		V.updateHealthBadge(ratio, V.snapshot.health, coldNow, maxHealth)
 		V.localPlayer:SetAttribute("HudHealth", V.snapshot.health)
 		V.localPlayer:SetAttribute("HudHealthRatio", math.floor(ratio * 100 + 0.5) / 100)
+		-- Round 121 ST-01: the HUD shows the real numbers at all times.
+		local statLine = string.gsub(TextData.Stats.HudLine, "{(%w+)}", function(key: string): string
+			if key == "hp" then
+				return tostring(math.floor(V.snapshot.health + 0.5))
+			elseif key == "max" then
+				return tostring(math.floor(maxHealth + 0.5))
+			elseif key == "walk" then
+				return string.format("%.2f", walkSpeed)
+			elseif key == "dodge" then
+				return string.format("%.2f", dodgeCooldown)
+			elseif key == "band" then
+				return string.format("%.2f", bandageTime)
+			end
+			return ""
+		end)
+		V.statsLabel.Text = statLine
+		V.cooldowns.dodge.duration = dodgeCooldown
+		V.cooldowns.bandage.duration = bandageTime
+		V.localPlayer:SetAttribute("HudMaxHealth", maxHealth)
+		V.localPlayer:SetAttribute("HudWalkSpeed", walkSpeed)
+		V.localPlayer:SetAttribute("HudDodgeCooldown", dodgeCooldown)
+		V.localPlayer:SetAttribute("HudBandageTime", bandageTime)
 		V.waveLabel.Text = fill(V.Hud.Wave, { wave = V.snapshot.wave, total = V.snapshot.waveCount })
 		-- Round 45: the Marks counter pops once when it grows (search, clear,
 		-- Patron), so gains are noticed without a fly-to animation.

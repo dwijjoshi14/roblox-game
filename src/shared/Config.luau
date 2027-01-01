@@ -11,7 +11,7 @@ local Config = {
 
 	-- DataStore
 	DataStoreName = "PlayerProfile",
-	DataStoreVersion = 5,
+	DataStoreVersion = 6,
 	AutosaveSeconds = 120,
 	-- Studio uses a separate store name, so tests never touch live data.
 	StudioStoreSuffix = "_studio",
@@ -44,6 +44,8 @@ local Config = {
 	-- Client input
 	Keybinds = {
 		Settings = Enum.KeyCode.P,
+		-- Round 121 ST-01: hub kiosk Stats panel. K is also the trial Kiosk key.
+		Stats = Enum.KeyCode.K,
 	},
 
 	-- Round 102: Trial Three Lamp Floor static set build flag. False for players.
@@ -80,6 +82,8 @@ local Config = {
 		-- Round 113 NET-01: compact enemy rows at 10 Hz or on a state change.
 		TrialEnemyState = "TrialEnemyState",
 		SessionNotice = "SessionNotice",
+		-- Round 121 ST-01: hub Stats purchase (RemoteFunction, client sends line only).
+		BuyStat = "BuyStat",
 	},
 } :: any
 

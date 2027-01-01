@@ -73,6 +73,11 @@ export type Trial = {
 	phase: Phase,
 	clearAt: number?,
 	health: number,
+	-- Round 121 ST-01: server-owned trial numbers from the bought stat levels.
+	maxHealth: number,
+	walkSpeed: number,
+	dodgeCooldown: number,
+	bandageTime: number,
 	flares: number,
 	hasHook: boolean,
 	bonusBandages: number,

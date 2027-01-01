@@ -71,7 +71,7 @@ local function _devJumpWave(player: Player, wave: number): (boolean, string)
 	end
 	applyWavePlan(room, plan)
 	for _, member in memberList(room) do
-		member.health = member.def.Health.Max
+		member.health = member.maxHealth
 		mirrorHealth(member.player, member.health)
 		member.dirty = true
 	end
@@ -499,7 +499,7 @@ local function _devHealth(player: Player, n: any): (boolean, string)
 	if want == nil then
 		return false, "health needs a number"
 	end
-	trial.health = math.clamp(math.floor(want), 1, trial.def.Health.Max)
+	trial.health = math.clamp(math.floor(want), 1, trial.maxHealth)
 	mirrorHealth(player, trial.health)
 	trial.dirty = true
 	return true, `health {trial.health}`

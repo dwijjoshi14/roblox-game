@@ -128,6 +128,20 @@ function Bars.build(V: any)
 	})
 	V.healthLabel.TextYAlignment = Enum.TextYAlignment.Center
 
+	-- Round 121 ST-01: the real max health from the bought Health steps.
+	V.healthMaxLabel = UIKit.label({
+		parent = V.healthBadge,
+		name = "HealthMax",
+		text = "MAX " .. tostring(TrialData.Health.Max),
+		font = Theme.Font.Mono,
+		textSize = 8,
+		color = SOFT,
+		size = UDim2.fromOffset(46, 12),
+		position = UDim2.fromOffset(46, 14),
+		alignment = Enum.TextXAlignment.Left,
+		zIndex = 7,
+	})
+
 	local pips, setPips = UIKit.pipRow({
 		parent = V.healthBadge,
 		name = "ChargePips",
@@ -142,7 +156,7 @@ function Bars.build(V: any)
 	V.setChargePips = setPips
 	V.chargePipData = SignalRules.chargePips(TrialData.Flare.Count, 0)
 
-	V.updateHealthBadge = function(ratio: number, health: number, coldNow: boolean)
+	V.updateHealthBadge = function(ratio: number, health: number, coldNow: boolean, maxHealth: number?)
 		local low = SignalRules.healthLow(ratio)
 		local mix = SignalRules.healthDangerMix(ratio)
 		local rimColor = Palette.Cold:Lerp(Palette.Danger, mix)
@@ -150,6 +164,7 @@ function Bars.build(V: any)
 		V.healthDiamondStroke.Color = if low then Palette.Danger elseif coldNow then Palette.Cold else Palette.Gold
 		V.healthDiamondStroke.Transparency = if low then 0.05 else 0.12
 		V.healthLabel.Text = tostring(math.max(0, math.floor(health + 0.5)))
+		V.healthMaxLabel.Text = "MAX " .. tostring(math.floor((maxHealth or TrialData.Health.Max) + 0.5))
 		V.healthLabel.TextColor3 = if low then Palette.Danger elseif coldNow then Palette.Cold else Palette.Gold
 		V.healthGlow.BackgroundColor3 = rimColor
 		V.healthLow = low
@@ -173,6 +188,9 @@ function Bars.build(V: any)
 	V.flaresLabel =
 		makeLabel(V.bar, "Flares", fill(V.Hud.Flares, { flares = TrialData.Flare.Count }), Theme.Font.Mono, 9, SOFT)
 	V.flaresLabel.TextXAlignment = Enum.TextXAlignment.Center
+	-- Round 121 ST-01: real trial numbers at all times (max hp, walk, dodge, bandage).
+	V.statsLabel = makeLabel(V.root, "StatsLine", "", Theme.Font.Mono, 8, SOFT)
+	V.statsLabel.ZIndex = 2
 
 	-- ------------------------------------------------------------ toast strip
 	V.toast = UIKit.label({

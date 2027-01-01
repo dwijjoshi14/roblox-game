@@ -57,6 +57,8 @@ TextData.Menu = {
 		Continue = "CONTINUE",
 		Ledger = "THE LEDGER",
 		Settings = "SETTINGS",
+		-- Round 121 ST-01: hub kiosk Stats panel.
+		Kiosk = "KIOSK",
 	},
 	Ledger = {
 		Title = "THE LEDGER",
@@ -629,6 +631,30 @@ TextData.Hub = {
 }
 
 -- HUD, guide, settings and save prompts read by UIController.
+-- Round 121 ST-01: hub Stats panel and trial stat readout.
+TextData.Stats = {
+	Title = "STATS",
+	Subtitle = "MARKS BUY UPGRADES",
+	Health = "HEALTH",
+	Speed = "SPEED",
+	Recovery = "RECOVERY",
+	Marks = "MARKS {marks}",
+	HealthNow = "MAX HP {value}",
+	HealthNext = "MAX HP {from} > {to}",
+	SpeedNow = "WALK {value}",
+	SpeedNext = "WALK {from} > {to}",
+	RecoveryNow = "DODGE {dodge}s  BANDAGE {band}s",
+	RecoveryNext = "DODGE {dodgeFrom} > {dodgeTo}s  BANDAGE {bandFrom} > {bandTo}s",
+	Buy = "BUY {cost}",
+	Confirm = "CONFIRM {cost}",
+	Max = "MAX",
+	Full = "HIGHEST STEP",
+	NotEnough = "Not enough Marks.",
+	Highest = "Highest step.",
+	Close = "X",
+	HudLine = "HP {hp}/{max}  WALK {walk}  DODGE {dodge}s  BAND {band}s",
+}
+
 TextData.Ui = {
 	ServerChip = "SERVER v{version}",
 	DataLoading = "DATA: --",

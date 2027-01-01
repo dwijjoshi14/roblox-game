@@ -474,6 +474,9 @@ TrialData.Kiosk = {
 TrialData.Bandage = {
 	Heal = 30,
 	Max = 1,
+	-- Round 121 ST-01: base bandage time in seconds. Recovery cuts it 5% per
+	-- step (1.00 -> 0.95 -> 0.90 -> 0.85 -> 0.80 -> 0.75 s).
+	Time = 1.0,
 }
 
 -- The gold trial window. Page 1 is the terms, page 2 names the flares.

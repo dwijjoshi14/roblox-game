@@ -711,8 +711,11 @@ function TrialLogic.dodgeDirection(inputX: number, inputZ: number, lookX: number
 end
 
 -- A dodge is ready when the cooldown from the last dodge start has run out.
-function TrialLogic.canDodge(lastDodgeAt: number, now: number): boolean
-	return now - lastDodgeAt >= TrialData.Dodge.Cooldown - EPS
+-- Round 121 ST-01: cooldown may be passed per trial (Recovery steps); the
+-- default stays the base 0.90 s.
+function TrialLogic.canDodge(lastDodgeAt: number, now: number, cooldown: number?): boolean
+	local wait = if typeof(cooldown) == "number" and math.isfinite(cooldown) then cooldown else TrialData.Dodge.Cooldown
+	return now - lastDodgeAt >= wait - EPS
 end
 
 -- True while the dodge travel or its recovery is still running: no swing and

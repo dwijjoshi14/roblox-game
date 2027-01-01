@@ -17,6 +17,7 @@ local MenuData = {
 	Buttons = T.Buttons,
 	Ledger = T.Ledger,
 	Settings = T.Settings,
+	Stats = TextData.Stats,
 
 	Loading = {
 		Title = L.Title,

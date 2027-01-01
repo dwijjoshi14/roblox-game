@@ -367,7 +367,7 @@ check(
 
 -- ------------------------------------------------------------ build and flag
 
-check("r120 BUILD pin is 120", BuildInfo.Number == 120)
+check("r120 BUILD carries forward to 121", BuildInfo.Number == 121)
 check("r120 rework flag stays off", has(read("src/shared/Config.luau"), "BuildTrialTwoRework = false"))
 check("r120 spec is in check.sh", has(checkSource, "lune run tests/round120.spec.luau"))
 

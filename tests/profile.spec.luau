@@ -13,6 +13,7 @@
 local fs = require("@lune/fs")
 
 local realSettings = require("../src/shared/Settings")
+local realEase = require("../src/shared/Ease")
 
 local failures = 0
 
@@ -190,6 +191,13 @@ local function newHarness(options: HarnessOptions): any
 	rawset(devHookModule, "Name", "DevHook")
 	local migrationsModule = newInstance("ModuleScript")
 	rawset(migrationsModule, "Name", "Migrations")
+	-- Round 121 ST-01: Progress now requires Stats, which requires Anim and Ease.
+	local easeModule = newInstance("ModuleScript")
+	rawset(easeModule, "Name", "Ease")
+	local animModule = newInstance("ModuleScript")
+	rawset(animModule, "Name", "Anim")
+	local statsModule = newInstance("ModuleScript")
+	rawset(statsModule, "Name", "Stats")
 	shared:AddChild(configModule)
 	shared:AddChild(settingsModule)
 	shared:AddChild(progressModule)
@@ -198,6 +206,9 @@ local function newHarness(options: HarnessOptions): any
 	shared:AddChild(netModuleInstance)
 	shared:AddChild(devHookModule)
 	shared:AddChild(migrationsModule)
+	shared:AddChild(easeModule)
+	shared:AddChild(animModule)
+	shared:AddChild(statsModule)
 
 	local modules: { [any]: any } = {}
 	local function requireFake(target: any): any
@@ -318,6 +329,15 @@ local function newHarness(options: HarnessOptions): any
 	modules[settingsModule] = realSettings
 	modules[textDataModule] = loadModule("src/shared/TextData.luau", "TextData", {})
 	modules[trialDataModule] = loadModule("src/shared/TrialData.luau", "TrialData", {
+		script = { Parent = shared },
+		require = requireFake,
+	})
+	modules[easeModule] = realEase
+	modules[animModule] = loadModule("src/shared/Anim.luau", "Anim", {
+		script = { Parent = shared },
+		require = requireFake,
+	})
+	modules[statsModule] = loadModule("src/shared/Stats.luau", "Stats", {
 		script = { Parent = shared },
 		require = requireFake,
 	})
@@ -630,7 +650,7 @@ do
 	local record = h.dataService.get(player)
 	check(
 		"corrupt payload progress defaults",
-		record ~= nil and record.data.progress.version == 5 and record.data.hasSave == false
+		record ~= nil and record.data.progress.version == 6 and record.data.hasSave == false
 	)
 	check("corrupt raw payload kept under backup key", h.saved["User_404_backup"] == "not a table")
 	local backupSeen = false
@@ -665,7 +685,7 @@ do
 	check(
 		"partial payload loads defaults",
 		partialRecord ~= nil
-			and partialRecord.data.progress.version == 5
+			and partialRecord.data.progress.version == 6
 			and partialRecord.data.progress.checkpoint == ""
 	)
 	check("partial raw payload kept under backup key", h2.saved["User_405_backup"].progress == "broken")
@@ -720,8 +740,8 @@ do
 	local record = h.dataService.get(player)
 	check("old v4 save is not treated as corrupt", h.saved["User_406_backup"] == nil)
 	check(
-		"old v4 save migrates to version 5",
-		record ~= nil and record.data.version == 5 and record.data.progress.version == 5
+		"old v4 save migrates to version 6",
+		record ~= nil and record.data.version == 6 and record.data.progress.version == 6
 	)
 	if record then
 		local p = record.data.progress
@@ -750,10 +770,10 @@ do
 	h.removePlayer(player)
 	local stored = h.saved["User_406"]
 	check(
-		"re-saved profile stays v5 and keeps unknown fields",
+		"re-saved profile stays v6 and keeps unknown fields",
 		stored ~= nil
-			and stored.version == 5
-			and stored.progress.version == 5
+			and stored.version == 6
+			and stored.progress.version == 6
 			and stored.unknownProfile == "keep-profile"
 			and stored.progress.customProgress == "keep-progress"
 			and stored.progress.trials["trial-one"].clears == 2
@@ -818,8 +838,8 @@ do
 		after ~= nil and after.data.progress.marks == 777 and after.data.progress.trialOneCleared == true
 	)
 	check(
-		"recovery saved v5 with local progress",
-		h.saved["User_407"].progress.version == 5 and h.saved["User_407"].progress.marks == 777
+		"recovery saved v6 with local progress",
+		h.saved["User_407"].progress.version == 6 and h.saved["User_407"].progress.marks == 777
 	)
 	check(
 		"recovered lock is owned, not tombstone",

@@ -14,6 +14,7 @@ local Net = require(Shared:WaitForChild("Net"))
 local Palette = require(Shared:WaitForChild("Palette"))
 local Progress = require(Shared:WaitForChild("Progress"))
 local SettingsSchema = require(Shared:WaitForChild("Settings"))
+local Stats = require(Shared:WaitForChild("Stats"))
 local TextData = require(Shared:WaitForChild("TextData"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local UIKit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("UIKit"))
@@ -33,8 +34,10 @@ export type Options = {
 export type Panels = {
 	ledgerPanel: Frame,
 	settingsPanel: Frame,
+	statsPanel: Frame,
 	showLedger: () -> (),
 	showSettings: () -> (),
+	showStats: () -> (),
 	close: () -> (),
 }
 
@@ -369,9 +372,398 @@ local function new(options: Options): Panels
 		end)
 	end
 
+	-- ------------------------------------------------------------ Stats panel (round 121)
+	-- Signal kit sheet: one diamond badge per line, five square pips per line,
+	-- gold stroke when the next step is affordable and muted Cold when not.
+	-- First tap asks for one confirm tap; the second calls Net.BuyStat with only
+	-- the line name. The server validates, spends Marks and returns new levels.
+	local StatCopy = TextData.Stats
+	local statsState = Progress.sanitize(cleanProgress)
+	local armedLine: string? = nil
+	local armedAt = 0
+	local statBusy = false
+
+	local statsPanel = UIKit.panel({
+		parent = gui,
+		name = "StatsPanel",
+		style = "paper",
+		size = UDim2.fromOffset(560, 420),
+		zIndex = 30,
+	})
+	statsPanel.AnchorPoint = Vector2.new(0, 0)
+	statsPanel.Visible = false
+	UIKit.padding(statsPanel, 4)
+
+	local statsTitle = panelLabel(
+		statsPanel,
+		StatCopy.Title,
+		UDim2.fromOffset(8, 2),
+		UDim2.new(0, 120, 0, 16),
+		Theme.Font.Holo,
+		13,
+		GOLD,
+		32
+	)
+	panelLabel(
+		statsPanel,
+		StatCopy.Subtitle,
+		UDim2.fromOffset(8, 17),
+		UDim2.new(1, -52, 0, 12),
+		Theme.Font.Mono,
+		8,
+		CYAN,
+		32
+	)
+	local statsMarks =
+		panelLabel(statsPanel, "", UDim2.new(1, -52, 0, 2), UDim2.new(0, 190, 0, 16), Theme.Font.Mono, 11, GOLD, 32)
+	statsMarks.AnchorPoint = Vector2.new(1, 0)
+	statsMarks.TextXAlignment = Enum.TextXAlignment.Right
+	statsTitle.Name = "StatsTitle"
+
+	local statsClose = UIKit.button({
+		parent = statsPanel,
+		name = "StatsClose",
+		text = StatCopy.Close,
+		variant = "ghost",
+		size = UDim2.fromOffset(44, 44),
+		position = UDim2.new(1, -4, 0, 0),
+		anchorPoint = Vector2.new(1, 0),
+		silent = true,
+		tone = CYAN,
+		onActivated = function()
+			SoundHooks.play("UI_Back", 0.6)
+			options.onClose()
+		end,
+	})
+	statsClose.ZIndex = 34
+
+	local statsMessage =
+		panelLabel(statsPanel, "", UDim2.new(0, 8, 1, -14), UDim2.new(1, -16, 0, 12), Theme.Font.Body, 10, CYAN, 32)
+	statsMessage.Name = "StatsMessage"
+	local statsHint =
+		panelLabel(statsPanel, "", UDim2.new(0, 130, 1, -14), UDim2.new(1, -196, 0, 12), Theme.Font.Mono, 8, CYAN, 32)
+	statsHint.Name = "StatsHint"
+	statsHint.TextXAlignment = Enum.TextXAlignment.Right
+
+	type StatRow = {
+		frame: Frame,
+		stroke: UIStroke,
+		badge: Frame,
+		badgeNumber: TextLabel,
+		badgeScale: UIScale,
+		name: TextLabel,
+		effect: TextLabel,
+		pips: { Frame },
+		button: TextButton,
+	}
+	local statRows: { [string]: StatRow } = {}
+
+	local function withValues(template: string, values: { [string]: string | number }): string
+		return (
+			string.gsub(template, "{(%w+)}", function(key: string): string
+				local value = values[key]
+				return if value ~= nil then tostring(value) else ""
+			end)
+		)
+	end
+
+	local function previewText(line: string, level: number): string
+		local cost = Stats.cost(level)
+		local preview = Stats.preview(line, level)
+		if line == "health" then
+			if cost == nil then
+				return withValues(
+					string.gsub(StatCopy.HealthNow, ">", "->"),
+					{ value = string.format("%d", preview.from) }
+				)
+			end
+			return withValues(
+				string.gsub(StatCopy.HealthNext, ">", "->"),
+				{ from = string.format("%d", preview.from), to = string.format("%d", preview.to) }
+			)
+		elseif line == "speed" then
+			if cost == nil then
+				return withValues(
+					string.gsub(StatCopy.SpeedNow, ">", "->"),
+					{ value = string.format("%.2f", preview.from) }
+				)
+			end
+			return withValues(
+				string.gsub(StatCopy.SpeedNext, ">", "->"),
+				{ from = string.format("%.2f", preview.from), to = string.format("%.2f", preview.to) }
+			)
+		end
+		if cost == nil then
+			return withValues(string.gsub(StatCopy.RecoveryNow, ">", "->"), {
+				dodge = string.format("%.2f", preview.from),
+				band = string.format("%.2f", preview.bandageFrom),
+			})
+		end
+		return withValues(string.gsub(StatCopy.RecoveryNext, ">", "->"), {
+			dodgeFrom = string.format("%.2f", preview.from),
+			dodgeTo = string.format("%.2f", preview.to),
+			bandFrom = string.format("%.2f", preview.bandageFrom),
+			bandTo = string.format("%.2f", preview.bandageTo),
+		})
+	end
+
+	local function layoutStats()
+		local rect = Stats.panelRect(gui.AbsoluteSize.X, gui.AbsoluteSize.Y)
+		statsPanel.Position = UDim2.fromOffset(rect.x, rect.y)
+		statsPanel.Size = UDim2.fromOffset(rect.w, rect.h)
+		local rowH = 44
+		local top = 32
+		for index, line in Stats.Lines do
+			local row = statRows[line]
+			if row then
+				row.frame.Position = UDim2.fromOffset(4, top + (index - 1) * (rowH + 2))
+				row.frame.Size = UDim2.new(1, -8, 0, rowH)
+			end
+		end
+	end
+
+	local function refreshStats(pulseLine: string?, pulseLevel: number?)
+		statsMarks.Text = string.gsub(StatCopy.Marks, "{marks}", tostring(statsState.marks))
+		for _, line in Stats.Lines do
+			local row = statRows[line]
+			if row then
+				local level = statsState.stats[line]
+				local cost = Stats.cost(level)
+				local affordable = Stats.canBuy(statsState.marks, level)
+				row.badgeNumber.Text = tostring(level)
+				row.effect.Text = previewText(line, level)
+				if cost ~= nil and affordable then
+					row.stroke.Color = GOLD
+					row.stroke.Transparency = 0.15
+				else
+					row.stroke.Color = CYAN
+					row.stroke.Transparency = 0.65
+				end
+				for index, pip in row.pips do
+					local on = index <= level
+					pip.BackgroundColor3 = if on then GOLD else Palette.Night
+					pip.BackgroundTransparency = if on then 0.05 else 0.5
+					local pipStroke = pip:FindFirstChildOfClass("UIStroke")
+					if pipStroke then
+						pipStroke.Color = if on then GOLD else CYAN
+						pipStroke.Transparency = if on then 0.2 else 0.65
+					end
+				end
+				if cost == nil then
+					row.button.Text = StatCopy.Max
+					row.button.TextColor3 = CYAN
+				elseif armedLine == line then
+					row.button.Text = string.gsub(StatCopy.Confirm, "{cost}", tostring(cost))
+					row.button.TextColor3 = GOLD
+				elseif affordable then
+					row.button.Text = string.gsub(StatCopy.Buy, "{cost}", tostring(cost))
+					row.button.TextColor3 = GOLD
+				else
+					row.button.Text = string.gsub(StatCopy.Buy, "{cost}", tostring(cost))
+					row.button.TextColor3 = CYAN
+				end
+				if pulseLine == line and pulseLevel ~= nil then
+					local pipNode = row.pips[pulseLevel]
+					if pipNode then
+						local pulse = Instance.new("Frame")
+						pulse.Name = "PipPulse"
+						pulse.AnchorPoint = Vector2.new(0.5, 0.5)
+						pulse.Position = UDim2.fromScale(0.5, 0.5)
+						pulse.Size = UDim2.fromScale(1, 1)
+						pulse.BackgroundColor3 = GOLD
+						pulse.BackgroundTransparency = 0.1
+						pulse.BorderSizePixel = 0
+						pulse.ZIndex = 40
+						UIKit.corner(pulse, 2)
+						pulse.Parent = pipNode
+						UIKit.tween(pulse, Theme.Motion.Slow, {
+							Size = UDim2.fromScale(2.4, 2.4),
+							BackgroundTransparency = 1,
+						})
+						task.delay(Theme.Motion.Slow + 0.05, function()
+							pulse:Destroy()
+						end)
+					end
+					row.badgeScale.Scale = 1.35
+					UIKit.tween(row.badgeScale, Theme.Motion.Slow, { Scale = 1 })
+				end
+			end
+		end
+		statsHint.Text = if armedLine ~= nil then "Tap again to confirm" else ""
+	end
+
+	local function buyStat(line: string)
+		if statBusy then
+			return
+		end
+		statBusy = true
+		statsMessage.Text = ""
+		task.spawn(function()
+			local ok, result = pcall(function()
+				return Net.BuyStat:InvokeServer(line)
+			end)
+			statBusy = false
+			if ok and typeof(result) == "table" then
+				local data = result :: any
+				if data.ok == true then
+					local oldLevel = statsState.stats[line]
+					statsState.stats = Stats.sanitize(data.stats)
+					statsState.marks = if typeof(data.marks) == "number" then data.marks else statsState.marks
+					refreshStats(line, oldLevel + 1)
+					options.onRefresh()
+					return
+				end
+				statsMessage.Text = if data.reason == "max" then StatCopy.Highest else StatCopy.NotEnough
+				refreshStats()
+			else
+				statsMessage.Text = StatCopy.NotEnough
+				refreshStats()
+			end
+		end)
+	end
+
+	for index, line in Stats.Lines do
+		local row = Instance.new("Frame")
+		row.Name = "StatRow_" .. line
+		row.BackgroundColor3 = Palette.Night
+		row.BackgroundTransparency = 0.25
+		row.BorderSizePixel = 0
+		row.ZIndex = 32
+		row.Parent = statsPanel
+		UIKit.corner(row, Theme.Radius.Panel)
+		local rowStroke = UIKit.stroke(row, Theme.StrokeWidth, GOLD, 0.15)
+
+		local badgeHolder = Instance.new("Frame")
+		badgeHolder.Name = "Badge"
+		badgeHolder.BackgroundTransparency = 1
+		badgeHolder.Position = UDim2.fromOffset(4, 2)
+		badgeHolder.Size = UDim2.fromOffset(40, 40)
+		badgeHolder.ZIndex = 33
+		badgeHolder.Parent = row
+		local badge = Instance.new("Frame")
+		badge.Name = "Diamond"
+		badge.AnchorPoint = Vector2.new(0.5, 0.5)
+		badge.Position = UDim2.fromScale(0.5, 0.5)
+		badge.Size = UDim2.fromOffset(24, 24)
+		badge.Rotation = 45
+		badge.BackgroundColor3 = Palette.Night
+		badge.BackgroundTransparency = 0.04
+		badge.BorderSizePixel = 0
+		badge.ZIndex = 34
+		badge.Parent = badgeHolder
+		UIKit.corner(badge, Theme.Radius.Small)
+		UIKit.stroke(badge, Theme.StrokeWidth, GOLD, 0.12)
+		local badgeScale = Instance.new("UIScale")
+		badgeScale.Parent = badgeHolder
+		local badgeNumber = Instance.new("TextLabel")
+		badgeNumber.Name = "Level"
+		badgeNumber.BackgroundTransparency = 1
+		badgeNumber.Size = UDim2.fromOffset(40, 40)
+		badgeNumber.Position = UDim2.fromOffset(0, 0)
+		badgeNumber.Text = "0"
+		badgeNumber.FontFace = Theme.Font.Mono
+		badgeNumber.TextSize = 12
+		badgeNumber.TextColor3 = GOLD
+		badgeNumber.TextXAlignment = Enum.TextXAlignment.Center
+		badgeNumber.TextYAlignment = Enum.TextYAlignment.Center
+		badgeNumber.ZIndex = 36
+		badgeNumber.Parent = badgeHolder
+
+		local name = ""
+		if line == "health" then
+			name = StatCopy.Health
+		elseif line == "speed" then
+			name = StatCopy.Speed
+		else
+			name = StatCopy.Recovery
+		end
+		local nameLabel =
+			panelLabel(row, name, UDim2.fromOffset(46, 2), UDim2.new(1, -230, 0, 14), Theme.Font.Holo, 11, GOLD, 33)
+		local effectLabel =
+			panelLabel(row, "", UDim2.fromOffset(46, 17), UDim2.new(1, -230, 0, 22), Theme.Font.Mono, 8, CYAN, 33)
+		effectLabel.TextWrapped = true
+
+		local pipRow = Instance.new("Frame")
+		pipRow.Name = "StatPips_" .. line
+		pipRow.BackgroundTransparency = 1
+		pipRow.AnchorPoint = Vector2.new(1, 0)
+		pipRow.Position = UDim2.new(1, -116, 0, 16)
+		pipRow.Size = UDim2.fromOffset(66, 12)
+		pipRow.ZIndex = 33
+		pipRow.Parent = row
+		local pips: { Frame } = {}
+		for pipIndex = 1, Stats.MaxLevel do
+			local pip = Instance.new("Frame")
+			pip.Name = `Pip{pipIndex}`
+			pip.Size = UDim2.fromOffset(10, 10)
+			pip.Position = UDim2.fromOffset((pipIndex - 1) * 14, 1)
+			pip.BackgroundColor3 = Palette.Night
+			pip.BackgroundTransparency = 0.5
+			pip.BorderSizePixel = 0
+			pip.ZIndex = 34
+			pip.Parent = pipRow
+			UIKit.corner(pip, 2)
+			UIKit.stroke(pip, 1, CYAN, 0.65)
+			table.insert(pips, pip)
+		end
+
+		local lineRef = line
+		local button = UIKit.button({
+			parent = row,
+			name = "Buy_" .. line,
+			text = "",
+			size = UDim2.fromOffset(104, 44),
+			position = UDim2.new(1, -4, 0, 0),
+			anchorPoint = Vector2.new(1, 0),
+			variant = "secondary",
+			font = Theme.Font.Mono,
+			textSize = 10,
+			tone = GOLD,
+			zIndex = 34,
+			onActivated = function()
+				if statBusy then
+					return
+				end
+				if Stats.cost(statsState.stats[lineRef]) == nil then
+					statsMessage.Text = StatCopy.Highest
+					return
+				end
+				if armedLine == lineRef and os.clock() - armedAt <= 4 then
+					armedLine = nil
+					buyStat(lineRef)
+					refreshStats()
+					return
+				end
+				SoundHooks.play("UI_Click", 0.5)
+				armedLine = lineRef
+				armedAt = os.clock()
+				statsMessage.Text = ""
+				refreshStats()
+			end,
+		})
+
+		statRows[line] = {
+			frame = row,
+			stroke = rowStroke,
+			badge = badge,
+			badgeNumber = badgeNumber,
+			badgeScale = badgeScale,
+			name = nameLabel,
+			effect = effectLabel,
+			pips = pips,
+			button = button,
+		}
+		local _ = index
+	end
+
+	refreshStats()
+	layoutStats()
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutStats)
+
 	local panels: Panels = {
 		ledgerPanel = ledgerPanel,
 		settingsPanel = settingsPanel,
+		statsPanel = statsPanel,
 		showLedger = function()
 			ledgerPanel.Visible = true
 		end,
@@ -379,9 +771,19 @@ local function new(options: Options): Panels
 			settingsPanel.Visible = true
 			loadSettings()
 		end,
+		showStats = function()
+			armedLine = nil
+			statsMessage.Text = ""
+			statsState = Progress.sanitize(statsState)
+			layoutStats()
+			refreshStats()
+			statsPanel.Visible = true
+		end,
 		close = function()
 			ledgerPanel.Visible = false
 			settingsPanel.Visible = false
+			statsPanel.Visible = false
+			armedLine = nil
 		end,
 	}
 	return panels

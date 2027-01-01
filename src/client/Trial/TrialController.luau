@@ -18,6 +18,7 @@ local InputGlyphs = require(Shared:WaitForChild("InputGlyphs"))
 local InputMap = require(Shared:WaitForChild("InputMap"))
 local MoveRule = require(Shared:WaitForChild("MoveRule"))
 local Net = require(Shared:WaitForChild("Net"))
+local Stats = require(Shared:WaitForChild("Stats"))
 local Settings = require(Shared:WaitForChild("Settings"))
 local TrialData = require(Shared:WaitForChild("TrialData"))
 local TrialFeedback = require(Shared:WaitForChild("TrialFeedback"))
@@ -295,6 +296,9 @@ local bufferedSwingPending = false
 local dodgeAt = -10
 local dodgeBusyUntil = -10
 local predictedDodgeAt = -10
+-- Round 121 ST-01: server snapshot numbers mirrored for prediction and the HUD.
+local dodgeCooldownNow = TrialData.Dodge.Cooldown
+local walkSpeedNow = Stats.BaseWalkSpeed
 
 -- Round 47: hitstop runs on the client only. Hits arrive as server events with
 -- the swing index; requestHitstop takes the longest request and caps it, then
@@ -423,7 +427,7 @@ local function tryDodge()
 	if chainIndex >= 1 and chainAt > 0 and TrialLogic.swingBlocksDodge(chainIndex, now - chainAt) then
 		return
 	end
-	if not TrialLogic.canDodge(dodgeAt, now) or now < dodgeBusyUntil then
+	if not TrialLogic.canDodge(dodgeAt, now, dodgeCooldownNow) or now < dodgeBusyUntil then
 		return
 	end
 	local character = Players.LocalPlayer.Character
@@ -696,6 +700,8 @@ local function stopSession()
 	dodgeAt = -10
 	dodgeBusyUntil = -10
 	predictedDodgeAt = -10
+	dodgeCooldownNow = TrialData.Dodge.Cooldown
+	walkSpeedNow = Stats.BaseWalkSpeed
 	setTouchControlsEnabled(true)
 	if view then
 		view:hide()
@@ -705,6 +711,7 @@ local function stopSession()
 	end
 	if body then
 		body:setTouchMove(0)
+		body:setRunSpeed(Stats.BaseWalkSpeed)
 		body:stop()
 	end
 	if hands then
@@ -934,6 +941,14 @@ function TrialController.start()
 		pausedNow = data.paused == true
 		canPauseNow = data.canPause == true
 		ensureSession()
+		-- Round 121 ST-01: every trial number comes from the server snapshot.
+		walkSpeedNow = if typeof(data.walkSpeed) == "number" then data.walkSpeed else Stats.BaseWalkSpeed
+		dodgeCooldownNow = if typeof(data.dodgeCooldown) == "number"
+			then data.dodgeCooldown
+			else TrialData.Dodge.Cooldown
+		if body then
+			(body :: TrialBody.Body):setRunSpeed(walkSpeedNow)
+		end
 		local hud = view :: TrialHud.View
 		local effects = fx :: TrialEffects.Effects
 		hud:apply(data)

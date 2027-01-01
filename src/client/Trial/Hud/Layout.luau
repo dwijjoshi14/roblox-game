@@ -38,6 +38,14 @@ function Layout.build(V: any)
 		V.healthScale.Scale = V.healthBaseScale
 		setRect(V.waveLabel, layout.wave)
 		setRect(V.flaresLabel, layout.flares)
+		-- Round 121 ST-01: the real stat line sits just under the top bar, on the
+		-- right half so the announcement card does not cover it on a phone.
+		setRect(V.statsLabel, {
+			x = layout.bar.x + math.floor(layout.bar.w * 0.5),
+			y = layout.bar.y + layout.bar.h + 3,
+			w = math.max(100, math.floor(layout.bar.w * 0.5) - 4),
+			h = 14,
+		})
 		-- Marks sits quieter, near PACK (or beside the action cluster on desktop).
 		if V.touchMode then
 			local pack = layout.packBtn

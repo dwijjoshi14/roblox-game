@@ -219,7 +219,11 @@ local function send(player: Player, trial: Trial, force: boolean)
 		cold = TrialCold.tint(trial.coldGrace),
 		coldDrain = trial.trialId == "trial-three" and trial.coldGrace > TrialCold.COLD_GRACE,
 		health = trial.health,
-		maxHealth = trial.def.Health.Max,
+		-- Round 121 ST-01: the HUD and client movement read these server values.
+		maxHealth = trial.maxHealth,
+		walkSpeed = trial.walkSpeed,
+		dodgeCooldown = trial.dodgeCooldown,
+		bandageTime = trial.bandageTime,
 		wave = room.wave,
 		waveCount = #trial.def.Waves,
 		marks = progress.marks,

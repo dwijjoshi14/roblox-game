@@ -9,6 +9,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Net = require(Shared:WaitForChild("Net"))
 local Progress = require(Shared:WaitForChild("Progress"))
+local Stats = require(Shared:WaitForChild("Stats"))
 local TextData = require(Shared:WaitForChild("TextData"))
 local TrialData = require(Shared:WaitForChild("TrialData"))
 local TrialLogic = require(Shared:WaitForChild("TrialLogic"))
@@ -119,7 +120,11 @@ local function teleportToSpawn(player: Player, spawn: CFrame)
 		character:PivotTo(spawn)
 		local humanoid = character:FindFirstChildOfClass("Humanoid")
 		if humanoid then
-			humanoid.Health = TrialData.Health.Max
+			-- Round 121 ST-01: respawn/teleport health comes from the trial stats.
+			local active = trials[player]
+			local maxHealth = if active ~= nil then active.maxHealth else TrialData.Health.Max
+			humanoid.MaxHealth = maxHealth
+			humanoid.Health = maxHealth
 		end
 		forgiveMove(player, trials[player], "teleport")
 		return
@@ -201,7 +206,9 @@ local function landMember(room: Room, player: Player, trial: Trial): boolean
 	for _ = 1, 3 do
 		local humanoid = landed:FindFirstChildOfClass("Humanoid")
 		if humanoid then
-			humanoid.Health = TrialData.Health.Max
+			-- Round 121 ST-01: the trial's real max health (base + Health steps).
+			humanoid.MaxHealth = trial.maxHealth
+			humanoid.Health = trial.maxHealth
 		end
 		landed:PivotTo(trial.spawn)
 		forgiveMove(player, trial, "teleport")
@@ -385,13 +392,20 @@ local function makeMember(player: Player, room: Room, trialId: string, def: any,
 	local flares = if isTwo
 		then TrialLogic.trialTwoFlares(def.Flare.Count, progress.trialTwoPatron, progress.kiosk.signalFlare == true)
 		else def.Flare.Count
+	-- Round 121 ST-01: the server derives all four trial numbers from the save's
+	-- bought stat levels once, at join. Nothing here reads the client.
+	local statValues = Stats.trialValues(def, progress.stats)
 	local trial: Trial = {
 		player = player,
 		room = room,
 		trialId = trialId,
 		def = def,
 		phase = "Active",
-		health = def.Health.Max,
+		health = statValues.maxHealth,
+		maxHealth = statValues.maxHealth,
+		walkSpeed = statValues.walkSpeed,
+		dodgeCooldown = statValues.dodgeCooldown,
+		bandageTime = statValues.bandageTime,
 		flares = flares,
 		hasHook = false,
 		bonusBandages = 0,

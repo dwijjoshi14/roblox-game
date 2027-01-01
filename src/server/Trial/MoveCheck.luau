@@ -41,6 +41,8 @@ export type TrialState = {
 	moveLastDistance: number,
 	moveLastState: string,
 	move: any?,
+	-- Round 121 ST-01: server walk speed from the bought Speed steps.
+	walkSpeed: number?,
 }
 
 export type RoomState = {
@@ -69,19 +71,25 @@ function MoveCheck.setLogger(fn: ((string) -> ())?)
 	logger = fn
 end
 
-function MoveCheck.speedFor(state: string): number
+function MoveCheck.speedFor(state: string, walkSpeed: number?): number
+	-- Round 121 ST-01: the trial's own walk speed (Speed steps) when present.
+	local walk = if typeof(walkSpeed) == "number"
+			and math.isfinite(walkSpeed)
+			and walkSpeed > 0
+		then walkSpeed
+		else MoveCheck.WalkSpeed
 	if state == "dodge" then
-		return MoveCheck.WalkSpeed + MoveCheck.DodgeSpeed
+		return walk + MoveCheck.DodgeSpeed
 	elseif state == "knockback" then
-		return MoveCheck.WalkSpeed + MoveCheck.KnockSpeed
+		return walk + MoveCheck.KnockSpeed
 	end
-	return MoveCheck.WalkSpeed
+	return walk
 end
 
 -- Maximum flat studs allowed for one step of dt seconds in this state.
-function MoveCheck.allowance(state: string, dt: number): number
+function MoveCheck.allowance(state: string, dt: number, walkSpeed: number?): number
 	local safeDt = math.clamp(dt, 0, MoveCheck.MaxElapsed)
-	local allowed = MoveCheck.speedFor(state) * safeDt * MoveCheck.Tolerance + MoveCheck.Pad
+	local allowed = MoveCheck.speedFor(state, walkSpeed) * safeDt * MoveCheck.Tolerance + MoveCheck.Pad
 	if state == "knockback" then
 		allowed = math.max(allowed, TrialData.Knockback.Cap + MoveCheck.Pad)
 	end
@@ -172,7 +180,8 @@ function MoveCheck.checkMember(trial: TrialState, root: any, now: number): boole
 	local p = root.Position
 	local px, py, pz = p.X, p.Y, p.Z
 	local state = MoveCheck.classify(trial, now)
-	local allowed = MoveCheck.allowance(state, elapsed)
+	-- Round 121 ST-01: the allowance uses the trial's server walk speed.
+	local allowed = MoveCheck.allowance(state, elapsed, trial.walkSpeed)
 	local dx = px - trial.moveX
 	local dz = pz - trial.moveZ
 	local distance = math.sqrt(dx * dx + dz * dz)
@@ -215,6 +224,7 @@ function MoveCheck.checkRoom(room: RoomState, now: number?)
 		if member.moveReady and member.phase == "Active" then
 			local root = rootOf(member.player)
 			if root ~= nil then
+				-- Round 121 ST-01: checkMember reads member.walkSpeed inside allowance.
 				MoveCheck.checkMember(member, root, clock)
 			end
 		end

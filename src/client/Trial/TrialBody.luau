@@ -31,6 +31,8 @@ export type Body = {
 	start: (self: Body, trialId: string) -> (),
 	stop: (self: Body) -> (),
 	setReduceMotion: (self: Body, enabled: boolean) -> (),
+	-- Round 121 ST-01: server walk speed (Speed stat steps) scales walk and run.
+	setRunSpeed: (self: Body, speed: number) -> (),
 	setTouchMove: (self: Body, magnitude: number) -> (),
 	setHeld: (self: Body, held: boolean) -> (),
 	onEvent: (self: Body, eventName: string, data: any) -> (),
@@ -48,6 +50,7 @@ function TrialBody.new(): Body
 	local bound = false
 	local active = false
 	local reduceMotion = false
+	local speedScale = 1
 	local touchMagnitude = 0
 	local elapsed = 0
 	local moveWeight = 0
@@ -259,7 +262,7 @@ function TrialBody.new(): Body
 		elseif moving then
 			releaseLeft = 0
 			releaseArmed = true
-			lastGroundTop = if wantsRun then Anim.Player.Run.Speed else Anim.Player.Walk.Speed
+			lastGroundTop = (if wantsRun then Anim.Player.Run.Speed else Anim.Player.Walk.Speed) * speedScale
 			local md = Vector3.new(moveDir.X, 0, moveDir.Z)
 			if md.Magnitude > 0.05 then
 				lastMoveDir = md.Unit
@@ -301,6 +304,9 @@ function TrialBody.new(): Body
 
 		local walk = Anim.Player.Walk
 		local run = Anim.Player.Run
+		-- Round 121 ST-01: Speed steps scale the top walk and run speed.
+		local runTop = run.Speed * speedScale
+		local walkTop = walk.Speed * speedScale
 		if moving then
 			runWeight = if wantsRun then 1 else 0
 			moveWeight = 1
@@ -309,15 +315,13 @@ function TrialBody.new(): Body
 			moveWeight = 0
 			phase = 0
 		end
-		local speed = if moving
-			then math.max(groundSpeed, if wantsRun then run.Speed * 0.6 else walk.Speed * 0.6)
-			else 0
+		local speed = if moving then math.max(groundSpeed, if wantsRun then runTop * 0.6 else walkTop * 0.6) else 0
 		local releasing = not moving and not dodging and releaseLeft > 0
 		local walkSpeed = if dodging
 			then 0
 			elseif releasing then releaseTop * (releaseLeft / 0.12)
-			elseif wantsRun then run.Speed
-			else walk.Speed
+			elseif wantsRun then runTop
+			else walkTop
 		if humanoid.WalkSpeed ~= walkSpeed then
 			humanoid.WalkSpeed = walkSpeed
 		end
@@ -441,6 +445,7 @@ function TrialBody.new(): Body
 			runWeight = 0
 			phase = 0
 			elapsed = 0
+			speedScale = 1
 			moveRamp = 0
 			releaseLeft = 0
 			releaseTop = 0
@@ -488,6 +493,11 @@ function TrialBody.new(): Body
 		end,
 		setReduceMotion = function(_self: Body, enabled: boolean)
 			reduceMotion = enabled
+		end,
+		setRunSpeed = function(_self: Body, speed: number)
+			if typeof(speed) == "number" and math.isfinite(speed) and speed > 0 then
+				speedScale = math.clamp(speed / Anim.Player.Run.Speed, 1, 2)
+			end
 		end,
 		setTouchMove = function(_self: Body, magnitude: number)
 			touchMagnitude = magnitude

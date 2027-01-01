@@ -1,7 +1,7 @@
 --!strict
 --[[
 	Migrations.luau
-	One place that turns every profile shape ever shipped into schema v5.
+	One place that turns every profile shape ever shipped into schema v6.
 
 	Shapes, in order:
 	  v1  profile only: version, settings, joinCount, firstJoined, lastJoined.
@@ -11,6 +11,7 @@
 	  v4  adds trialThreeBestSeconds and trialThreeClearCount.
 	  v5  adds version inside progress, trials[id] = {clears,best,patron}, records and
 	      pages; gifts is the gifts table. Old flat fields stay as mirrors.
+	  v6  adds stats = {health, speed, recovery} levels 0..5 (zeros on migration).
 
 	Migrations also keeps unknown fields on the profile and inside progress.
 --]]
@@ -159,7 +160,20 @@ local function v4ToV5(working: { [any]: any })
 	working.progress = Progress.sanitize(working.progress)
 end
 
--- Migrate any valid profile table (or nil for a fresh player) to v5.
+-- Profile v5 -> v6: add stats = {health, speed, recovery} at zero. Marks, clears,
+-- trials, records, pages and unknown fields stay exactly as they were.
+local function v5ToV6(working: { [any]: any })
+	local progress = working.progress
+	if typeof(progress) == "table" then
+		local p = progress :: { [any]: any }
+		if typeof(p.stats) ~= "table" then
+			p.stats = Progress.empty().stats
+		end
+	end
+	working.progress = Progress.sanitize(progress)
+end
+
+-- Migrate any valid profile table (or nil for a fresh player) to v6.
 function Migrations.migrateProfile(raw: unknown, now: number?): any
 	local stamp = if typeof(now) == "number" and math.isfinite(now) then math.floor(now) else os.time()
 	if raw == nil then
@@ -192,6 +206,9 @@ function Migrations.migrateProfile(raw: unknown, now: number?): any
 	end
 	if fromVersion < 5 then
 		v4ToV5(working)
+	end
+	if fromVersion < 6 then
+		v5ToV6(working)
 	end
 	local progress = Progress.sanitize(working.progress)
 	local data: { [any]: any } = {

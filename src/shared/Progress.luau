@@ -4,9 +4,10 @@
 	The saved checkpoint of one player. Plain data and pure functions, so Lune can
 	test every rule without Roblox.
 
-	Schema version 5 is the one save shape:
+	Schema version 6 is the one save shape:
 	  version, marks, clear count, trials keyed by trial id, gifts, records, pages,
-	  plus the flat fields the game still reads.
+	  stats = { health, speed, recovery } levels 0..5, plus the flat fields the
+	  game still reads.
 	Each trial entry is { clears, best, patron }.
 	Unknown fields are copied through sanitize and migration so a future build can
 	add data without an older build dropping it.
@@ -22,6 +23,7 @@
 
 local TextData = if script ~= nil then require(script.Parent:WaitForChild("TextData")) else require("./TextData")
 local TrialData = if script ~= nil then require(script.Parent:WaitForChild("TrialData")) else require("./TrialData")
+local Stats = if script ~= nil then require(script.Parent:WaitForChild("Stats")) else require("./Stats")
 local P = TextData.Progress
 
 export type KioskData = {
@@ -42,6 +44,13 @@ export type TrialRecord = {
 	patron: string,
 }
 
+export type StatsData = {
+	-- Hub stat levels 0..5 bought with Marks.
+	health: number,
+	speed: number,
+	recovery: number,
+}
+
 export type RecordsData = {
 	-- How many times a Patron Mark carried the player back after a fall.
 	patronCarried: number,
@@ -50,7 +59,7 @@ export type RecordsData = {
 }
 
 export type SaveData = {
-	-- Schema version of this save, always 5 after sanitize.
+	-- Schema version of this save, always 6 after sanitize.
 	version: number,
 	-- Story chapter the player is on (1 or 2).
 	chapter: number,
@@ -104,6 +113,8 @@ export type SaveData = {
 	records: RecordsData,
 	-- Story pages collected, keyed by page id (empty until pages ship).
 	pages: { [string]: boolean },
+	-- Round 121 ST-01: hub stat levels 0..5.
+	stats: StatsData,
 }
 
 export type BeatDef = {
@@ -115,7 +126,7 @@ export type BeatDef = {
 
 local Progress = {}
 
-Progress.Version = 5
+Progress.Version = 6
 Progress.TrialIds = { "trial-one", "trial-two", "trial-three" }
 Progress.MaxChapter = 2
 -- Cap stays 999: the HUD, hub board and old saves are built around three digits.
@@ -158,6 +169,7 @@ local KNOWN_SAVE_KEYS: { [string]: boolean } = {
 	trials = true,
 	records = true,
 	pages = true,
+	stats = true,
 	-- Legacy alias keys accepted from old saves and the old dev readout.
 	trialOne = true,
 	t2clears = true,
@@ -253,6 +265,7 @@ function Progress.empty(): SaveData
 		},
 		records = { patronCarried = 0, lastResult = "" },
 		pages = {},
+		stats = Stats.empty(),
 	}
 end
 
@@ -532,11 +545,38 @@ function Progress.sanitize(input: unknown): SaveData
 		end
 	end
 
+	-- Hub stat levels 0..5 (v6). Unknown keys inside stats ride along too.
+	out.stats = Stats.sanitize(source.stats)
+
 	-- Unknown top-level fields ride along unchanged.
 	local outAny = out :: { [any]: any }
 	copyUnknown(source, outAny, KNOWN_SAVE_KEYS)
 
 	return syncDerived(out)
+end
+
+-- Round 121 ST-01: buy one stat step. The server calls this with the line the
+-- client asked for; level, cost, Marks and the new save are all checked here.
+-- Returns (newSave, reason). reason is "" on success, "marks" when short,
+-- "max" at level 5, or "line" for an unknown line.
+function Progress.buyStat(save: SaveData, line: unknown, now: number): (SaveData?, string)
+	local out = Progress.sanitize(save)
+	if not Stats.isLine(line) then
+		return nil, "line"
+	end
+	local name = line :: string
+	local level = out.stats[name]
+	local cost = Stats.cost(level)
+	if cost == nil then
+		return nil, "max"
+	end
+	if out.marks < cost then
+		return nil, "marks"
+	end
+	out.marks = out.marks - cost
+	out.stats[name] = level + 1
+	out.savedAt = math.max(0, math.floor(now))
+	return syncDerived(out), ""
 end
 
 -- Trial Two opens only after Trial One is cleared.
@@ -809,6 +849,12 @@ function Progress.mergeRecovered(stored: SaveData?, live: SaveData?): SaveData
 	out.trialThreeBestSeconds = out.trials["trial-three"].best
 	out.patronCarried = math.max(out.patronCarried, older.patronCarried)
 	out.records.patronCarried = out.patronCarried
+	-- Round 121 ST-01: keep the higher stat levels from either side of a merge.
+	for _, line in Stats.Lines do
+		if older.stats[line] > out.stats[line] then
+			out.stats[line] = older.stats[line]
+		end
+	end
 	for _, gift in older.gifts do
 		if #out.gifts < Progress.MaxGifts and not table.find(out.gifts, gift) then
 			table.insert(out.gifts, gift)

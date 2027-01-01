@@ -218,7 +218,8 @@ local function handleDodge(player: Player, trial: Trial, value: unknown)
 	if moveBlocked(trial, now) then
 		return
 	end
-	if not TrialLogic.canDodge(trial.dodgeStart, now) or trial.move ~= nil then
+	-- Round 121 ST-01: the server's per-trial dodge cooldown (Recovery steps).
+	if not TrialLogic.canDodge(trial.dodgeStart, now, trial.dodgeCooldown) or trial.move ~= nil then
 		return
 	end
 	local root = rootOf(player)
@@ -684,19 +685,20 @@ local function handleBandage(player: Player, trial: Trial)
 	-- Round 45: one bandage a second at most, so buy-use-buy cannot chain
 	-- heals faster than a hand could wrap one.
 	local now = os.clock()
-	if now - trial.lastBandage < 1 then
+	-- Round 121 ST-01: the server's per-trial bandage time (Recovery steps).
+	if now - trial.lastBandage < trial.bandageTime then
 		return
 	end
 	trial.lastBandage = now
 	local def = trial.def
 	-- The bandage found under the seats is run-only and is spent first.
 	if trial.bonusBandages > 0 then
-		if trial.health >= def.Health.Max then
+		if trial.health >= trial.maxHealth then
 			setEvent(trial, TrialData.Events.Error)
 			say(trial, def.Lines.FullHealth)
 			return
 		end
-		local nextHealth, healed = TrialLogic.bandageHeal(trial.health, def.Health.Max, def.Bandage.Heal)
+		local nextHealth, healed = TrialLogic.bandageHeal(trial.health, trial.maxHealth, def.Bandage.Heal)
 		trial.bonusBandages -= 1
 		trial.health = nextHealth
 		mirrorHealth(player, trial.health)
@@ -715,12 +717,12 @@ local function handleBandage(player: Player, trial: Trial)
 		say(trial, def.Lines.NoBandage)
 		return
 	end
-	if not TrialLogic.canUseBandage(trial.health, def.Health.Max, bag) then
+	if not TrialLogic.canUseBandage(trial.health, trial.maxHealth, bag) then
 		setEvent(trial, TrialData.Events.Error)
 		say(trial, def.Lines.FullHealth)
 		return
 	end
-	local nextHealth, healed = TrialLogic.bandageHeal(trial.health, def.Health.Max, def.Bandage.Heal)
+	local nextHealth, healed = TrialLogic.bandageHeal(trial.health, trial.maxHealth, def.Bandage.Heal)
 	progress.kiosk.bandage = bag.bandage - 1
 	record.data.progress = progress
 	DataService.touch(player)

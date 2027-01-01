@@ -28,6 +28,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
 local Ease = require(Shared:WaitForChild("Ease"))
 local HubLogic = require(Shared:WaitForChild("HubLogic"))
 local InputMap = require(Shared:WaitForChild("InputMap"))
@@ -379,6 +380,13 @@ local function new(options: Options): MenuUI
 	local primaryHandler = if options.hasSave then options.onContinue else options.onEnter
 	local primaryRecord = buttons.add(primaryText, "Primary", 4, true, primaryHandler, panel)
 
+	local function openStats()
+		modal = "Stats"
+		panels.showStats()
+		buttons.setModal(true)
+		refreshSelection()
+	end
+
 	local secondaryRecords: { MenuButtons.ButtonRecord } = {}
 	if options.hasSave then
 		table.insert(
@@ -386,9 +394,11 @@ local function new(options: Options): MenuUI
 			buttons.add(MenuData.Buttons.Enter, "EnterTheLine", 1, false, options.onEnter, secondaryRow)
 		)
 	end
+	-- Round 121 ST-01: the hub kiosk opens the Stats panel; K does too.
+	table.insert(secondaryRecords, buttons.add(MenuData.Buttons.Kiosk, "Kiosk", 2, false, openStats, secondaryRow))
 	table.insert(
 		secondaryRecords,
-		buttons.add(MenuData.Buttons.Ledger, "Ledger", 2, false, function()
+		buttons.add(MenuData.Buttons.Ledger, "Ledger", 3, false, function()
 			modal = "Ledger"
 			panels.showLedger()
 			buttons.setModal(true)
@@ -397,7 +407,7 @@ local function new(options: Options): MenuUI
 	)
 	table.insert(
 		secondaryRecords,
-		buttons.add(MenuData.Buttons.Settings, "Settings", 3, false, function()
+		buttons.add(MenuData.Buttons.Settings, "Settings", 4, false, function()
 			modal = "Settings"
 			panels.showSettings()
 			buttons.setModal(true)
@@ -541,7 +551,9 @@ local function new(options: Options): MenuUI
 			end
 			return
 		end
-		if InputMap.matchesUi("Menu", keyName, "gamepad") then
+		if input.KeyCode == Config.Keybinds.Stats then
+			openStats()
+		elseif InputMap.matchesUi("Menu", keyName, "gamepad") then
 			modal = "Settings"
 			panels.showSettings()
 			buttons.setModal(true)

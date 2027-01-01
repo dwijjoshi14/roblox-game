@@ -5,6 +5,7 @@
 --]]
 local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Stats = require(Shared:WaitForChild("Stats"))
 local TrialData = require(Shared:WaitForChild("TrialData"))
 local TextData = require(Shared:WaitForChild("TextData"))
 local Palette = require(Shared:WaitForChild("Palette"))
@@ -49,6 +50,10 @@ function Core.build(V: any)
 		endsAt = 0,
 		health = TrialData.Health.Max,
 		maxHealth = TrialData.Health.Max,
+		-- Round 121 ST-01: server-owned trial numbers, base values until the first snapshot.
+		walkSpeed = Stats.BaseWalkSpeed,
+		dodgeCooldown = Stats.BaseDodgeCooldown,
+		bandageTime = Stats.BaseBandageTime,
 		wave = 0,
 		waveCount = #TrialData.Waves,
 		marks = 0,

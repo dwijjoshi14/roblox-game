@@ -13,6 +13,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local HubLogic = require(Shared:WaitForChild("HubLogic"))
 local Net = require(Shared:WaitForChild("Net"))
 local Progress = require(Shared:WaitForChild("Progress"))
+local Stats = require(Shared:WaitForChild("Stats"))
 local TextData = require(Shared:WaitForChild("TextData"))
 local TrialData = require(Shared:WaitForChild("TrialData"))
 local TrialLogic = require(Shared:WaitForChild("TrialLogic"))
@@ -20,6 +21,7 @@ local TrialLogic = require(Shared:WaitForChild("TrialLogic"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local FlowService = require(script.Parent:WaitForChild("FlowService"))
 local FlowSignals = require(script.Parent.Parent:WaitForChild("FlowSignals"))
+local RateLimiter = require(script.Parent.Parent:WaitForChild("RateLimiter"))
 local TrialSet = require(script.Parent.Parent:WaitForChild("TrialSet"))
 local TrialTrain = require(script.Parent.Parent:WaitForChild("TrialTrain"))
 
@@ -54,6 +56,7 @@ MoveCheck.install(S)
 
 local trials = Hub.trials
 local limitAction = Hub.limitAction
+local limitBuyStat = RateLimiter.new(6, 1)
 local send = S.send
 local togglePause = S.togglePause
 local startTrial = S.startTrial
@@ -186,6 +189,12 @@ local function onCharacterAdded(player: Player, character: Model)
 	local trial = trials[player]
 	if trial and trial.phase == "Active" and character.Parent then
 		character:PivotTo(trial.spawn)
+		-- Round 121 ST-01: a fresh character keeps the trial's max health.
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid.MaxHealth = trial.maxHealth
+			humanoid.Health = trial.maxHealth
+		end
 		forgiveMove(player, trial, "teleport")
 	end
 end
@@ -200,6 +209,50 @@ end
 
 function TrialService.init()
 	FlowService.setActiveTrialProbe(activeTrialProbe)
+	-- Round 121 ST-01: hub Stats purchase. The client sends only the stat line
+	-- name; the server validates level, cost and Marks, writes the save, and
+	-- returns the new levels and Marks.
+	Net.BuyStat.OnServerInvoke = function(player: Player, line: unknown): Net.StatBuyResult
+		local name = if typeof(line) == "string" then line else ""
+		local record = DataService.get(player)
+		local current = if record ~= nil then Progress.sanitize(record.data.progress) else Progress.empty()
+		local result: Net.StatBuyResult = {
+			ok = false,
+			reason = "missing",
+			line = name,
+			level = if Stats.isLine(name) then current.stats[name] else 0,
+			marks = current.marks,
+			cost = 0,
+			saved = false,
+			stats = current.stats,
+		}
+		if not limitBuyStat.allow(player) or record == nil then
+			return result
+		end
+		local before = if Stats.isLine(name) then current.stats[name] else 0
+		local nextProgress, reason = Progress.buyStat(current, line, os.time())
+		if nextProgress == nil then
+			result.reason = reason
+			result.level = before
+			return result
+		end
+		record.data.progress = nextProgress
+		if Progress.isMeaningful(nextProgress) then
+			record.data.hasSave = true
+		end
+		DataService.touch(player)
+		local ok, saved = pcall(function()
+			return DataService.save(player)
+		end)
+		result.ok = true
+		result.reason = ""
+		result.level = nextProgress.stats[name]
+		result.marks = nextProgress.marks
+		result.cost = Stats.cost(before) or 0
+		result.saved = ok and saved == true
+		result.stats = nextProgress.stats
+		return result
+	end
 	print("[TrialService] Per-room sets build when a room starts and destroy when it empties")
 	print(`[TrialService] {TextData.TrialTwo.Station} opens after Trial One clears`)
 	Net.TrialAction.OnServerEvent:Connect(function(player: Player, action: unknown, value: unknown)
