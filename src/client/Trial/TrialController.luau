@@ -722,6 +722,14 @@ function TrialController.start()
 		end
 	end)
 
+	-- Round 113 NET-01: compact enemy rows. The server owns position, facing,
+	-- state and clocks; TrialEnemyAnim only draws from these packets.
+	Net.TrialEnemyState.OnClientEvent:Connect(function(packet: unknown)
+		if enemyAnim then
+			(enemyAnim :: TrialEnemyAnim.EnemyAnim):onPacket(packet)
+		end
+	end)
+
 	Net.TrialState.OnClientEvent:Connect(function(snapshot: unknown)
 		if typeof(snapshot) ~= "table" then
 			return

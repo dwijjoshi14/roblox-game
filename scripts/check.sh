@@ -37,6 +37,7 @@ step "menu and loading tests (lune)" lune run tests/menu.spec.luau
 step "animation state and ease tests (lune)" lune run tests/anim.spec.luau
 step "walk input tests (lune)" lune run tests/moveguard.spec.luau
 step "server movement check tests (lune)" lune run tests/movecheck.spec.luau
+step "enemy net interpolation tests (lune)" lune run tests/enemynet.spec.luau
 step "grand carriage tests (lune)" lune run tests/train.spec.luau
 step "craft pass 4 tests (lune)" lune run tests/craft.spec.luau
 mkdir -p build

@@ -77,6 +77,8 @@ local Config = {
 		-- Trial One: client asks (TrialAction), server sends state snapshots (TrialState).
 		TrialAction = "TrialAction",
 		TrialState = "TrialState",
+		-- Round 113 NET-01: compact enemy rows at 10 Hz or on a state change.
+		TrialEnemyState = "TrialEnemyState",
 		SessionNotice = "SessionNotice",
 	},
 } :: any

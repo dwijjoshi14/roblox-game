@@ -1151,7 +1151,7 @@ check(
 	string.find(breakCall, "if memberCount(room) == 0 then", 1, true) ~= nil
 		and string.find(breakCall, "return", 1, true) ~= nil
 )
-local moveBody = slice(serverSource, "local function moveEnemy", "local function poseSilt")
+local moveBody = slice(serverSource, "local function moveEnemy", "local function nearestMember")
 local iDeck = string.find(moveBody, "nextZ = math.clamp(nextZ, -6.5, 18.0)", 1, true) or 0
 local iClamp = string.find(moveBody, 'if room.trialId == "trial-two" and not room.broken then', 1, true) or 0
 check(
@@ -1253,9 +1253,9 @@ check(
 		and string.find(serverSource, "function TrialService._devWarden", 1, true) ~= nil
 )
 check(
-	"r79 build stamp single source BuildInfo (Number 112, MenuUI uses BuildInfo.Stamp)",
+	"r79 build stamp single source BuildInfo (Number 113, MenuUI uses BuildInfo.Stamp)",
 	string.find(fs.readFile("src/client/Menu/MenuUI.luau"), "buildStamp.Text = BuildInfo.Stamp", 1, true) ~= nil
-		and string.find(fs.readFile("src/shared/BuildInfo.luau"), "Number = 112", 1, true) ~= nil
+		and string.find(fs.readFile("src/shared/BuildInfo.luau"), "Number = 113", 1, true) ~= nil
 )
 
 -- Round 55: effects pass. Visual only: no balance, cap, hitstop or copy change.

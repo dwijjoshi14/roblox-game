@@ -1,19 +1,22 @@
 --!strict
 --[[
 	TrialEnemyAnim.luau (client)
-	Gives Silt, Loam and Moth a full animation cycle on top of the server pose:
-	  * Idle: breathing, sway and a short cloth or wing twitch.
-	  * Windup: the real windup time from shared/Anim.luau (Silt 0.6 s, Loam 1.0 s,
-	    Moth 0.5 s). Every enemy pulls a bright gold tell: marks, brow or eyes turn
-	    gold and a gold outline pulses, so the tell reads in the dark.
-	  * Strike: a short lunge and arm or wing slash as the windup ends.
-	  * Hit: a sharp flinch back with the hood and arms kicking.
-	  * Death: the rig falls apart. Every part is handed to a client scatter
-	    pool, takes its own arc and spin, bounces once and fades, instead of
-	    vanishing as one block.
+	Round 113 NET-01: the server sends compact enemy rows at 10 Hz (or at once
+	on a state change) and no longer poses rig parts. This module draws every
+	limb locally from those rows using the shared EnemyNet clock:
+	  * Interpolates position, facing and animation clock between the last two
+	    rows, with short extrapolation on a dropped row and a jump guard so an
+	    enemy never freezes, slides or teleports.
+	  * Runs idle breathing/sway, leg/arm/hem walk cycles, Moth wing flutter,
+	    lantern glow and eye flicker on the same server clock for every client.
+	  * Windup tells (gold marks/brow/eyes, floor marker, raised arms) follow
+	    the server state and state clock. A late state change blends the pose
+	    through a damped charge instead of snapping.
+	  * Hit flinch, strike lunge, death collapse and scatter are drawn here from
+	    server Hit/Kill events. Damage, stagger, death and poise stay server-owned.
 
-	It reads the model pivot and the server tell colours, then writes the part
-	poses each frame. No parts, lights or emitters are added.
+	It only reads server rows and events, then writes part poses. No parts,
+	lights or emitters are added.
 --]]
 
 local RunService = game:GetService("RunService")
@@ -21,6 +24,7 @@ local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Anim = require(Shared:WaitForChild("Anim"))
 local Ease = require(Shared:WaitForChild("Ease"))
+local EnemyNet = require(Shared:WaitForChild("EnemyNet"))
 local TrialData = require(Shared:WaitForChild("TrialData"))
 local TrialRoomSites = require(Shared:WaitForChild("TrialRoomSites"))
 
@@ -28,6 +32,7 @@ export type EnemyAnim = {
 	start: (self: EnemyAnim, trialId: string, roomId: number?) -> (),
 	stop: (self: EnemyAnim) -> (),
 	setHeld: (self: EnemyAnim, held: boolean) -> (),
+	onPacket: (self: EnemyAnim, packet: any) -> (),
 	onEvent: (self: EnemyAnim, eventName: string, data: any) -> (),
 	destroy: (self: EnemyAnim) -> (),
 }
@@ -36,7 +41,6 @@ local TrialEnemyAnim = {}
 local RENDER_NAME = "TrialEnemyMotion"
 
 local GOLD = Color3.fromRGB(255, 214, 110)
-local GOLD_RGB = { GOLD.R, GOLD.G, GOLD.B }
 
 type Track = {
 	model: Model,
@@ -45,10 +49,17 @@ type Track = {
 	def: any,
 	seed: number,
 	id: number,
+	motion: EnemyNet.Motion,
+	speedMax: number,
+	spawnPos: Vector3,
+	spawnFlat: Vector3,
+	lastBase: CFrame,
 	lastPos: Vector3?,
+	lastClock: number?,
 	moving: boolean,
 	moveSpeed: number,
 	bob: number,
+	wingClock: number,
 	-- Round 56: walk step phase, Warden rise and Warden core-cut stagger.
 	stride: number,
 	isWarden: boolean,
@@ -58,6 +69,7 @@ type Track = {
 	scattered: boolean,
 	charging: boolean,
 	chargeT: number,
+	chargeVisual: number,
 	strikeT: number,
 	hitT: number,
 	parts: { [string]: BasePart? },
@@ -103,12 +115,49 @@ local function kindOf(name: string): string?
 	return nil
 end
 
-local function colorNear(a: Color3, c: { number }): boolean
-	return math.abs(a.R - c[1]) + math.abs(a.G - c[2]) + math.abs(a.B - c[3]) < 0.12
-end
-
 local function colorOf(c: { number }): Color3
 	return Color3.new(c[1], c[2], c[3])
+end
+
+-- Round 113: client-side copy of the Warden look scale. Server parts are scaled
+-- once at spawn; this scales the draw offsets and sizes the client writes so the
+-- Warden looks 1.15 times taller on every client without any server pose work.
+local function scaledLook(base: any, k: number): any
+	local copy = table.clone(base)
+	local function scaled3(v: { number }?): { number }?
+		if v == nil then
+			return nil
+		end
+		return { v[1] * k, v[2] * k, v[3] * k }
+	end
+	copy.HemSize = scaled3(base.HemSize)
+	copy.HoodOffset = scaled3(base.HoodOffset)
+	copy.BrowOffset = scaled3(base.BrowOffset)
+	copy.BodySize = scaled3(base.BodySize)
+	copy.VisorOffset = scaled3(base.VisorOffset)
+	copy.HumpOffset = scaled3(base.HumpOffset)
+	copy.Wobble = base.Wobble * k
+	copy.WindupRise = base.WindupRise * k
+	copy.Breath = base.Breath * k
+	copy.ArmOffsetX = base.ArmOffsetX * k
+	copy.ArmOffsetY = base.ArmOffsetY * k
+	copy.ArmOffsetZ = base.ArmOffsetZ * k
+	copy.MarkOffsetX = base.MarkOffsetX * k
+	copy.MarkOffsetY = base.MarkOffsetY * k
+	copy.MarkOffsetZ = base.MarkOffsetZ * k
+	copy.ShoulderOffsetX = base.ShoulderOffsetX * k
+	copy.ShoulderOffsetY = base.ShoulderOffsetY * k
+	copy.ShoulderOffsetZ = base.ShoulderOffsetZ * k
+	copy.LegOffsetX = base.LegOffsetX * k
+	copy.LegOffsetY = base.LegOffsetY * k
+	copy.LegOffsetZ = base.LegOffsetZ * k
+	if base.FistOffsetY ~= nil then
+		copy.FistOffsetY = base.FistOffsetY * k
+	end
+	if base.FistOffsetZ ~= nil then
+		copy.FistOffsetZ = base.FistOffsetZ * k
+	end
+	return copy
 end
 
 function TrialEnemyAnim.new(): EnemyAnim
@@ -222,10 +271,14 @@ function TrialEnemyAnim.new(): EnemyAnim
 	end
 
 	local function newTrack(model: Model, kind: string): Track
+		local isWarden = model:GetAttribute("Warden") == true
 		local look = if kind == "Loam"
 			then TrialData.LoamLook
 			elseif kind == "Moth" then TrialData.MothLook
 			else TrialData.SiltLook
+		if isWarden and kind == "Loam" then
+			look = scaledLook(look, TrialData.TrialTwo.Warden.Scale)
+		end
 		local parts: { [string]: BasePart } = {}
 		for _, child in model:GetChildren() do
 			if child:IsA("BasePart") then
@@ -243,6 +296,17 @@ function TrialEnemyAnim.new(): EnemyAnim
 		rim.Adornee = model
 		rim.Parent = model
 		local digits = tonumber(string.match(model.Name, "%d+") or "0") or 0
+		local spawnPivot = model:GetPivot()
+		local lookX = spawnPivot.LookVector.X
+		local lookZ = spawnPivot.LookVector.Z
+		local lookLen = math.sqrt(lookX * lookX + lookZ * lookZ)
+		local spawnFlat = if lookLen > 0.001
+			then Vector3.new(lookX / lookLen, 0, lookZ / lookLen)
+			else Vector3.new(0, 0, -1)
+		local speedMax = if kind == "Moth"
+			then TrialData.Moth.Speed
+			elseif kind == "Loam" then TrialData.Loam.Speed
+			else TrialData.Silt.Speed
 		return {
 			model = model,
 			kind = kind,
@@ -250,18 +314,26 @@ function TrialEnemyAnim.new(): EnemyAnim
 			def = Anim.Enemies[kind],
 			seed = digits * 1.37 + 0.4,
 			id = digits,
+			motion = EnemyNet.newMotion(),
+			speedMax = speedMax,
+			spawnPos = spawnPivot.Position,
+			spawnFlat = spawnFlat,
+			lastBase = spawnPivot,
 			lastPos = nil,
+			lastClock = nil,
 			moving = false,
 			moveSpeed = 0,
-			bob = digits * 1.1,
+			bob = digits * 0.7,
+			wingClock = digits * 0.7,
 			stride = digits * 0.7,
-			isWarden = model:GetAttribute("Warden") == true,
+			isWarden = isWarden,
 			riseT = 0,
 			staggerT = -1,
 			staggered = false,
 			scattered = false,
 			charging = false,
 			chargeT = 0,
+			chargeVisual = 0,
 			strikeT = -1,
 			hitT = 0,
 			parts = parts,
@@ -291,21 +363,10 @@ function TrialEnemyAnim.new(): EnemyAnim
 		return highlight
 	end
 
+	-- Round 113: the server state is the only tell source. No server colours are
+	-- read; the client draws the gold tell from the state row and state clock.
 	local function isCharging(track: Track): boolean
-		local parts = track.parts
-		if track.kind == "Moth" then
-			local eye = parts.Eye1
-			return eye ~= nil and (colorNear(eye.Color, track.look.ChargeColor) or colorNear(eye.Color, GOLD_RGB))
-		end
-		local mark = parts.Mark1
-		if mark ~= nil and (colorNear(mark.Color, track.look.ChargeColor) or colorNear(mark.Color, GOLD_RGB)) then
-			return true
-		end
-		if track.kind == "Loam" and track.look.TellColor ~= nil then
-			local brow = parts.Brow
-			return brow ~= nil and (colorNear(brow.Color, track.look.TellColor) or colorNear(brow.Color, GOLD_RGB))
-		end
-		return false
+		return track.motion.seeded and track.motion.state == EnemyNet.STATE_WINDUP
 	end
 
 	local function setTell(track: Track, on: boolean, pulse: number)
@@ -371,17 +432,17 @@ function TrialEnemyAnim.new(): EnemyAnim
 		local stepPhase = track.stride
 		local bobStep = math.abs(math.sin(stepPhase)) * def.Walk.Bob * walkW
 		-- Round 47 tells: Silt dips low before the lunge; Loam plants and lowers
-		-- its head before the heavy swing (handled below).
+		-- its head before the heavy swing (handled below). Round 113: every
+		-- charge pose follows the damped visual charge, so a late Windup row or
+		-- a Windup ending eases in and out instead of snapping.
 		local isSilt = track.kind == "Silt"
-		local rise = if track.charging
-			then (if isSilt then -(look.Dip or 0.2) * Ease.outQuad(charge) else look.WindupRise * Ease.outQuad(charge))
-			else 0
+		local rise = if isSilt
+			then -(look.Dip or 0.2) * Ease.outQuad(charge)
+			else look.WindupRise * Ease.outQuad(charge)
 		local lunge = if track.strikeT >= 0 then def.StrikeLunge * Ease.outCubic(strike) else 0
 		local pushBack = hurt * def.FlinchPush
 		local lean = look.Lean + rise * 0.25 - hurt * look.FlinchAngle
-		if track.charging then
-			lean -= (if isSilt then 0.16 else 0.08) * charge
-		end
+		lean -= (if isSilt then 0.16 else 0.08) * charge
 		if track.strikeT >= 0 then
 			lean += 0.24 * Ease.outQuad(strike)
 		end
@@ -401,7 +462,7 @@ function TrialEnemyAnim.new(): EnemyAnim
 		end
 		-- Hood and dark visor move as one piece so the eyes stay in the hood.
 		-- Loam lowers its head on the wind up (the heavy swing tell).
-		local headLower = if not isSilt and track.charging then charge * 0.26 else 0
+		local headLower = if not isSilt then charge * 0.26 else 0
 		local hoodPos = Vector3.new(
 			look.HoodOffset[1] + idlePulse * twitch * 0.1,
 			look.HoodOffset[2] + breath * 1.1 - hurt * 0.06 - headLower * 0.7,
@@ -555,7 +616,7 @@ function TrialEnemyAnim.new(): EnemyAnim
 		if not track.charging and track.strikeT < 0 and not track.moving then
 			idlePulse = math.max(0, math.sin(elapsed * 3.1 + track.seed * 2.3)) ^ 20 * def.Idle.Twitch
 		end
-		local rise = if track.charging then look.WindupRise * Ease.outQuad(charge) else 0
+		local rise = look.WindupRise * Ease.outQuad(charge)
 		local lunge = if track.strikeT >= 0 then def.StrikeLunge * Ease.outCubic(strike) else charge * 0.35
 		local pushBack = hurt * def.FlinchPush
 		local lean = look.Lean
@@ -606,7 +667,7 @@ function TrialEnemyAnim.new(): EnemyAnim
 		end
 		-- Wings: two pairs, the lower pair flaps with a lag so the wing looks layered.
 		local flapPower = 0.55 + math.clamp(track.moveSpeed * 0.02, 0, 0.3)
-		local flap = math.sin(track.bob * look.WingFlap) * flapPower
+		local flap = math.sin(track.wingClock * look.WingFlap) * flapPower
 			+ charge * 0.45
 			+ (if track.strikeT >= 0 then Ease.outQuad(strike) * 0.35 else 0)
 		local tilt = look.WingTilt or 0.2
@@ -625,7 +686,7 @@ function TrialEnemyAnim.new(): EnemyAnim
 				* CFrame.new(look.WingOffsetX + charge * 0.18 - lunge * 0.12, look.WingOffsetY, look.WingOffsetZ)
 				* CFrame.Angles(0, -sweep, -lift - hurt * 0.25)
 		end
-		local lagFlap = math.sin(track.bob * look.WingFlap - 0.7) * flapPower * 0.8
+		local lagFlap = math.sin(track.wingClock * look.WingFlap - 0.7) * flapPower * 0.8
 			+ charge * 0.25
 			+ (if track.strikeT >= 0 then Ease.outQuad(strike) * 0.2 else 0)
 		local lift2 = tilt * 0.5 + lagFlap
@@ -695,15 +756,23 @@ function TrialEnemyAnim.new(): EnemyAnim
 	local scatter: (Model, Track, any) -> ()
 
 	local function animate(track: Track, dt: number, pulse: number): ()
-		local pivot = track.model:GetPivot()
-		local pos = pivot.Position
-		local flat = Vector3.new(pivot.LookVector.X, 0, pivot.LookVector.Z)
+		local motion = track.motion
+		local seeded = EnemyNet.evaluate(motion, os.clock())
+		local pos: Vector3
+		local flat: Vector3
+		if seeded then
+			pos = Vector3.new(motion.x, motion.y, motion.z)
+			flat = Vector3.new(motion.fx, 0, motion.fz)
+		else
+			pos = track.spawnPos
+			flat = track.spawnFlat
+		end
 		if flat.Magnitude < 0.01 then
 			flat = Vector3.new(0, 0, -1)
 		else
 			flat = flat.Unit
 		end
-		local restY = if track.kind == "Moth" then 0.45 + track.look.Hover else 0.45
+		local restY = if track.kind == "Moth" then pos.Y + track.look.Hover else pos.Y
 		local clean = CFrame.lookAt(Vector3.new(pos.X, restY, pos.Z), Vector3.new(pos.X, restY, pos.Z) + flat)
 		-- Round 56: Warden rises out of the deck over 1.2 s (sinks first, then
 		-- eases up), and reels back for 0.34 s when the core is cut before it
@@ -721,17 +790,14 @@ function TrialEnemyAnim.new(): EnemyAnim
 				* CFrame.new(0.12 * reel, -0.12 * reel, 0.3 * reel)
 				* CFrame.Angles(-0.42 * reel, 0, 0.1 * reel)
 		end
+		track.lastBase = clean
 
 		local charging = isCharging(track)
-		if charging and not track.charging then
-			track.chargeT = 0
-		elseif not charging and track.charging then
+		if not charging and track.charging then
 			track.strikeT = 0
 		end
 		track.charging = charging
-		if charging then
-			track.chargeT += dt
-		end
+		track.chargeT = if seeded then motion.stateClock else 0
 		if track.strikeT >= 0 then
 			track.strikeT += dt
 			if track.strikeT >= track.def.Strike then
@@ -742,9 +808,10 @@ function TrialEnemyAnim.new(): EnemyAnim
 			track.hitT = math.max(0, track.hitT - dt)
 		end
 
-		-- Ground speed from the server position, used for stride and idle tests.
+		-- Ground speed from the interpolated server position, used for stride,
+		-- hem drag and idle tests. Tracks are drawn from rows, not a model pivot.
 		local speed = 0
-		if track.lastPos ~= nil then
+		if track.lastPos ~= nil and (not seeded or track.lastClock ~= nil) then
 			local dx = pos.X - track.lastPos.X
 			local dz = pos.Z - track.lastPos.Z
 			speed = math.sqrt(dx * dx + dz * dz) / math.max(0.0001, dt)
@@ -752,16 +819,39 @@ function TrialEnemyAnim.new(): EnemyAnim
 		track.lastPos = pos
 		track.moving = speed > 0.6
 		track.moveSpeed = Ease.damp(track.moveSpeed, if track.moving then math.clamp(speed, 0, 16) else 0, 12, dt)
-		local bobRate = if track.kind == "Loam" then 2.4 elseif track.kind == "Moth" then 9 else 3.5
-		-- Round 47: Moth wingbeat rate rises through the wind up (dive tell).
-		if track.kind == "Moth" and track.charging then
-			bobRate *= 1 + 1.4 * Ease.clamp01(track.chargeT / track.def.Windup)
+		local baseRate = if track.kind == "Loam" then 2.4 elseif track.kind == "Moth" then 9 else 3.5
+		-- Round 113: bob and step phase run on the server walk clock, so two
+		-- clients fed the same rows see the same walk. Step phase scales with
+		-- ground speed while staying on that clock.
+		if seeded then
+			if track.lastClock ~= nil then
+				local dClock = motion.clock - track.lastClock
+				if dClock > 0 then
+					track.stride += dClock * (track.def.Walk.StepRate / baseRate) * math.clamp(
+						track.moveSpeed / 4,
+						0,
+						1.4
+					)
+				end
+			end
+			track.lastClock = motion.clock
+			track.bob = motion.clock
+		else
+			track.lastClock = nil
+			track.bob += dt * (baseRate + track.moveSpeed * 0.35)
 		end
-		track.bob += dt * (bobRate + track.moveSpeed * 0.35)
-		-- Round 56: step phase follows ground speed, so the feet stay with the floor.
-		track.stride += dt * track.def.Walk.StepRate * math.clamp(track.moveSpeed / 4, 0, 1.4)
+		-- Moth wing flutter speeds up through the windup as a local small motion.
+		local wingBoost = 1
+		if track.kind == "Moth" and charging then
+			wingBoost = 1 + 1.4 * Ease.clamp01(track.chargeT / track.def.Windup)
+		end
+		track.wingClock += dt * baseRate * wingBoost
 
-		local charge = if track.charging then Ease.clamp01(track.chargeT / track.def.Windup) else 0
+		-- Round 113: damp the charge toward the server windup progress so a late
+		-- state change blends in and the end of a windup eases out.
+		local targetCharge = if charging then Ease.clamp01(track.chargeT / track.def.Windup) else 0
+		track.chargeVisual = EnemyNet.approach(track.chargeVisual, targetCharge, dt, EnemyNet.STATE_BLEND_SECONDS)
+		local charge = Ease.clamp01(track.chargeVisual)
 		local strike = if track.strikeT >= 0 then Ease.clamp01(track.strikeT / track.def.Strike) else 0
 		local hurt = if track.hitT > 0 then Ease.clamp01(track.hitT / track.def.Hit) else 0
 		local hurtEase = Ease.outQuad(hurt)
@@ -936,7 +1026,10 @@ function TrialEnemyAnim.new(): EnemyAnim
 
 	scatter = function(model: Model, track: Track, def: any)
 		clearHighlight(track)
-		local base = model:GetPivot()
+		-- Round 113: pose parts on the client, so the model pivot stays at the
+		-- spawn base. Use the last drawn base so the collapse happens where the
+		-- enemy actually is on screen, not back at its spawn point.
+		local base = track.lastBase
 		local parts: { ScatterPart } = {}
 		for _, child in model:GetChildren() do
 			if child:IsA("BasePart") then
@@ -1061,6 +1154,31 @@ function TrialEnemyAnim.new(): EnemyAnim
 							else
 								scatter(model, track, track.def)
 							end
+						end
+					end
+				end
+			end
+		end,
+		onPacket = function(_self: EnemyAnim, packet: any)
+			if not active or type(packet) ~= "table" then
+				return
+			end
+			local roomId = (packet :: any).r
+			if type(roomId) == "number" and activeRoomId ~= nil and roomId ~= activeRoomId then
+				return
+			end
+			local rows = (packet :: any).e
+			if type(rows) ~= "table" then
+				return
+			end
+			local now = os.clock()
+			for _, row in rows do
+				if type(row) == "table" and type(row[1]) == "number" then
+					local model = findModel(row[1])
+					if model ~= nil then
+						local track = tracks[model]
+						if track ~= nil then
+							EnemyNet.push(track.motion, row, now, track.speedMax)
 						end
 					end
 				end

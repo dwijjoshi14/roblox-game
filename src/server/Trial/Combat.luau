@@ -41,6 +41,7 @@ local setEvent: any = nil
 local setFor: any = nil
 local wickPostList: any = nil
 local fireFlare: any = nil
+local broadcastEnemies: any = nil
 
 -- ------------------------------------------------------------------ player state changes
 
@@ -433,12 +434,20 @@ fireFlare = function(trial: Trial, origin: Vector3): number
 	for _, enemy in room.enemies do
 		if TrialLogic.inFlareRadius(flatDistance(enemy.pos, origin)) then
 			enemy.stunLeft = math.max(enemy.stunLeft, def.Flare.StunSeconds)
-			enemy.state = "Walk"
+			if enemy.state ~= "Walk" then
+				enemy.state = "Walk"
+				enemy.stateClock = 0
+				room.enemyDirty = true
+			end
 			enemy.windupLeft = 0
 			stunned += 1
 		end
 	end
 	if stunned > 0 then
+		-- Round 113 NET-01: a state change goes out at once, not on the next tick.
+		if broadcastEnemies ~= nil then
+			broadcastEnemies(room, true)
+		end
 		setEvent(trial, TrialData.Events.Flare)
 		say(trial, def.Lines.Stun)
 	else
@@ -684,6 +693,7 @@ function Combat.bind(S: any)
 	setEvent = S.setEvent
 	setFor = S.setFor
 	wickPostList = S.wickPostList
+	broadcastEnemies = S.broadcastEnemies
 end
 
 return Combat

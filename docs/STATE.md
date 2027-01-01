@@ -1,12 +1,12 @@
 # MERIDIAN state (single source of truth)
 
-Last updated: round 112, 2027-01-01.
+Last updated: round 113, 2027-01-01.
 
 ## Build
 
-- Repo BUILD: **112** (`src/shared/BuildInfo.luau`, `Number = 112`).
-- Last live BUILD verified on a real join: **112**. Place `72188282576032`, universe `10795591317`, `persistedToCloud` true. Live stamp read BUILD 112 at 1280x901 and 1920x1080 (`~/Pictures/v112_stamp_both_sizes.png`).
-- Previous live build: BUILD 111, commit `5b0f2b3`.
+- Repo BUILD: **113** (`src/shared/BuildInfo.luau`, `Number = 113`).
+- Last live BUILD verified on a real join: **113**. Place `72188282576032`, universe `10795591317`, `persistedToCloud` true. Live stamp read BUILD 113 at 1280x901 and 1920x1080 (`~/Pictures/v113_stamp_both_sizes.png`).
+- Previous live build: BUILD 112, commit `e5632cd`.
 
 ## Config flags (current state)
 
@@ -48,7 +48,7 @@ The five approved roadmap documents live unchanged in `docs/roadmap/`:
 - `docs/roadmap/VFX_AND_ANIMATION_BLUEPRINT.md`
 - `docs/roadmap/UI_UX_DESIGN.md`
 
-Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01 (done), NET-01, BAL-01, CMB-01, CMB-02, INP-01, UI-01, VFX-01, TRL-02, ST-01, GFT-01, AUD-01, WLD-01, BOS-01, QA-01.
+Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01 (done), NET-01 (done), BAL-01, CMB-01, CMB-02, INP-01, UI-01, VFX-01, TRL-02, ST-01, GFT-01, AUD-01, WLD-01, BOS-01, QA-01.
 
 ## Room placement (ARC-02, round 110)
 
@@ -97,3 +97,13 @@ Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01 (done
 - Studio proof: BUILD 112 published to place `72188282576032` with `persistedToCloud: true`; cloud Linked Play menu read `SAVE: 999 marks, cleared 5 // DataStore` and `BUILD 112` (`~/Pictures/v112_studio_menu.png`). A legal-speed bot cleared Trial One (61 swings, 27 dodges, 3 flares, 81 hp left) with zero `[MoveCheck]` warnings. A scripted client `root.CFrame + 20` test snapped back, logged exactly one line `[MoveCheck] blocked player=redzsz_14 distance=10.26 state=walk`, refused Swing and Dodge during the 3 s block, accepted them after expiry, and did not kick the player.
 - Live join stamp read BUILD 112 at 1280x901 and 1920x1080 (`~/Pictures/v112_stamp_both_sizes.png`).
 - Weakest thing a player would notice: a hard rubber-band snap and a 3 s swing/dodge lock with no on-screen message after a severe lag spike.
+
+## Enemy net (NET-01, round 113)
+
+- `src/shared/EnemyNet.luau` defines the flat 9-number enemy row `[id, x, y, z, facingX, facingZ, stateCode, animClock, stateClock]` (Walk 1, Windup 2), 10 Hz cadence, 0.25 s extrapolation cap, 1.35x speed slack, 0.14 s state blend and `approach` easing. `tests/enemynet.spec.luau` covers interpolation, clocks, blend, dropped rows and jump rejection.
+- Server `EnemyBrain` owns root position, flat facing, state, animation bob clock and state clock. It no longer runs the per-tick pose functions and writes no rig part properties after spawn. `broadcastEnemies` sends one packet `{ r = roomId, e = rows }` through `Net.TrialEnemyState` to room members at 10 Hz, or immediately on `enemyDirty` (state change) and from `Combat.fireFlare`. Death keeps only the rig reference until `DeathSeconds + DYING_GRACE` (0.5 s), then destroys it; the client draws collapse and scatter.
+- Client `TrialEnemyAnim` keeps one Motion per rig and interpolates from the displayed pose to each row over 0.1 s; late state changes blend rather than snap, dropped rows extrapolate briefly, large jumps are rejected and movement is capped at 1.35x walk speed. Legs, arms and body bob are posed locally on the server animation clock; lantern glow, eye flicker and Moth wing flutter stay client side. Warden look scaling is applied on the client. On Kill, the client scatters at once, except the Warden reels for 0.34 s first. Hit detection, damage, stagger, death and rewards stay server-side in `Combat`; there is no client hit test.
+- Cost: before replicated pose property writes/enemy/s were Silt 200 walk / 220 windup, Loam 250/280, Moth 160/180, with 0 remote calls; after they are 0 rig property writes after spawn and 10 rows/enemy/s (remote calls/enemy/s: 10 solo, 2.5 in a 4-enemy room). Before server pose cost was Silt 0.1825, Loam 0.1802, Moth 0.1082 ms/enemy/s at 10 Hz; after full broadcast is 0.1232 ms/enemy/s solo, 0.0435 in a 4-enemy room and 0.0385 in a 7-enemy room (pack 0.417 us/row; sends 12.32/17.40/26.92 us). Client draw pass measured 0.2218 ms/frame with 0 enemies, 1.1371 with 4 and 1.7797 with 7: about 0.23 ms/enemy/frame. Measured packet gaps: 0.1109 s average / 0.1461 s max (Trial One) and 0.1113 / 0.1507 (Trial Two); JSON row size about 135 bytes/enemy.
+- Studio proof: Trial One waves 1 and 3 observed walking Silt (travel 39.14 studs, leg 0.1732, arm 0.2610, bob 0.3650), Moth in air (body Y 1.760-2.286, wing flutter 0.0002-0.0005 local), Loam heavy step (travel 11.86, leg 0.1450, arm 0.3058, bob 0.6317). Trial Two wave 3 Warden showed 1.15x body size (2.64 x 1.32 x 1.90), rose and walked about 5.6 studs with leg 0.1485 / arm 0.3134. Normal Swing remote hits and kills still landed through `Combat`; the Warden core cut fired, the 0.34 s stagger and scatter played, and the flare grant rose 3 -> 4.
+- Published BUILD 113 to place `72188282576032` with `persistedToCloud: true`; live join stamp read BUILD 113 at 1280x901 and 1920x1080 (`~/Pictures/v113_stamp_both_sizes.png`).
+- Weakest thing a player would notice: on a bad connection a windup tell can arrive up to one 0.1 s send late and blends over 0.14 s, so a strike can look slightly quicker than in round 112.

@@ -221,6 +221,9 @@ local Net = {
 	--   server -> client  TrialState(snapshot)  authoritative state, line and event id
 	TrialAction = getRemote("RemoteEvent", Config.Remotes.TrialAction) :: RemoteEvent,
 	TrialState = getRemote("RemoteEvent", Config.Remotes.TrialState) :: RemoteEvent,
+	-- Round 113 NET-01: server -> client compact enemy rows { r = roomId, e = rows }.
+	-- The server owns position, facing, state and clocks; the client only draws.
+	TrialEnemyState = getRemote("RemoteEvent", Config.Remotes.TrialEnemyState) :: RemoteEvent,
 }
 
 return Net

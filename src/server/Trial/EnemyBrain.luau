@@ -2,9 +2,17 @@
 --[[
 	EnemyBrain.luau (server/Trial)
 	Moved from Services/TrialService.luau. Same functions, same order.
+
+	Round 113 NET-01: the server owns each enemy's root position, facing,
+	state, animation clock and state clock. It never poses rig parts after the
+	one spawn PivotTo. updateEnemies broadcasts a compact row per living enemy
+	to the room at 10 Hz, or at once on a state change (Combat.fireFlare calls
+	EnemyBrain.broadcastEnemies(room, true)). The client poses the limbs.
 ]]
 local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local EnemyNet = require(Shared:WaitForChild("EnemyNet"))
+local Net = require(Shared:WaitForChild("Net"))
 local TrialData = require(Shared:WaitForChild("TrialData"))
 local TrialLogic = require(Shared:WaitForChild("TrialLogic"))
 local TrialSet = require(script.Parent.Parent:WaitForChild("TrialSet"))
@@ -99,18 +107,24 @@ local function spawnEnemy(room: Room, wave: number, kind: string, pointName: str
 	local pos = Vector3.new(point.X, 0.45, point.Z)
 	local focus = if room.trialId == "trial-two" then Vector3.new(o.X, 0.45, o.Z + 4) else Vector3.new(o.X, 0.45, o.Z)
 	local base = CFrame.lookAt(pos, focus)
+	-- One pose at spawn only. After this the server never moves rig parts.
 	rig.model:PivotTo(base)
 	local edef = enemyDefFor(room.def, kind)
 	local look = lookFor(kind)
 	-- Round 53: the Warden Loam stands 1.15 times taller. Its part sizes and
-	-- pose offsets scale once here; the pose loop reads enemy.look as before,
-	-- so nothing per frame changes. Same rig, same stats, no new parts.
+	-- look offsets scale once here. The client scales its own copy for drawing.
 	if warden == true then
 		local scale = TrialData.TrialTwo.Warden.Scale
 		look = scaledLook(look, scale)
 		for _, part in rig.parts do
 			part.Size *= scale
 		end
+	end
+	local lv = base.LookVector
+	local flatLen = math.sqrt(lv.X * lv.X + lv.Z * lv.Z)
+	local faceX, faceZ = 0, -1
+	if flatLen > 0.001 then
+		faceX, faceZ = lv.X / flatLen, lv.Z / flatLen
 	end
 	local enemy: Enemy = {
 		id = id,
@@ -121,13 +135,14 @@ local function spawnEnemy(room: Room, wave: number, kind: string, pointName: str
 		pos = pos,
 		hp = edef.Health,
 		state = "Walk",
+		stateClock = 0,
+		faceX = faceX,
+		faceZ = faceZ,
 		windupLeft = 0,
 		stunLeft = 0,
 		attackCooldown = 0,
 		bob = id * 0.7,
-		charging = false,
 		hurtLeft = 0,
-		poseBase = base,
 		warden = warden == true,
 	}
 	-- Round 55: replicated flag so the client can give the Warden a presence
@@ -136,18 +151,22 @@ local function spawnEnemy(room: Room, wave: number, kind: string, pointName: str
 		rig.model:SetAttribute("Warden", true)
 	end
 	table.insert(room.enemies, enemy)
+	room.enemyDirty = true
 end
 
 local function removeEnemyAt(room: Room, index: number, burst: boolean)
 	local enemy = room.enemies[index]
 	table.remove(room.enemies, index)
+	room.enemyDirty = true
 	if burst then
 		local set = setFor(room)
 		emitMotes(set, enemy.pos + Vector3.new(0, 0.7, 0), TrialData.Feedback.KillMotes)
+		-- The client draws the collapse and scatter. The server only keeps the
+		-- rig reference until the client death animation has finished, then
+		-- destroys it. No part CFrames or Transparencies are written here.
 		table.insert(room.dying, {
 			rig = enemy.rig,
 			look = enemy.look,
-			base = enemy.poseBase,
 			elapsed = 0,
 			seed = enemy.id,
 		})
@@ -156,7 +175,7 @@ local function removeEnemyAt(room: Room, index: number, burst: boolean)
 	end
 end
 
--- ------------------------------------------------------------------ enemy movement and poses
+-- ------------------------------------------------------------------ enemy movement
 
 local DOOR_Z = -7.9
 local DOOR_HALF = 2.2
@@ -259,130 +278,27 @@ local function moveEnemy(room: Room, enemy: Enemy, aim: Vector3, dt: number, spe
 	enemy.pos = Vector3.new(o.X + nextX, 0.45, o.Z + nextZ)
 end
 
-local function poseSilt(room: Room, enemy: Enemy, targetPos: Vector3)
-	local look = enemy.look
-	local edef = enemyDefFor(room.def, enemy.kind)
-	local rig = enemy.rig
-	local windup = math.max(0.01, edef.Windup)
-	local rise = if enemy.state == "Windup" then (look.WindupRise or 0.32) * (1 - enemy.windupLeft / windup) else 0
-	local tell = if rig.brow ~= nil and enemy.state == "Windup"
-		then math.clamp(1 - enemy.windupLeft / windup, 0, 1)
-		else 0
-	local armRaise = tell * (look.ArmRaise or 0)
-	local bob = math.sin(enemy.bob) * look.Wobble * 0.4
-	local pos = Vector3.new(enemy.pos.X, 0.45 + rise + bob, enemy.pos.Z)
-	local face = Vector3.new(targetPos.X, 0.45, targetPos.Z)
-	if flatDistance(enemy.pos, targetPos) < 0.05 then
-		face = pos + Vector3.new(0, 0, -1)
-	end
-	local hurt = if enemy.hurtLeft > 0 then math.clamp(enemy.hurtLeft / look.HurtTime, 0, 1) else 0
-	local breath = math.sin(enemy.bob * look.BreathSpeed + enemy.id * 0.9)
-	local breathLift = breath * look.Breath
-	local sway = math.sin(enemy.bob * 0.8 + enemy.id * 1.3) * look.Sway
-	-- Slight forward lean, a walk sway, and a sharp back flinch on a hit.
-	local lean = look.Lean + rise * 0.25 - hurt * look.FlinchAngle
-	local base = CFrame.lookAt(pos, face) * CFrame.Angles(lean, 0, sway)
-	enemy.poseBase = base
-	rig.model:PivotTo(base)
-	rig.body.CFrame = base * CFrame.new(0, breathLift, 0)
-	rig.hood.CFrame = base
-		* CFrame.new(look.HoodOffset[1], look.HoodOffset[2] + breathLift * 1.35 - hurt * 0.06, look.HoodOffset[3])
-		* CFrame.Angles(hurt * 0.22, 0, -sway * 0.5)
-	local armSwing = sway * 0.6 + hurt * 0.35
-	local armY = look.ArmOffsetY + breathLift * 0.5 + tell * 0.5
-	rig.armL.CFrame = base
-		* CFrame.new(-look.ArmOffsetX, armY, look.ArmOffsetZ)
-		* CFrame.Angles(0, 0, -armSwing - armRaise)
-	rig.armR.CFrame = base
-		* CFrame.new(look.ArmOffsetX, armY, look.ArmOffsetZ)
-		* CFrame.Angles(0, 0, armSwing + armRaise)
-	if rig.brow ~= nil and look.BrowSize ~= nil then
-		rig.brow.CFrame = base
-			* CFrame.new(look.BrowOffset[1], look.BrowOffset[2] + breathLift - hurt * 0.04, look.BrowOffset[3])
-			* CFrame.Angles(-tell * 0.35, 0, 0)
-	end
-	for i, mark in rig.marks do
-		local side = if i == 1 then -1 else 1
-		mark.CFrame = base
-			* CFrame.new(side * look.MarkOffsetX, look.MarkOffsetY + breathLift * 0.9, look.MarkOffsetZ - hurt * 0.05)
-	end
-	-- Wet-cloth motion: the hem drags behind the walk, widening and narrowing like soaked cloth.
-	local width = 1 + 0.16 * math.sin(enemy.bob * 2.1 + enemy.id)
-	local height = 0.86 + 0.22 * math.sin(enemy.bob * 1.3 + 1 + enemy.id)
-	local depth = 1 + 0.1 * math.sin(enemy.bob * 1.7 + enemy.id)
-	rig.hem.Size = Vector3.new(look.HemSize[1] * width, look.HemSize[2] * height, look.HemSize[3] * depth)
-	local drag = math.sin(enemy.bob * 0.9 + enemy.id) * look.Wobble
-	local hem = base
-		* CFrame.new(0, -0.32 - (1 - height) * 0.2, 0.1 + drag)
-		* CFrame.Angles(math.sin(enemy.bob * 1.4) * 0.12, drag * 1.1, math.sin(enemy.bob * 1.7 + enemy.id) * 0.08)
-	rig.hem.CFrame = hem
-
-	local charging = enemy.state == "Windup" and enemy.stunLeft <= 0
-	if charging ~= enemy.charging then
-		enemy.charging = charging
-		local c = if charging then look.ChargeColor else look.MarkColor
-		local markColor = Color3.new(c[1], c[2], c[3])
-		for _, mark in rig.marks do
-			mark.Color = markColor
-		end
-		if rig.brow ~= nil and look.TellColor ~= nil and look.BrowColor ~= nil then
-			local bc = if charging then look.TellColor else look.BrowColor
-			rig.brow.Color = Color3.new(bc[1], bc[2], bc[3])
-		end
+-- Flat unit facing toward the current target. Sent to clients so they pose
+-- the limbs toward the Bearer without reading server part CFrames.
+local function faceEnemy(enemy: Enemy, targetPos: Vector3)
+	local dx = targetPos.X - enemy.pos.X
+	local dz = targetPos.Z - enemy.pos.Z
+	local len = math.sqrt(dx * dx + dz * dz)
+	if len > 0.05 then
+		enemy.faceX = dx / len
+		enemy.faceZ = dz / len
 	end
 end
 
--- Moth: hovers at chest height, wings flutter faster on the windup and its two
--- glowing eyes turn gold before the strike.
-local function poseMoth(room: Room, enemy: Enemy, targetPos: Vector3)
-	local look = enemy.look
-	local edef = enemyDefFor(room.def, enemy.kind)
-	local rig = enemy.rig
-	local windup = math.max(0.01, edef.Windup)
-	local charging = enemy.state == "Windup" and enemy.stunLeft <= 0
-	local tell = if charging then math.clamp(1 - enemy.windupLeft / windup, 0, 1) else 0
-	local bob = math.sin(enemy.bob) * look.Wobble
-	local hover = look.Hover + bob + tell * (look.WindupRise or 0.25)
-	local pos = Vector3.new(enemy.pos.X, 0.45 + hover, enemy.pos.Z)
-	local face = Vector3.new(targetPos.X, 0.45 + hover, targetPos.Z)
-	if flatDistance(enemy.pos, targetPos) < 0.05 then
-		face = pos + Vector3.new(0, 0, -1)
+-- Every state transition resets the server state clock; clients blend to the
+-- new state and use this clock for windup tells.
+local function setEnemyState(enemy: Enemy, state: "Walk" | "Windup"): boolean
+	if enemy.state == state then
+		return false
 	end
-	local hurt = if enemy.hurtLeft > 0 then math.clamp(enemy.hurtLeft / look.HurtTime, 0, 1) else 0
-	local sway = math.sin(enemy.bob * 0.8 + enemy.id * 1.3) * look.Sway
-	local lean = look.Lean + tell * 0.22 - hurt * look.FlinchAngle
-	local base = CFrame.lookAt(pos, face) * CFrame.Angles(lean, 0, sway)
-	enemy.poseBase = base
-	rig.model:PivotTo(base)
-	local lunge = tell * 0.4
-	rig.body.CFrame = base * CFrame.new(0, 0, -lunge)
-	local flap = math.sin(enemy.bob * look.WingFlap) * 0.55 + tell * 0.45
-	rig.wingL.CFrame = base
-		* CFrame.new(-look.WingOffsetX - tell * 0.18, look.WingOffsetY, look.WingOffsetZ - lunge)
-		* CFrame.Angles(0, 0, flap)
-	rig.wingR.CFrame = base
-		* CFrame.new(look.WingOffsetX + tell * 0.18, look.WingOffsetY, look.WingOffsetZ - lunge)
-		* CFrame.Angles(0, 0, -flap)
-	for i, eye in rig.eyes do
-		local side = if i == 1 then -1 else 1
-		eye.CFrame = base * CFrame.new(side * look.EyeOffsetX, look.EyeOffsetY, look.EyeOffsetZ - lunge - hurt * 0.04)
-	end
-	if charging ~= enemy.charging then
-		enemy.charging = charging
-		local c = if charging then look.ChargeColor else look.EyeColor
-		local eyeColor = Color3.new(c[1], c[2], c[3])
-		for _, eye in rig.eyes do
-			eye.Color = eyeColor
-		end
-	end
-end
-
-local function poseEnemy(room: Room, enemy: Enemy, targetPos: Vector3)
-	if enemy.kind == "Moth" then
-		poseMoth(room, enemy, targetPos)
-	else
-		poseSilt(room, enemy, targetPos)
-	end
+	enemy.state = state
+	enemy.stateClock = 0
+	return true
 end
 
 -- Nearest standing Bearer in the shared room.
@@ -406,26 +322,56 @@ local function nearestMember(room: Room, fromPos: Vector3): (Trial?, Vector3?)
 	return bestTrial, bestPos
 end
 
--- Death collapse: the body tips, sinks through the floor and fades, then is destroyed.
+-- Round 113 NET-01: one compact packet per send. Rows are flat arrays of nine
+-- numbers, no part instances and no property replication. Normal cadence is
+-- 10 Hz; updateEnemies marks enemyDirty on a state change so the same tick
+-- sends at once, and Combat.fireFlare calls this with immediate=true when a
+-- flare stuns an enemy between ticks.
+local function broadcastEnemies(room: Room, immediate: boolean?)
+	local now = os.clock()
+	if not immediate and not room.enemyDirty and now - room.enemySentAt < EnemyNet.SEND_INTERVAL - 0.005 then
+		return
+	end
+	local rows = {}
+	for i, enemy in room.enemies do
+		rows[i] = EnemyNet.pack(
+			enemy.id,
+			enemy.pos.X,
+			enemy.pos.Y,
+			enemy.pos.Z,
+			enemy.faceX,
+			enemy.faceZ,
+			EnemyNet.stateCode(enemy.state) or EnemyNet.STATE_WALK,
+			enemy.bob,
+			enemy.stateClock
+		)
+	end
+	if #rows == 0 and not room.enemySentAny then
+		room.enemyDirty = false
+		return
+	end
+	local packet = { r = room.id, e = rows }
+	for _, member in room.members do
+		local player = member.player
+		if player.Parent ~= nil then
+			Net.TrialEnemyState:FireClient(player, packet)
+		end
+	end
+	room.enemySentAt = now
+	room.enemyDirty = false
+	room.enemySentAny = #rows > 0
+end
+
+-- Death cleanup: the client draws the collapse, fade and scatter. The server
+-- keeps the anchored rig until that client animation has finished, then
+-- destroys it. No part CFrames or Transparencies are written on the server.
+local DYING_GRACE = 0.5
+
 local function updateDying(room: Room, dt: number)
 	for i = #room.dying, 1, -1 do
 		local dying = room.dying[i]
 		dying.elapsed += dt
-		local look = dying.look
-		local p = math.clamp(dying.elapsed / look.DeathSeconds, 0, 1)
-		local fallT = math.clamp(p / 0.55, 0, 1)
-		local fall = 1 - (1 - fallT) ^ 2
-		local sinkT = math.clamp((p - 0.35) / 0.65, 0, 1)
-		local sink = sinkT * sinkT * look.DeathSink
-		local cf = dying.base
-			* CFrame.new(0, -sink, 0.12 * fall)
-			* CFrame.Angles(-look.DeathFall * fall, 0, math.sin(dying.seed) * 0.18 * fall)
-		dying.rig.model:PivotTo(cf)
-		local alpha = math.clamp((p - 0.7) / 0.3, 0, 1)
-		for _, part in dying.rig.parts do
-			part.Transparency = alpha
-		end
-		if p >= 1 then
+		if dying.elapsed >= dying.look.DeathSeconds + DYING_GRACE then
 			dying.rig.model:Destroy()
 			table.remove(room.dying, i)
 		end
@@ -442,6 +388,7 @@ local function updateEnemies(room: Room, dt: number)
 		-- Loam moves slow and breathes heavy; Moth beats its wings fast.
 		local bobRate = if enemy.kind == "Loam" then 2.4 elseif enemy.kind == "Moth" then 9 else 3.5
 		enemy.bob += dt * bobRate
+		enemy.stateClock += dt
 		if enemy.hurtLeft > 0 then
 			enemy.hurtLeft = math.max(0, enemy.hurtLeft - dt)
 		end
@@ -465,6 +412,7 @@ local function updateEnemies(room: Room, dt: number)
 			if postIndex ~= nil and postPos ~= nil then
 				enemy.attackCooldown = 0
 				moveEnemy(room, enemy, Vector3.new(postPos.X, 0, postPos.Z), dt, edef.Speed)
+				faceEnemy(enemy, postPos)
 				if flatDistance(enemy.pos, postPos) <= 1.3 then
 					room.wickLit[postIndex] = false
 					enemy.snuffLock = 3.0
@@ -479,13 +427,14 @@ local function updateEnemies(room: Room, dt: number)
 					roomSay(room, `Soot snuffs Wick Post {postIndex}. The ring goes cold.`)
 					roomDirty(room)
 				end
-				poseEnemy(room, enemy, postPos)
 				continue
 			end
 		end
 		if enemy.stunLeft > 0 then
 			enemy.stunLeft -= dt
-			enemy.state = "Walk"
+			if setEnemyState(enemy, "Walk") then
+				room.enemyDirty = true
+			end
 			enemy.windupLeft = 0
 		elseif enemy.state == "Windup" then
 			enemy.windupLeft -= dt
@@ -509,7 +458,9 @@ local function updateEnemies(room: Room, dt: number)
 						damageBearer(target, edef.Damage, enemy.kind, enemy.pos)
 					end
 				end
-				enemy.state = "Walk"
+				if setEnemyState(enemy, "Walk") then
+					room.enemyDirty = true
+				end
 				enemy.attackCooldown = edef.Cooldown
 				if room.enemies[i] ~= enemy then
 					continue
@@ -527,12 +478,15 @@ local function updateEnemies(room: Room, dt: number)
 				then true
 				else insideCarriage(room, enemy.pos) == insideCarriage(room, targetPos)
 			if sameZone and enemy.attackCooldown <= 0 and flatDistance(enemy.pos, targetPos) <= edef.AttackRange then
-				enemy.state = "Windup"
+				if setEnemyState(enemy, "Windup") then
+					room.enemyDirty = true
+				end
 				enemy.windupLeft = edef.Windup
 			end
 		end
-		poseEnemy(room, enemy, targetPos)
+		faceEnemy(enemy, targetPos)
 	end
+	broadcastEnemies(room)
 end
 
 local EnemyBrain = {}
@@ -546,9 +500,8 @@ function EnemyBrain.install(S: any)
 	S.removeEnemyAt = removeEnemyAt
 	S.aimPoint = aimPoint
 	S.moveEnemy = moveEnemy
-	S.poseSilt = poseSilt
-	S.poseMoth = poseMoth
-	S.poseEnemy = poseEnemy
+	S.faceEnemy = faceEnemy
+	S.broadcastEnemies = broadcastEnemies
 	S.nearestMember = nearestMember
 	S.updateDying = updateDying
 	S.updateEnemies = updateEnemies

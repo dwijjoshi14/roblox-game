@@ -17,15 +17,18 @@ export type Enemy = {
 	pos: Vector3,
 	hp: number,
 	state: EnemyState,
+	-- Round 113 NET-01: seconds in the current state; reset on every change.
+	stateClock: number,
+	-- Round 113 NET-01: flat unit facing sent to clients; server owns it.
+	faceX: number,
+	faceZ: number,
 	windupLeft: number,
 	stunLeft: number,
 	attackCooldown: number,
 	bob: number,
-	charging: boolean,
 	hurtLeft: number,
 	-- Round 105: seconds before this Soot can snuff another lit post.
 	snuffLock: number?,
-	poseBase: CFrame,
 	-- Round 53: true on the wave 3 Trial Two Loam at SpanEdge (the Warden).
 	warden: boolean,
 }
@@ -33,7 +36,6 @@ export type Enemy = {
 export type DyingEnemy = {
 	rig: any,
 	look: any,
-	base: CFrame,
 	elapsed: number,
 	seed: number,
 }
@@ -186,6 +188,12 @@ export type Room = {
 	enemies: { Enemy },
 	dying: { DyingEnemy },
 	nextEnemyId: number,
+	-- Round 113 NET-01: enemy packet cadence. enemyDirty forces a send on a
+	-- state change; enemySentAt throttles normal sends to 10 Hz; enemySentAny
+	-- remembers that a non-empty packet went out so one empty packet can clear.
+	enemyDirty: boolean,
+	enemySentAt: number,
+	enemySentAny: boolean,
 	paused: boolean,
 	pausedAt: number,
 	finalWarned: boolean,

@@ -831,9 +831,10 @@ return function(check: (string, boolean) -> ())
 			and string.find(serverSource, "task.spawn(function()", 1, true) ~= nil
 	)
 	check(
-		"TrialService collapses dead Silt",
+		"TrialService cleans dead Silt after client death draw",
 		string.find(serverSource, "updateDying", 1, true) ~= nil
-			and string.find(serverSource, "DeathSink", 1, true) ~= nil
+			and string.find(serverSource, "DYING_GRACE", 1, true) ~= nil
+			and string.find(serverSource, "dying.rig.model:Destroy()", 1, true) ~= nil
 	)
 	check("TrialService emits hit motes", string.find(serverSource, "TrialData.Feedback.HitMotes", 1, true) ~= nil)
 	check("TrialService sets flare feedback payload", string.find(serverSource, "trial.flareId", 1, true) ~= nil)
