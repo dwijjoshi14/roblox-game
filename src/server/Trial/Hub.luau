@@ -121,6 +121,23 @@ export type Trial = {
 	hurtZ: number,
 	-- Round 104: seconds spent in the dark on Trial Three (Cold grace).
 	coldGrace: number,
+	-- Round 112 SEC-01: server movement check. moveReady is false until room
+	-- landing completes. The accepted point and short state grace are kept in
+	-- flat world coordinates; moveRoot catches a respawned character.
+	moveReady: boolean,
+	moveSeeded: boolean,
+	moveRoot: BasePart?,
+	moveX: number,
+	moveY: number,
+	moveZ: number,
+	moveAt: number,
+	moveGraceUntil: number,
+	moveGraceState: string,
+	moveViolations: number,
+	moveFirstAt: number,
+	moveBlockedUntil: number,
+	moveLastDistance: number,
+	moveLastState: string,
 }
 
 export type Room = {

@@ -34,6 +34,7 @@ local EnemyBrain = require(TrialFolder:WaitForChild("EnemyBrain"))
 local Kiosk = require(TrialFolder:WaitForChild("Kiosk"))
 local Patrons = require(TrialFolder:WaitForChild("Patrons"))
 local DevCommands = require(TrialFolder:WaitForChild("DevCommands"))
+local MoveCheck = require(TrialFolder:WaitForChild("MoveCheck"))
 
 type Trial = Hub.Trial
 
@@ -49,6 +50,7 @@ EnemyBrain.install(S)
 Kiosk.install(S)
 Patrons.install(S)
 DevCommands.install(S)
+MoveCheck.install(S)
 
 local trials = Hub.trials
 local limitAction = Hub.limitAction
@@ -56,6 +58,7 @@ local send = S.send
 local togglePause = S.togglePause
 local startTrial = S.startTrial
 local returnToPlatform = S.returnToPlatform
+local forgiveMove = S.forgiveMove
 local handleBuy = S.handleBuy
 local handleSwing = S.handleSwing
 local handleDodge = S.handleDodge
@@ -175,6 +178,7 @@ EnemyBrain.bind(S)
 Kiosk.bind(S)
 Patrons.bind(S)
 DevCommands.bind(S)
+MoveCheck.bind(S)
 
 local function onCharacterAdded(player: Player, character: Model)
 	task.wait(0.1)
@@ -182,6 +186,7 @@ local function onCharacterAdded(player: Player, character: Model)
 	local trial = trials[player]
 	if trial and trial.phase == "Active" and character.Parent then
 		character:PivotTo(trial.spawn)
+		forgiveMove(player, trial, "teleport")
 	end
 end
 

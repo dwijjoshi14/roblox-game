@@ -1,12 +1,12 @@
 # MERIDIAN state (single source of truth)
 
-Last updated: round 111, 2027-01-01.
+Last updated: round 112, 2027-01-01.
 
 ## Build
 
-- Repo BUILD: **111** (`src/shared/BuildInfo.luau`, `Number = 111`).
-- Last live BUILD verified on a real join: **111**. Place `72188282576032`, universe `10795591317`, `persistedToCloud` true. Live stamp read BUILD 111 at 1280x901 and 1920x1080 (`~/Pictures/v111_stamp_both_sizes.png`).
-- Previous live build: BUILD 110, commit `dfcbbb2`.
+- Repo BUILD: **112** (`src/shared/BuildInfo.luau`, `Number = 112`).
+- Last live BUILD verified on a real join: **112**. Place `72188282576032`, universe `10795591317`, `persistedToCloud` true. Live stamp read BUILD 112 at 1280x901 and 1920x1080 (`~/Pictures/v112_stamp_both_sizes.png`).
+- Previous live build: BUILD 111, commit `5b0f2b3`.
 
 ## Config flags (current state)
 
@@ -48,7 +48,7 @@ The five approved roadmap documents live unchanged in `docs/roadmap/`:
 - `docs/roadmap/VFX_AND_ANIMATION_BLUEPRINT.md`
 - `docs/roadmap/UI_UX_DESIGN.md`
 
-Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01, NET-01, BAL-01, CMB-01, CMB-02, INP-01, UI-01, VFX-01, TRL-02, ST-01, GFT-01, AUD-01, WLD-01, BOS-01, QA-01.
+Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01 (done), NET-01, BAL-01, CMB-01, CMB-02, INP-01, UI-01, VFX-01, TRL-02, ST-01, GFT-01, AUD-01, WLD-01, BOS-01, QA-01.
 
 ## Room placement (ARC-02, round 110)
 
@@ -85,3 +85,15 @@ Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01, NET-
 - Marks cap stays 999: the HUD, hub board and old saves are built around three digits. Review note for DAT-01; no economy change.
 - Round 111 Studio proof (cloud-linked `Place_r111.rbxlx`): first load line `[Save] source=DataStore marks=700 cleared=4 ... error=none`; Trial One clear saved to `marks=870 clears=5`; stop and restart Play read `[Save] source=DataStore marks=870 cleared=5 ... error=none` and menu `SAVE: 870 marks, cleared 5  //  DataStore` (`~/Pictures/v111_studio_menu.png`, `~/Pictures/v111_studio_rejoin_menu.png`). Live BUILD 111 stamp read at both sizes (`~/Pictures/v111_stamp_both_sizes.png`).
 - Round 110 weak-spot check: Trial Two opened in `TrialRoom_1` at `-6000` and returned to `Menu` after clear; Trial Three opened in `TrialRoom_2` with the Studio flag. The fail return path was not separately driven.
+
+## Server movement check (SEC-01, round 112)
+
+- `src/server/Trial/MoveCheck.luau` runs once per tick on active, unpaused, ready trial rooms only, through `room.members` (never the whole server player list). It compares flat X/Z displacement with the last accepted point so normal jumps stay legal.
+- Budgets: walk/run 24 studs/s (`Anim.Player.Run.Speed`), dodge 33.33 (walk + 8 / 0.24), knockback 28.57 (walk + 4 / 0.14); tolerance 1.15 plus pad 0.25 studs, elapsed clamped to 0.5 s, knockback allowance floored at 4.25 studs for short ticks. Grace: dodge 0.74 s, knockback 0.54 s, teleport/entry 1.0 s.
+- Server teleports reset the accepted point through `forgiveMove` (room entry and landing, respawn, bounds reset, hub return, Trial Two break). `moveReady` stays false until landing completes.
+- A violation snaps back to the last accepted point and zeroes velocity. Three violations within 2.0 s block swings and dodges for 3.0 s and log one line `[MoveCheck] blocked player=<name> distance=<%.2f> state=<state>`. Never kicks.
+- Measured cost in Studio server (fake 4-member room, 50,000 room checks / 200,000 member checks): 0.172289 s total, **3.446 µs per 4-player room tick**, **0.861 µs per player per tick**. No new parts; no allocation on the legal path.
+- Spec: `tests/movecheck.spec.luau` covers legal run distance, illegal 6.5-stud tick with snap and count, legal dodge, legal knockback, server teleport across sites, three-violation block and single log line, and wiring. `scripts/check.sh` exit 0; `tests/trial.spec.luau` pins BUILD 112.
+- Studio proof: BUILD 112 published to place `72188282576032` with `persistedToCloud: true`; cloud Linked Play menu read `SAVE: 999 marks, cleared 5 // DataStore` and `BUILD 112` (`~/Pictures/v112_studio_menu.png`). A legal-speed bot cleared Trial One (61 swings, 27 dodges, 3 flares, 81 hp left) with zero `[MoveCheck]` warnings. A scripted client `root.CFrame + 20` test snapped back, logged exactly one line `[MoveCheck] blocked player=redzsz_14 distance=10.26 state=walk`, refused Swing and Dodge during the 3 s block, accepted them after expiry, and did not kick the player.
+- Live join stamp read BUILD 112 at 1280x901 and 1920x1080 (`~/Pictures/v112_stamp_both_sizes.png`).
+- Weakest thing a player would notice: a hard rubber-band snap and a 3 s swing/dodge lock with no on-screen message after a severe lag spike.

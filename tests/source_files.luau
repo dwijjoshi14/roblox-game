@@ -16,6 +16,7 @@ local SERVER_MODULES = {
 	"SetPool",
 	"Snapshot",
 	"Kiosk",
+	"MoveCheck",
 }
 
 local HUD_MODULES =

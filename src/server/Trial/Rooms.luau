@@ -37,6 +37,8 @@ local applyPatronMark: any = nil
 local clearEnemies: any = nil
 local clearPatronMark: any = nil
 local clearSilt: any = nil
+local checkMoves: any = nil
+local forgiveMove: any = nil
 local memberCount: any = nil
 local memberList: any = nil
 local mirrorHealth: any = nil
@@ -119,6 +121,7 @@ local function teleportToSpawn(player: Player, spawn: CFrame)
 		if humanoid then
 			humanoid.Health = TrialData.Health.Max
 		end
+		forgiveMove(player, trials[player], "teleport")
 		return
 	end
 	task.spawn(function()
@@ -126,6 +129,7 @@ local function teleportToSpawn(player: Player, spawn: CFrame)
 		task.wait(0.05)
 		if newCharacter.Parent then
 			newCharacter:PivotTo(spawn)
+			forgiveMove(player, trials[player], "teleport")
 		end
 	end)
 end
@@ -200,6 +204,7 @@ local function landMember(room: Room, player: Player, trial: Trial): boolean
 			humanoid.Health = TrialData.Health.Max
 		end
 		landed:PivotTo(trial.spawn)
+		forgiveMove(player, trial, "teleport")
 		task.wait(0.2)
 		local root = landed:FindFirstChild("HumanoidRootPart")
 		if root and root:IsA("BasePart") then
@@ -429,6 +434,20 @@ local function makeMember(player: Player, room: Room, trialId: string, def: any,
 		hurtX = 0,
 		hurtZ = 0,
 		coldGrace = 0,
+		moveReady = false,
+		moveSeeded = false,
+		moveRoot = nil,
+		moveX = 0,
+		moveY = 0,
+		moveZ = 0,
+		moveAt = 0,
+		moveGraceUntil = 0,
+		moveGraceState = "walk",
+		moveViolations = 0,
+		moveFirstAt = 0,
+		moveBlockedUntil = 0,
+		moveLastDistance = 0,
+		moveLastState = "walk",
 	}
 	return trial
 end
@@ -550,6 +569,8 @@ local function startTrial(player: Player, trialId: string, retry: boolean): bool
 		if not landed then
 			teleportToSpawn(player, trial.spawn)
 		end
+		forgiveMove(player, trial, "teleport")
+		trial.moveReady = true
 		if newRoom then
 			roomNow.ready = true
 		end
@@ -663,6 +684,7 @@ local function runTick(dt: number)
 	end
 	for room in tickRooms do
 		if room.phase == "Active" and not room.paused and room.ready then
+			checkMoves(room)
 			activeTick(room, dt)
 		end
 	end
@@ -718,6 +740,8 @@ function Rooms.bind(S: any)
 	clearEnemies = S.clearEnemies
 	clearPatronMark = S.clearPatronMark
 	clearSilt = S.clearSilt
+	checkMoves = S.checkMoves
+	forgiveMove = S.forgiveMove
 	memberCount = S.memberCount
 	memberList = S.memberList
 	mirrorHealth = S.mirrorHealth

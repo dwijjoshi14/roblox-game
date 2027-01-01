@@ -22,6 +22,9 @@ local trials = Hub.trials
 local clearEnemies: any = nil
 local emitMotes: any = nil
 local fill: any = nil
+local moveBlocked: any = nil
+local noteDodge: any = nil
+local noteKnockback: any = nil
 local flatDistance: any = nil
 local memberCount: any = nil
 local memberList: any = nil
@@ -173,6 +176,9 @@ local function handleDodge(player: Player, trial: Trial, value: unknown)
 		return
 	end
 	local now = os.clock()
+	if moveBlocked(trial, now) then
+		return
+	end
 	if not TrialLogic.canDodge(trial.dodgeStart, now) or trial.move ~= nil then
 		return
 	end
@@ -211,6 +217,7 @@ local function handleDodge(player: Player, trial: Trial, value: unknown)
 	trial.dodgeStart = now
 	trial.dodgeX = dirX
 	trial.dodgeZ = dirZ
+	noteDodge(trial, now)
 	local pos = root.Position
 	trial.move = {
 		kind = "Dodge",
@@ -285,6 +292,7 @@ local function damageBearer(trial: Trial, amount: number, kind: string?, enemyPo
 		local travel = TrialLogic.knockbackTravel(push, free)
 		if travel > 0.01 then
 			local p = root.Position
+			noteKnockback(trial, now)
 			trial.move = {
 				kind = "Knock",
 				startedAt = now,
@@ -330,6 +338,9 @@ local function handleSwing(player: Player, trial: Trial)
 		return
 	end
 	local now = os.clock()
+	if moveBlocked(trial, now) then
+		return
+	end
 	if not TrialLogic.canSwing(trial.lastSwing, now) then
 		return
 	end
@@ -655,6 +666,9 @@ function Combat.bind(S: any)
 	clearEnemies = S.clearEnemies
 	emitMotes = S.emitMotes
 	fill = S.fill
+	moveBlocked = S.moveBlocked
+	noteDodge = S.noteDodge
+	noteKnockback = S.noteKnockback
 	flatDistance = S.flatDistance
 	memberCount = S.memberCount
 	memberList = S.memberList

@@ -67,6 +67,7 @@ local SERVER_MODULES = {
 	"EnemyBrain",
 	"Hub",
 	"Kiosk",
+	"MoveCheck",
 	"Patrons",
 	"Rooms",
 	"SetPool",
