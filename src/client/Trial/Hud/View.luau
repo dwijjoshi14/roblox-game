@@ -75,6 +75,10 @@ function View.build(V: any)
 			V.lastEventId = 0
 			V.declinePlayed = false
 			V.clearModal()
+			V.modalFocusButton = nil
+			if V.focusRing then
+				V.focusRing.Visible = false
+			end
 			V.modal.Visible = false
 			V.modal.Active = false
 			V.localPlayer:SetAttribute("TrialCardOpen", false)
@@ -128,7 +132,7 @@ function View.build(V: any)
 				V.kioskBtn.Text = V.Hud.Kiosk
 				-- Trial Two has no search spots: keep the label a string, never nil.
 				V.searchBtn.Text = V.Hud.Search or ""
-				V.hintLabel.Text = V.Hud.KeyHints or ""
+				V.hintLabel.Text = V.hintLine or V.Hud.KeyHints or ""
 				if V.pauseButton then
 					V.pauseButton.Text = V.Hud.Pause
 				end
@@ -190,6 +194,28 @@ function View.build(V: any)
 				SoundHooks.play(TrialData.Sounds.Interact, 0.6)
 			end
 			V.refresh()
+		end,
+		-- Round 117 INP-01: device glyphs follow the last input; gamepad buttons
+		-- route modal focus and confirm to the same button closures as touch.
+		setGlyphs = function(_self: View, text: string)
+			V.hintLine = text or ""
+			if V.hintLabel then
+				V.hintLabel.Text = V.hintLine
+			end
+		end,
+		setInputDevice = function(_self: View, device: string)
+			V.setInputDevice(device)
+		end,
+		gamepadButton = function(_self: View, keyName: string): boolean
+			return V.gamepadButton(keyName)
+		end,
+		padNav = function(_self: View, step: number)
+			if V.modal.Visible then
+				V.modalMoveFocus(step)
+			end
+		end,
+		wantsPadNav = function(_self: View): boolean
+			return V.modal.Visible == true
 		end,
 		destroy = function(_self: View)
 			V.stopPackOpen()
@@ -327,6 +353,9 @@ function View.finish(V: any)
 			end
 			if V.toast.Visible and (os.clock() >= V.toastUntil or V.beatOpen) then
 				V.toast.Visible = false
+			end
+			if V.focusRing and V.focusRing.Visible and V.placeFocusRing then
+				V.placeFocusRing()
 			end
 		end)
 	)

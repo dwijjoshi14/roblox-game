@@ -5,6 +5,7 @@
 --]]
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Ease = require(Shared:WaitForChild("Ease"))
+local InputMap = require(Shared:WaitForChild("InputMap"))
 local Palette = require(Shared:WaitForChild("Palette"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local TrialData = require(Shared:WaitForChild("TrialData"))
@@ -51,6 +52,178 @@ function Modals.build(V: any)
 	V.modalContent.Size = UDim2.fromScale(1, 1)
 	V.modalContent.ZIndex = 7
 	V.modalContent.Parent = V.modal
+
+	-- Round 117 INP-01: one gold focus ring for gamepad navigation over modal
+	-- buttons (kiosk rows, Patron Call choices, Retry/Return, Resume). Mouse and
+	-- touch keep their own hover and press visuals.
+	V.focusRing = Instance.new("Frame")
+	V.focusRing.Name = "FocusRing"
+	V.focusRing.BackgroundTransparency = 1
+	V.focusRing.BorderSizePixel = 0
+	V.focusRing.ZIndex = 20
+	V.focusRing.Visible = false
+	V.focusRing.Parent = V.modal
+	local focusCorner = Instance.new("UICorner")
+	focusCorner.CornerRadius = UDim.new(0, 4)
+	focusCorner.Parent = V.focusRing
+	local focusStroke = Instance.new("UIStroke")
+	focusStroke.Color = GOLD
+	focusStroke.Thickness = 2
+	focusStroke.Transparency = 0.05
+	focusStroke.Parent = V.focusRing
+
+	V.placeFocusRing = function()
+		local button = V.modalFocusButton
+		if V.inputDevice ~= "gamepad" or not V.modal.Visible or button == nil or button.Parent == nil then
+			V.focusRing.Visible = false
+			return
+		end
+		local origin = V.modal.AbsolutePosition
+		local pos = button.AbsolutePosition
+		local size = button.AbsoluteSize
+		V.focusRing.Position = UDim2.fromOffset(pos.X - origin.X - 2, pos.Y - origin.Y - 2)
+		V.focusRing.Size = UDim2.fromOffset(size.X + 4, size.Y + 4)
+		V.focusRing.Visible = true
+	end
+
+	V.modalFocusList = function(): { TextButton }
+		local list: { TextButton } = {}
+		for _, child in V.modalContent:GetDescendants() do
+			if child:IsA("TextButton") and child.Visible and child.Active then
+				local visible = true
+				local parent = child.Parent
+				while parent ~= nil and parent ~= V.modalContent do
+					if parent:IsA("GuiObject") and not parent.Visible then
+						visible = false
+						break
+					end
+					parent = parent.Parent
+				end
+				if visible then
+					table.insert(list, child)
+				end
+			end
+		end
+		return list
+	end
+
+	V.setModalFocusButton = function(button: TextButton?)
+		V.modalFocusButton = button
+		V.placeFocusRing()
+	end
+
+	V.modalMoveFocus = function(step: number)
+		local list = V.modalFocusList()
+		if #list == 0 then
+			V.setModalFocusButton(nil)
+			return
+		end
+		local index = if V.modalFocusButton ~= nil then table.find(list, V.modalFocusButton) else nil
+		local nextIndex
+		if index == nil then
+			nextIndex = if step < 0 then #list else 1
+		else
+			nextIndex = ((index - 1 + step) % #list) + 1
+		end
+		V.setModalFocusButton(list[nextIndex])
+		SoundHooks.play(TrialData.Sounds.Click, 0.25)
+	end
+
+	V.modalConfirm = function()
+		local list = V.modalFocusList()
+		if #list == 0 then
+			return
+		end
+		local button = V.modalFocusButton
+		if button == nil or table.find(list, button) == nil then
+			button = list[1]
+			V.setModalFocusButton(button)
+		end
+		Kit.pressButton(button :: TextButton)
+	end
+
+	V.modalBack = function()
+		if V.kioskOpen then
+			V.kioskOpen = false
+			V.modalSignature = ""
+			V.refresh()
+			return
+		end
+		if V.snapshot.paused == true and V.snapshot.canPause == true then
+			V.onAction("Pause", nil)
+		end
+	end
+
+	V.setInputDevice = function(device: string)
+		V.inputDevice = device
+		if device ~= "gamepad" then
+			V.focusRing.Visible = false
+			return
+		end
+		if V.modal.Visible then
+			local list = V.modalFocusList()
+			if V.modalFocusButton == nil or table.find(list, V.modalFocusButton) == nil then
+				V.modalFocusButton = list[1]
+			end
+			V.placeFocusRing()
+		end
+	end
+
+	V.gamepadButton = function(keyName: string): boolean
+		if V.beatOpen then
+			if V.beatKind == "patron" and V.beatChoices.Visible then
+				if InputMap.matchesUi("Confirm", keyName, "gamepad") then
+					Kit.pressButton(V.beatAccept)
+					return true
+				elseif InputMap.matchesUi("Back", keyName, "gamepad") then
+					Kit.pressButton(V.beatDecline)
+					return true
+				end
+			elseif
+				InputMap.matchesUi("Confirm", keyName, "gamepad") or InputMap.matchesUi("Back", keyName, "gamepad")
+			then
+				V.closeBeat()
+				return true
+			end
+		end
+		if V.modal.Visible then
+			if InputMap.matchesUi("Up", keyName, "gamepad") then
+				V.modalMoveFocus(-1)
+				return true
+			elseif InputMap.matchesUi("Down", keyName, "gamepad") then
+				V.modalMoveFocus(1)
+				return true
+			elseif InputMap.matchesUi("Confirm", keyName, "gamepad") then
+				V.modalConfirm()
+				return true
+			elseif InputMap.matchesUi("Back", keyName, "gamepad") then
+				V.modalBack()
+				return true
+			elseif InputMap.matchesGamepad("Kiosk", keyName) then
+				if V.kioskOpen then
+					V.toggleKiosk()
+				end
+				return true
+			elseif InputMap.matchesGamepad("Menu", keyName) then
+				if V.snapshot.paused == true and V.snapshot.canPause == true then
+					V.onAction("Pause", nil)
+				end
+				return true
+			end
+			for _, action in InputMap.Actions do
+				if InputMap.matchesGamepad(action.id, keyName) then
+					return true
+				end
+			end
+		end
+		if
+			V.invOpen and (InputMap.matchesUi("Back", keyName, "gamepad") or InputMap.matchesGamepad("Menu", keyName))
+		then
+			V.closePack()
+			return true
+		end
+		return false
+	end
 
 	V.clearModal = function()
 		for _, child in V.modalContent:GetChildren() do
@@ -414,7 +587,7 @@ function Modals.build(V: any)
 		end
 		V.modalSignature = signature
 		V.clearModal()
-		local paused = V.touchMode and V.snapshot.paused == true and V.snapshot.canPause == true
+		local paused = V.snapshot.paused == true and V.snapshot.canPause == true
 		local showModal = V.kioskOpen or paused or V.snapshot.phase == "Clear" or V.snapshot.phase == "Fail"
 		if showModal and not V.modal.Visible and not V.kioskOpen and not paused then
 			-- A result card (clear or fail) opens: the system message appears.
@@ -472,7 +645,11 @@ function Modals.build(V: any)
 		-- FlowController reads this to keep the quiet notice off the card buttons.
 		V.localPlayer:SetAttribute("TrialCardOpen", showModal)
 		V.resetDeclineVisuals()
+		V.modalFocusButton = nil
 		if not showModal then
+			if V.focusRing then
+				V.focusRing.Visible = false
+			end
 			return
 		end
 		if paused then
@@ -484,6 +661,13 @@ function Modals.build(V: any)
 		elseif V.snapshot.phase == "Fail" then
 			V.failView()
 		end
+		if V.inputDevice == "gamepad" then
+			local list = V.modalFocusList()
+			if #list > 0 then
+				V.modalFocusButton = list[1]
+			end
+		end
+		V.placeFocusRing()
 	end
 end
 

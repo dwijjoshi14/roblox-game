@@ -1427,8 +1427,8 @@ return function(check: (string, boolean) -> ())
 			and string.find(clientController, "AudioDirector.fadeIn(TrialData.Sounds.MothWings", 1, true) ~= nil
 	)
 	check(
-		"controller binds E to Search",
-		string.find(clientController, "Enum.KeyCode.E", 1, true) ~= nil
+		"controller binds E to Search through shared InputMap",
+		string.find(clientController, 'InputMap.matchesKey("Search"', 1, true) ~= nil
 			and string.find(clientController, 'sendAction("Search", nil)', 1, true) ~= nil
 	)
 	check(

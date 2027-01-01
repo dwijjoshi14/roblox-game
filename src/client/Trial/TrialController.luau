@@ -13,6 +13,9 @@ local UserInputService = game:GetService("UserInputService")
 local HapticService = game:GetService("HapticService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local InputGlyphs = require(Shared:WaitForChild("InputGlyphs"))
+local InputMap = require(Shared:WaitForChild("InputMap"))
+local MoveRule = require(Shared:WaitForChild("MoveRule"))
 local Net = require(Shared:WaitForChild("Net"))
 local TrialData = require(Shared:WaitForChild("TrialData"))
 local TrialFeedback = require(Shared:WaitForChild("TrialFeedback"))
@@ -127,6 +130,16 @@ local firePanelsSeen: { [Instance]: boolean } = {}
 local cameraKickOn = true
 local touchMode = TrialLayout.isTouch(UserInputService.TouchEnabled, UserInputService.KeyboardEnabled)
 local touchMove = Vector2.zero
+-- Round 117 INP-01: device glyphs follow the last input; the gamepad left
+-- stick shares the camera-relative Humanoid:Move path with touch and keyboard.
+local glyphTracker = InputGlyphs.new(if touchMode then "touch" else "keyboard")
+local phaseNow = "Idle"
+local pausedNow = false
+local canPauseNow = false
+local padMove = Vector2.zero
+local padSmoothMove = Vector3.zero
+local padWasMoving = false
+local padNavLatch = 0
 local touchWasMoving = false
 local smoothMove = Vector3.zero
 local touchControlsDisabled = false
@@ -176,6 +189,47 @@ local function localPart(): BasePart?
 		return nil
 	end
 	return character:FindFirstChild("HumanoidRootPart") :: BasePart?
+end
+
+-- Round 117 INP-01: read both sticks once per frame from the connected pad.
+local function readGamepadAxes(): (Vector2, Vector2)
+	local left = Vector2.zero
+	local right = Vector2.zero
+	if not UserInputService.GamepadEnabled then
+		return left, right
+	end
+	local ok, states = pcall(function()
+		return UserInputService:GetGamepadState(Enum.UserInputType.Gamepad1)
+	end)
+	if not ok or typeof(states) ~= "table" then
+		return left, right
+	end
+	for _, state in states do
+		if state.KeyCode == Enum.KeyCode.Thumbstick1 then
+			left = Vector2.new(state.Position.X, state.Position.Y)
+		elseif state.KeyCode == Enum.KeyCode.Thumbstick2 then
+			right = Vector2.new(state.Position.X, state.Position.Y)
+		end
+	end
+	return left, right
+end
+
+local function refreshGlyphs()
+	if view then
+		view:setGlyphs(glyphTracker:hint())
+		view:setInputDevice(glyphTracker.device)
+	end
+end
+
+local function noteGlyph(device: string, strength: number?)
+	local switched = glyphTracker:feed(device, os.clock(), strength)
+	if view and device == glyphTracker.device then
+		if switched then
+			refreshGlyphs()
+		else
+			view:setInputDevice(device)
+		end
+	end
 end
 
 -- Round 110: each room's set lives in its own folder TrialRoom_<roomId>.
@@ -318,6 +372,9 @@ local function moveInputWorld(): (number, number, boolean)
 			ix = touchMove.X
 			iz = touchMove.Y
 		end
+	elseif padMove.Magnitude >= 0.12 then
+		ix = padMove.X
+		iz = padMove.Y
 	else
 		if UserInputService:IsKeyDown(Enum.KeyCode.D) then
 			ix += 1
@@ -480,7 +537,10 @@ local touchCallbacks: TrialHud.TouchCallbacks = {
 
 local function ensureView(): TrialHud.View
 	if view == nil then
-		view = TrialHud.new(sendAction, touchCallbacks)
+		local created = TrialHud.new(sendAction, touchCallbacks)
+		created:setGlyphs(glyphTracker:hint())
+		created:setInputDevice(glyphTracker.device)
+		view = created
 	end
 	return view :: TrialHud.View
 end
@@ -567,6 +627,13 @@ local function stopSession()
 	touchMove = Vector2.zero
 	touchWasMoving = false
 	smoothMove = Vector3.zero
+	padMove = Vector2.zero
+	padSmoothMove = Vector3.zero
+	padWasMoving = false
+	padNavLatch = 0
+	phaseNow = "Idle"
+	pausedNow = false
+	canPauseNow = false
 	dodgeAt = -10
 	dodgeBusyUntil = -10
 	predictedDodgeAt = -10
@@ -798,6 +865,9 @@ function TrialController.start()
 			end
 			lastPhase = data.phase
 		end
+		phaseNow = data.phase or "Idle"
+		pausedNow = data.paused == true
+		canPauseNow = data.canPause == true
 		ensureSession()
 		local hud = view :: TrialHud.View
 		local effects = fx :: TrialEffects.Effects
@@ -895,10 +965,12 @@ function TrialController.start()
 			-- 0.14 s. requestHitstop merges same-frame hits and never stacks.
 			if TrialLogic.isHitEvent(data.event) then
 				local swingIndex = if typeof(data.swing) == "number" then data.swing else 1
-				local counter = data.event == TrialData.Events.Counter or data.counter == true
+				-- Round 117 INP-01 carry-over: a counter keeps the light 0.06 s
+				-- hitstop (shorter than the 0.20 s Moth poise stagger) so the body
+				-- dip is not hidden. Swing 3 and kills keep their heavier holds.
 				local kind = if data.event == TrialData.Events.Kill
 					then "kill"
-					elseif counter or swingIndex >= 3 then "heavy"
+					elseif swingIndex >= 3 then "heavy"
 					else "hit"
 				TrialFeedback.requestHitstop(hitstopState, kind)
 			end
@@ -1037,41 +1109,190 @@ function TrialController.start()
 		touchWasMoving = true
 	end)
 
-	UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
+	-- Round 117 INP-01: gamepad left stick movement uses the same camera-relative
+	-- Humanoid:Move path and speed limits as touch and keyboard, so the server
+	-- MoveCheck sees a legal walk/run. Right stick look stays with the default
+	-- Roblox gamepad camera; InputMap registers Thumbstick2 for the Look action.
+	RunService.RenderStepped:Connect(function(dt: number)
 		if not sessionActive then
 			return
 		end
+		local left, _right = readGamepadAxes()
+		local moveX, moveZ, stickMag = MoveRule.stickVector(left.X, left.Y)
+		padMove = Vector2.new(moveX, moveZ)
+		local modalOpen = view ~= nil and view:wantsPadNav()
+		if modalOpen and view ~= nil then
+			if moveZ > 0.6 and padNavLatch ~= 1 then
+				padNavLatch = 1
+				view:padNav(-1)
+			elseif moveZ < -0.6 and padNavLatch ~= -1 then
+				padNavLatch = -1
+				view:padNav(1)
+			elseif math.abs(moveZ) < 0.3 then
+				padNavLatch = 0
+			end
+		end
+		local character = Players.LocalPlayer.Character
+		local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+		if humanoid == nil or humanoid.Health <= 0 then
+			return
+		end
+		local target = Vector3.zero
+		local stick = 0
+		if
+			phaseNow == "Active"
+			and not pausedNow
+			and not modalOpen
+			and os.clock() >= dodgeBusyUntil
+			and stickMag >= 0.12
+		then
+			local camera = workspace.CurrentCamera
+			local look = if camera then camera.CFrame.LookVector else Vector3.new(0, 0, -1)
+			local forward = Vector3.new(look.X, 0, look.Z)
+			if forward.Magnitude < 0.01 then
+				forward = Vector3.new(0, 0, -1)
+			else
+				forward = forward.Unit
+			end
+			local right = Vector3.new(-forward.Z, 0, forward.X)
+			target = right * moveX + forward * moveZ
+			if target.Magnitude > 1 then
+				target = target.Unit
+			end
+			stick = stickMag
+		end
+		local rate = if target.Magnitude > padSmoothMove.Magnitude then 9 else 11
+		local k = 1 - math.exp(-math.max(dt, 0.001) * rate)
+		padSmoothMove = padSmoothMove:Lerp(target, k)
+		if target.Magnitude < 0.01 and padSmoothMove.Magnitude < 0.06 then
+			padSmoothMove = Vector3.zero
+		end
+		if stick <= 0 and padSmoothMove.Magnitude < 0.01 then
+			if padWasMoving then
+				padWasMoving = false
+				humanoid:Move(Vector3.zero, false)
+			end
+			if body then
+				(body :: TrialBody.Body):setTouchMove(0)
+			end
+			return
+		end
+		local direction = padSmoothMove
+		humanoid:Move(direction, false)
+		if body then
+			(body :: TrialBody.Body):setTouchMove(stick)
+		end
+		padWasMoving = true
+	end)
+
+	-- Round 117 INP-01: glyph tracker for mouse movement and stick drift. Tiny
+	-- mouse moves and resting stick values stay below the shared thresholds.
+	UserInputService.InputChanged:Connect(function(input: InputObject)
+		if input.UserInputType == Enum.UserInputType.MouseMovement then
+			if glyphTracker:mouseMoved(input.Delta.X, input.Delta.Y, os.clock()) then
+				refreshGlyphs()
+			end
+		elseif input.KeyCode == Enum.KeyCode.Thumbstick1 or input.KeyCode == Enum.KeyCode.Thumbstick2 then
+			local pos = input.Position
+			if glyphTracker:stick(pos.X, pos.Y, os.clock()) then
+				refreshGlyphs()
+			end
+		end
+	end)
+
+	-- Round 117 INP-01: one shared action map drives keyboard and gamepad. Touch
+	-- taps keep their existing HUD buttons and also mark the touch device.
+	UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
+		local inputType = input.UserInputType
 		-- M1: the left mouse button swings the baton. A click on a HUD button is
 		-- marked gameProcessed, so only a click on the game view swings.
-		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		if inputType == Enum.UserInputType.MouseButton1 then
+			noteGlyph("keyboard", 1)
+			if not sessionActive then
+				return
+			end
 			if not gameProcessed then
 				sendAction("Swing", nil)
+			end
+			return
+		end
+		local device: string? = nil
+		if inputType == Enum.UserInputType.Touch then
+			device = "touch"
+		elseif inputType == Enum.UserInputType.Keyboard then
+			device = "keyboard"
+		elseif inputType == Enum.UserInputType.Gamepad1 then
+			device = "gamepad"
+		end
+		if device ~= nil then
+			noteGlyph(device, 1)
+		end
+		if not sessionActive then
+			return
+		end
+		if inputType == Enum.UserInputType.Touch then
+			return
+		end
+		local keyName = input.KeyCode.Name
+		-- Round 117 INP-01: dispatch gamepad buttons before the gameProcessed guard.
+		-- Roblox marks ButtonA (and sometimes Start) as gameProcessed for its own UI
+		-- navigation, which swallowed Pack/Pause on a standard pad. Our HUD owns
+		-- its own focus ring and modal buttons, so the shared InputMap decides.
+		if inputType == Enum.UserInputType.Gamepad1 then
+			if view and view:gamepadButton(keyName) then
+				return
+			end
+			if InputMap.matchesGamepad("Swing", keyName) then
+				sendAction("Swing", nil)
+			elseif InputMap.matchesGamepad("Dodge", keyName) then
+				tryDodge()
+			elseif InputMap.matchesGamepad("Flare", keyName) then
+				sendAction("Flare", nil)
+			elseif InputMap.matchesGamepad("Pack", keyName) then
+				if view then
+					view:toggleInventory()
+				end
+			elseif InputMap.matchesGamepad("Search", keyName) then
+				sendAction("Search", nil)
+			elseif InputMap.matchesGamepad("Bandage", keyName) then
+				sendAction("Bandage", nil)
+			elseif InputMap.matchesGamepad("Kiosk", keyName) then
+				if view then
+					view:toggleKiosk()
+				end
+			elseif InputMap.matchesGamepad("Talk", keyName) then
+				if view then
+					view:togglePanel()
+				end
+			elseif InputMap.matchesGamepad("Menu", keyName) then
+				if phaseNow == "Active" and canPauseNow then
+					sendAction("Pause", nil)
+				end
 			end
 			return
 		end
 		if gameProcessed then
 			return
 		end
-		local key = input.KeyCode
-		if key == Enum.KeyCode.F then
+		if InputMap.matchesKey("Swing", keyName) then
 			sendAction("Swing", nil)
-		elseif key == Enum.KeyCode.Q then
+		elseif InputMap.matchesKey("Dodge", keyName) then
 			tryDodge()
-		elseif key == Enum.KeyCode.P or key == Enum.KeyCode.I or key == Enum.KeyCode.Backspace then
+		elseif InputMap.matchesKey("Pack", keyName) then
 			if view then
 				view:toggleInventory()
 			end
-		elseif key == Enum.KeyCode.G then
+		elseif InputMap.matchesKey("Flare", keyName) then
 			sendAction("Flare", nil)
-		elseif key == Enum.KeyCode.B then
+		elseif InputMap.matchesKey("Bandage", keyName) then
 			sendAction("Bandage", nil)
-		elseif key == Enum.KeyCode.E then
+		elseif InputMap.matchesKey("Search", keyName) then
 			sendAction("Search", nil)
-		elseif key == Enum.KeyCode.K then
+		elseif InputMap.matchesKey("Kiosk", keyName) then
 			if view then
 				view:toggleKiosk()
 			end
-		elseif key == Enum.KeyCode.T then
+		elseif InputMap.matchesKey("Talk", keyName) then
 			if view then
 				view:togglePanel()
 			end

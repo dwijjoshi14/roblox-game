@@ -30,6 +30,10 @@ MoveRule.RepairInterval = 1.0
 MoveRule.AlignThreshold = 0.5
 -- MoveDirection magnitude under which the humanoid counts as not moving.
 MoveRule.MoveThreshold = 0.1
+-- Round 117 INP-01: left stick deadzone and top magnitude. Resting drift under
+-- the deadzone is ignored, and the result never passes magnitude 1 so a stick
+-- player stays inside the same server walk/run budget as a keyboard player.
+MoveRule.StickDeadzone = 0.18
 
 export type InputState = {
 	keyDown: boolean,
@@ -52,6 +56,23 @@ function MoveRule.keyVector(
 	local x = (if rightDown then 1 else 0) - (if leftDown then 1 else 0)
 	local z = (if forwardDown then 1 else 0) - (if backDown then 1 else 0)
 	return x, z
+end
+
+-- Round 117 INP-01: gamepad left stick vector. x is strafe (right positive),
+-- y is forward (up positive), matching keyVector and Humanoid:Move input.
+-- Returns the scaled vector and its magnitude (0 to 1).
+function MoveRule.stickVector(x: number, y: number, deadzone: number?): (number, number, number)
+	local dz = deadzone or MoveRule.StickDeadzone
+	local sx = math.clamp(x, -1, 1)
+	local sy = math.clamp(y, -1, 1)
+	local magnitude = math.sqrt(sx * sx + sy * sy)
+	if magnitude < dz or magnitude < 0.0001 then
+		return 0, 0, 0
+	end
+	local directionX = sx / magnitude
+	local directionY = sy / magnitude
+	local scaled = math.clamp((magnitude - dz) / math.max(0.0001, 1 - dz), 0, 1)
+	return directionX * scaled, directionY * scaled, scaled
 end
 
 function MoveRule.shouldDrive(state: InputState): boolean

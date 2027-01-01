@@ -1,12 +1,12 @@
 # MERIDIAN state (single source of truth)
 
-Last updated: round 116, 2027-01-01.
+Last updated: round 117, 2027-01-01.
 
 ## Build
 
-- Repo BUILD: **116** (`src/shared/BuildInfo.luau`, `Number = 116`).
-- Last live BUILD verified on a real join: **116**. Place `72188282576032`, universe `10795591317`, `persistedToCloud` true. Live stamp read BUILD 116 at 1280x901 and 1920x1080 (`~/Pictures/v116_stamp_both_sizes.png`).
-- Previous live build: BUILD 115, commit `fe88c46`.
+- Repo BUILD: **117** (`src/shared/BuildInfo.luau`, `Number = 117`).
+- Last live BUILD verified on a real join: **117**. Place `72188282576032`, universe `10795591317`, `persistedToCloud` true. Live stamp read BUILD 117 at 1280x901 and 1920x1080 (`~/Pictures/v117_stamp_both_sizes.png`).
+- Previous live build: BUILD 116, commit `a1f9dcb`.
 
 ## Config flags (current state)
 
@@ -19,7 +19,7 @@ All values live in `src/shared/Config.luau`. Published builds ship with every bu
 | `Config.HoverReadout` | `false` | One `[HOVER]` menu line per second for pointer and button layout checks. |
 | `Config.Cutscene.Enabled` | `true` | The opening cutscene. Mandatory, plays once per player, ever. |
 
-Player settings defaults (`src/shared/Settings.luau`, not build flags): MusicVolume 0.6, SfxVolume 0.8, ReduceMotion false, CameraKick true, ShowHud true. The loadout settings are keys `P`, no other keybinds in Config.
+Player settings defaults (`src/shared/Settings.luau`, not build flags): MusicVolume 0.6, SfxVolume 0.8, ReduceMotion false, CameraKick true, ShowHud true. The loadout settings key is `P`; trial keyboard bindings live in `src/shared/InputMap.luau`, not Config.
 
 ## Locked names
 
@@ -48,7 +48,7 @@ The five approved roadmap documents live unchanged in `docs/roadmap/`:
 - `docs/roadmap/VFX_AND_ANIMATION_BLUEPRINT.md`
 - `docs/roadmap/UI_UX_DESIGN.md`
 
-Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01 (done), NET-01 (done), BAL-01 (done), CMB-01 (done), CMB-02 (done), INP-01, UI-01, VFX-01, TRL-02, ST-01, GFT-01, AUD-01, WLD-01, BOS-01, QA-01.
+Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01 (done), NET-01 (done), BAL-01 (done), CMB-01 (done), CMB-02 (done), INP-01 (done), UI-01, VFX-01, TRL-02, ST-01, GFT-01, AUD-01, WLD-01, BOS-01, QA-01.
 
 ## Room placement (ARC-02, round 110)
 
@@ -74,6 +74,8 @@ Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01 (done
 - **Public release**: the game is private and unrated. Public release needs Dwij's go and his audience and rating answers.
 
 ## Next roadmap task
+
+Next: UI-01.
 
 ## Save schema v5 (DAT-01, round 111)
 
@@ -142,3 +144,31 @@ Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01 (done
 - Studio proof on `build/Place_r116.rbxlx`: Trial One counter hit on Moth id 0 (Windup at 739.57, swing at 739.67, server `Counter` hitId 0 swing 1 health 100 at 739.73); client `CounterMark` visible from 739.74 for about 0.2 s and gold damage label `10.2!`; poise break on Moth id 8 changed server state 2 Windup -> 3 Stagger -> 1 Walk (1292.66 -> 1292.74 -> 1292.88, counter+poise flags) and cancelled that swing; separate Moth id 0 `PoiseBreak` showed Body Y dip 2.09 -> 1.86 -> recovery 2.18 and fixed row x/z through the stagger. Zero `[MoveCheck]` warnings. Note: Studio viewport camera was reset to Custom in-session because the earlier menu/cutscene left it Scriptable; no source change.
 - Published BUILD 116 to place `72188282576032` with `persistedToCloud: true` (`universeId 10795591317`); live join stamp read BUILD 116 at 1280x901 and 1920x1080 (`~/Pictures/v116_stamp_both_sizes.png`). Changelog: `docs/design/bugfix-log-round116.md`.
 - Weakest thing a player would notice: when a counter hit also breaks poise, the heavy counter hitstop holds the enemy pose through most of the short Moth stagger, so the body dip is partly hidden; the swing is still cancelled and the PoiseBreak cue still plays.
+
+## Input map, gamepad and glyphs (INP-01, round 117)
+
+- One shared table `src/shared/InputMap.luau` owns every action, keyboard/mouse key, gamepad button, touch control, glyph and hint line. `src/shared/InputGlyphs.luau` is the pure device tracker. Touch code (`src/client/Trial/Hud/Touch.luau`) was not edited.
+
+| Action | Keyboard / mouse | Gamepad | Touch (unchanged) |
+| --- | --- | --- | --- |
+| Move | W A S D | Left stick (`Thumbstick1`) | Move pad (`MovePad`) |
+| Look | Mouse movement | Right stick (`Thumbstick2`) | Touch drag (`LookDrag`) |
+| Swing | LMB / F | X (`ButtonX`) | Strike button (`StrikeButton`) |
+| Dodge | Q | B (`ButtonB`) | Dodge button (`DodgeButton`) |
+| Flare | G | Y (`ButtonY`) | Flare button (`FlareButton`) |
+| Pack | **C** | A (`ButtonA`) | Pack button (`PackButton`) |
+| Search | E | L1 (`ButtonL1`) | Search button (`SearchButton`) |
+| Bandage | B | R1 (`ButtonR1`) | Bandage button (`BandageButton`) |
+| Kiosk | K | L2 (`ButtonL2`) | Kiosk button (`KioskButton`) |
+| Talk / Terms | T | R2 (`ButtonR2`) | Read window (`ReadButton`) |
+| Menu / pause | Settings P stays Settings (not a trial action) | START (`ButtonStart`) | Pause button (`PauseButton`) |
+
+- **Key clash:** Settings keeps **P**; Pack moved from P to **C**. `I` was tried first but Roblox's own UI consumes `I` and `O` (Studio delivers `InputBegan` with `gameProcessed = true`). No key appears twice. Shared UI map: D-pad up/down/left/right, A confirm, B back, START menu; HUD modals draw a focus ring and press the existing buttons. Gamepad button dispatch sits before the `gameProcessed` guard because Roblox marks `ButtonA` and sometimes `ButtonStart` processed for its own navigation.
+- **Hints:** keyboard `LMB/F Swing Q Dodge G Flare B Bandage E Search C Pack K Kiosk T Terms` (69 chars); gamepad `X Swing  B Dodge  Y Flare  A Pack  L1 Search  R1 Bandage  L2 Kiosk  R2 Terms  START Menu`; touch `STICK Move  DRAG Look  TAP Buttons` (no key prompt; hint label hidden on touch).
+- **Device glyphs:** `InputGlyphs` deadzone 0.3, mouse threshold 12 px (strong 24 px), grace 0.4 s, strong threshold 0.7. Keyboard/mouse, gamepad buttons/sticks and touch events feed the tracker; `View:setInputDevice` / `setGlyphs` update the hint live. Resting stick drift and small mouse twitches do not flip it.
+- **Movement and touch:** stick movement goes through the same camera-relative `humanoid:Move(direction, false)` path as WASD; `MoveRule.stickVector` deadzone 0.18 clamps magnitude to 1. `tests/round117.spec.luau` runs legal full-diagonal and half-stick movement through the real server `MoveCheck` module with zero violations and no snap; an over-speed step is still caught. Touch input is unchanged and a touch player never sees a key prompt.
+- **Round 116 carry-overs:** counter no longer forces the heavy hitstop; light hits and counters use 0.06 s (swing 3 0.10 s, kill 0.14 s), shorter than the 0.20 s Moth poise stagger, so the body dip is not held over. Counter multiplier stays **1.02**: 1.03/1.04 pushed the solo first-timer clear rate to 55.5% (outside 45-55); at 1.02 the model reads **54.6%**. Multiplier raise not folded, by design.
+- **Specs:** `tests/round117.spec.luau` wired into `scripts/check.sh` (unique actions, gamepad binding for every action, face X/B/Y/A, shoulders L1/R1, L2/R2/START, sticks, UI nav, Pack C / Settings P / I and O not used, hints no duplicate key and no P Pack, glyph switcher deadzone/twitch/grace/strong/touch, legal stick MoveCheck vs over-speed, one-map wiring, touch file untouched, counter hitstop and 1.02 checks). `bash scripts/check.sh` **exit 0, ALL CHECKS PASSED**.
+- **Studio proof on `build/Place_r117.rbxlx`:** initial hint keyboard line; gamepad X switched hint live to gamepad line at t=327.33; right stick (Thumbstick2 1.00,0.00) camera `-0.000,-0.259,-0.966 -> 0.896,-0.259,0.362`; left stick moved root `-6010.26,3.22,0.00 -> -6002.19,3.22,3.87`, server room `seats=1 members=1 wave=1`, zero `[MoveCheck]` console lines. Pack A opened/closed inventory (`panel=true btn=CLOSE` -> `panel=false btn=PACK`); B Dodge, Y Flare, L1 Search, R1 Bandage, L2 Kiosk (`Modal:true Focus:true`, B closed), R2 Talk (`READ WINDOW -> FOLD WINDOW`), START pause (`Modal:true Focus:true`) and B resume (`Modal:false Focus:false`). After closing the Controller Emulator widget, Studio keyboard input `C` (`Keyboard C gp=false`) switched hint to keyboard and opened Pack (`panel=true btn=CLOSE`), second C closed it; gamepad X switched hint back to gamepad at t=343.31. Hints log keyboard -> gamepad -> keyboard -> gamepad. Session-only Studio workaround: the viewport camera was left `Scriptable` by the menu/cutscene flow and the MCP runner restores CameraType after each call, so a temporary client loop kept it `Custom` for the right-stick test; no source change.
+- **Publish and live stamp:** published BUILD 117 to place `72188282576032` (`universeId 10795591317`, `persistedToCloud: true`); live join read **BUILD 117** at 1280x901 and 1920x1080 (`~/Pictures/v117_stamp_both_sizes.png`). Changelog: `docs/design/bugfix-log-round117.md`. Physical gamepad hardware was not tested; Studio Controller Emulator (Generic Gamepad) was used.
+- Weakest thing a player would notice: the gamepad hint lists every button but never labels the left and right sticks, so a new controller player has to discover move and look on their own.

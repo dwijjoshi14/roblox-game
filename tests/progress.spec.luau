@@ -410,7 +410,11 @@ end
 
 local uiSource = fs.readFile("src/client/Menu/MenuUI.luau")
 check("menu buttons use the touch target", string.find(uiSource, "Theme.TouchTarget", 1, true) ~= nil)
-check("menu supports keyboard and gamepad keys", string.find(uiSource, "ButtonA", 1, true) ~= nil)
+check(
+	"menu supports keyboard and gamepad keys",
+	string.find(uiSource, "InputMap.matchesUi", 1, true) ~= nil
+		and string.find(fs.readFile("src/shared/InputMap.luau"), "ButtonA", 1, true) ~= nil
+)
 check("menu flicker locks gold", string.find(uiSource, "GOLD", 1, true) ~= nil)
 check("menu has continue gated on save", string.find(uiSource, "if options.hasSave then", 1, true) ~= nil)
 

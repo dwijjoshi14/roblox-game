@@ -27,6 +27,11 @@ export type View = {
 	togglePanel: (self: View) -> (),
 	toggleKiosk: (self: View) -> (),
 	toggleInventory: (self: View) -> (),
+	setGlyphs: (self: View, text: string) -> (),
+	setInputDevice: (self: View, device: string) -> (),
+	gamepadButton: (self: View, keyName: string) -> boolean,
+	padNav: (self: View, step: number) -> (),
+	wantsPadNav: (self: View) -> boolean,
 	destroy: (self: View) -> (),
 }
 

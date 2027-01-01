@@ -13,6 +13,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local InputMap = require(Shared:WaitForChild("InputMap"))
 local Net = require(Shared:WaitForChild("Net"))
 local Palette = require(Shared:WaitForChild("Palette"))
 local SettingsSchema = require(Shared:WaitForChild("Settings"))
@@ -625,18 +626,21 @@ function UIController.start()
 
 	screens:show("Hud", true)
 
-	-- Global input: settings key, works on keyboard. The on-screen button covers touch and gamepad.
+	-- Global input: Settings stays on P (Config.Keybinds.Settings). Pack has its
+	-- own key I in shared/InputMap, so P no longer opens anything in a trial.
+	-- The hub HUD is hidden during a trial, so P works in the hub and menu.
+	-- Gamepad Start opens Settings in the hub and menu (MenuUI owns the menu modal).
 	UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
 		if gameProcessed then
 			return
 		end
+		local flow = game:GetService("Players").LocalPlayer:GetAttribute("FlowState")
 		if input.KeyCode == Config.Keybinds.Settings then
-			-- In a trial P opens the pack (TrialController), so the key never opens
-			-- Settings over live play. The on-screen button still opens it, and P is
-			-- back on Settings in the hub and the menu.
-			if game:GetService("Players").LocalPlayer:GetAttribute("FlowState") == "Playing" then
+			if flow == "Playing" then
 				return
 			end
+			screens:toggle("Settings")
+		elseif InputMap.matchesUi("Menu", input.KeyCode.Name, "gamepad") and flow == "Hub" then
 			screens:toggle("Settings")
 		elseif input.KeyCode == Enum.KeyCode.Escape and screens:isOpen("Settings") then
 			screens:hide("Settings")

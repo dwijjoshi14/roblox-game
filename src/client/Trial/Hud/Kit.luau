@@ -68,6 +68,8 @@ local function makeLabel(
 	return label
 end
 
+local buttonPress: { [TextButton]: () -> () } = {}
+
 local function makeButton(
 	parent: Instance,
 	name: string,
@@ -119,10 +121,15 @@ local function makeButton(
 	button.MouseButton1Up:Connect(function()
 		button.BackgroundTransparency = if button:GetAttribute("Dimmed") == true then 0.5 else 0.12
 	end)
-	button.Activated:Connect(function()
+	local function press()
 		SoundHooks.play(sound or TrialData.Sounds.Click, 0.5)
 		onClick()
+	end
+	buttonPress[button] = press
+	button.Destroying:Connect(function()
+		buttonPress[button] = nil
 	end)
+	button.Activated:Connect(press)
 	return button
 end
 
@@ -205,7 +212,17 @@ local function longestPageText(d: any): string
 	return longest
 end
 
+-- Round 117 INP-01: gamepad focus and confirm press the same button closure
+-- the mouse and touch use, so no action handler is duplicated.
+local function pressButton(button: TextButton)
+	local press = buttonPress[button]
+	if press ~= nil then
+		press()
+	end
+end
+
 --exports
+Kit.pressButton = pressButton
 Kit.setRect = setRect
 Kit.glassFrame = glassFrame
 Kit.makeLabel = makeLabel

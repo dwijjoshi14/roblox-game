@@ -210,7 +210,7 @@ function Bars.build(V: any)
 	V.kioskBtn.TextSize = 12
 	V.searchBtn.TextSize = 11
 
-	V.hintLabel = makeLabel(V.root, "KeyHints", V.Hud.KeyHints, Theme.Font.Mono, 10, SOFT)
+	V.hintLabel = makeLabel(V.root, "KeyHints", V.hintLine or V.Hud.KeyHints, Theme.Font.Mono, 10, SOFT)
 	V.hintLabel.TextXAlignment = Enum.TextXAlignment.Left
 	V.hintLabel.TextTruncate = Enum.TextTruncate.None
 	V.hintLabel.Visible = false

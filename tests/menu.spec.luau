@@ -175,10 +175,17 @@ check(
 
 -- 5. Menu buttons, focus ring, touch sizes and save strip.
 check("menu has one primary button", select(2, string.gsub(menuSource, "buttons.add%(.-, true,", "")) == 1)
-check("menu supports keyboard and gamepad keys", string.find(menuSource, "ButtonA", 1, true) ~= nil)
+local inputMapSource = source("src/shared/InputMap.luau")
+check(
+	"menu supports keyboard and gamepad keys through shared InputMap",
+	string.find(menuSource, "InputMap.matchesUi", 1, true) ~= nil
+		and string.find(inputMapSource, "ButtonA", 1, true) ~= nil
+)
 check(
 	"menu supports the D-pad",
-	string.find(menuSource, "DPadDown", 1, true) ~= nil and string.find(menuSource, "DPadUp", 1, true) ~= nil
+	string.find(menuSource, 'InputMap.matchesUi("Down"', 1, true) ~= nil
+		and string.find(inputMapSource, "DPadDown", 1, true) ~= nil
+		and string.find(inputMapSource, "DPadUp", 1, true) ~= nil
 )
 check("menu has a focus ring", string.find(buttonsSource, "FocusRing", 1, true) ~= nil)
 check("menu draws the gold focus ring", string.find(buttonsSource, "focusStroke", 1, true) ~= nil)

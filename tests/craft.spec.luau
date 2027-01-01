@@ -57,12 +57,17 @@ local m1At = string.find(controllerSource, "MouseButton1", 1, true) or 0
 local m1Block = string.sub(controllerSource, m1At, m1At + 220)
 check("M1 action is Swing", string.find(m1Block, 'sendAction("Swing", nil)', 1, true) ~= nil)
 check("HUD clicks do not swing", string.find(m1Block, "if not gameProcessed then", 1, true) ~= nil)
-check("F key still swings", string.find(controllerSource, "key == Enum.KeyCode.F then", 1, true) ~= nil)
 check(
-	"P key toggles the pack",
-	string.find(controllerSource, "Enum.KeyCode.P or key == Enum.KeyCode.I", 1, true) ~= nil
+	"F key still swings through shared InputMap",
+	string.find(controllerSource, 'InputMap.matchesKey("Swing"', 1, true) ~= nil
 )
-check("I key calls toggleInventory", string.find(controllerSource, "view:toggleInventory()", 1, true) ~= nil)
+check(
+	"pack key is C in shared InputMap and P is not a pack key",
+	string.find(read("src/shared/InputMap.luau"), 'keyboard = { "C" }', 1, true) ~= nil
+		and string.find(controllerSource, 'InputMap.matchesKey("Pack"', 1, true) ~= nil
+		and string.find(controllerSource, "Enum.KeyCode.P", 1, true) == nil
+)
+check("Pack key calls toggleInventory", string.find(controllerSource, "view:toggleInventory()", 1, true) ~= nil)
 
 -- 3. Pack (inventory) and key hints.
 local hudSource = SourceFiles.hud()
@@ -88,7 +93,7 @@ check("touch baton button kept", string.find(hudSource, '"StrikeButton"', 1, tru
 check("touch search button kept", string.find(hudSource, '"SearchButton"', 1, true) ~= nil)
 local textSource = read("src/shared/TextData.luau")
 check("hints name M1", string.find(textSource, "LMB/F Swing", 1, true) ~= nil)
-check("hints name the pack key", string.find(textSource, "P Pack", 1, true) ~= nil)
+check("hints name the pack key", string.find(textSource, "C Pack", 1, true) ~= nil)
 
 -- 4. State cleanup.
 check("dismiss flag exists", string.find(controllerSource, "dismissed = true", 1, true) ~= nil)
@@ -261,18 +266,14 @@ for _, hud in { TextData.Trial.Hud, TextData.TrialTwo.Hud } do
 	end
 end
 check(
-	"pack key is P in the trial controller",
-	string.find(
-		read("src/client/Trial/TrialController.luau"),
-		"key == Enum.KeyCode.P or key == Enum.KeyCode.I",
-		1,
-		true
-	) ~= nil
+	"pack key is C in the trial controller via shared InputMap",
+	string.find(read("src/client/Trial/TrialController.luau"), 'InputMap.matchesKey("Pack"', 1, true) ~= nil
 )
 check(
-	"settings key yields to the pack in a trial",
-	string.find(read("src/client/Controllers/UIController.luau"), 'GetAttribute("FlowState") == "Playing"', 1, true)
-		~= nil
+	"settings key yields during live play",
+	string.find(read("src/client/Controllers/UIController.luau"), 'flow == "Playing"', 1, true) ~= nil
+		and string.find(read("src/client/Controllers/UIController.luau"), "Config.Keybinds.Settings", 1, true)
+			~= nil
 )
 check(
 	"trial hud guards pack and kiosk by phase",

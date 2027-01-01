@@ -84,6 +84,11 @@ function Core.build(V: any)
 	V.lastTimerSecond = -1
 	V.lastMarks = 0
 	V.modalSignature = ""
+	-- Round 117 INP-01: device glyphs, HUD hint line and gamepad focus state.
+	V.inputDevice = "keyboard"
+	V.hintLine = V.Hud.KeyHints or ""
+	V.modalFocusButton = nil
+	V.focusRing = nil
 end
 
 return Core

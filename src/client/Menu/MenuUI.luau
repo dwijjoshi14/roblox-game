@@ -30,6 +30,7 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Ease = require(Shared:WaitForChild("Ease"))
 local HubLogic = require(Shared:WaitForChild("HubLogic"))
+local InputMap = require(Shared:WaitForChild("InputMap"))
 local MenuData = require(Shared:WaitForChild("MenuData"))
 local Palette = require(Shared:WaitForChild("Palette"))
 local BuildInfo = require(Shared:WaitForChild("BuildInfo"))
@@ -528,51 +529,56 @@ local function new(options: Options): MenuUI
 
 	-- ------------------------------------------------------------ input
 
+	-- Round 117 INP-01: keyboard and gamepad menu keys come from shared InputMap.
 	local inputConnection = UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
 		if destroyed or gameProcessed then
 			return
 		end
-		local key = input.KeyCode
+		local keyName = input.KeyCode.Name
 		if modal then
-			if key == Enum.KeyCode.Escape or key == Enum.KeyCode.ButtonB or key == Enum.KeyCode.Backspace then
+			if InputMap.matchesUi("Back", keyName) or InputMap.matchesUi("Menu", keyName, "gamepad") then
 				closeModal()
 			end
 			return
 		end
-		if
-			key == Enum.KeyCode.Down
-			or key == Enum.KeyCode.S
-			or key == Enum.KeyCode.DPadDown
-			or key == Enum.KeyCode.Right
-		then
+		if InputMap.matchesUi("Menu", keyName, "gamepad") then
+			modal = "Settings"
+			panels.showSettings()
+			buttons.setModal(true)
+			refreshSelection()
+		elseif InputMap.matchesUi("Down", keyName) or InputMap.matchesUi("Right", keyName) then
 			buttons.setFocusMode(true)
 			buttons.move(1)
-		elseif
-			key == Enum.KeyCode.Up
-			or key == Enum.KeyCode.W
-			or key == Enum.KeyCode.DPadUp
-			or key == Enum.KeyCode.Left
-		then
+		elseif InputMap.matchesUi("Up", keyName) or InputMap.matchesUi("Left", keyName) then
 			buttons.setFocusMode(true)
 			buttons.move(-1)
-		elseif
-			key == Enum.KeyCode.Return
-			or key == Enum.KeyCode.KeypadEnter
-			or key == Enum.KeyCode.Space
-			or key == Enum.KeyCode.ButtonA
-		then
+		elseif InputMap.matchesUi("Confirm", keyName) then
 			buttons.setFocusMode(true)
 			buttons.refresh()
 			buttons.activate(buttons.selected)
 		end
 	end)
 
+	local stickNav = 0
 	local moveConnection = UserInputService.InputChanged:Connect(function(input: InputObject)
 		if destroyed then
 			return
 		end
 		if input.UserInputType == Enum.UserInputType.MouseMovement and buttons.focusMode then
 			buttons.setFocusMode(false)
+		end
+		if input.KeyCode == Enum.KeyCode.Thumbstick1 then
+			local y = input.Position.Y
+			if math.abs(y) > 0.6 then
+				local dir = if y > 0 then -1 else 1
+				if stickNav ~= dir then
+					stickNav = dir
+					buttons.setFocusMode(true)
+					buttons.move(dir)
+				end
+			elseif math.abs(y) < 0.3 then
+				stickNav = 0
+			end
 		end
 	end)
 
