@@ -80,6 +80,7 @@ All per-instance state that used to be locals inside `TrialHud.new` now lives on
 - `scripts/check.sh` exit 0 (ALL CHECKS PASSED): StyLua, selene (0 errors, 0 warnings), luau-lsp analyze, all Lune specs including `split spec: all checks passed`, Rojo build and performance budget spec (`performance budget: all scenes within budget`).
 - Legacy scene counts unchanged (arena with 10 Silt 170 / 12 / 3, trial train with 8 Loam 230 / 8 / 3, train static 102 / 8 / 3 / 15 textures, lamp floor full wave 138 / 6 / 2).
 - `build/Place_r109.rbxlx` published as BUILD 109 to MERIDIAN; `persistedToCloud` true; placeId 72188282576032. Live join reads BUILD 109 at 1280x901 and 1920x1080 (`~/Pictures/v109_stamp_both_sizes.png`).
+- Studio playtest on `Place_r109.rbxlx`: Play reached the menu in 9.0 s, `ENTER THE LINE` opened Trial One in 1.2 s; HUD read `timer=1:30`, `MARKS 700`, `FLARE 3`, the scenario card and `TRIAL ONE: NEXT STOP`; no script errors in the Studio console.
 
 ## Weakest thing a player would notice
 
