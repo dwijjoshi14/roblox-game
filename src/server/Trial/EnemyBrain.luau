@@ -14,6 +14,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local EnemyNet = require(Shared:WaitForChild("EnemyNet"))
 local GiftData = require(Shared:WaitForChild("GiftData"))
 local Net = require(Shared:WaitForChild("Net"))
+local TextData = require(Shared:WaitForChild("TextData"))
 local TrialData = require(Shared:WaitForChild("TrialData"))
 local TrialLogic = require(Shared:WaitForChild("TrialLogic"))
 local TrialSet = require(script.Parent.Parent:WaitForChild("TrialSet"))
@@ -31,6 +32,7 @@ local paintWick: any = nil
 local roomDirty: any = nil
 local roomSay: any = nil
 local rootOf: any = nil
+local say: any = nil
 local setEvent: any = nil
 local setFor: any = nil
 
@@ -151,6 +153,7 @@ local function spawnEnemy(room: Room, wave: number, kind: string, pointName: str
 		hurtLeft = 0,
 		warden = warden == true,
 		giftSlowed = false,
+		giftLured = false,
 	}
 	-- Round 55: replicated flag so the client can give the Warden a presence
 	-- read on spawn and a core cut read when it falls. No extra part or light.
@@ -386,10 +389,41 @@ local function updateDying(room: Room, dt: number)
 end
 
 local function updateEnemies(room: Room, dt: number)
+	local nowClock = os.clock()
+	-- Round 123 GFT-01 part 2: Compound Interest ticks on the server while the
+	-- Tallyman stays unhit, every 8 s: +5% up to +25%. A hit resets it.
+	for _, member in room.members do
+		if member.phase == "Active" then
+			local passive = GiftData.passiveFor(member.patronPick)
+			if passive ~= nil and passive.id == "compound_interest" then
+				local beforeStacks = member.compoundStacks
+				member.compoundSeconds += dt
+				local stacks = GiftData.compoundStacks(member.compoundSeconds, passive.effect)
+				local bonus = GiftData.compoundBonus(member.compoundSeconds, passive.effect)
+				if stacks ~= member.compoundStacks or bonus ~= member.compoundBonus then
+					member.compoundStacks = stacks
+					member.compoundBonus = bonus
+					member.dirty = true
+					if stacks > beforeStacks then
+						local pct = math.floor(bonus * 100 + 0.5)
+						local line = string.gsub(TextData.Gift.PassiveCompoundTick, "{pct}", tostring(pct))
+						say(member, line)
+						setEvent(member, TrialData.Events.GiftPassive)
+						print(
+							`[Gift] compound_interest player={member.player.Name} seconds={string.format(
+								"%.1f",
+								member.compoundSeconds
+							)} stacks={stacks} bonus={bonus}`
+						)
+					end
+				end
+			end
+		end
+	end
 	-- Round 122 GFT-01: active Lantern Rings in this room. Any enemy inside is
 	-- slowed 25% while it stays in the ring; no stack, server owns the number.
-	local nowClock = os.clock()
 	local rings: { GiftData.Ring } = {}
+	local decoys: { GiftData.Decoy } = {}
 	for _, member in room.members do
 		if member.giftRingUntil > nowClock and member.giftRingRadius > 0 then
 			table.insert(rings, {
@@ -399,6 +433,24 @@ local function updateEnemies(room: Room, dt: number)
 				slow = member.giftRingSlow,
 				untilAt = member.giftRingUntil,
 			})
+		end
+		if member.giftDecoyId > 0 and member.giftDecoyUntil > nowClock then
+			table.insert(decoys, {
+				id = member.giftDecoyId,
+				x = member.giftDecoyX,
+				z = member.giftDecoyZ,
+				untilAt = member.giftDecoyUntil,
+			})
+		end
+	end
+	-- Round 123: prune expired Dust Step zones and pass live ones to speedScale.
+	local dustZones: { GiftData.Ring } = {}
+	for i = #room.giftDust, 1, -1 do
+		local zone = room.giftDust[i]
+		if zone == nil or nowClock >= zone.untilAt then
+			table.remove(room.giftDust, i)
+		else
+			table.insert(dustZones, zone)
 		end
 	end
 	for i = #room.enemies, 1, -1 do
@@ -418,18 +470,35 @@ local function updateEnemies(room: Room, dt: number)
 			enemy.snuffLock = math.max(0, enemy.snuffLock - dt)
 		end
 		local target, targetPos = nearestMember(room, enemy.pos)
-		if target == nil or targetPos == nil then
+		-- Round 123: False Light pulls attacks to the nearest live decoy in reach.
+		local lureDecoy = GiftData.pickDecoy(enemy.pos.X, enemy.pos.Z, decoys, nowClock)
+		if lureDecoy ~= nil then
+			targetPos = Vector3.new(lureDecoy.x, 0.45, lureDecoy.z)
+			if enemy.giftLured ~= true then
+				enemy.giftLured = true
+				print(`[Gift] false_light lure enemy={enemy.id} kind={enemy.kind} decoyId={lureDecoy.id}`)
+			end
+		elseif enemy.giftLured == true then
+			enemy.giftLured = false
+			print(`[Gift] false_light lure_end enemy={enemy.id} kind={enemy.kind}`)
+		end
+		if target == nil and lureDecoy == nil then
 			continue
 		end
-		local speedScale = GiftData.speedScale(rings, enemy.pos.X, enemy.pos.Z, nowClock)
+		if targetPos == nil then
+			continue
+		end
+		local speedScale = GiftData.speedScale(rings, enemy.pos.X, enemy.pos.Z, nowClock, dustZones)
 		local slowedNow = speedScale < 0.999
 		if slowedNow ~= (enemy.giftSlowed == true) then
 			enemy.giftSlowed = slowedNow
+			local zoneSlow = 1 - speedScale
+			local slowTag = if zoneSlow == 0.25 then "slow=0.25" else "slow=" .. string.format("%.2f", zoneSlow)
 			print(
 				`[Gift] enemy={enemy.id} kind={enemy.kind} insideRing={tostring(slowedNow)} speedBase={string.format(
 					"%.2f",
 					edef.Speed
-				)} speedNow={string.format("%.2f", edef.Speed * speedScale)} slow=0.25`
+				)} speedNow={string.format("%.2f", edef.Speed * speedScale)} {slowTag}`
 			)
 		end
 		-- Round 105: Soot hunts the nearest lit Wick Post and snuffs it. With
@@ -506,11 +575,15 @@ local function updateEnemies(room: Room, dt: number)
 						or room.twoRework
 					then true
 					else insideCarriage(room, enemy.pos) == insideCarriage(room, targetPos)
-				if
-					sameZone
-					and target.player.Parent == Players
-					and flatDistance(enemy.pos, targetPos) <= edef.AttackRange * 1.5
-				then
+				local inStrikeRange = flatDistance(enemy.pos, targetPos) <= edef.AttackRange * 1.5
+				local hitDecoy = lureDecoy ~= nil and sameZone and inStrikeRange
+				local hitBearer = target ~= nil and target.player.Parent == Players and sameZone and inStrikeRange
+				if hitDecoy and lureDecoy ~= nil then
+					-- Round 123: False Light absorbs the attack; no Bearer takes damage.
+					print(
+						`[Gift] false_light absorbed enemy={enemy.id} kind={enemy.kind} decoyId={lureDecoy.id} damage={edef.Damage}`
+					)
+				elseif hitBearer and target ~= nil then
 					local now = os.clock()
 					if TrialLogic.dodgeInvulnerable(target.dodgeStart, now) then
 						-- Round 48: the dodge window took the hit. No damage, no push.
@@ -582,6 +655,7 @@ function EnemyBrain.bind(S: any)
 	roomDirty = S.roomDirty
 	roomSay = S.roomSay
 	rootOf = S.rootOf
+	say = S.say
 	setEvent = S.setEvent
 	setFor = S.setFor
 end

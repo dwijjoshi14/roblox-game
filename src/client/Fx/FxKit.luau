@@ -336,6 +336,52 @@ function FxKit.new(hooks: Hooks?): Kit
 		-- Round 122 GFT-01: Lantern Ring recipe: flat gold parts in a circle on
 		-- the floor. The ring spins slowly and pulses alpha; height is flat.
 		local ring = resolved.ring
+		if ring ~= nil and resolved.loopShape == "mark" then
+			-- Round 123: Red Entry ink tally strokes over the marked enemy.
+			local count = math.max(1, ring.count)
+			local ink = colorFromToken(ring.color)
+			for _, entry in loop.entries do
+				local slot = slots[entry.slot]
+				if slot ~= nil then
+					local part = slot.part
+					local index = (entry.segment - 1) / count
+					local angle = index * math.pi * 2 + time * ring.spin
+					local pulse = 0.82 + 0.18 * math.sin(time * 3.4 + index * math.pi * 4)
+					local radius = ring.radius * (0.9 + 0.1 * pulse)
+					local px = origin.X + math.cos(angle) * radius
+					local pz = origin.Z + math.sin(angle) * radius
+					local py = origin.Y + 0.30 + 0.08 * math.sin(time * 4.0 + index * math.pi * 2)
+					part.Size = Vector3.new(ring.thickness, ring.length, ring.height)
+					part.CFrame = CFrame.new(px, py, pz)
+					part.Color = ink
+					part.Transparency = math.clamp(1 - ring.alpha * pulse, 0, 1)
+				end
+			end
+			return
+		end
+		if ring ~= nil and resolved.loopShape == "shards" then
+			-- Round 123: False Light flickering triangular shards around the decoy.
+			local count = math.max(1, ring.count)
+			local tone = colorFromToken(ring.color)
+			for _, entry in loop.entries do
+				local slot = slots[entry.slot]
+				if slot ~= nil then
+					local part = slot.part
+					local index = (entry.segment - 1) / count
+					local angle = index * math.pi * 2 + time * ring.spin
+					local pulse = 0.55 + 0.45 * math.abs(math.sin(time * 5.0 + index * math.pi * 3))
+					local radius = ring.radius * (0.85 + 0.2 * pulse)
+					local px = origin.X + math.cos(angle) * radius
+					local pz = origin.Z + math.sin(angle) * radius
+					local py = origin.Y + 0.85 + 0.22 * math.sin(time * 5.0 + index * math.pi * 2)
+					part.Size = Vector3.new(ring.thickness, ring.length, ring.thickness)
+					part.CFrame = CFrame.new(px, py, pz) * CFrame.Angles(math.rad(28), -angle, math.rad(18))
+					part.Color = tone
+					part.Transparency = math.clamp(1 - ring.alpha * pulse, 0, 1)
+				end
+			end
+			return
+		end
 		if ring ~= nil then
 			local count = math.max(1, ring.count)
 			local gold = colorFromToken(ring.color)

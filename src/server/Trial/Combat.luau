@@ -271,6 +271,35 @@ local function handleDodge(player: Player, trial: Trial, value: unknown)
 	trial.swingBufferedAt = -10
 	noteDodge(trial, now)
 	local pos = root.Position
+	-- Round 123 GFT-01 part 2: Dust Step. A real dodge (not a failed step)
+	-- leaves a server-owned dust zone at the start point: 20% slow for 1 s.
+	local dodgePassive = GiftData.passiveFor(trial.patronPick)
+	if dodgePassive ~= nil and dodgePassive.id == "dust_step" then
+		local effect: any = dodgePassive.effect
+		local dustUntil = now + effect.slowDuration
+		local dustRadius = GiftData.DustStep.Radius
+		table.insert(trial.room.giftDust, {
+			x = pos.X,
+			z = pos.Z,
+			radius = dustRadius,
+			slow = effect.slow,
+			untilAt = dustUntil,
+		})
+		trial.giftDustId += 1
+		trial.giftDustX = pos.X
+		trial.giftDustY = pos.Y - 3.0
+		trial.giftDustZ = pos.Z
+		trial.giftDustRadius = dustRadius
+		trial.giftDustSlow = effect.slow
+		trial.giftDustUntil = dustUntil
+		trial.dirty = true
+		print(
+			`[Gift] dust_step player={player.Name} dustId={trial.giftDustId} x={string.format("%.2f", pos.X)} z={string.format(
+				"%.2f",
+				pos.Z
+			)} radius={dustRadius} slow={effect.slow} duration={effect.slowDuration}`
+		)
+	end
 	trial.move = {
 		kind = "Dodge",
 		startedAt = now,
@@ -289,6 +318,17 @@ local function damageBearer(trial: Trial, amount: number, kind: string?, enemyPo
 		return
 	end
 	local now = os.clock()
+	-- Round 123 GFT-01 part 2: Compound Interest resets on any landed hit.
+	-- A Red Entry mark stays through Bearer hits until its 3 repeats are spent
+	-- or the marked enemy dies.
+	if trial.compoundSeconds > 0 or trial.compoundBonus > 0 then
+		local beforeBonus = trial.compoundBonus
+		trial.compoundSeconds = 0
+		trial.compoundStacks = 0
+		trial.compoundBonus = 0
+		trial.dirty = true
+		print(`[Gift] compound_interest reset player={trial.player.Name} bonusBefore={beforeBonus} reason=hit`)
+	end
 	trial.health = TrialLogic.applyDamage(trial.health, amount)
 	mirrorHealth(trial.player, trial.health)
 	if TrialLogic.isFallen(trial.health) then
@@ -362,6 +402,12 @@ end
 
 -- ------------------------------------------------------------------ client actions
 
+local function weaponBaseFor(trial: Trial): number
+	local record = DataService.get(trial.player)
+	local progress = if record then Progress.sanitize(record.data.progress) else Progress.empty()
+	return TrialLogic.weaponDamage(progress.kiosk.ironBaton, trial.hasHook)
+end
+
 -- Round 53: the Warden core cut. Called from handleSwing when a warden enemy
 -- dies. Once per run, each standing Bearer gains CoreFlares (1) flare through
 -- the same flare count the kiosk Brass Flare uses; the room hears the core cut
@@ -384,6 +430,113 @@ local function coreCut(room: Room, killer: Trial)
 		end
 	end
 end
+
+-- Round 123 GFT-01 part 2: Last Train. The lane was fixed at cast time from
+-- the server root and facing. After the 0.6 s baton raise it hits every enemy
+-- in that wide strip for 4x weapon base and staggers. A boss phase is never
+-- finished by it: lethal damage clamps to 1 health while room.bossPhase is on.
+local function resolveLastTrain(trial: Trial, now: number): ()
+	local room = trial.room
+	if room == nil or room.phase ~= "Active" then
+		return
+	end
+	local base = weaponBaseFor(trial)
+	local effect: any = GiftData.Gifts.lamplighter.ultimate.effect
+	local damage = GiftData.laneDamage(base, effect.damageMultiplier)
+	local hits = 0
+	local kills = 0
+	local staggered = 0
+	local originX, originZ = trial.giftLaneX, trial.giftLaneZ
+	local lookY = trial.giftLaneY + 3.0
+	for i = #room.enemies, 1, -1 do
+		local enemy = room.enemies[i]
+		if
+			enemy ~= nil
+			and math.abs(enemy.pos.Y - lookY) <= GiftData.LastTrain.MaxHeight
+			and GiftData.inLane(
+				originX,
+				originZ,
+				trial.giftLaneDirX,
+				trial.giftLaneDirZ,
+				enemy.pos.X,
+				enemy.pos.Z,
+				trial.giftLaneLength,
+				trial.giftLaneHalfWidth
+			)
+		then
+			hits += 1
+			local hpBefore = enemy.hp
+			local hpAfter = TrialLogic.applyDamage(enemy.hp, damage)
+			if room.bossPhase == true and effect.cannotFinishBossPhase == true and TrialLogic.isFallen(hpAfter) then
+				hpAfter = 1
+			end
+			if TrialLogic.isFallen(hpAfter) then
+				enemy.hp = 0
+				local warden = enemy.warden == true
+				local enemyId = enemy.id
+				local enemyKind = enemy.kind
+				removeEnemyAt(room, i, true)
+				kills += 1
+				if warden then
+					coreCut(room, trial)
+				end
+				if trial.giftMarkId == enemyId then
+					trial.giftMarkId = -1
+					trial.giftMarkHits = 0
+				end
+				print(
+					`[Gift] last_train hit enemy={enemyId} kind={enemyKind} hpBefore={hpBefore} hpAfter=0 killed=true`
+				)
+			else
+				enemy.hp = hpAfter
+				local didStagger = false
+				if effect.staggersLane == true and room.bossPhase ~= true and enemy.stunLeft <= 0 then
+					enemy.poise = 0
+					enemy.staggerLeft =
+						math.max(enemy.staggerLeft, math.max(GiftData.LastTrain.StaggerMin, enemy.poiseRecovery))
+					enemy.windupLeft = 0
+					enemy.attackStartedAt = -10
+					enemy.state = "Stagger"
+					enemy.stateClock = 0
+					didStagger = true
+					staggered += 1
+					room.enemyDirty = true
+				elseif room.bossPhase == true then
+					enemy.poise = enemy.poiseMax
+				end
+				print(
+					`[Gift] last_train hit enemy={enemy.id} kind={enemy.kind} hpBefore={hpBefore} hpAfter={hpAfter} killed=false staggered={tostring(
+						didStagger
+					)}`
+				)
+			end
+		end
+	end
+	trial.ultPendingAt = 0
+	trial.dirty = true
+	if broadcastEnemies ~= nil then
+		broadcastEnemies(room, true)
+	end
+	print(
+		`[Gift] last_train resolve player={trial.player.Name} laneId={trial.giftLaneId} hits={hits} kills={kills} staggered={staggered} damage={damage} laneX={string.format(
+			"%.2f",
+			originX
+		)} laneZ={string.format("%.2f", originZ)} dirX={string.format("%.2f", trial.giftLaneDirX)} dirZ={string.format(
+			"%.2f",
+			trial.giftLaneDirZ
+		)} at={string.format("%.2f", now)}`
+	)
+end
+
+local function advanceUltimates()
+	local now = os.clock()
+	for _, trial in trials do
+		if trial.phase == "Active" and not trial.paused and trial.ultPendingAt > 0 and now >= trial.ultPendingAt then
+			resolveLastTrain(trial, now)
+		end
+	end
+end
+RunService.Heartbeat:Connect(advanceUltimates)
 
 -- Round 122 GFT-01: Charge only goes up from landed baton events; the cap
 -- (100) and every gain (6 / 10 / 25) live in GiftData. No drain over time.
@@ -502,6 +655,14 @@ local function handleSwing(player: Player, trial: Trial, fromBuffer: boolean?)
 	local damage = if counter
 		then TrialLogic.counterDamage(base, swingIndex)
 		else TrialLogic.swingDamage(base, swingIndex)
+	-- Round 123 GFT-01 part 2: Compound Interest adds its server-owned bonus
+	-- to a landed Tallyman baton hit before Red Entry repeats a share of it.
+	local swingPassive = GiftData.passiveFor(trial.patronPick)
+	if swingPassive ~= nil and swingPassive.id == "compound_interest" and trial.compoundBonus > 0 then
+		damage = GiftData.compoundDamage(damage, trial.compoundBonus)
+	end
+	local markId = trial.giftMarkId
+	local markHits = trial.giftMarkHits
 	local hitPos = Vector3.new(enemy.pos.X, 0.8, enemy.pos.Z)
 	trial.hitId = enemy.id
 	trial.hitX = hitPos.X
@@ -517,7 +678,13 @@ local function handleSwing(player: Player, trial: Trial, fromBuffer: boolean?)
 	if TrialLogic.isFallen(hpAfter) then
 		enemy.hp = 0
 		local warden = enemy.warden == true
+		local killedId = enemy.id
 		removeEnemyAt(room, bestIndex, true)
+		if trial.giftMarkId == killedId then
+			trial.giftMarkId = -1
+			trial.giftMarkHits = 0
+			print(`[Gift] red_entry mark_dropped player={player.Name} target={killedId} reason=kill`)
+		end
 		-- Round 122 GFT-01: a kill adds 10 Charge (cap 100).
 		addCharge(trial, "kill")
 		setEvent(trial, TrialData.Events.Kill)
@@ -568,6 +735,59 @@ local function handleSwing(player: Player, trial: Trial, fromBuffer: boolean?)
 			elseif poiseBroken then TrialData.Events.PoiseBreak
 			else TrialData.Events.Hit
 		setEvent(trial, hitEvent)
+	end
+	-- Round 123 GFT-01 part 2: Red Entry repeats half of this landed hit onto
+	-- the marked enemy for the next 3 hits. The mark drops if it is gone.
+	if markId >= 0 and markHits > 0 then
+		local repeatIndex = 0
+		for i, candidate in room.enemies do
+			if candidate.id == markId then
+				repeatIndex = i
+				break
+			end
+		end
+		if repeatIndex > 0 and trial.giftMarkId == markId then
+			local marked = room.enemies[repeatIndex]
+			local effect: any = GiftData.Gifts.tallyman.active.effect
+			local repeatDamage = GiftData.redEntryRepeat(damage, effect.repeatRatio)
+			local repeatAfter = TrialLogic.applyDamage(marked.hp, repeatDamage)
+			local repeatX, repeatY, repeatZ = marked.pos.X, marked.pos.Y + 0.7, marked.pos.Z
+			trial.giftRepeatId += 1
+			trial.giftRepeatX = repeatX
+			trial.giftRepeatY = repeatY
+			trial.giftRepeatZ = repeatZ
+			trial.giftRepeatDamage = repeatDamage
+			trial.giftMarkHits = math.max(0, markHits - 1)
+			local repeatKill = TrialLogic.isFallen(repeatAfter)
+			local repeatWarden = false
+			if repeatKill then
+				marked.hp = 0
+				repeatWarden = marked.warden == true
+				removeEnemyAt(room, repeatIndex, true)
+				trial.giftMarkId = -1
+				trial.giftMarkHits = 0
+				if repeatWarden then
+					coreCut(room, trial)
+				end
+			else
+				marked.hp = repeatAfter
+				if trial.giftMarkHits <= 0 then
+					trial.giftMarkId = -1
+				end
+			end
+			trial.dirty = true
+			if broadcastEnemies ~= nil and repeatKill then
+				broadcastEnemies(room, true)
+			end
+			print(
+				`[Gift] red_entry repeat player={player.Name} target={markId} repeatId={trial.giftRepeatId} damage={repeatDamage} hitsLeft={trial.giftMarkHits} killed={tostring(
+					repeatKill
+				)} hpAfter={if repeatKill then 0 else repeatAfter}`
+			)
+		elseif trial.giftMarkId == markId then
+			trial.giftMarkId = -1
+			trial.giftMarkHits = 0
+		end
 	end
 end
 
@@ -698,28 +918,80 @@ local function handleBandage(player: Player, trial: Trial)
 	if trial.phase ~= "Active" then
 		return
 	end
-	-- Round 45: one bandage a second at most, so buy-use-buy cannot chain
-	-- heals faster than a hand could wrap one.
 	local now = os.clock()
-	-- Round 121 ST-01: the server's per-trial bandage time (Recovery steps).
-	if now - trial.lastBandage < trial.bandageTime then
+	local def = trial.def
+	-- Round 123 GFT-01 part 2: Warm Return. While holding Lamplighter, if a
+	-- living ally in the room is hurt, the bandage goes to the most wounded
+	-- ally instead of Dwij and wraps 40% faster. No ally means normal self use.
+	local ally: Trial? = nil
+	local warmPassive = GiftData.passiveFor(trial.patronPick)
+	if warmPassive ~= nil and warmPassive.id == "warm_return" then
+		local bestRatio = if trial.health < trial.maxHealth
+			then trial.health / math.max(1, trial.maxHealth)
+			else math.huge
+		for _, member in memberList(trial.room) do
+			if
+				member ~= trial
+				and member.phase == "Active"
+				and member.health > 0
+				and member.health < member.maxHealth
+			then
+				local ratio = member.health / math.max(1, member.maxHealth)
+				if ratio < bestRatio then
+					bestRatio = ratio
+					ally = member
+				end
+			end
+		end
+	end
+	local healingAlly = ally ~= nil
+	local healTarget: Trial = if ally ~= nil then ally :: Trial else trial
+	-- Self case keeps trial.health >= trial.maxHealth; ally case checks the ally.
+	local targetFull = healTarget.health >= healTarget.maxHealth or healTarget.health <= 0
+	-- Round 45: one bandage at most per lockout, so buy-use-buy cannot chain
+	-- heals faster than a hand could wrap one. Round 121 ST-01: the server's
+	-- per-trial bandage time. Base lockout is now - trial.lastBandage < trial.bandageTime;
+	-- Warm Return shortens it only when bandaging an ally.
+	local wait = GiftData.bandageWait(trial.bandageTime, trial.patronPick, healingAlly)
+	if now - trial.lastBandage < wait then
 		return
 	end
 	trial.lastBandage = now
-	local def = trial.def
+	local function applyHeal(): (number, number)
+		if healingAlly then
+			return TrialLogic.bandageHeal(healTarget.health, healTarget.maxHealth, def.Bandage.Heal)
+		end
+		return TrialLogic.bandageHeal(trial.health, trial.maxHealth, def.Bandage.Heal)
+	end
+	local function announce(who: Trial, healed: number): ()
+		if not healingAlly then
+			say(trial, fill(def.Service.BandageUsed, { healed = healed }))
+			return
+		end
+		trial.giftPassive = "warm_return"
+		say(trial, string.gsub(TextData.Gift.WarmReturnLine, "{healed}", tostring(healed)))
+		print(
+			`[Gift] warm_return player={player.Name} ally={who.player.Name} base={string.format(
+				"%.2f",
+				trial.bandageTime
+			)} wait={string.format("%.2f", wait)} healed={healed} allyHealth={who.health}/{who.maxHealth}`
+		)
+	end
 	-- The bandage found under the seats is run-only and is spent first.
 	if trial.bonusBandages > 0 then
-		if trial.health >= trial.maxHealth then
+		if targetFull then
 			setEvent(trial, TrialData.Events.Error)
 			say(trial, def.Lines.FullHealth)
 			return
 		end
-		local nextHealth, healed = TrialLogic.bandageHeal(trial.health, trial.maxHealth, def.Bandage.Heal)
+		local nextHealth, healed = applyHeal()
 		trial.bonusBandages -= 1
-		trial.health = nextHealth
-		mirrorHealth(player, trial.health)
+		healTarget.health = nextHealth
+		mirrorHealth(healTarget.player, healTarget.health)
+		trial.giftPassive = if healingAlly then "warm_return" else ""
+		trial.dirty = true
 		setEvent(trial, TrialData.Events.Bandage)
-		say(trial, fill(def.Service.BandageUsed, { healed = healed }))
+		announce(healTarget, healed)
 		return
 	end
 	local record = DataService.get(player)
@@ -733,22 +1005,24 @@ local function handleBandage(player: Player, trial: Trial)
 		say(trial, def.Lines.NoBandage)
 		return
 	end
-	if not TrialLogic.canUseBandage(trial.health, trial.maxHealth, bag) then
+	if targetFull then
 		setEvent(trial, TrialData.Events.Error)
 		say(trial, def.Lines.FullHealth)
 		return
 	end
-	local nextHealth, healed = TrialLogic.bandageHeal(trial.health, trial.maxHealth, def.Bandage.Heal)
+	local nextHealth, healed = applyHeal()
 	progress.kiosk.bandage = bag.bandage - 1
 	record.data.progress = progress
 	DataService.touch(player)
 	task.spawn(function()
 		saveRecord(player)
 	end)
-	trial.health = nextHealth
-	mirrorHealth(player, trial.health)
+	healTarget.health = nextHealth
+	mirrorHealth(healTarget.player, healTarget.health)
+	trial.giftPassive = if healingAlly then "warm_return" else ""
+	trial.dirty = true
 	setEvent(trial, TrialData.Events.Bandage)
-	say(trial, fill(def.Service.BandageUsed, { healed = healed }))
+	announce(healTarget, healed)
 end
 
 -- Search one spot inside the carriage. With no value the server picks the nearest
@@ -860,21 +1134,23 @@ local function handleGift(player: Player, trial: Trial): ()
 	local now = os.clock()
 	local gift = GiftData.activeFor(trial.patronPick)
 	local cooldownLeft = math.max(0, trial.giftCooldownUntil - now)
+	local chosen = GiftData.castGiftFor(trial.patronPick, trial.charge)
 	local ok, reason = GiftData.canCast({
 		phase = trial.phase,
 		patronPick = trial.patronPick,
 		equippedGift = trial.equippedGift,
 		charge = trial.charge,
 		cooldownLeft = cooldownLeft,
+		ultimateUsed = trial.giftUltimateUsed,
 	})
 	if not ok then
 		local line = TextData.Gift.RefuseState
 		if reason == "patron" then
 			line = TextData.Gift.RefusePatron
 		elseif reason == "gift" then
-			line = if gift ~= nil and trial.equippedGift ~= ""
-				then string.gsub(TextData.Gift.NotReady, "{name}", gift.name)
-				else TextData.Gift.RefuseGift
+			line = TextData.Gift.RefuseGift
+		elseif reason == "used" then
+			line = TextData.Gift.RefuseUltUsed
 		elseif reason == "cooldown" and gift ~= nil then
 			line = string.gsub(TextData.Gift.RefuseCooldown, "{name}", gift.name)
 		elseif reason == "charge" and gift ~= nil then
@@ -885,48 +1161,145 @@ local function handleGift(player: Player, trial: Trial): ()
 			`[Gift] refused player={player.Name} reason={reason} pick={trial.patronPick} charge={trial.charge} cooldownLeft={string.format(
 				"%.2f",
 				cooldownLeft
-			)}`
+			)} ultimateUsed={tostring(trial.giftUltimateUsed)}`
 		)
 		say(trial, line)
 		setEvent(trial, TrialData.Events.Error)
 		return
 	end
-	if gift == nil then
+	if gift == nil or chosen == nil then
 		return
 	end
-	if gift.id ~= "lantern_ring" then
-		-- Data for the other gifts ships in GiftData now; behaviour comes later.
-		print(`[Gift] refused player={player.Name} reason=not_ready gift={gift.id}`)
-		say(trial, string.gsub(TextData.Gift.NotReady, "{name}", gift.name))
-		setEvent(trial, TrialData.Events.Error)
-		return
-	end
+	local chosenAny: any = chosen
+	local giftId: string = chosenAny.id
 	local root = rootOf(player)
 	if root == nil then
 		return
 	end
-	local effect: any = gift.effect
+	local look = root.CFrame.LookVector
+	local flatLen = math.sqrt(look.X * look.X + look.Z * look.Z)
+	local lookX, lookZ = 0, -1
+	if flatLen > 0.001 then
+		lookX, lookZ = look.X / flatLen, look.Z / flatLen
+	end
+	local room = trial.room
 	local chargeBefore = trial.charge
-	trial.charge = GiftData.spendCharge(trial.charge, gift.cost)
-	trial.giftCooldownUntil = now + gift.cooldown
-	-- Lantern Ring: plant at the server's own feet, lives 4 s, radius 4, slow 25%.
-	trial.giftRingUntil = now + effect.duration
-	trial.giftRingX = root.Position.X
-	trial.giftRingY = root.Position.Y - 3.0
-	trial.giftRingZ = root.Position.Z
-	trial.giftRingRadius = effect.radius
-	trial.giftRingSlow = effect.slow
-	trial.giftRingId += 1
-	trial.dirty = true
+	-- Red Entry needs a live target in front before any Charge is spent.
+	local markTarget: GiftData.MarkCandidate? = nil
+	if giftId == "red_entry" then
+		local candidates: { GiftData.MarkCandidate } = {}
+		for _, enemy in room.enemies do
+			if math.abs(enemy.pos.Y - root.Position.Y) < 6 then
+				table.insert(candidates, { id = enemy.id, x = enemy.pos.X, z = enemy.pos.Z })
+			end
+		end
+		markTarget = GiftData.pickRedEntryTarget(root.Position.X, root.Position.Z, lookX, lookZ, candidates)
+		if markTarget == nil then
+			print(
+				`[Gift] refused player={player.Name} reason=notarget gift=red_entry pick={trial.patronPick} charge={trial.charge} cooldownLeft={string.format(
+					"%.2f",
+					cooldownLeft
+				)}`
+			)
+			say(trial, TextData.Gift.RefuseNoTarget)
+			setEvent(trial, TrialData.Events.Error)
+			return
+		end
+	end
+	local known = giftId == "lantern_ring" or giftId == "red_entry" or giftId == "false_light" or giftId == "last_train"
+	if not known then
+		print(`[Gift] refused player={player.Name} reason=unknown gift={giftId}`)
+		say(trial, TextData.Gift.RefuseState)
+		setEvent(trial, TrialData.Events.Error)
+		return
+	end
+	trial.charge = GiftData.spendCharge(trial.charge, chosenAny.cost)
+	local effect: any = chosenAny.effect
+	local castLine = ""
+	if giftId == "lantern_ring" then
+		trial.giftCooldownUntil = now + chosenAny.cooldown
+		-- Lantern Ring: plant at the server's own feet, lives 4 s, radius 4, slow 25%.
+		trial.giftRingUntil = now + effect.duration
+		trial.giftRingX = root.Position.X
+		trial.giftRingY = root.Position.Y - 3.0
+		trial.giftRingZ = root.Position.Z
+		trial.giftRingRadius = effect.radius
+		trial.giftRingSlow = effect.slow
+		trial.giftRingId += 1
+		castLine = string.gsub(TextData.Gift.CastLine, "{cost}", tostring(chosenAny.cost))
+		castLine = string.gsub(castLine, "{duration}", tostring(effect.duration))
+		print(
+			`[Gift] cast player={player.Name} gift={gift.id} chargeBefore={chargeBefore} chargeAfter={trial.charge} cost={chosenAny.cost} cooldown={chosenAny.cooldown} ringLife={effect.duration} slow={effect.slow} radius={effect.radius} ringId={trial.giftRingId}`
+		)
+	elseif giftId == "red_entry" then
+		local target = markTarget :: GiftData.MarkCandidate
+		trial.giftCooldownUntil = now + chosenAny.cooldown
+		local markY = root.Position.Y
+		for _, enemy in room.enemies do
+			if enemy.id == target.id then
+				markY = enemy.pos.Y
+				break
+			end
+		end
+		trial.giftMarkId = target.id
+		trial.giftMarkHits = math.floor(effect.hits or 3)
+		trial.giftMarkX = target.x
+		trial.giftMarkY = markY
+		trial.giftMarkZ = target.z
+		castLine = string.gsub(TextData.Gift.CastRedEntry, "{cost}", tostring(chosenAny.cost))
+		castLine = string.gsub(castLine, "{hits}", tostring(trial.giftMarkHits))
+		print(
+			`[Gift] cast player={player.Name} gift=red_entry chargeBefore={chargeBefore} chargeAfter={trial.charge} cost={chosenAny.cost} cooldown={chosenAny.cooldown} markId={trial.giftMarkId} markHits={trial.giftMarkHits} markX={string.format(
+				"%.2f",
+				target.x
+			)} markZ={string.format("%.2f", target.z)} ratio={effect.repeatRatio}`
+		)
+	elseif giftId == "false_light" then
+		trial.giftCooldownUntil = now + chosenAny.cooldown
+		local bounds = roomBounds(room)
+		local dx, dz = GiftData.decoyPoint(root.Position.X, root.Position.Z, lookX, lookZ, bounds)
+		local decoyY = root.Position.Y - 3.0
+		trial.giftDecoyId += 1
+		trial.giftDecoyX = dx
+		trial.giftDecoyY = decoyY
+		trial.giftDecoyZ = dz
+		trial.giftDecoyUntil = now + effect.duration
+		castLine = string.gsub(TextData.Gift.CastFalseLight, "{cost}", tostring(chosenAny.cost))
+		castLine = string.gsub(castLine, "{duration}", tostring(effect.duration))
+		print(
+			`[Gift] cast player={player.Name} gift=false_light chargeBefore={chargeBefore} chargeAfter={trial.charge} cost={chosenAny.cost} cooldown={chosenAny.cooldown} decoyId={trial.giftDecoyId} decoyLife={effect.duration} decoyX={string.format(
+				"%.2f",
+				dx
+			)} decoyZ={string.format("%.2f", dz)}`
+		)
+	elseif giftId == "last_train" then
+		trial.giftUltimateUsed = true
+		trial.giftLaneId += 1
+		trial.giftLaneX = root.Position.X
+		trial.giftLaneY = root.Position.Y - 3.0
+		trial.giftLaneZ = root.Position.Z
+		trial.giftLaneDirX = lookX
+		trial.giftLaneDirZ = lookZ
+		trial.giftLaneLength = GiftData.LastTrain.Length
+		trial.giftLaneHalfWidth = GiftData.LastTrain.HalfWidth
+		trial.ultPendingAt = now + effect.windUp
+		castLine = string.gsub(TextData.Gift.CastLastTrain, "{cost}", tostring(chosenAny.cost))
+		print(
+			`[Gift] cast player={player.Name} gift=last_train chargeBefore={chargeBefore} chargeAfter={trial.charge} cost={chosenAny.cost} ultimateUsed={tostring(
+				trial.giftUltimateUsed
+			)} windUp={effect.windUp} laneId={trial.giftLaneId} laneX={string.format("%.2f", trial.giftLaneX)} laneZ={string.format(
+				"%.2f",
+				trial.giftLaneZ
+			)} dirX={string.format("%.2f", lookX)} dirZ={string.format("%.2f", lookZ)} damageMultiplier={effect.damageMultiplier}`
+		)
+	end
 	-- Strain hook (next round): after a successful active cast, add
 	-- GiftData.Strain.PerActiveCast here and run the Threshold 4 Watcher check.
-	local castLine = string.gsub(TextData.Gift.CastLine, "{cost}", tostring(gift.cost))
-	castLine = string.gsub(castLine, "{duration}", tostring(effect.duration))
+	-- Strain stays off this round; no fourth cold blue enemy ships.
+	trial.giftCastId = giftId
+	trial.dirty = true
 	say(trial, castLine)
 	setEvent(trial, TrialData.Events.Gift)
-	print(
-		`[Gift] cast player={player.Name} gift={gift.id} chargeBefore={chargeBefore} chargeAfter={trial.charge} cost={gift.cost} cooldown={gift.cooldown} ringLife={effect.duration} slow={effect.slow} radius={effect.radius} ringId={trial.giftRingId}`
-	)
 end
 
 function Combat.install(S: any)

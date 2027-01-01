@@ -167,6 +167,22 @@ local function resumeTrial(trial: Trial)
 		if trial.giftRingUntil > trial.pausedAt then
 			trial.giftRingUntil += now - trial.pausedAt
 		end
+		-- Round 123 GFT-01 part 2: held time does not eat decoy, dust, ultimate
+		-- windup or room dust zones either.
+		if trial.giftDecoyUntil > trial.pausedAt then
+			trial.giftDecoyUntil += now - trial.pausedAt
+		end
+		if trial.giftDustUntil > trial.pausedAt then
+			trial.giftDustUntil += now - trial.pausedAt
+		end
+		if trial.ultPendingAt > trial.pausedAt then
+			trial.ultPendingAt += now - trial.pausedAt
+		end
+		for _, zone in trial.room.giftDust do
+			if zone.untilAt > trial.pausedAt then
+				zone.untilAt += now - trial.pausedAt
+			end
+		end
 	end
 	local heldFor = if room.pausedAt > 0 then now - room.pausedAt else 0
 	room.paused = false
@@ -215,6 +231,19 @@ local function send(player: Player, trial: Trial, force: boolean)
 	local gift = GiftData.activeFor(trial.patronPick)
 	local cooldownLeft = math.max(0, trial.giftCooldownUntil - clockNow)
 	local ringLeft = math.max(0, trial.giftRingUntil - clockNow)
+	local decoyLeft = math.max(0, trial.giftDecoyUntil - clockNow)
+	local dustLeft = math.max(0, trial.giftDustUntil - clockNow)
+	local markX, markY, markZ = trial.giftMarkX, trial.giftMarkY, trial.giftMarkZ
+	if trial.giftMarkId >= 0 then
+		for _, enemy in room.enemies do
+			if enemy.id == trial.giftMarkId then
+				markX = enemy.pos.X
+				markY = enemy.pos.Y
+				markZ = enemy.pos.Z
+				break
+			end
+		end
+	end
 	local snapshot: Net.TrialSnapshot = {
 		active = trial.phase == "Active",
 		trialId = trial.trialId,
@@ -301,6 +330,41 @@ local function send(player: Player, trial: Trial, force: boolean)
 		ringZ = trial.giftRingZ,
 		ringRadius = trial.giftRingRadius,
 		ringEndsAt = if ringLeft > 0 then serverNow + ringLeft else 0,
+		-- Round 123 GFT-01 part 2: every remaining gift's server state.
+		ultimateUsed = trial.giftUltimateUsed,
+		markId = trial.giftMarkId,
+		markHits = trial.giftMarkHits,
+		markX = markX,
+		markY = markY,
+		markZ = markZ,
+		compoundStacks = trial.compoundStacks,
+		compoundBonus = trial.compoundBonus,
+		decoyId = trial.giftDecoyId,
+		decoyX = trial.giftDecoyX,
+		decoyY = trial.giftDecoyY,
+		decoyZ = trial.giftDecoyZ,
+		decoyEndsAt = if decoyLeft > 0 then serverNow + decoyLeft else 0,
+		dustId = trial.giftDustId,
+		dustX = trial.giftDustX,
+		dustY = trial.giftDustY,
+		dustZ = trial.giftDustZ,
+		dustRadius = trial.giftDustRadius,
+		dustEndsAt = if dustLeft > 0 then serverNow + dustLeft else 0,
+		repeatId = trial.giftRepeatId,
+		repeatX = trial.giftRepeatX,
+		repeatY = trial.giftRepeatY,
+		repeatZ = trial.giftRepeatZ,
+		repeatDamage = trial.giftRepeatDamage,
+		laneId = trial.giftLaneId,
+		laneX = trial.giftLaneX,
+		laneY = trial.giftLaneY,
+		laneZ = trial.giftLaneZ,
+		laneDirX = trial.giftLaneDirX,
+		laneDirZ = trial.giftLaneDirZ,
+		laneLength = trial.giftLaneLength,
+		laneHalfWidth = trial.giftLaneHalfWidth,
+		giftPassive = trial.giftPassive,
+		castGiftId = trial.giftCastId,
 	}
 	Net.TrialState:FireClient(player, snapshot)
 end

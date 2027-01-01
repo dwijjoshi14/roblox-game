@@ -5,6 +5,7 @@
 ]]
 local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local GiftData = require(Shared:WaitForChild("GiftData"))
 local TrialData = require(Shared:WaitForChild("TrialData"))
 local TrialCold = require(Shared:WaitForChild("TrialCold"))
 local TrialTwoRules = require(Shared:WaitForChild("TrialTwoRunRules"))
@@ -505,6 +506,50 @@ local function _devHealth(player: Player, n: any): (boolean, string)
 	return true, `health {trial.health}`
 end
 
+-- Studio only (round 123): set the active trial's Patron gift proof state so
+-- every gift can be driven without a 40 s Charge farm. Never live.
+local function _devGift(player: Player, arg: any): (boolean, string)
+	if not DevHook.enabled() then
+		return false, "dev hook is off"
+	end
+	local trial = trials[player]
+	if trial == nil or trial.phase ~= "Active" then
+		return false, "no active trial"
+	end
+	if typeof(arg) ~= "table" then
+		return false, "gift needs a table"
+	end
+	local data: any = arg
+	if typeof(data.patronPick) == "string" then
+		trial.patronPick = GiftData.normalizePick(data.patronPick)
+		local active = GiftData.activeFor(trial.patronPick)
+		trial.equippedGift = if active ~= nil then active.id else ""
+	end
+	if typeof(data.charge) == "number" then
+		trial.charge = math.clamp(math.floor(data.charge), 0, GiftData.Charge.Max)
+	end
+	if data.ready == true then
+		trial.giftCooldownUntil = 0
+		trial.giftUltimateUsed = false
+		trial.ultPendingAt = 0
+	end
+	-- Studio proof helper: keep a marked Red Entry target alive for all 3 repeats.
+	if typeof(data.markHp) == "number" and trial.room ~= nil and trial.giftMarkId >= 0 then
+		for _, enemy in trial.room.enemies do
+			if enemy.id == trial.giftMarkId then
+				enemy.hp = math.max(1, math.floor(data.markHp))
+				break
+			end
+		end
+	end
+	trial.dirty = true
+	return true,
+		`gift pick={trial.patronPick} equipped={trial.equippedGift} charge={trial.charge} cooldownUntil={string.format(
+			"%.2f",
+			trial.giftCooldownUntil
+		)} ultimateUsed={tostring(trial.giftUltimateUsed)} markId={trial.giftMarkId} markHits={trial.giftMarkHits}`
+end
+
 -- Studio only (round 53): read the Warden state for proofs: whether the core
 -- cut has fired, the caller's flares and health, and each live enemy with
 -- wave, kind, warden flag, position and its body scale against the stock rig.
@@ -552,6 +597,9 @@ DevHook.register("cold", function(player: Player, _arg: any): (boolean, string)
 end)
 DevHook.register("soot", function(player: Player, arg: any): (boolean, string)
 	return _devSoot(player, arg)
+end)
+DevHook.register("gift", function(player: Player, arg: any): (boolean, string)
+	return _devGift(player, arg)
 end)
 DevHook.register("rerun", function(player: Player, _arg: any): (boolean, string)
 	return _devRerunThree(player)

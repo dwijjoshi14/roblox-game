@@ -32,19 +32,27 @@ function Refresh.build(V: any)
 	V.updateButtonStates = function(force: boolean)
 		local phaseActive = V.snapshot.phase == "Active" and not V.controlsBlocked
 		local bandageTotal = V.snapshot.bandage + (V.snapshot.foundBandages or 0)
-		-- Round 122 GFT-01: Charge, cost and cooldown come from the server snapshot.
+		-- Round 123: Charge, cost, cooldown and the selected gift all come from
+		-- the server snapshot. Last Train wins the slot at 100 Charge, ignores
+		-- the active cooldown, and shows USED after the first cast this run.
 		local grantCopy = TextData.Gift
-		local giftDef = GiftData.find(tostring(V.snapshot.giftId or ""))
-		local giftOn = giftDef ~= nil and giftDef.type == "active"
-		local giftCost = if typeof(V.snapshot.giftCost) == "number" and V.snapshot.giftCost > 0
-			then V.snapshot.giftCost
-			else (if giftDef ~= nil then giftDef.cost else 0)
-		local giftCd = if typeof(V.snapshot.giftCooldown) == "number" and V.snapshot.giftCooldown > 0
-			then V.snapshot.giftCooldown
-			else (if giftDef ~= nil then giftDef.cooldown else 0)
-		local giftUntil = if typeof(V.snapshot.giftCooldownUntil) == "number" then V.snapshot.giftCooldownUntil else 0
-		local giftLeft = math.max(0, giftUntil - workspace:GetServerTimeNow())
+		local snapGiftPick = tostring(V.snapshot.patronPick or "none")
+		local giftDef = GiftData.activeFor(snapGiftPick)
+		if giftDef == nil then
+			giftDef = GiftData.find(tostring(V.snapshot.giftId or ""))
+		end
+		local giftOn = giftDef ~= nil
 		local charge = if typeof(V.snapshot.charge) == "number" then V.snapshot.charge else 0
+		local ultUsed = V.snapshot.ultimateUsed == true
+		local selected = GiftData.castGiftFor(snapGiftPick, charge)
+		if selected == nil then
+			selected = giftDef
+		end
+		local ultimateSelected = selected ~= nil and selected.type == "ultimate"
+		local giftCost = if selected ~= nil then selected.cost else 0
+		local giftCd = if selected ~= nil and selected.type == "active" then selected.cooldown else 0
+		local giftUntil = if typeof(V.snapshot.giftCooldownUntil) == "number" then V.snapshot.giftCooldownUntil else 0
+		local giftLeft = if ultimateSelected then 0 else math.max(0, giftUntil - workspace:GetServerTimeNow())
 		local ready = {
 			swing = phaseActive,
 			dodge = phaseActive,
@@ -52,7 +60,11 @@ function Refresh.build(V: any)
 			pack = phaseActive,
 			search = phaseActive and (V.snapshot.trialId or "trial-one") ~= "trial-two",
 			bandage = phaseActive and bandageTotal > 0 and V.snapshot.health < V.snapshot.maxHealth,
-			gift = phaseActive and giftOn and charge >= giftCost,
+			gift = phaseActive
+				and giftOn
+				and selected ~= nil
+				and charge >= giftCost
+				and not (ultimateSelected and ultUsed),
 		}
 		local anyCooling = false
 		for name, button in V.actionButtons do
@@ -60,7 +72,7 @@ function Refresh.build(V: any)
 			local cooling = false
 			if name == "gift" then
 				remaining = if giftLeft > 0 and giftCd > 0 then math.clamp(giftLeft / giftCd, 0, 1) else 0
-				cooling = giftLeft > 0
+				cooling = not ultimateSelected and giftLeft > 0
 			else
 				remaining = select(1, V.cooldownRemaining(name))
 				cooling = remaining > 0
@@ -71,8 +83,10 @@ function Refresh.build(V: any)
 			local isReady = ready[name] == true and not cooling
 			local progress = if cooling then 1 - remaining else 0
 			local meta = ""
-			if name == "gift" and giftOn then
-				if giftLeft > 0 then
+			if name == "gift" and giftOn and selected ~= nil then
+				if ultimateSelected then
+					meta = if ultUsed then grantCopy.ButtonUltUsed else grantCopy.ButtonUlt
+				elseif giftLeft > 0 then
 					meta = string.gsub(grantCopy.ButtonCooling, "{cost}", tostring(giftCost))
 					meta = string.gsub(meta, "{left}", tostring(math.ceil(giftLeft)))
 				else
@@ -172,8 +186,22 @@ function Refresh.build(V: any)
 		V.updateChargeBar(chargeNow)
 		V.localPlayer:SetAttribute("HudCharge", math.floor(chargeNow + 0.5))
 		V.localPlayer:SetAttribute("HudChargeRatio", math.floor(chargeNow + 0.5) / 100)
-		V.localPlayer:SetAttribute("HudPatronPick", tostring(V.snapshot.patronPick or "none"))
+		local snapGiftPick = tostring(V.snapshot.patronPick or "none")
+		local chargeForSelect = if typeof(V.snapshot.charge) == "number" then V.snapshot.charge else 0
+		local selectedNow = GiftData.castGiftFor(snapGiftPick, chargeForSelect)
+		if selectedNow == nil then
+			selectedNow = GiftData.activeFor(snapGiftPick)
+		end
+		local ultUsedNow = V.snapshot.ultimateUsed == true
+		local passiveNow = GiftData.passiveFor(snapGiftPick)
+		V.localPlayer:SetAttribute("HudPatronPick", snapGiftPick)
 		V.localPlayer:SetAttribute("HudGiftId", tostring(V.snapshot.giftId or ""))
+		V.localPlayer:SetAttribute("HudUltimateUsed", ultUsedNow)
+		V.localPlayer:SetAttribute("HudGiftSelected", if selectedNow ~= nil then selectedNow.id else "")
+		V.localPlayer:SetAttribute("HudGiftPassive", if passiveNow ~= nil then passiveNow.id else "")
+		V.localPlayer:SetAttribute("HudGiftPassiveText", if passiveNow ~= nil then passiveNow.summary else "")
+		V.localPlayer:SetAttribute("HudCompoundStacks", tonumber(V.snapshot.compoundStacks) or 0)
+		V.localPlayer:SetAttribute("HudCompoundBonus", tonumber(V.snapshot.compoundBonus) or 0)
 		if not V.touchMode then
 			V.flareBtn.Text = fill(V.Hud.Flares, { flares = V.snapshot.flares })
 			V.flareBtn.TextColor3 = if V.snapshot.flares > 0 then CYAN else SOFT
@@ -189,7 +217,10 @@ function Refresh.build(V: any)
 		end
 		-- Pack (inventory): rows come from the snapshot only.
 		local inTrial = V.snapshot.phase == "Active" or V.snapshot.phase == "Clear" or V.snapshot.phase == "Fail"
-		local giftNow = GiftData.find(tostring(V.snapshot.giftId or ""))
+		local giftNow = GiftData.activeFor(tostring(V.snapshot.patronPick or "none"))
+		if giftNow == nil then
+			giftNow = GiftData.find(tostring(V.snapshot.giftId or ""))
+		end
 		V.giftBtn.Visible = inTrial and giftNow ~= nil
 		local giftUntilNow = if typeof(V.snapshot.giftCooldownUntil) == "number"
 			then V.snapshot.giftCooldownUntil

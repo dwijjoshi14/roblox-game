@@ -631,6 +631,8 @@ TrialData.Events = {
 	Retry = "Retry",
 	-- Round 122 GFT-01: Lantern Ring cast and other gift casts.
 	Gift = "Gift",
+	-- Round 123 GFT-01 part 2: passive toast tick (Compound Interest).
+	GiftPassive = "GiftPassive",
 }
 
 -- Short lines for the tactical toast strip under the HUD.

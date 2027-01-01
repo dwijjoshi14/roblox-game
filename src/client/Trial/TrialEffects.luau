@@ -24,6 +24,7 @@ local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local GiftData = require(Shared:WaitForChild("GiftData"))
 local Net = require(Shared:WaitForChild("Net"))
 local TrialData = require(Shared:WaitForChild("TrialData"))
 local TrialFeedback = require(Shared:WaitForChild("TrialFeedback"))
@@ -55,6 +56,7 @@ export type Effects = {
 	show: (self: Effects) -> (),
 	stop: (self: Effects) -> (),
 	onEvent: (self: Effects, eventName: string, data: Net.TrialSnapshot) -> (),
+	onSnapshot: (self: Effects, data: Net.TrialSnapshot) -> (),
 	onFlare: (self: Effects, data: Net.TrialSnapshot) -> (),
 	setCameraKick: (self: Effects, enabled: boolean) -> (),
 	setQuality: (self: Effects, level: string) -> (),
@@ -451,6 +453,13 @@ function TrialEffects.new(): Effects
 	local lanternOn = false
 	local lanternEndsAt = 0
 	local kneelUntil = -1
+	-- Round 123 GFT-01 part 2: server-snapshot-driven gift loops and one-shots.
+	local markOn = false
+	local decoyOn = false
+	local decoyEndsAt = 0
+	local lastDustId = 0
+	local lastRepeatId = 0
+	local lastCompoundStacks = 0
 	-- Round 57: flare light pre-warm window (first 0.15 s of a trial).
 	local prewarmUntil = -1
 	local clockSeconds = TrialData.TrialTwo.Clock.Seconds
@@ -585,6 +594,9 @@ function TrialEffects.new(): Effects
 			fxKit:clear()
 		end
 		giftLeft = 0
+		markOn = false
+		decoyOn = false
+		decoyEndsAt = 0
 	end
 
 	local function findDeckLight(roomId: number?): PointLight?
@@ -693,7 +705,15 @@ function TrialEffects.new(): Effects
 			lanternOn = false
 			lanternEndsAt = 0
 			kneelUntil = -1
+			markOn = false
+			decoyOn = false
+			decoyEndsAt = 0
+			lastDustId = 0
+			lastRepeatId = 0
+			lastCompoundStacks = 0
 			fxKit:setLoop("LanternRing", false)
+			fxKit:setLoop("RedEntryMark", false)
+			fxKit:setLoop("FalseLight", false)
 			AudioDirector.fadeOut("CUT_SFX_Gold_Window_Hum", 0.2)
 			clearStunRings()
 			clearWardenAuras()
@@ -1405,9 +1425,18 @@ function TrialEffects.new(): Effects
 		end
 	end
 
+	local function updateGiftLoops()
+		if decoyOn and elapsedFx >= decoyEndsAt then
+			decoyOn = false
+			decoyEndsAt = 0
+			fxKit:setLoop("FalseLight", false)
+		end
+	end
+
 	local function updateFx(dt: number)
 		updateFireWall()
 		updateLanternRing()
+		updateGiftLoops()
 		fxKit:update(dt)
 		-- Round 57: pre-warm the flare light and core for the first 0.15 s of a
 		-- trial, so the renderer builds the flare light path during the fade-in
@@ -1742,23 +1771,87 @@ function TrialEffects.new(): Effects
 		elseif eventName == TrialData.Events.CoreCut then
 			-- Round 55: a teammate cut the core: the one flare gift lands here.
 			flareGiftFx()
-		elseif eventName == TrialData.Events.Gift then
-			-- Round 122 GFT-01: Lantern Ring plant. The server sends the ring
-			-- centre and end time; FxKit draws the flat gold ring loop, the hum
-			-- loops for the same life, and the camera dips with the kneel.
-			local rx = if typeof(data.ringX) == "number" then data.ringX else 0
-			local ry = if typeof(data.ringY) == "number" then data.ringY else 0
-			local rz = if typeof(data.ringZ) == "number" then data.ringZ else 0
-			local life = 4
-			if typeof(data.ringEndsAt) == "number" and data.ringEndsAt > 0 then
-				life = math.clamp(data.ringEndsAt - workspace:GetServerTimeNow(), 0.05, 10)
+		elseif eventName == TrialData.Events.Bandage then
+			-- Round 123: Warm Return shows a warm pulse on the healed ally.
+			if data.giftPassive == "warm_return" then
+				local root = bearerRoot()
+				if root ~= nil then
+					local point = root.Position + Vector3.new(0, 1.0, 0)
+					fxKit:play("WarmReturn", { position = point, origin = point })
+				end
 			end
-			fxKit:setLoop("LanternRing", true, Vector3.new(rx, ry, rz))
-			lanternOn = true
-			lanternEndsAt = elapsedFx + life
-			AudioDirector.fadeIn("CUT_SFX_Gold_Window_Hum", 0.25, { Volume = 0.7 })
-			TrialFeedback.requestKick(state, 0.09, 0.28)
-			kneelUntil = elapsedFx + 0.45
+		elseif eventName == TrialData.Events.Gift then
+			-- Round 123 GFT-01 part 2: every cast uses its own FxData recipe.
+			-- Round 122 Lantern Ring literal stays for its ring loop and hum.
+			local castId = tostring(data.castGiftId or data.giftId or "")
+			if castId == "red_entry" then
+				local mx = if typeof(data.markX) == "number" then data.markX else 0
+				local my = if typeof(data.markY) == "number" then data.markY else 0
+				local mz = if typeof(data.markZ) == "number" then data.markZ else 0
+				local point = Vector3.new(mx, my + 1.9, mz)
+				fxKit:play("RedEntry", { position = point, origin = point })
+				local kick = fxKit:kickFor("RedEntry")
+				if kick ~= nil then
+					TrialFeedback.requestKick(state, kick.strength, kick.seconds)
+				end
+			elseif castId == "false_light" then
+				local dx = if typeof(data.decoyX) == "number" then data.decoyX else 0
+				local dy = if typeof(data.decoyY) == "number" then data.decoyY else 0
+				local dz = if typeof(data.decoyZ) == "number" then data.decoyZ else 0
+				fxKit:setLoop("FalseLight", true, Vector3.new(dx, dy, dz))
+				TrialFeedback.requestKick(state, 0.010, 0.18)
+			elseif castId == "last_train" then
+				local lx = if typeof(data.laneX) == "number" then data.laneX else 0
+				local ly = if typeof(data.laneY) == "number" then data.laneY else 0
+				local lz = if typeof(data.laneZ) == "number" then data.laneZ else 0
+				local ddx = if typeof(data.laneDirX) == "number" then data.laneDirX else 0
+				local ddz = if typeof(data.laneDirZ) == "number" then data.laneDirZ else -1
+				local len = math.sqrt(ddx * ddx + ddz * ddz)
+				if len < 1e-4 then
+					ddx, ddz, len = 0, -1, 1
+				end
+				ddx, ddz = ddx / len, ddz / len
+				local laneLength = if typeof(data.laneLength) == "number" and data.laneLength > 0
+					then data.laneLength
+					else 30
+				local sweep = laneLength * 0.9
+				local nearest = Vector3.new(lx + ddx * sweep, ly, lz + ddz * sweep)
+				local sweepDir = Vector3.new(ddx, 0, ddz)
+				fxKit:play("LastTrain", {
+					position = Vector3.new(lx, ly + 0.6, lz),
+					origin = nearest,
+					direction = sweepDir,
+					distance = sweep,
+					tip = function(): Vector3
+						local root = bearerRoot()
+						if root ~= nil then
+							return root.Position + Vector3.new(0, 2.2, 0)
+						end
+						return Vector3.new(lx, ly + 2.2, lz)
+					end,
+				})
+				local kick = fxKit:kickFor("LastTrain")
+				if kick ~= nil then
+					TrialFeedback.requestKick(state, kick.strength, kick.seconds)
+				end
+			else
+				-- Round 122 GFT-01: Lantern Ring plant. The server sends the ring
+				-- centre and end time; FxKit draws the flat gold ring loop, the hum
+				-- loops for the same life, and the camera dips with the kneel.
+				local rx = if typeof(data.ringX) == "number" then data.ringX else 0
+				local ry = if typeof(data.ringY) == "number" then data.ringY else 0
+				local rz = if typeof(data.ringZ) == "number" then data.ringZ else 0
+				local life = 4
+				if typeof(data.ringEndsAt) == "number" and data.ringEndsAt > 0 then
+					life = math.clamp(data.ringEndsAt - workspace:GetServerTimeNow(), 0.05, 10)
+				end
+				fxKit:setLoop("LanternRing", true, Vector3.new(rx, ry, rz))
+				lanternOn = true
+				lanternEndsAt = elapsedFx + life
+				AudioDirector.fadeIn("CUT_SFX_Gold_Window_Hum", 0.25, { Volume = 0.7 })
+				TrialFeedback.requestKick(state, 0.09, 0.28)
+				kneelUntil = elapsedFx + 0.45
+			end
 		end
 		if
 			eventName == TrialData.Events.Wave
@@ -1777,6 +1870,76 @@ function TrialEffects.new(): Effects
 				gutterActive = true
 			end
 		end
+	end
+
+	-- Round 123 GFT-01 part 2: every snapshot drives the passive and loop state
+	-- the server owns. The client never rolls a mark, slow, stack or decoy.
+	local function onSnapshot(data: Net.TrialSnapshot)
+		local rid = if typeof(data.roomId) == "number" then data.roomId else activeRoomId
+		setActiveTrial(data.trialId, rid)
+		local activeNow = data.active == true
+		local root = bearerRoot()
+		-- Compound Interest ledger tick.
+		local stacks = if typeof(data.compoundStacks) == "number" then math.floor(data.compoundStacks) else 0
+		if activeNow and stacks > lastCompoundStacks then
+			if root ~= nil then
+				local point = root.Position + Vector3.new(0, 1.2, 0)
+				fxKit:play("CompoundInterest", { position = point, origin = point })
+			end
+			local passive = GiftData.passiveFor(tostring(data.patronPick or "none"))
+			if passive ~= nil then
+				AudioDirector.play(passive.soundCue, { Volume = 0.6 })
+			end
+		end
+		lastCompoundStacks = stacks
+		-- Red Entry mark loop follows the marked enemy position.
+		local markId = if typeof(data.markId) == "number" then data.markId else -1
+		if activeNow and markId >= 0 then
+			local mx = if typeof(data.markX) == "number" then data.markX else 0
+			local my = if typeof(data.markY) == "number" then data.markY else 0
+			local mz = if typeof(data.markZ) == "number" then data.markZ else 0
+			fxKit:setLoop("RedEntryMark", true, Vector3.new(mx, my + 1.9, mz))
+			markOn = true
+		elseif markOn then
+			fxKit:setLoop("RedEntryMark", false)
+			markOn = false
+		end
+		-- False Light decoy loop.
+		local decoyId = if typeof(data.decoyId) == "number" then data.decoyId else 0
+		local decoyEnds = if typeof(data.decoyEndsAt) == "number" then data.decoyEndsAt else 0
+		local serverNow = workspace:GetServerTimeNow()
+		if activeNow and decoyId > 0 and decoyEnds > serverNow then
+			local dx = if typeof(data.decoyX) == "number" then data.decoyX else 0
+			local dy = if typeof(data.decoyY) == "number" then data.decoyY else 0
+			local dz = if typeof(data.decoyZ) == "number" then data.decoyZ else 0
+			fxKit:setLoop("FalseLight", true, Vector3.new(dx, dy, dz))
+			decoyOn = true
+			decoyEndsAt = elapsedFx + math.clamp(decoyEnds - serverNow, 0.05, 10)
+		elseif decoyOn then
+			fxKit:setLoop("FalseLight", false)
+			decoyOn = false
+			decoyEndsAt = 0
+		end
+		-- Dust Step puffs on a new server dust id.
+		local dustId = if typeof(data.dustId) == "number" then data.dustId else 0
+		if activeNow and dustId > 0 and dustId > lastDustId then
+			local dx = if typeof(data.dustX) == "number" then data.dustX else 0
+			local dy = if typeof(data.dustY) == "number" then data.dustY else 0
+			local dz = if typeof(data.dustZ) == "number" then data.dustZ else 0
+			local pos = Vector3.new(dx, dy, dz)
+			fxKit:play("DustStep", { position = pos, origin = pos, radius = data.dustRadius })
+		end
+		lastDustId = dustId
+		-- Red Entry repeat snap on a new server repeat id.
+		local repeatId = if typeof(data.repeatId) == "number" then data.repeatId else 0
+		if activeNow and repeatId > 0 and repeatId > lastRepeatId then
+			local rx = if typeof(data.repeatX) == "number" then data.repeatX else 0
+			local ry = if typeof(data.repeatY) == "number" then data.repeatY else 0
+			local rz = if typeof(data.repeatZ) == "number" then data.repeatZ else 0
+			local pos = Vector3.new(rx, ry, rz)
+			fxKit:play("RedEntryRepeat", { position = pos, origin = pos })
+		end
+		lastRepeatId = repeatId
 	end
 
 	local function onFlare(data: Net.TrialSnapshot)
@@ -1901,7 +2064,15 @@ function TrialEffects.new(): Effects
 			lanternOn = false
 			lanternEndsAt = 0
 			kneelUntil = -1
+			markOn = false
+			decoyOn = false
+			decoyEndsAt = 0
+			lastDustId = 0
+			lastRepeatId = 0
+			lastCompoundStacks = 0
 			fxKit:setLoop("LanternRing", false)
+			fxKit:setLoop("RedEntryMark", false)
+			fxKit:setLoop("FalseLight", false)
 			AudioDirector.fadeOut("CUT_SFX_Gold_Window_Hum", 0.2)
 			clearStunRings()
 			loamSteps = {}
@@ -1942,6 +2113,12 @@ function TrialEffects.new(): Effects
 				_self:show()
 			end
 			onEvent(eventName, data)
+		end,
+		onSnapshot = function(_self: Effects, data: Net.TrialSnapshot)
+			if not active then
+				_self:show()
+			end
+			onSnapshot(data)
 		end,
 		onFlare = function(_self: Effects, data: Net.TrialSnapshot)
 			if not active then

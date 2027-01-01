@@ -42,6 +42,16 @@ export type Enemy = {
 	warden: boolean,
 	-- Round 122 GFT-01: true while inside a Lantern Ring (logs speed changes).
 	giftSlowed: boolean?,
+	-- Round 123 GFT-01 part 2: true while pulled to a False Light decoy.
+	giftLured: boolean?,
+}
+
+export type GiftDust = {
+	x: number,
+	z: number,
+	radius: number,
+	slow: number,
+	untilAt: number,
 }
 
 export type DyingEnemy = {
@@ -181,6 +191,44 @@ export type Trial = {
 	giftRingRadius: number,
 	giftRingSlow: number,
 	giftRingId: number,
+	-- Round 123 GFT-01 part 2: server-owned effects for every remaining gift.
+	giftUltimateUsed: boolean,
+	giftMarkId: number,
+	giftMarkHits: number,
+	giftMarkX: number,
+	giftMarkY: number,
+	giftMarkZ: number,
+	compoundSeconds: number,
+	compoundStacks: number,
+	compoundBonus: number,
+	giftDecoyId: number,
+	giftDecoyUntil: number,
+	giftDecoyX: number,
+	giftDecoyY: number,
+	giftDecoyZ: number,
+	giftDustId: number,
+	giftDustUntil: number,
+	giftDustX: number,
+	giftDustY: number,
+	giftDustZ: number,
+	giftDustRadius: number,
+	giftDustSlow: number,
+	giftRepeatId: number,
+	giftRepeatX: number,
+	giftRepeatY: number,
+	giftRepeatZ: number,
+	giftRepeatDamage: number,
+	giftLaneId: number,
+	giftLaneX: number,
+	giftLaneY: number,
+	giftLaneZ: number,
+	giftLaneDirX: number,
+	giftLaneDirZ: number,
+	giftLaneLength: number,
+	giftLaneHalfWidth: number,
+	ultPendingAt: number,
+	giftPassive: string,
+	giftCastId: string,
 }
 
 export type Room = {
@@ -253,6 +301,8 @@ export type Room = {
 	panelWarned: { boolean },
 	panelDropped: { boolean },
 	runGroups: { boolean },
+	-- Round 123 GFT-01 part 2: Dust Step zones, server-owned.
+	giftDust: { GiftDust },
 }
 
 local Hub = {}

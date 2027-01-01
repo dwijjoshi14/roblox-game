@@ -7,6 +7,7 @@
 	close button and the Settings panel saves through Net.SetSetting.
 --]]
 
+local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local GiftData = require(Shared:WaitForChild("GiftData"))
@@ -495,14 +496,13 @@ local function new(options: Options): Panels
 	pickRow.Size = UDim2.fromOffset(248, 44)
 	pickRow.ZIndex = 32
 	pickRow.Parent = statsPanel
-	local pickWidths: { [string]: number } = { none = 50, lamplighter = 68, tallyman = 62, moth = 50 }
 	local pickButtons: { [string]: TextButton } = {}
 	local pickCursor = 0
 	for _, pickId in Progress.PatronPickIds do
 		local pickName = if pickId == "none"
 			then GiftCopy.ButtonNone
 			else string.upper(GiftData.PatronNames[pickId] or pickId)
-		local width = pickWidths[pickId] or 54
+		local width = 50
 		local pickIdRef = pickId
 		local pickButton = UIKit.button({
 			parent = pickRow,
@@ -533,16 +533,32 @@ local function new(options: Options): Panels
 		32
 	)
 	giftSlotTitle.Name = "GiftSlotTitle"
+	giftSlotTitle.Visible = false
 	local giftSlotName =
-		panelLabel(statsPanel, "", UDim2.fromOffset(300, 141), UDim2.fromOffset(176, 13), Theme.Font.Mono, 8, GOLD, 32)
+		panelLabel(statsPanel, "", UDim2.fromOffset(300, 141), UDim2.fromOffset(212, 11), Theme.Font.Mono, 8, GOLD, 32)
 	giftSlotName.Name = "GiftSlotName"
+	local giftSlotCost =
+		panelLabel(statsPanel, "", UDim2.fromOffset(300, 150), UDim2.fromOffset(212, 9), Theme.Font.Mono, 7, GOLD, 32)
+	giftSlotCost.Name = "GiftSlotCost"
 	local giftSlotSummary =
-		panelLabel(statsPanel, "", UDim2.fromOffset(300, 153), UDim2.fromOffset(176, 17), Theme.Font.Mono, 7, CYAN, 32)
+		panelLabel(statsPanel, "", UDim2.fromOffset(300, 158), UDim2.fromOffset(212, 17), Theme.Font.Mono, 7, CYAN, 32)
 	giftSlotSummary.Name = "GiftSlotSummary"
 	giftSlotSummary.TextWrapped = true
-	local giftSlotCost =
-		panelLabel(statsPanel, "", UDim2.fromOffset(300, 169), UDim2.fromOffset(176, 10), Theme.Font.Mono, 7, GOLD, 32)
-	giftSlotCost.Name = "GiftSlotCost"
+	-- Round 123 GFT-01 part 2: passives and the real ultimate are readable here.
+	local giftSlotPassiveTitle =
+		panelLabel(statsPanel, "", UDim2.fromOffset(300, 176), UDim2.fromOffset(212, 9), Theme.Font.Mono, 7, GOLD, 32)
+	giftSlotPassiveTitle.Name = "GiftSlotPassiveTitle"
+	local giftSlotPassive =
+		panelLabel(statsPanel, "", UDim2.fromOffset(300, 185), UDim2.fromOffset(212, 17), Theme.Font.Mono, 7, CYAN, 32)
+	giftSlotPassive.Name = "GiftSlotPassive"
+	giftSlotPassive.TextWrapped = true
+	local giftSlotUltTitle =
+		panelLabel(statsPanel, "", UDim2.fromOffset(300, 203), UDim2.fromOffset(212, 9), Theme.Font.Mono, 7, GOLD, 32)
+	giftSlotUltTitle.Name = "GiftSlotUltTitle"
+	local giftSlotUlt =
+		panelLabel(statsPanel, "", UDim2.fromOffset(300, 212), UDim2.fromOffset(212, 17), Theme.Font.Mono, 7, CYAN, 32)
+	giftSlotUlt.Name = "GiftSlotUlt"
+	giftSlotUlt.TextWrapped = true
 
 	type StatRow = {
 		frame: Frame,
@@ -607,15 +623,21 @@ local function new(options: Options): Panels
 	end
 
 	local function layoutStats()
-		-- DeviceSafeInsets can place the ScreenGui origin above the visible
-		-- phone screen (Studio Small phone reports gui at y -58, size 378). Lay
-		-- out in visible screen space: subtract the origin offset and pass the
-		-- visible height (320) so the 190 px sheet starts at screen y 8, fully
-		-- on screen and clear of the 120 px thumb arcs.
+		-- Round 123: the panel sits below the real top bar, not under it. In the
+		-- Studio small phone the ScreenGui origin is y -58, size 378 and the
+		-- top bar inset is 58, so the visible area is 320 px tall. GetGuiInset
+		-- gives the top bar height in absolute screen pixels; place the sheet at
+		-- inset + rect so its top clears the bar and its bottom clears the
+		-- 120 px thumb arcs.
 		local guiPos = gui.AbsolutePosition
+		local inset = GuiService:GetGuiInset()
+		local insetX = math.max(0, inset.X)
+		local insetTop = math.max(0, inset.Y)
 		local visibleH = gui.AbsoluteSize.Y + math.min(0, guiPos.Y)
 		local rect = Stats.panelRect(gui.AbsoluteSize.X, visibleH)
-		statsPanel.Position = UDim2.fromOffset(rect.x - guiPos.X, rect.y - guiPos.Y)
+		local targetX = rect.x + insetX
+		local targetY = rect.y + insetTop
+		statsPanel.Position = UDim2.fromOffset(targetX - guiPos.X, targetY - guiPos.Y)
 		statsPanel.Size = UDim2.fromOffset(rect.w, rect.h)
 		local rowH = 44
 		local top = 32
@@ -633,7 +655,10 @@ local function new(options: Options): Panels
 		local wide = rect.w >= 500
 		local contentW = rect.w - 8
 		if wide then
-			local rightW = 176
+			-- Landscape phone 552 x 184: left stat rows, right 212 px gift
+			-- column. Picker is one 44 px row below the close X; every passive
+			-- and the real ultimate stay inside the panel above the thumb arcs.
+			local rightW = 212
 			local leftW = contentW - 4 - 6 - rightW - 4
 			for index, line in Stats.Lines do
 				local row = statRows[line]
@@ -643,28 +668,32 @@ local function new(options: Options): Panels
 				end
 			end
 			local rightX = 4 + leftW + 6
-			pickTitle.Position = UDim2.fromOffset(rightX, 28)
-			pickTitle.Size = UDim2.fromOffset(rightW, 10)
-			pickRow.Position = UDim2.fromOffset(rightX, 39)
-			pickRow.Size = UDim2.fromOffset(rightW, 90)
-			local bw = math.floor((rightW - 4) / 2)
+			pickTitle.Position = UDim2.fromOffset(rightX, 24)
+			pickTitle.Size = UDim2.fromOffset(rightW - 56, 10)
+			pickRow.Position = UDim2.fromOffset(rightX, 44)
+			pickRow.Size = UDim2.fromOffset(rightW, 44)
+			local bw = math.floor((rightW - 12) / 4)
 			for index, pickId in Progress.PatronPickIds do
 				local pickButton = pickButtons[pickId]
 				if pickButton then
-					local col = (index - 1) % 2
-					local row = math.floor((index - 1) / 2)
-					pickButton.Position = UDim2.fromOffset(col * (bw + 4), row * 46)
+					pickButton.Position = UDim2.fromOffset((index - 1) * (bw + 4), 0)
 					pickButton.Size = UDim2.fromOffset(bw, 44)
 				end
 			end
-			giftSlotTitle.Position = UDim2.fromOffset(rightX, 130)
-			giftSlotTitle.Size = UDim2.fromOffset(rightW, 10)
-			giftSlotName.Position = UDim2.fromOffset(rightX, 141)
-			giftSlotName.Size = UDim2.fromOffset(rightW, 13)
-			giftSlotSummary.Position = UDim2.fromOffset(rightX, 153)
+			giftSlotName.Position = UDim2.fromOffset(rightX, 89)
+			giftSlotName.Size = UDim2.fromOffset(rightW, 11)
+			giftSlotCost.Position = UDim2.fromOffset(rightX, 99)
+			giftSlotCost.Size = UDim2.fromOffset(rightW, 9)
+			giftSlotSummary.Position = UDim2.fromOffset(rightX, 108)
 			giftSlotSummary.Size = UDim2.fromOffset(rightW, 17)
-			giftSlotCost.Position = UDim2.fromOffset(rightX, 169)
-			giftSlotCost.Size = UDim2.fromOffset(rightW, 10)
+			giftSlotPassiveTitle.Position = UDim2.fromOffset(rightX, 126)
+			giftSlotPassiveTitle.Size = UDim2.fromOffset(rightW, 9)
+			giftSlotPassive.Position = UDim2.fromOffset(rightX, 135)
+			giftSlotPassive.Size = UDim2.fromOffset(rightW, 17)
+			giftSlotUltTitle.Position = UDim2.fromOffset(rightX, 153)
+			giftSlotUltTitle.Size = UDim2.fromOffset(rightW, 9)
+			giftSlotUlt.Position = UDim2.fromOffset(rightX, 162)
+			giftSlotUlt.Size = UDim2.fromOffset(rightW, 17)
 			statsMessage.Position = UDim2.new(0, 4, 1, -14)
 			statsMessage.Size = UDim2.fromOffset(leftW - 8, 12)
 			statsHint.Position = UDim2.new(0, leftW - 136, 1, -14)
@@ -685,14 +714,20 @@ local function new(options: Options): Panels
 					pickButton.Size = UDim2.fromOffset(bw, 44)
 				end
 			end
-			giftSlotTitle.Position = UDim2.fromOffset(rightX, rightY + 58)
-			giftSlotTitle.Size = UDim2.fromOffset(rightW, 12)
-			giftSlotName.Position = UDim2.fromOffset(rightX, rightY + 72)
-			giftSlotName.Size = UDim2.fromOffset(rightW, 14)
-			giftSlotSummary.Position = UDim2.fromOffset(rightX, rightY + 85)
+			giftSlotName.Position = UDim2.fromOffset(rightX, rightY + 58)
+			giftSlotName.Size = UDim2.fromOffset(rightW, 12)
+			giftSlotCost.Position = UDim2.fromOffset(rightX, rightY + 70)
+			giftSlotCost.Size = UDim2.fromOffset(rightW, 10)
+			giftSlotSummary.Position = UDim2.fromOffset(rightX, rightY + 81)
 			giftSlotSummary.Size = UDim2.fromOffset(rightW, 24)
-			giftSlotCost.Position = UDim2.fromOffset(rightX, rightY + 110)
-			giftSlotCost.Size = UDim2.fromOffset(rightW, 12)
+			giftSlotPassiveTitle.Position = UDim2.fromOffset(rightX, rightY + 107)
+			giftSlotPassiveTitle.Size = UDim2.fromOffset(rightW, 10)
+			giftSlotPassive.Position = UDim2.fromOffset(rightX, rightY + 118)
+			giftSlotPassive.Size = UDim2.fromOffset(rightW, 24)
+			giftSlotUltTitle.Position = UDim2.fromOffset(rightX, rightY + 144)
+			giftSlotUltTitle.Size = UDim2.fromOffset(rightW, 10)
+			giftSlotUlt.Position = UDim2.fromOffset(rightX, rightY + 155)
+			giftSlotUlt.Size = UDim2.fromOffset(rightW, 24)
 			statsMessage.Position = UDim2.new(0, 8, 1, -14)
 			statsMessage.Size = UDim2.new(1, -16, 0, 12)
 			statsHint.Position = UDim2.new(0, 130, 1, -14)
@@ -702,6 +737,8 @@ local function new(options: Options): Panels
 
 	local function refreshGiftSlot()
 		local active = GiftData.activeFor(statsState.patronPick)
+		local passive = GiftData.passiveFor(statsState.patronPick)
+		local ultimate = GiftData.ultimateFor(statsState.patronPick)
 		if active ~= nil then
 			giftSlotName.Text = active.name .. "  //  " .. (GiftData.PatronNames[active.patron] or active.patron)
 			giftSlotSummary.Text = active.summary
@@ -711,6 +748,27 @@ local function new(options: Options): Panels
 			giftSlotName.Text = GiftCopy.SlotLabel .. "  //  " .. GiftCopy.ButtonNone
 			giftSlotSummary.Text = GiftCopy.PickNone
 			giftSlotCost.Text = ""
+		end
+		if active ~= nil and passive ~= nil then
+			local title = string.gsub(GiftCopy.PassiveTag, "{name}", passive.name)
+			giftSlotPassiveTitle.Text = title
+			giftSlotPassive.Text = passive.summary
+			giftSlotPassiveTitle.Visible = true
+			giftSlotPassive.Visible = true
+		else
+			giftSlotPassiveTitle.Visible = false
+			giftSlotPassive.Visible = false
+		end
+		if active ~= nil and ultimate ~= nil and ultimate.fromTable == true then
+			local title = string.gsub(GiftCopy.UltimateTag, "{name}", ultimate.name)
+			title = string.gsub(title, "{cost}", tostring(ultimate.cost))
+			giftSlotUltTitle.Text = title
+			giftSlotUlt.Text = ultimate.summary
+			giftSlotUltTitle.Visible = true
+			giftSlotUlt.Visible = true
+		else
+			giftSlotUltTitle.Visible = false
+			giftSlotUlt.Visible = false
 		end
 		for id, pickButton in pickButtons do
 			local selected = id == statsState.patronPick

@@ -117,6 +117,7 @@ function TrialHands.new(): Hands
 	local useKind = ""
 	local useT = -1
 	local useSwing = 1
+	local useGift = ""
 	local held = false
 	local shownSwing = -1
 	local shownSwingT = -1
@@ -289,6 +290,45 @@ function TrialHands.new(): Hands
 			end
 			return
 		elseif useKind == "Gift" and useT >= 0 then
+			-- Round 123: each Patron gift gets a short readable hand pose.
+			if useGift == "red_entry" then
+				local seconds = 0.35
+				local t = Ease.clamp01(useT / seconds)
+				local snap = math.sin(t * math.pi)
+				local cf = grip
+					* CFrame.new(0, 0.12 * snap, -0.32 * snap)
+					* CFrame.Angles(math.rad(-24) * snap, 0, math.rad(65) * math.sin(t * math.pi * 2))
+				place(baton, cf, 0)
+				if useT >= seconds then
+					useKind = ""
+					useT = -1
+				end
+				return
+			elseif useGift == "false_light" then
+				local seconds = 0.40
+				local t = Ease.clamp01(useT / seconds)
+				local toss = math.sin(t * math.pi)
+				local cf = grip * CFrame.new(0, 0.18 * toss, -0.42 * toss) * CFrame.Angles(math.rad(70) * toss, 0, 0)
+				place(baton, cf, 0)
+				if useT >= seconds then
+					useKind = ""
+					useT = -1
+				end
+				return
+			elseif useGift == "last_train" then
+				local seconds = 0.65
+				local t = Ease.clamp01(useT / seconds)
+				local raise = Ease.outCubic(Ease.clamp01(t / 0.55))
+				local lower = Ease.outCubic(Ease.clamp01((t - 0.8) / 0.2))
+				local lift = raise * (1 - lower)
+				local cf = grip * CFrame.new(0, 0.55 * lift, 0.05 * lift) * CFrame.Angles(math.rad(-85) * lift, 0, 0)
+				place(baton, cf, 0)
+				if useT >= seconds then
+					useKind = ""
+					useT = -1
+				end
+				return
+			end
 			-- Round 122 GFT-01: low kneel. The right hand lowers the baton to the
 			-- floor for 0.5 s while the camera dips a little, then rises.
 			local seconds = 0.5
@@ -463,6 +503,7 @@ function TrialHands.new(): Hands
 			useKind = ""
 			useT = -1
 			useSwing = 1
+			useGift = ""
 			held = false
 			switchT = -1
 			dodgeStart = -10
@@ -496,6 +537,7 @@ function TrialHands.new(): Hands
 			grazeAt = -10
 			useKind = ""
 			useT = -1
+			useGift = ""
 			held = false
 			switchT = -1
 			folder:SetAttribute("Held", false)
@@ -560,9 +602,15 @@ function TrialHands.new(): Hands
 				useKind = "Flare"
 				useT = 0
 			elseif eventName == TrialData.Events.Gift then
-				-- Round 122 GFT-01: low kneel while planting the Lantern Ring.
+				-- Round 122 GFT-01: gift use pose. Round 123 varies it by cast gift.
 				useKind = "Gift"
 				useT = 0
+				if typeof(data) == "table" then
+					local castId = (data :: any).castGiftId or (data :: any).giftId
+					useGift = if typeof(castId) == "string" then castId else ""
+				else
+					useGift = ""
+				end
 			end
 		end,
 		onDodge = function(_self: Hands, now: number, dirX: number, dirZ: number)

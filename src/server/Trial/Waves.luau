@@ -61,6 +61,7 @@ local function clearEnemies(room: Room)
 		dying.rig.model:Destroy()
 	end
 	room.dying = {}
+	room.giftDust = {}
 end
 
 -- Clear the room's enemies when its last member has gone. Named clearSilt so

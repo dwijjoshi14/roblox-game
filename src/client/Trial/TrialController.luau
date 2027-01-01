@@ -14,6 +14,7 @@ local HapticService = game:GetService("HapticService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local AudioData = require(Shared:WaitForChild("AudioData"))
+local GiftData = require(Shared:WaitForChild("GiftData"))
 local InputGlyphs = require(Shared:WaitForChild("InputGlyphs"))
 local InputMap = require(Shared:WaitForChild("InputMap"))
 local MoveRule = require(Shared:WaitForChild("MoveRule"))
@@ -959,6 +960,8 @@ function TrialController.start()
 		-- Round 104: trial-three only Cold tint; other trials pass zero.
 		local coldOn = data.trialId == "trial-three"
 		effects:setCold(if coldOn then (data.cold or 0) else 0, coldOn and data.coldDrain == true)
+		-- Round 123 GFT-01 part 2: every snapshot drives passive and loop FX.
+		effects:onSnapshot(data)
 		if hands then
 			(hands :: TrialHands.Hands):setLoadout(data)
 		end
@@ -1004,7 +1007,12 @@ function TrialController.start()
 		if data.eventId ~= lastEventId then
 			lastEventId = data.eventId
 			local soundName = EVENT_SOUNDS[data.event]
-			if soundName then
+			if data.event == TrialData.Events.Gift then
+				-- Round 123: each gift cast plays its own existing audio cue.
+				local castId = tostring(data.castGiftId or data.giftId or "")
+				local castGift = GiftData.find(castId)
+				AudioDirector.play(if castGift ~= nil then castGift.soundCue else "CUT_SFX_PA_Chime")
+			elseif soundName then
 				AudioDirector.play(soundName)
 			end
 			-- Round 116 CMB-02: layer both cues when a counter hit also breaks
@@ -1079,6 +1087,8 @@ function TrialController.start()
 				hapticPulse(0.35, 0.07)
 			elseif data.event == TrialData.Events.Flare then
 				hapticPulse(0.55, 0.15)
+			elseif data.event == TrialData.Events.Gift then
+				hapticPulse(0.3, 0.06)
 			end
 			if enemyAnim then
 				(enemyAnim :: TrialEnemyAnim.EnemyAnim):onEvent(data.event, data)
