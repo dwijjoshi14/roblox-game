@@ -1,6 +1,7 @@
 --!strict
 -- Trial One source, arena and feedback checks, loaded by tests/trial.spec.luau.
 local fs = require("@lune/fs")
+local SourceFiles = require("../source_files")
 
 local TrialData = require("../../src/shared/TrialData")
 local TrialLogic = require("../../src/shared/TrialLogic")
@@ -14,7 +15,7 @@ return function(check: (string, boolean) -> ())
 		return fs.readFile(path)
 	end
 
-	local serverSource = readSource("src/server/Services/TrialService.luau")
+	local serverSource = SourceFiles.server()
 	local serverSet = readSource("src/server/TrialSet.luau")
 	local clientHud = readSource("src/client/Trial/TrialHud.luau")
 	local clientController = readSource("src/client/Trial/TrialController.luau")

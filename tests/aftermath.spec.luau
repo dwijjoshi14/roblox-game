@@ -7,6 +7,7 @@
 --]]
 
 local fs = require("@lune/fs")
+local SourceFiles = require("./source_files")
 
 local Aftermath = require("../src/shared/Aftermath")
 local HubLogic = require("../src/shared/HubLogic")
@@ -259,7 +260,7 @@ check("accept beat names 50 Marks", string.find(TextData.TrialTwo.PatronCall.Acc
 check("decline beat names 20 Marks", string.find(TextData.TrialTwo.PatronCall.DeclineBeatLine, "20", 1, true) ~= nil)
 
 -- 6. Source wiring: server sends the stage, client draws the card, hub reads the row.
-local trialService = fs.readFile("src/server/Services/TrialService.luau")
+local trialService = SourceFiles.server()
 local trialHud = fs.readFile("src/client/Trial/TrialHud.luau")
 local netSource = fs.readFile("src/shared/Net.luau")
 local hubSource = fs.readFile("src/shared/HubLogic.luau")

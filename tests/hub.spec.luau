@@ -7,6 +7,7 @@
 --]]
 
 local fs = require("@lune/fs")
+local SourceFiles = require("./source_files")
 
 local HubLogic = require("../src/shared/HubLogic")
 local Progress = require("../src/shared/Progress")
@@ -183,7 +184,7 @@ local menuScene = fs.readFile("src/client/Menu/MenuScene.luau")
 local menuStation = fs.readFile("src/client/Menu/MenuStation.luau")
 local menuController = fs.readFile("src/client/Menu/MenuController.luau")
 local flowService = fs.readFile("src/server/Services/FlowService.luau")
-local trialService = fs.readFile("src/server/Services/TrialService.luau")
+local trialService = SourceFiles.server()
 local netSource = fs.readFile("src/shared/Net.luau")
 
 check("hub board reads HubLogic", string.find(menuHub, "HubLogic.boardRows", 1, true) ~= nil)

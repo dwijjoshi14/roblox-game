@@ -9,6 +9,7 @@
 --]]
 
 local fs = require("@lune/fs")
+local SourceFiles = require("./source_files")
 
 local TextData = require("../src/shared/TextData")
 local MenuData = require("../src/shared/MenuData")
@@ -188,7 +189,7 @@ check("accept card fits with longest Patron", #fill(TrialData.PatronCall.AcceptC
 -- ------------------------------------------------------------ call sites wired
 
 local hudSource = fs.readFile("src/client/Trial/TrialHud.luau")
-local serviceSource = fs.readFile("src/server/Services/TrialService.luau")
+local serviceSource = SourceFiles.server()
 local uiSource = fs.readFile("src/client/Controllers/UIController.luau")
 local menuUiSource = fs.readFile("src/client/Menu/MenuUI.luau")
 local menuControllerSource = fs.readFile("src/client/Menu/MenuController.luau")

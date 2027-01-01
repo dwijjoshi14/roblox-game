@@ -1,0 +1,197 @@
+--!strict
+--[[
+	Hub.luau (server/Trial)
+	Shared types, room tables and span colours for the Trial server modules.
+	Moved from Services/TrialService.luau. No behaviour here.
+]]
+local RateLimiter = require(script.Parent.Parent:WaitForChild("RateLimiter"))
+
+export type EnemyState = "Walk" | "Windup"
+
+export type Enemy = {
+	id: number,
+	wave: number,
+	kind: string,
+	rig: any,
+	look: any,
+	pos: Vector3,
+	hp: number,
+	state: EnemyState,
+	windupLeft: number,
+	stunLeft: number,
+	attackCooldown: number,
+	bob: number,
+	charging: boolean,
+	hurtLeft: number,
+	-- Round 105: seconds before this Soot can snuff another lit post.
+	snuffLock: number?,
+	poseBase: CFrame,
+	-- Round 53: true on the wave 3 Trial Two Loam at SpanEdge (the Warden).
+	warden: boolean,
+}
+
+export type DyingEnemy = {
+	rig: any,
+	look: any,
+	base: CFrame,
+	elapsed: number,
+	seed: number,
+}
+
+export type Phase = "Idle" | "Active" | "Clear" | "Fail"
+
+-- Round 48: one server driven straight move for a Bearer: a dodge step or a
+-- knockback push, advanced on Heartbeat from the start to the target point.
+export type Move = {
+	kind: string,
+	startedAt: number,
+	duration: number,
+	fromX: number,
+	fromZ: number,
+	toX: number,
+	toZ: number,
+}
+
+export type SpawnItem = { kind: string, point: string, warden: boolean? }
+
+export type Trial = {
+	player: Player,
+	room: Room,
+	trialId: string,
+	def: any,
+	phase: Phase,
+	clearAt: number?,
+	health: number,
+	flares: number,
+	hasHook: boolean,
+	bonusBandages: number,
+	lastSwing: number,
+	-- Round 47: index of the last swing (1..3) and the swing that made the
+	-- current event (sent to the client for the hitstop length and the pose).
+	lastSwingIndex: number,
+	swing: number,
+	line: string,
+	eventId: number,
+	event: string,
+	paused: boolean,
+	pausedAt: number,
+	dirty: boolean,
+	sentAt: number,
+	patronDone: boolean,
+	patronChosen: string,
+	-- Round 18 reward aftermath: stage ("", "notice" or "patron"), whether the
+	-- patron choice is made, which one, and the Marks it paid.
+	aftermathStage: string,
+	aftermathDone: boolean,
+	aftermathChoice: string,
+	aftermathGain: number,
+	-- Round 27: close card reads the plain line when no fall was carried.
+	aftermathPlain: boolean,
+	hitId: number,
+	hitX: number,
+	hitY: number,
+	hitZ: number,
+	flareId: number,
+	fxX: number,
+	fxY: number,
+	fxZ: number,
+	closed: boolean,
+	reward: number,
+	-- Round 52: Even Span Toll taken off this member's clear reward (0 or 20).
+	toll: number,
+	spawn: CFrame,
+	slot: number,
+	-- Round 45: room clock when this member joined. Clear rewards only pay
+	-- members who were present for the run, not last-second joiners.
+	joinedAtElapsed: number,
+	lastBandage: number,
+	-- Round 48: dodge and hit response. dodgeStart is the last dodge start
+	-- (cooldown and i-frames read from it), move is the active step or push,
+	-- knockUsed/knockWindow/knockAt hold the shared knockback budget and
+	-- hurtUntil is the recovery window that absorbs follow-up hits.
+	dodgeStart: number,
+	dodgeX: number,
+	dodgeZ: number,
+	move: Move?,
+	knockUsed: number,
+	knockWindow: number,
+	knockAt: number,
+	hurtUntil: number,
+	hurtX: number,
+	hurtZ: number,
+	-- Round 104: seconds spent in the dark on Trial Three (Cold grace).
+	coldGrace: number,
+}
+
+export type Room = {
+	id: number,
+	trialId: string,
+	def: any,
+	phase: Phase,
+	members: { [Player]: Trial },
+	elapsed: number,
+	wave: number,
+	nextWave: number,
+	pending: { { SpawnItem } },
+	spawned: { number },
+	waveCleared: { boolean },
+	-- Round 50: deck staging flags. gapOpen flips once at 85 s (span turns
+	-- gold Neon), broken flips once at 150 s (span and near deck off, Bearers
+	-- moved to the far deck, near enemies gone).
+	gapOpen: boolean,
+	broken: boolean,
+	-- Round 51: Studio dev only. Seats filled by simulated allies so one client
+	-- can prove 2 to 4 Bearer rooms. Always 0 in live play.
+	extraSeats: number,
+	-- Round 52: Even Span state. spanCount is standing Bearers on the span
+	-- (real Bearers plus allySpan, Studio dev only); spanShadows is 0 or 1
+	-- (lit second shadow); spanState is "none", "hold" or "credit" (the
+	-- 1.5 s flicker before Toll); spanLit is the shadow; spanFlicker is the
+	-- seconds left of the Neon flicker; spanEmpty is the seconds nobody stood
+	-- on the span; tollDue is the once-per-run Toll credit; toll is the Marks
+	-- the clear takes off each earning Bearer (0 or 20).
+	allySpan: number,
+	spanCount: number,
+	spanShadows: number,
+	spanState: string,
+	spanLit: boolean,
+	spanFlicker: number,
+	spanEmpty: number,
+	tollDue: boolean,
+	toll: number,
+	-- Round 53: the Warden core cut pays once per run. coreCutDone flips when
+	-- a warden enemy dies and stays true for the rest of the room.
+	coreCutDone: boolean,
+	enemies: { Enemy },
+	dying: { DyingEnemy },
+	nextEnemyId: number,
+	paused: boolean,
+	pausedAt: number,
+	finalWarned: boolean,
+	allStanding: boolean,
+	spots: { [string]: boolean },
+	-- Round 104: which of the four Wick Posts are lit (index matches the set).
+	wickLit: { boolean },
+	-- Round 105: true after the Night Bell halves the Hearth to 4 x 4.
+	hearthHalf: boolean,
+	-- Round 106: Trial Two burning-platform run state.
+	twoRework: boolean,
+	runFireX: number,
+	panelWarned: { boolean },
+	panelDropped: { boolean },
+	runGroups: { boolean },
+}
+
+local Hub = {}
+
+Hub.trials = {} :: { [Player]: Trial }
+Hub.rooms = {} :: { [number]: Room }
+Hub.limitAction = RateLimiter.new(30, 1)
+
+-- Round 50: deck staging colours. The span wears the deck dark until 85 s, then
+-- turns the kiosk gold as Neon.
+Hub.SPAN_GOLD = Color3.fromRGB(255, 200, 87)
+-- Round 52: dim step of the 1.5 s Even Span flicker (Neon colour only).
+Hub.SPAN_GOLD_DIM = Color3.fromRGB(150, 110, 45)
+
+return Hub

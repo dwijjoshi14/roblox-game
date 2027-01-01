@@ -11,7 +11,7 @@
 	     no Studio store) is refused, and grantProgress works on copies only.
 --]]
 
-local fs = require("@lune/fs")
+local SourceFiles = require("./source_files")
 local DevHook = require("../src/shared/DevHook")
 local Progress = require("../src/shared/Progress")
 local TrialData = require("../src/shared/TrialData")
@@ -118,7 +118,7 @@ check(
 check("clear jump rejects a bad clock", DevHook.clearJump(0, 4) == nil and DevHook.clearJump(nil, 4) == nil)
 
 -- Round 46: the Studio-only late command that proves the Trial Two +0 card.
-local trialServiceSource = fs.readFile("src/server/Services/TrialService.luau")
+local trialServiceSource = SourceFiles.server()
 check(
 	"late dev command exists and is flag gated",
 	string.find(trialServiceSource, 'DevHook.register("late"', 1, true) ~= nil

@@ -1,0 +1,674 @@
+--!strict
+--[[
+	Combat.luau (server/Trial)
+	Moved from Services/TrialService.luau. Same functions, same order.
+]]
+local RunService = game:GetService("RunService")
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Progress = require(Shared:WaitForChild("Progress"))
+local TrialData = require(Shared:WaitForChild("TrialData"))
+local TrialLogic = require(Shared:WaitForChild("TrialLogic"))
+local TrialCold = require(Shared:WaitForChild("TrialCold"))
+local DataService = require(script.Parent.Parent:WaitForChild("Services"):WaitForChild("DataService"))
+local FlowService = require(script.Parent.Parent:WaitForChild("Services"):WaitForChild("FlowService"))
+local TrialTrain = require(script.Parent.Parent:WaitForChild("TrialTrain"))
+
+local Hub = require(script.Parent:WaitForChild("Hub"))
+type Trial = Hub.Trial
+type Room = Hub.Room
+
+local rooms = Hub.rooms
+local trials = Hub.trials
+local clearEnemies: any = nil
+local emitMotes: any = nil
+local fill: any = nil
+local flatDistance: any = nil
+local memberCount: any = nil
+local memberList: any = nil
+local mirrorHealth: any = nil
+local paintWick: any = nil
+local removeEnemyAt: any = nil
+local roomBounds: any = nil
+local rootOf: any = nil
+local saveRecord: any = nil
+local say: any = nil
+local send: any = nil
+local setEvent: any = nil
+local setFor: any = nil
+local trainSet: any = nil
+local wickPostList: any = nil
+local fireFlare: any = nil
+
+-- ------------------------------------------------------------------ player state changes
+
+-- A Bearer falls: own Fail card at once, seat leaves the shared room, the rest
+-- of the party keeps fighting. The team bonus is lost for the room.
+local function failMember(trial: Trial, line: string)
+	if trial.phase ~= "Active" then
+		return
+	end
+	local player = trial.player
+	local room = trial.room
+	trial.phase = "Fail"
+	if trial.trialId == "trial-two" and room.twoRework then
+		print(`[TrialTwo] fail elapsed={string.format("%.1f", room.elapsed)} line="{line}"`)
+	end
+	if room.members[player] == trial then
+		room.members[player] = nil
+	end
+	room.allStanding = false
+	mirrorHealth(player, 1)
+	-- Write the fail beat at once in memory, then save in the background so a
+	-- bad DataStore never holds up the failure card. A Patron Mark counts a carry.
+	local record = DataService.get(player)
+	if record then
+		record.data.progress = Progress.recordFail(record.data.progress, os.time(), trial.trialId == "trial-two")
+		record.data.hasSave = record.data.hasSave == true or Progress.isMeaningful(record.data.progress)
+		DataService.touch(player)
+		task.spawn(function()
+			saveRecord(player)
+		end)
+	end
+	trial.line = line
+	setEvent(trial, TrialData.Events.Fail)
+	send(player, trial, true)
+	if memberCount(room) == 0 then
+		clearEnemies(room)
+		rooms[room.id] = nil
+	end
+	-- Round 96: a down ends the run cleanly. The Fail beat is sent, then this
+	-- Bearer's trial closes and the flow returns to the menu (flow=Menu), so it
+	-- never stays in Playing with a frozen clock. The save keeps lastResult=fail.
+	trial.phase = "Idle"
+	trial.closed = true
+	trial.line = ""
+	trial.dirty = true
+	send(player, trial, true)
+	trials[player] = nil
+	FlowService.openMenu(player)
+end
+
+-- ------------------------------------------------------------------ round 48: dodge and hit response
+
+local dodgeParams = RaycastParams.new()
+dodgeParams.FilterType = Enum.RaycastFilterType.Exclude
+dodgeParams.IgnoreWater = true
+
+-- Clear flat distance for a straight dodge step or knockback push from the
+-- root. One sphere sweep at hip height against the carriage walls and the
+-- train set, clamped to the room bounds with a body margin. Room characters
+-- are ignored so a teammate never blocks a dodge or a push.
+local function clearRun(
+	room: Room,
+	root: BasePart,
+	dirX: number,
+	dirZ: number,
+	maxDist: number,
+	clearance: number,
+	margin: number
+): number
+	local bounds = roomBounds(room)
+	local origin = root.Position
+	local roomLeft = TrialLogic.boundsRoom(origin.X, origin.Z, dirX, dirZ, bounds, margin)
+	local limit = math.min(maxDist, roomLeft)
+	if limit <= 0.01 then
+		return 0
+	end
+	local filter: { Instance } = {}
+	for _, member in memberList(room) do
+		local character = member.player.Character
+		if character ~= nil then
+			table.insert(filter, character)
+		end
+	end
+	dodgeParams.FilterDescendantsInstances = filter
+	local lower = Vector3.new(origin.X, origin.Y - 1.0, origin.Z)
+	local hit = workspace:Spherecast(lower, clearance, Vector3.new(dirX, 0, dirZ) * limit, dodgeParams)
+	if hit ~= nil then
+		return math.clamp(hit.Distance, 0, limit)
+	end
+	return limit
+end
+
+-- Place the root flat at x, z and kill horizontal drift so the server driven
+-- path is the whole of the motion.
+local function placeFlat(root: BasePart, x: number, z: number)
+	local p = root.Position
+	if math.abs(p.X - x) < 0.001 and math.abs(p.Z - z) < 0.001 then
+		return
+	end
+	root.CFrame = CFrame.new(x, p.Y, z) * (root.CFrame - p)
+	local velocity = root.AssemblyLinearVelocity
+	if math.abs(velocity.X) > 0.01 or math.abs(velocity.Z) > 0.01 then
+		root.AssemblyLinearVelocity = Vector3.new(0, velocity.Y, 0)
+	end
+end
+
+-- One Heartbeat loop advances every active dodge step and knockback push.
+local function advanceMoves()
+	local now = os.clock()
+	for _, trial in trials do
+		local move = trial.move
+		if move ~= nil then
+			local root = rootOf(trial.player)
+			if root == nil then
+				trial.move = nil
+			else
+				local t = math.clamp((now - move.startedAt) / math.max(0.001, move.duration), 0, 1)
+				placeFlat(root, move.fromX + (move.toX - move.fromX) * t, move.fromZ + (move.toZ - move.fromZ) * t)
+				if t >= 1 then
+					trial.move = nil
+				end
+			end
+		end
+	end
+end
+RunService.Heartbeat:Connect(advanceMoves)
+
+-- Dodge: the client sends only a flat direction (or nothing). The server owns
+-- the cooldown, the step, the i-frames and the clear-space test.
+local function handleDodge(player: Player, trial: Trial, value: unknown)
+	if trial.phase ~= "Active" then
+		return
+	end
+	local now = os.clock()
+	if not TrialLogic.canDodge(trial.dodgeStart, now) or trial.move ~= nil then
+		return
+	end
+	local root = rootOf(player)
+	if root == nil then
+		return
+	end
+	local inX, inZ = 0, 0
+	if typeof(value) == "table" then
+		local rawX = (value :: any).x
+		local rawZ = (value :: any).z
+		if typeof(rawX) == "number" and typeof(rawZ) == "number" and rawX == rawX and rawZ == rawZ then
+			inX = math.clamp(rawX, -1, 1)
+			inZ = math.clamp(rawZ, -1, 1)
+		end
+	end
+	local look = root.CFrame.LookVector
+	local dirX, dirZ = TrialLogic.dodgeDirection(inX, inZ, look.X, look.Z)
+	if dirX == nil or dirZ == nil then
+		return
+	end
+	local free = clearRun(
+		trial.room,
+		root,
+		dirX,
+		dirZ,
+		TrialData.Dodge.Distance,
+		TrialData.Dodge.Clearance,
+		TrialData.Dodge.EdgeMargin
+	)
+	local travel = TrialLogic.dodgeTravel(free)
+	if travel <= 0 then
+		-- Tight space: fail cleanly. No cooldown spent, no i-frames, no step.
+		return
+	end
+	trial.dodgeStart = now
+	trial.dodgeX = dirX
+	trial.dodgeZ = dirZ
+	local pos = root.Position
+	trial.move = {
+		kind = "Dodge",
+		startedAt = now,
+		duration = TrialData.Dodge.Duration,
+		fromX = pos.X,
+		fromZ = pos.Z,
+		toX = pos.X + dirX * travel,
+		toZ = pos.Z + dirZ * travel,
+	}
+	setEvent(trial, TrialData.Events.Dodge)
+	send(player, trial, true)
+end
+
+local function damageBearer(trial: Trial, amount: number, kind: string?, enemyPos: Vector3?)
+	if trial.phase ~= "Active" then
+		return
+	end
+	local now = os.clock()
+	trial.health = TrialLogic.applyDamage(trial.health, amount)
+	mirrorHealth(trial.player, trial.health)
+	if TrialLogic.isFallen(trial.health) then
+		if trial.trialId == "trial-two" and trial.room.twoRework then
+			print(
+				`[TrialTwo] enemy kill elapsed={string.format("%.1f", trial.room.elapsed)} kind={tostring(kind)} amount={amount} hp={trial.health}`
+			)
+		end
+		failMember(trial, trial.def.Lines.Fail)
+		return
+	end
+	-- Round 48: short recovery after a landed hit. Any hit that arrives inside
+	-- it is absorbed, so a pack of enemies cannot chain hits frame after frame.
+	trial.hurtUntil = now + TrialData.Knockback.HurtRecovery
+	local root = rootOf(trial.player)
+	local px, pz = 0, 0
+	if root ~= nil then
+		local p = root.Position
+		px, pz = p.X, p.Z
+	end
+	-- Push flat away from the attacker; the bearing points back at the attacker.
+	local bx, bz = 0, 0
+	if enemyPos ~= nil then
+		local dx = px - enemyPos.X
+		local dz = pz - enemyPos.Z
+		local len = math.sqrt(dx * dx + dz * dz)
+		if len > 0.01 then
+			bx, bz = dx / len, dz / len
+		end
+	end
+	if bx == 0 and bz == 0 and root ~= nil then
+		local look = root.CFrame.LookVector
+		local flat = math.sqrt(look.X * look.X + look.Z * look.Z)
+		if flat > 0.01 then
+			bx, bz = look.X / flat, look.Z / flat
+		else
+			bx, bz = 0, 1
+		end
+	end
+	trial.hurtX = -bx
+	trial.hurtZ = -bz
+	-- Shared knockback budget inside a short window (cap 4 studs).
+	trial.knockUsed, trial.knockWindow =
+		TrialLogic.knockbackDecay(trial.knockUsed, trial.knockWindow, now - trial.knockAt)
+	trial.knockAt = now
+	local wanted = TrialLogic.knockbackDistance(if kind then kind else "Silt")
+	local push, used, windowLeft = TrialLogic.knockbackPush(trial.knockUsed, trial.knockWindow, wanted)
+	trial.knockUsed = used
+	trial.knockWindow = windowLeft
+	if push > 0.01 and root ~= nil then
+		local free =
+			clearRun(trial.room, root, bx, bz, push, TrialData.Knockback.Clearance, TrialData.Knockback.EdgeMargin)
+		local travel = TrialLogic.knockbackTravel(push, free)
+		if travel > 0.01 then
+			local p = root.Position
+			trial.move = {
+				kind = "Knock",
+				startedAt = now,
+				duration = TrialData.Knockback.Duration,
+				fromX = p.X,
+				fromZ = p.Z,
+				toX = p.X + bx * travel,
+				toZ = p.Z + bz * travel,
+			}
+		end
+	end
+	setEvent(trial, TrialData.Events.Hurt)
+	trial.dirty = true
+end
+
+-- ------------------------------------------------------------------ client actions
+
+-- Round 53: the Warden core cut. Called from handleSwing when a warden enemy
+-- dies. Once per run, each standing Bearer gains CoreFlares (1) flare through
+-- the same flare count the kiosk Brass Flare uses; the room hears the core cut
+-- toast, and the killer keeps its own Kill beat. No Marks, no clear change, no
+-- drop in the world.
+local function coreCut(room: Room, killer: Trial)
+	if room.coreCutDone then
+		return
+	end
+	room.coreCutDone = true
+	local add = room.def.Warden.CoreFlares
+	for _, member in memberList(room) do
+		if member.phase == "Active" then
+			member.flares += add
+			say(member, room.def.Hidden.CoreCut)
+			if member ~= killer then
+				setEvent(member, TrialData.Events.CoreCut)
+			end
+			member.dirty = true
+		end
+	end
+end
+
+local function handleSwing(player: Player, trial: Trial)
+	if trial.phase ~= "Active" then
+		return
+	end
+	local now = os.clock()
+	if not TrialLogic.canSwing(trial.lastSwing, now) then
+		return
+	end
+	-- Round 48: no swing while a dodge step, its recovery or a knockback runs.
+	if trial.move ~= nil or TrialLogic.dodgeBusy(trial.dodgeStart, now) then
+		return
+	end
+	local root = rootOf(player)
+	if root == nil then
+		return
+	end
+	-- Round 47: the server owns the chain index. The client sends only "Swing";
+	-- the index follows from the server's own last swing time and index, so the
+	-- damage and reach per swing are never client-trusted.
+	local allowed, swingIndex = TrialLogic.swingStep(trial.lastSwing, trial.lastSwingIndex, now)
+	if not allowed then
+		return
+	end
+	local room = trial.room
+	trial.lastSwing = now
+	trial.lastSwingIndex = swingIndex
+	trial.swing = swingIndex
+	local origin = root.Position
+	local bestIndex = 0
+	local bestDist = math.huge
+	for i, enemy in room.enemies do
+		local dist = flatDistance(enemy.pos, origin)
+		if TrialLogic.inSwingReach(dist, swingIndex) and math.abs(enemy.pos.Y - origin.Y) < 6 and dist < bestDist then
+			bestDist = dist
+			bestIndex = i
+		end
+	end
+	if bestIndex == 0 then
+		trial.hitId = 0
+		setEvent(trial, TrialData.Events.Swing)
+		return
+	end
+	local record = DataService.get(player)
+	local progress = if record then Progress.sanitize(record.data.progress) else Progress.empty()
+	local enemy = room.enemies[bestIndex]
+	local base = TrialLogic.weaponDamage(progress.kiosk.ironBaton, trial.hasHook)
+	local damage = TrialLogic.swingDamage(base, swingIndex)
+	local hitPos = Vector3.new(enemy.pos.X, 0.8, enemy.pos.Z)
+	trial.hitId = enemy.id
+	trial.hitX = hitPos.X
+	trial.hitY = hitPos.Y
+	trial.hitZ = hitPos.Z
+	enemy.hurtLeft = if enemy.kind == "Loam"
+		then TrialData.LoamLook.HurtTime
+		elseif enemy.kind == "Moth" then TrialData.MothLook.HurtTime
+		else TrialData.SiltLook.HurtTime
+	enemy.hp = TrialLogic.applyDamage(enemy.hp, damage)
+	if TrialLogic.isFallen(enemy.hp) then
+		local warden = enemy.warden == true
+		removeEnemyAt(room, bestIndex, true)
+		setEvent(trial, TrialData.Events.Kill)
+		-- Round 53: cutting the Warden's core pays the room, once per run.
+		if warden then
+			coreCut(room, trial)
+		end
+	else
+		emitMotes(setFor(room.trialId), hitPos, TrialData.Feedback.HitMotes)
+		setEvent(trial, TrialData.Events.Hit)
+	end
+end
+
+-- Round 52: shared flare burst. A manual flare (handleFlare) and the Even
+-- Span rule both come through here. It burns at origin: radius and stun come
+-- from the trial's Flare table, and it moves the existing FlareZone, FlareCore,
+-- FlareLight and FlareSmoke. No new part or light. Returns the enemies stunned.
+fireFlare = function(trial: Trial, origin: Vector3): number
+	local room = trial.room
+	local def = trial.def
+	trial.flares -= 1
+	local set = setFor(room.trialId)
+	trial.flareId += 1
+	trial.fxX = origin.X
+	trial.fxY = origin.Y
+	trial.fxZ = origin.Z
+	-- Place the floor circle and gold burst, kick the shared light and release the smoke.
+	set.flareZone.CFrame = CFrame.new(origin.X, 0.055, origin.Z) * CFrame.Angles(0, 0, math.rad(90))
+	set.flareZone.Transparency = 0.82
+	set.flareCore.CFrame = CFrame.new(origin.X, origin.Y + 1.3, origin.Z)
+	set.flareCore.Size = Vector3.new(1.2, 1.2, 1.2)
+	set.flareCore.Transparency = 0
+	set.flareLight.Brightness = def.Flare.LightKick
+	-- Round 55: heavier blast plume from the same one smoke emitter.
+	set.flareSmoke:Emit(TrialData.Fx.Flare.SmokePuffs)
+	local stunned = 0
+	for _, enemy in room.enemies do
+		if TrialLogic.inFlareRadius(flatDistance(enemy.pos, origin)) then
+			enemy.stunLeft = math.max(enemy.stunLeft, def.Flare.StunSeconds)
+			enemy.state = "Walk"
+			enemy.windupLeft = 0
+			stunned += 1
+		end
+	end
+	if stunned > 0 then
+		setEvent(trial, TrialData.Events.Flare)
+		say(trial, def.Lines.Stun)
+	else
+		setEvent(trial, TrialData.Events.Stun)
+		trial.dirty = true
+	end
+	return stunned
+end
+
+local function handleFlare(player: Player, trial: Trial)
+	if trial.phase ~= "Active" then
+		return
+	end
+	if trial.trialId == "trial-three" then
+		-- Round 104: FLARE in a Wick Ring lights the nearest unlit post there.
+		-- Outside every ring, or with no flares left, it does nothing and spends
+		-- nothing. No new key and no new button.
+		if trial.flares <= 0 then
+			return
+		end
+		local root = rootOf(player)
+		if root == nil then
+			return
+		end
+		local room = trial.room
+		local set = setFor("trial-three")
+		local posts = wickPostList(room, set)
+		local index = TrialCold.nearestUnlitRing(root.Position.X, root.Position.Z, posts)
+		if index == nil then
+			return
+		end
+		trial.flares -= 1
+		room.wickLit[index] = true
+		local post = set.wickPosts[index]
+		if post then
+			paintWick(post, true)
+		end
+		say(trial, "The wick takes the flame.")
+		trial.dirty = true
+		return
+	end
+	if trial.flares <= 0 then
+		setEvent(trial, TrialData.Events.Error)
+		say(trial, trial.def.Lines.NoFlares)
+		return
+	end
+	local root = rootOf(player)
+	if root == nil then
+		return
+	end
+	fireFlare(trial, root.Position)
+end
+
+local function handleBandage(player: Player, trial: Trial)
+	if trial.phase ~= "Active" then
+		return
+	end
+	-- Round 45: one bandage a second at most, so buy-use-buy cannot chain
+	-- heals faster than a hand could wrap one.
+	local now = os.clock()
+	if now - trial.lastBandage < 1 then
+		return
+	end
+	trial.lastBandage = now
+	local def = trial.def
+	-- The bandage found under the seats is run-only and is spent first.
+	if trial.bonusBandages > 0 then
+		if trial.health >= def.Health.Max then
+			setEvent(trial, TrialData.Events.Error)
+			say(trial, def.Lines.FullHealth)
+			return
+		end
+		local nextHealth, healed = TrialLogic.bandageHeal(trial.health, def.Health.Max, def.Bandage.Heal)
+		trial.bonusBandages -= 1
+		trial.health = nextHealth
+		mirrorHealth(player, trial.health)
+		setEvent(trial, TrialData.Events.Bandage)
+		say(trial, fill(def.Service.BandageUsed, { healed = healed }))
+		return
+	end
+	local record = DataService.get(player)
+	if record == nil then
+		return
+	end
+	local progress = Progress.sanitize(record.data.progress)
+	local bag = progress.kiosk
+	if bag.bandage <= 0 then
+		setEvent(trial, TrialData.Events.Error)
+		say(trial, def.Lines.NoBandage)
+		return
+	end
+	if not TrialLogic.canUseBandage(trial.health, def.Health.Max, bag) then
+		setEvent(trial, TrialData.Events.Error)
+		say(trial, def.Lines.FullHealth)
+		return
+	end
+	local nextHealth, healed = TrialLogic.bandageHeal(trial.health, def.Health.Max, def.Bandage.Heal)
+	progress.kiosk.bandage = bag.bandage - 1
+	record.data.progress = progress
+	DataService.touch(player)
+	task.spawn(function()
+		saveRecord(player)
+	end)
+	trial.health = nextHealth
+	mirrorHealth(player, trial.health)
+	setEvent(trial, TrialData.Events.Bandage)
+	say(trial, fill(def.Service.BandageUsed, { healed = healed }))
+end
+
+-- Search one spot inside the carriage. With no value the server picks the nearest
+-- unsearched spot in reach, so the touch button needs no aim.
+local function handleSearch(player: Player, trial: Trial, value: unknown)
+	if trial.phase ~= "Active" or trial.trialId ~= "trial-one" then
+		return
+	end
+	local root = rootOf(player)
+	if root == nil then
+		return
+	end
+	local room = trial.room
+	local def = trial.def
+	local set = trainSet()
+	local origin = root.Position
+	local wantedId = if typeof(value) == "string" then value else nil
+	local chosen: TrialTrain.SpotHandle? = nil
+	local chosenSpot: any = nil
+	local function anyLeft(): boolean
+		for _, spot in def.Search.Spots do
+			if room.spots[spot.id] ~= true then
+				return true
+			end
+		end
+		return false
+	end
+	if wantedId ~= nil then
+		local spot = TrialLogic.searchSpot(wantedId)
+		local handle = set.spots[wantedId]
+		if spot == nil or handle == nil then
+			setEvent(trial, TrialData.Events.Error)
+			say(trial, def.Lines.NothingNear)
+			return
+		end
+		if room.spots[wantedId] == true then
+			setEvent(trial, TrialData.Events.Error)
+			say(trial, def.Lines.AlreadySearched)
+			return
+		end
+		chosen = handle
+		chosenSpot = spot
+	else
+		local bestDist = math.huge
+		for _, spot in def.Search.Spots do
+			local handle = set.spots[spot.id]
+			if handle and room.spots[spot.id] ~= true then
+				local dist = flatDistance(origin, handle.position)
+				if TrialLogic.inSearchReach(dist) and dist < bestDist then
+					bestDist = dist
+					chosen = handle
+					chosenSpot = spot
+				end
+			end
+		end
+		if chosen == nil or chosenSpot == nil then
+			setEvent(trial, TrialData.Events.Error)
+			say(trial, if anyLeft() then def.Lines.NothingNear else def.Lines.AlreadySearched)
+			return
+		end
+	end
+	local spotHandle = chosen :: TrialTrain.SpotHandle
+	local spotDef = chosenSpot
+	if not TrialLogic.inSearchReach(flatDistance(origin, spotHandle.position)) then
+		setEvent(trial, TrialData.Events.Error)
+		say(trial, def.Lines.NothingNear)
+		return
+	end
+	if room.spots[spotDef.id] == true then
+		setEvent(trial, TrialData.Events.Error)
+		say(trial, def.Lines.AlreadySearched)
+		return
+	end
+	room.spots[spotDef.id] = true
+	if spotDef.item == "marks" then
+		local record = DataService.get(player)
+		if record then
+			local progress = Progress.sanitize(record.data.progress)
+			progress.marks = TrialLogic.addMarks(progress.marks, spotDef.amount or 0)
+			record.data.progress = progress
+			record.data.hasSave = true
+			DataService.touch(player)
+			task.spawn(function()
+				saveRecord(player)
+			end)
+		end
+	else
+		local record = DataService.get(player)
+		local progress = if record then Progress.sanitize(record.data.progress) else Progress.empty()
+		local applied = TrialLogic.applySpot(spotDef, progress.kiosk, trial.flares, trial.hasHook, trial.bonusBandages)
+		trial.flares = applied.flares
+		trial.hasHook = applied.hasHook
+		trial.bonusBandages = applied.bonusBandages
+	end
+	TrialTrain.markSearched(set, spotDef.id)
+	setEvent(trial, TrialData.Events.Search)
+	say(trial, spotDef.line)
+end
+
+local Combat = {}
+
+function Combat.install(S: any)
+	S.failMember = failMember
+	S.clearRun = clearRun
+	S.placeFlat = placeFlat
+	S.advanceMoves = advanceMoves
+	S.handleDodge = handleDodge
+	S.damageBearer = damageBearer
+	S.coreCut = coreCut
+	S.handleSwing = handleSwing
+	S.fireFlare = fireFlare
+	S.handleFlare = handleFlare
+	S.handleBandage = handleBandage
+	S.handleSearch = handleSearch
+end
+
+function Combat.bind(S: any)
+	clearEnemies = S.clearEnemies
+	emitMotes = S.emitMotes
+	fill = S.fill
+	flatDistance = S.flatDistance
+	memberCount = S.memberCount
+	memberList = S.memberList
+	mirrorHealth = S.mirrorHealth
+	paintWick = S.paintWick
+	removeEnemyAt = S.removeEnemyAt
+	roomBounds = S.roomBounds
+	rootOf = S.rootOf
+	saveRecord = S.saveRecord
+	say = S.say
+	send = S.send
+	setEvent = S.setEvent
+	setFor = S.setFor
+	trainSet = S.trainSet
+	wickPostList = S.wickPostList
+end
+
+return Combat

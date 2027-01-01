@@ -18,6 +18,7 @@ local TrialLogic = require("../src/shared/TrialLogic")
 local Progress = require("../src/shared/Progress")
 local TextData = require("../src/shared/TextData")
 local fs = require("@lune/fs")
+local SourceFiles = require("./source_files")
 
 local failures = 0
 
@@ -96,7 +97,7 @@ check(
 		and T2.Budget.ArenaEmitters == 3
 		and T2.Budget.LoamParts == 16
 )
-local serverSource = fs.readFile("src/server/Services/TrialService.luau")
+local serverSource = SourceFiles.server()
 local effectsSource = fs.readFile("src/client/Trial/TrialEffects.luau")
 check(
 	"server stages the gap at 85 s and the break once at 150 s",
