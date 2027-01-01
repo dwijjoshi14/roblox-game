@@ -24,6 +24,9 @@
 export type Cue = {
 	File: string,
 	Id: string,
+	-- Round 120 TRL-02: optional dedicated upload id. When it is non-empty it
+	-- replaces Id; when it is empty the fallback Id is used with no code change.
+	RoarId: string?,
 	Looped: boolean,
 	Volume: number,
 	PitchMin: number,
@@ -689,18 +692,31 @@ AudioData.Cues = {
 		MaxDistance = 0,
 		Duck = false,
 	},
-	-- Round 107: Trial Two fire roar. It follows the player and gets louder as
-	-- the front gets closer. It reuses the uploaded street_fire.mp3 id
-	-- (CUT_SFX_Street_Fire) as a loop while no dedicated loop exists.
-	-- NEW ID OPTIONAL: upload assets/audio/trial_fire_roar_loop.ogg and set
-	-- its asset id on Id below to drop the loop seam; no code change needed.
+	-- Round 107/120: Trial Two fire roar. It follows the player and gets louder
+	-- as the front gets closer. Id keeps the uploaded street_fire.mp3 clip as
+	-- the fallback. Upload assets/audio/trial_fire_roar_loop.ogg and paste its
+	-- asset id into RoarId later: when RoarId is filled the guard uses it with
+	-- no code change; while RoarId is "" the fallback Id plays.
 	Trial_Fire_Roar = {
 		File = "street_fire.mp3",
 		Id = "139487082562952",
+		RoarId = "",
 		Looped = true,
 		Volume = 0.26,
 		PitchMin = 0.72,
 		PitchMax = 0.78,
+		MaxDistance = 0,
+		Duck = false,
+	},
+	-- Round 120: low crackle layer under the roar so the fire wall does not
+	-- sound like one flat loop. Reuses the uploaded crack.mp3 id at low volume.
+	Trial_Fire_Crackle = {
+		File = "crack.mp3",
+		Id = "123733201769741",
+		Looped = true,
+		Volume = 0.10,
+		PitchMin = 0.52,
+		PitchMax = 0.60,
 		MaxDistance = 0,
 		Duck = false,
 	},
@@ -715,5 +731,21 @@ AudioData.Cues = {
 		Duck = false,
 	},
 } :: { [string]: Cue }
+
+-- Round 120: one guard for optional dedicated upload ids. A filled RoarId
+-- wins over the fallback Id; an empty or whitespace-only RoarId keeps Id.
+function AudioData.effectiveId(cue: Cue?): string
+	if cue == nil then
+		return ""
+	end
+	local dedicated = cue.RoarId
+	if typeof(dedicated) == "string" then
+		local trimmed = string.gsub(dedicated, "%s", "")
+		if trimmed ~= "" then
+			return trimmed
+		end
+	end
+	return cue.Id
+end
 
 return AudioData

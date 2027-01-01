@@ -124,8 +124,10 @@ local uploaded: { [string]: string } = {
 	AMB_Trial_LowHealth_Loop = "113532711925971",
 	SFX_Trial_Flare_Blast = "135264180140232",
 	SFX_Silt_Ash = "118257000829431",
-	-- Round 107: Trial Two fire roar loops the existing street fire upload.
+	-- Round 107/120: Trial Two fire roar loops the existing street fire upload;
+	-- the crackle layer reuses the uploaded crack clip.
 	Trial_Fire_Roar = "139487082562952",
+	Trial_Fire_Crackle = "123733201769741",
 	SFX_Moth_Wings = "107846615294313",
 }
 for name, id in uploaded do

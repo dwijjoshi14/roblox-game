@@ -1328,10 +1328,64 @@ function TrialEffects.new(): Effects
 		end
 	end
 
+	-- Round 120 TRL-02: the burning platform wall is the FireWall loop recipe
+	-- on FxKit. It follows the server FirePos attribute. The reused Ash and Mist
+	-- emitters are named FireSmoke/FireEmbers by the server while the run is
+	-- live; the client applies the tier from FxData (LOW drops smoke and keeps
+	-- only a few embers). No emitter is created here.
+	local function updateFireWall(): ()
+		if activeTrialId ~= "trial-two" or clockPhase ~= "Active" then
+			fxKit:setLoop("FireWall", false)
+			return
+		end
+		local set = setFolder(activeRoomId)
+		local runFolder = if set ~= nil then set:FindFirstChild("TrialTwoRunSet") else nil
+		if runFolder == nil then
+			fxKit:setLoop("FireWall", false)
+			return
+		end
+		local origin: Vector3? = nil
+		local pos = runFolder:GetAttribute("FirePos")
+		if typeof(pos) == "Vector3" then
+			origin = pos
+		else
+			local anchor = runFolder:FindFirstChild("FireFxAnchor")
+			if anchor ~= nil and anchor:IsA("BasePart") then
+				origin = anchor.Position
+			end
+		end
+		if origin == nil then
+			fxKit:setLoop("FireWall", false)
+			return
+		end
+		local fxOn = runFolder:GetAttribute("FxEnabled") ~= false
+		fxKit:setLoop("FireWall", fxOn, origin)
+		local recipe = FxData.resolve("FireWall", qualityLevel)
+		if recipe == nil or recipe.emitters == nil then
+			return
+		end
+		local smoke = runFolder:FindFirstChild("FireSmoke", true)
+		local embers = runFolder:FindFirstChild("FireEmbers", true)
+		for _, spec in recipe.emitters do
+			local node: Instance? = if spec.source == "Ash" then smoke elseif spec.source == "Mist" then embers else nil
+			if node ~= nil and node:IsA("ParticleEmitter") then
+				local wantEnabled = fxOn and spec.enabled >= 1
+				local wantRate = if wantEnabled then spec.rate else 0
+				if node.Enabled ~= wantEnabled then
+					node.Enabled = wantEnabled
+				end
+				if node.Rate ~= wantRate then
+					node.Rate = wantRate
+				end
+			end
+		end
+	end
+
 	-- Round 55: advance the pooled combat FX, the gift pulse, the deck light
 	-- (break settle and Warden pulse) and the delayed gift sparks. Every loop
 	-- skips inactive entries with one boolean test and writes nothing.
 	local function updateFx(dt: number)
+		updateFireWall()
 		fxKit:update(dt)
 		-- Round 57: pre-warm the flare light and core for the first 0.15 s of a
 		-- trial, so the renderer builds the flare light path during the fade-in

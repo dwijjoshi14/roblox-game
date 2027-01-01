@@ -228,6 +228,12 @@ local function activeTickTwoRun(room: Room, dt: number)
 				)} lead={string.format("%.2f", TrialTwoRules.PANEL_LEAD_SECONDS)}`
 			)
 		end
+		-- Round 120 TRL-02: short shudder on the warned panel before it drops.
+		local shudderAt = dropAt - TrialTwoRules.PANEL_SHUDDER_SECONDS
+		if not room.panelDropped[i] and room.elapsed >= shudderAt and room.elapsed < dropAt then
+			local phase = (room.elapsed - shudderAt) / math.max(0.001, TrialTwoRules.PANEL_SHUDDER_SECONDS)
+			TrialTwoRun.shudderPanel(set, i, phase)
+		end
 		if not room.panelDropped[i] and room.elapsed >= dropAt then
 			room.panelDropped[i] = true
 			TrialTwoRun.dropPanel(set, i)

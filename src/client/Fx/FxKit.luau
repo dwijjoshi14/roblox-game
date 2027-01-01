@@ -46,6 +46,8 @@ export type Kit = {
 	clear: (self: Kit) -> (),
 	update: (self: Kit, dt: number) -> (),
 	play: (self: Kit, name: string, context: TriggerContext?) -> boolean,
+	-- Round 120 TRL-02: sustained loop recipes (the burning platform fire wall).
+	setLoop: (self: Kit, name: string, active: boolean, position: Vector3?) -> boolean,
 	setQuality: (self: Kit, level: string) -> (),
 	getQuality: (self: Kit) -> string,
 	getShakeScale: (self: Kit) -> number,
@@ -94,6 +96,20 @@ type PendingEntry = {
 	startAt: number,
 }
 
+type LoopEntry = {
+	slot: number,
+	layer: number,
+	segment: number,
+}
+
+type LoopState = {
+	resolved: FxData.ResolvedRecipe,
+	entries: { LoopEntry },
+	origin: Vector3,
+	age: number,
+	active: boolean,
+}
+
 local SPARK_DIRS = {
 	Vector3.new(0.8, 0.7, 0.4),
 	Vector3.new(-0.7, 0.8, 0.5),
@@ -130,6 +146,7 @@ function FxKit.new(hooks: Hooks?): Kit
 	local slots: { PartSlot } = {}
 	local active: { ActiveEntry } = {}
 	local pending: { PendingEntry } = {}
+	local loops: { [string]: LoopState } = {}
 	local started = false
 	local destroyed = false
 	local timerToken = 0
@@ -293,6 +310,99 @@ function FxKit.new(hooks: Hooks?): Kit
 		part.TopSurface = Enum.SurfaceType.Smooth
 		part.BottomSurface = Enum.SurfaceType.Smooth
 		part.Transparency = 0
+	end
+
+	local function updateLoopAttrs(): ()
+		if folder == nil then
+			return
+		end
+		local parts = 0
+		local segments = 0
+		local layers = 0
+		for _, loop in loops do
+			parts += #loop.entries
+			segments = loop.resolved.segments or 0
+			layers = if loop.resolved.layers ~= nil then #loop.resolved.layers else 0
+		end
+		folder:SetAttribute("FxFireParts", parts)
+		folder:SetAttribute("FxFireSegments", segments)
+		folder:SetAttribute("FxFireLayers", layers)
+	end
+
+	local function updateLoopVisuals(loop: LoopState): ()
+		local resolved = loop.resolved
+		local layers = resolved.layers
+		local layersCount = if layers ~= nil then #layers else 0
+		local segments = math.max(1, resolved.segments or 1)
+		local wallWidth = resolved.wallWidth or 10.0
+		local segWidth = wallWidth / segments
+		local origin = loop.origin
+		local time = loop.age
+		for _, entry in loop.entries do
+			local layer = if layers ~= nil then layers[entry.layer] else nil
+			if layer ~= nil then
+				local slot = slots[entry.slot]
+				if slot ~= nil then
+					local part = slot.part
+					local seg = entry.segment
+					local wave1 = math.sin(time * layer.speed + seg * 1.7 + layer.phase)
+					local wave2 = math.sin(time * layer.speed * 0.53 + seg * 0.9 + layer.phase * 1.3)
+					local wave = wave1 * 0.72 + wave2 * 0.28
+					local height = math.max(0.35, layer.height + wave * layer.jitter)
+					local z = origin.Z - wallWidth * 0.5 + (seg - 0.5) * segWidth
+					local sway = math.sin(time * layer.speed * 0.6 + seg * 1.1 + layer.phase) * 0.06
+					part.Size = Vector3.new(layer.thick, height, segWidth * 1.06)
+					part.CFrame = CFrame.new(origin.X + layer.x + sway, origin.Y + layer.base + height * 0.5, z)
+					part.Color = colorFromToken(layer.color)
+					part.Transparency = math.clamp(1 - layer.alpha * (0.9 + 0.1 * wave1), 0, 1)
+				end
+			end
+		end
+		if layersCount == 0 then
+			return
+		end
+	end
+
+	local function releaseLoop(name: string): ()
+		local loop = loops[name]
+		if loop == nil then
+			return
+		end
+		for _, entry in loop.entries do
+			releaseSlot(entry.slot)
+		end
+		loops[name] = nil
+		updateLoopAttrs()
+	end
+
+	local function buildLoop(name: string, resolved: FxData.ResolvedRecipe, origin: Vector3): LoopState?
+		local layers = resolved.layers
+		local segments = resolved.segments
+		if layers == nil or segments == nil or segments <= 0 then
+			return nil
+		end
+		local loop: LoopState = { resolved = resolved, entries = {}, origin = origin, age = 0, active = true }
+		for layerIndex, layer in layers do
+			for seg = 1, segments do
+				local slotIndex = acquireSlot(false)
+				if slotIndex == nil then
+					break
+				end
+				local part = slots[slotIndex].part
+				basePart(part)
+				part.Material = Enum.Material.Neon
+				part.Shape = Enum.PartType.Block
+				part.Color = colorFromToken(layer.color)
+				table.insert(loop.entries, { slot = slotIndex, layer = layerIndex, segment = seg })
+			end
+		end
+		if #loop.entries == 0 then
+			return nil
+		end
+		loops[name] = loop
+		updateLoopAttrs()
+		updateLoopVisuals(loop)
+		return loop
 	end
 
 	local function colorFor(stage: FxData.ResolvedStage, order: number, total: number): Color3
@@ -722,6 +832,7 @@ function FxKit.new(hooks: Hooks?): Kit
 
 	local function clearInternal(): ()
 		pending = {}
+		loops = {}
 		for index = #active, 1, -1 do
 			releaseEntry(active[index])
 		end
@@ -731,6 +842,7 @@ function FxKit.new(hooks: Hooks?): Kit
 				releaseSlot(index)
 			end
 		end
+		updateLoopAttrs()
 		FxData.resetRun(ledger)
 		if callbacks.onClear ~= nil then
 			callbacks.onClear()
@@ -738,6 +850,7 @@ function FxKit.new(hooks: Hooks?): Kit
 	end
 
 	local function destroyFolder(): ()
+		loops = {}
 		if folder ~= nil then
 			folder:Destroy()
 			folder = nil
@@ -832,6 +945,12 @@ function FxKit.new(hooks: Hooks?): Kit
 			lastDt = math.max(0, dt)
 			local now = os.clock()
 			processPending(now)
+			for _, loop in loops do
+				if loop.active then
+					loop.age += lastDt
+					updateLoopVisuals(loop)
+				end
+			end
 			for index = #active, 1, -1 do
 				local entry = active[index]
 				entry.age += lastDt
@@ -851,7 +970,7 @@ function FxKit.new(hooks: Hooks?): Kit
 				kit:start()
 			end
 			local resolved = FxData.resolve(name, qualityLevel)
-			if resolved == nil then
+			if resolved == nil or resolved.loop then
 				return false
 			end
 			local now = os.clock()
@@ -881,12 +1000,55 @@ function FxKit.new(hooks: Hooks?): Kit
 			end
 			return true
 		end,
+		setLoop = function(_self: Kit, name: string, on: boolean, position: Vector3?): boolean
+			if destroyed then
+				return false
+			end
+			if not on then
+				releaseLoop(name)
+				return false
+			end
+			if not started then
+				kit:start()
+			end
+			local resolved = FxData.resolve(name, qualityLevel)
+			if resolved == nil or not resolved.loop then
+				releaseLoop(name)
+				return false
+			end
+			local origin = position or Vector3.zero
+			local existing: LoopState? = loops[name]
+			if existing ~= nil and existing.resolved.tier ~= resolved.tier then
+				releaseLoop(name)
+				existing = nil
+			end
+			local nextLoop: LoopState? = if existing ~= nil then existing else buildLoop(name, resolved, origin)
+			if nextLoop == nil then
+				return false
+			end
+			nextLoop.origin = origin
+			nextLoop.active = true
+			return true
+		end,
 		setQuality = function(_self: Kit, level: string)
-			qualityLevel = FxData.normalizeTier(level)
+			local nextLevel = FxData.normalizeTier(level)
+			local activeLoops: { [string]: Vector3 } = {}
+			for name, loop in loops do
+				if loop.active then
+					activeLoops[name] = loop.origin
+				end
+			end
+			qualityLevel = nextLevel
 			FxData.configureLedger(ledger, qualityLevel)
 			if folder ~= nil then
 				folder:SetAttribute("FxQuality", qualityLevel)
 				folder:SetAttribute("FxMaxParts", ledger.maxParts)
+			end
+			if next(activeLoops) ~= nil then
+				clearInternal()
+				for name, origin in activeLoops do
+					kit:setLoop(name, true, origin)
+				end
 			end
 		end,
 		getQuality = function(_self: Kit): string

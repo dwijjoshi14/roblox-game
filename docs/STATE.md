@@ -1,12 +1,12 @@
 # MERIDIAN state (single source of truth)
 
-Last updated: round 119, 2027-01-01.
+Last updated: round 120, 2027-01-01.
 
 ## Build
 
-- Repo BUILD: **119** (`src/shared/BuildInfo.luau`, `Number = 119`).
-- Last live BUILD verified on a real join: **119**. Place `72188282576032`, universe `10795591317`, `persistedToCloud` true. Live stamp read BUILD 119 at 1280x901 and 1920x1080 (`~/Pictures/v119_stamp_both_sizes.png`).
-- Previous live build: BUILD 118, commit `f47ec62`.
+- Repo BUILD: **120** (`src/shared/BuildInfo.luau`, `Number = 120`).
+- Last live BUILD verified on a real join: **120**. Place `72188282576032`, universe `10795591317`, `persistedToCloud` true. Live stamp read BUILD 120 at 1280x901 and 1920x1080 (`~/Pictures/v120_stamp_both_sizes.png`).
+- Previous live build: BUILD 119, commit `bdca501`.
 
 ## Config flags (current state)
 
@@ -33,7 +33,7 @@ Player settings defaults (`src/shared/Settings.luau`, not build flags): MusicVol
 
 - **Trial One: Next Stop**: 1:30 clock (90 s), warning 20 s; purse 120 + 25 team bonus; starting purse 40; 3 flares (stun 3 s); Tin Bandage 20 Marks (heals 30); Iron Baton 60 Marks (15 damage); Silt hit 9; Moth health 30 (round 114; 3 plain baton/hook hits, 2 Iron Baton hits); 3 Patrons.
 - **Trial Two: The Long Platform (legacy)**: 4:30 clock (270 s), warning 30 s; waves at 20, 85, 150 and 215 s; Even Span opens at 85 s, deck breaks at 150 s, toll 20 Marks; purse 200 + 40 team bonus; starting purse 60; alive cap 8; 9 Silt and 6 Loam solo.
-- **Trial Two rework (flag off)**: fire speed 5.5 studs/s, grace 1.5 s, panel lead 1.5 s, 8 panels x 7 studs, run 54 studs (x -26 to 28), fire start x -31, catch margin 0.8, alive cap 6, health 100, purse 200 + 40, 8 Silt + 4 Loam in 4 groups, up to 4 Bearers. Fire look: light range 18, brightness 2.4, RGB 255,124,42; smoke rate 14; ember rate 16; melt strip 0.55 x 0.08 at 0.9 ahead.
+- **Trial Two rework (flag off)**: fire speed 5.5 studs/s, grace 1.5 s, panel lead 1.5 s, 8 panels x 7 studs, run 54 studs (x -26 to 28), fire start x -31, catch margin 0.8, alive cap 6, health 100, purse 200 + 40, 8 Silt + 4 Loam in 4 groups, up to 4 Bearers. Fire look (r120): FireWall loop in FxData/FxKit, three layers FireDeep `A8240A` (1.90/2.3/jitter .26), FireOrange `FF7A1F` (2.20/3.2/.34), FireGold `FFD15C` (2.50/4.3/.44), 10 wide, 3/4/6 segments, 12 pooled parts on medium; embers FireEmbers rate 4/10/16, smoke FireSmoke rate 0/9/14 on FireSmokeAnchor y 5.0; one light RimLight on FireFxAnchor range 18, brightness 2.4, RGB 255,124,42; melt strip 0.55 x 0.08 at 0.9 ahead; panel shudder last 0.35 s (amp 0.09, tilt 0.02); heat edge 4..26 studs, off on LOW; roar fallback `139487082562952` with guarded `RoarId`, crackle layer reuses `123733201769741`.
 - **Trial Three: The Lamp Floor (flag off)**: 5:00 clock (300 s); waves at 20, 95, 170 and 235 s; Night Bell at 170 s; final warning and spawn stop at 270 s; clear at 300 s; purse 280 + 50 team bonus; alive cap 6; 21 solo enemies (9 Silt, 6 Soot, 6 Loam); Cold grace 3 s, then 4 health/s; Hearth 8x8 (radius 4) shrinks to 4x4 (radius 2); Wick Ring radius 1.7; lit post pool radius 7.
 - **Loading and save**: MinLoadingSeconds 1.2 s; loading line typing 0.045 s per character, line gap 0.25 s, third line gap 1.0 s; autosave 120 s; hub autosave 60 s; session lock 180 s; DataStore version 5 (schema v5, `trials[id] = {clears,best,patron}`, `gifts`, `records`, `pages`).
 - **Stamp**: `BuildInfo.Stamp = "BUILD {Number}"`; the menu reads it from `BuildInfo` only.
@@ -68,14 +68,14 @@ Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01 (done
 
 ## Open items that wait on Dwij
 
-- **Asset uploads**: optional `assets/audio/trial_fire_roar_loop.ogg` (new audio id replaces the looped street-fire clip in `AudioData.Trial_Fire_Roar` and removes the roar loop seam). Menu texture slots in `MenuData.Menu.Textures` (WindowGrid, Glow, Ring, RainStreak) are empty until the files in `assets/menu/` are uploaded and their ids are pasted into `src/shared/MenuData.luau`.
+- **Asset uploads**: optional `assets/audio/trial_fire_roar_loop.ogg` (upload and paste the id into `AudioData.Cue.Trial_Fire_Roar.RoarId`; the guard uses it over fallback `139487082562952` with no code change and removes the roar loop seam). Menu texture slots in `MenuData.Menu.Textures` (WindowGrid, Glow, Ring, RainStreak) are empty until the files in `assets/menu/` are uploaded and their ids are pasted into `src/shared/MenuData.luau`.
 - **Stray places to delete**: the Studio Publish Experience list for MERIDIAN still shows extra places (`redzsz_14's Place: 12312026_1` and two `Untitled Experience` entries). Delete them from the Creator Dashboard.
 - **Real phone run**: phone p95 is measured only in the Studio device emulator (Small phone 568x320). Last valid A/B, round 107 at 568 wide: fire ON mean p95 18.02 ms, fire OFF 18.18 ms, worst frame 19.65 ms ON. Run the live game on a real phone.
 - **Public release**: the game is private and unrated. Public release needs Dwij's go and his audience and rating answers.
 
 ## Next roadmap task
 
-Next: TRL-02.
+Next: ST-01.
 
 ## Save schema v5 (DAT-01, round 111)
 
@@ -199,3 +199,14 @@ Next: TRL-02.
 - Studio proof on `build/Place_r119.rbxlx`: HD 1080 (1919 x 1079) card, high tier (`FxQuality = high`, `FxMaxParts = 60`), bot run `Hit 14`, `Kill 12`, `Counter 1`, `PoiseBreak 7`, `Dodge 3`, `Flare 4`, `Hurt 3`, pool peak 52, camera shake deltas up to 1.90; a full HD bot run reached the clear card (145 Marks). Small phone 568x320 (viewport 568 x 378, touch mode, default medium `FxQuality = medium`, `FxMaxParts = 52`, pool peak 27) card captured with Dodge/Flare arc free; bot cleared Trial One (145 Marks, 86 swings, 46 dodges, 33 hits, 3 flares on session counters); 28.5 s 60 fps phone video frames show gold arcs, ring snaps, sparks, red hurt edge, burst and flare, camera deltas up to 2.49. After the visual pass the ring was changed to hollow dashes and the Flare core shrunk (1.4-5.5 -> 0.8-2.4, lower alpha); the rebuilt final build was replayed at HD with events `Counter 6`, `Kill 11`, `Hit 11`, `Hurt 12`, `Flare 5`, `Dodge 4`, pool capped at 60, no Fx errors; final-build stills of the ring and Flare core were not re-captured. Proof images: `~/Pictures/v119_hd_card.png`, `v119_hd_fight.png`, `v119_phone_card_568.png`, `v119_phone_video_frames.png`, `v119_phone_flare_prepolish.png`, `v119_pub_done.png`. Full detail: `docs/design/bugfix-log-round119.md`.
 - Published BUILD 119 to place `72188282576032` (`universeId 10795591317`, `persistedToCloud: true`); live join read BUILD 119 at 1280x901 and 1920x1080 (`~/Pictures/v119_stamp_both_sizes.png`).
 - Weakest thing a player would notice: on a connecting third swing the spark burst and damage number land at swing start while Baton3's wide overhead arc and gold floor dust ring wait out the 0.18 s wind-up, so the heavy arc finishes after the hit registers.
+
+## Burning-platform fire and effects (TRL-02, round 120)
+
+- `src/shared/FxData.luau` adds the looping `FireWall` recipe: wall width 10.0, segments 3/4/6 on LOW/MEDIUM/HIGH, three layers `FireDeep` `A8240A` (base, height 1.90, speed 2.3, base 0, jitter 0.26), `FireOrange` `FF7A1F` (mid, 2.20, 3.2, 1.05, 0.34) and `FireGold` `FFD15C` (tip, 2.50, 4.3, 2.15, 0.44), with height jitter each frame. Emitters: `Ash` -> `FireSmoke` enabled 0/1/1 rate 0/9/14 on `FireSmokeAnchor` y 5.0; `Mist` -> `FireEmbers` enabled 1/1/1 rate 4/10/16 on `FireFxAnchor`. LOW keeps sheets, fewer segments and 4 embers/s, drops smoke and most embers, and turns the heat grade off; the fire stays visible on every tier. `src/client/Fx/FxKit.luau` holds `loops`, `setLoop`, `updateLoopVisuals` and loop rebuild on quality change, and publishes `FxFireParts`, `FxFireSegments`, `FxFireLayers` on `TrialFxPool`.
+- `src/server/TrialTwoRun.luau`: `FIRE_FX_PARTS = 3` (`FireMeltLine`, `FireFxAnchor`, `FireSmokeAnchor`), run parts 11, static 61, worst wave 61 + 6 Loam x 16 = 157 <= 194, lights 12, emitters 3, beams 0, textures 10. One fire light only: existing `RimLight` moved from `RimStrip` to `FireFxAnchor` (range 18, bright 2.4, RGB 255,124,42, shadows off). No new server light, emitter, beam, texture or mesh; old flat `FireWallLow`, `FireWallGlow`, `FireWallTop` removed. Panel `shudderPanel` runs for the last 0.35 s before drop (amp 0.09, tilt 0.02; up to 0.052 studs / 0.015 rad seen in Studio).
+- Audio: `AudioData.Cue.Trial_Fire_Roar` keeps fallback id `139487082562952` with `RoarId = ""`; `AudioData.effectiveId` uses a filled trimmed `RoarId`, else `Id`; `AudioDirector.resolve` reads it. New `Trial_Fire_Crackle` loop reuses crack id `123733201769741` at vol 0.10 pitch 0.52-0.60. Panel drop adds `CUT_SFX_Panel_Tear` fall sound. `TrialGrade` adds the warm edge GUI `TrialHeatGrade` for fire within 4..26 studs; off on LOW and cleared on menu/fx off.
+- Specs: `tests/round120.spec.luau` (in `scripts/check.sh`) covers FireWall look/tiers/LOW drop, light move and budget, panel shudder, fall sound, server kill wiring, roar id guard and crackle, heat grade and tier off, flag off and BUILD 120. `tests/trial.spec.luau` pins BUILD 120 and r120 budget 11/61/157; `tests/audio.spec.luau` adds `Trial_Fire_Crackle`. `bash scripts/check.sh` exit 0, ALL CHECKS PASSED.
+- Studio proof on `build/Place_r120.rbxlx` (Small phone 568x320, medium tier): nine round 106 cases all pass. Budget `parts=61 runParts=11 lights=12 runLights=1 emitters=3 runEmitters=2 beams=0 runBeams=0 textures=10`, FxKit `quality=medium max=52 children=12 parts=12 fireParts=12 segs=4 layers=3` with deep/orange/gold all 4 parts and moving heights; speed `dt=10.00 dFireX=54.90 speed=5.490 studs/s warned=8 dropped=8 panel2=dropped`; panel 2 `warningTime=1.50 shudderFirst=3.00 maxOffset=0.052 maxTilt=0.015 warnColor=255,138,36 neon=true dropDeltaY=12.0`; dodge 8.0 studs (-14.6 -> -6.6) and swing while moving `hitId=3`; fire kill `elapsed=2.1 x=-27.1 fireX=-27.7`; fall kill `elapsed=1.6 x=-6.7 y=-10.7`; enemy kill `elapsed=2.5 kind=Silt amount=9 hp=0`; clear `elapsed=3.5 reward=240 marks=340 t2clears=1 best=3.5`, +3 s unchanged; flag off refuses `rerun2`.
+- Full run behind the flag: clear at 10.2 s (`reward=240 marks=340 t2clears=1 best=10.2`), 19 swings with landed hit ids 2/3/4/6/7, 7 panels dropped before the door clear (panel 8 drop at 10.95 after the 10.2 clear; all 8 drop in the speed case), wall removed 3 enemies silently (spawned 9, alive cap 6); the bot did not land a killing blow during the full run, so enemy/fire kill paths rest on proof cases 5 and 7. Client monitor `maxParts=41 maxFire=12 maxSegs=4 maxLayers=3 samples=655 q=medium`. Phone still `~/Pictures/v120_phone_fire_a.png` shows the wall/smoke/embers but reads as bright blocky gold/amber slabs and hides the deep-red base at close range (`v120_phone_fire_b.png` was the fail card).
+- Published BUILD 120 to place `72188282576032` (`universeId 10795591317`, `persistedToCloud: true`, `~/Pictures/v120_pub_done.png`); live join read BUILD 120 at 1280x901 and 1920x1080 (`~/Pictures/v120_stamp_both_sizes.png`). Full detail: `docs/design/bugfix-log-round120.md`.
+- Weakest thing a player would notice: on the phone still the fire wall still reads as bright blocky gold/amber slabs rather than flame tongues, and at close range the gold layer washes out the deep-red base and orange mid layer; embers and smoke are present but subtle against the dark lane.

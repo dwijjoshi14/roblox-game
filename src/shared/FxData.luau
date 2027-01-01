@@ -18,6 +18,33 @@ export type Tier = "low" | "medium" | "high"
 
 export type Count = { low: number, medium: number, high: number }
 
+export type FireLayer = {
+	role: string,
+	color: string,
+	x: number,
+	base: number,
+	height: number,
+	jitter: number,
+	speed: number,
+	phase: number,
+	thick: number,
+	alpha: number,
+}
+
+export type EmitterSpec = {
+	source: string,
+	role: string,
+	enabled: Count,
+	rate: Count,
+}
+
+export type ResolvedEmitterSpec = {
+	source: string,
+	role: string,
+	enabled: number,
+	rate: number,
+}
+
 export type Stage = {
 	at: number,
 	duration: number,
@@ -45,6 +72,11 @@ export type Kick = { strength: number, seconds: number }
 
 export type Recipe = {
 	name: string,
+	loop: boolean?,
+	wallWidth: number?,
+	segments: Count?,
+	layers: { FireLayer }?,
+	emitters: { EmitterSpec }?,
 	stages: { Stage },
 	sound: string?,
 	hitstop: number?,
@@ -80,6 +112,11 @@ export type ResolvedStage = {
 export type ResolvedRecipe = {
 	name: string,
 	tier: Tier,
+	loop: boolean,
+	wallWidth: number?,
+	segments: number?,
+	layers: { FireLayer }?,
+	emitters: { ResolvedEmitterSpec }?,
 	stages: { ResolvedStage },
 	sound: string?,
 	hitstop: number?,
@@ -118,6 +155,10 @@ FxData.Colors = table.freeze({
 	DustGold = "D8B36A",
 	Mist = "9CC8FF",
 	Smoke = "6F7F94",
+	-- Round 120 TRL-02: fire wall ramp, deep red base through orange to gold tip.
+	FireDeep = "A8240A",
+	FireOrange = "FF7A1F",
+	FireGold = "FFD15C",
 })
 
 -- Hard caps. Low is the phone floor: at most 40 pooled FX parts alive at once
@@ -576,6 +617,73 @@ local recipes: { [string]: Recipe } = {
 			},
 		},
 	},
+	-- Round 120 TRL-02: layered fire wall played as a looping recipe through
+	-- FxKit. Three colour-ramp sheets (deep red base, orange mid, gold tip) at
+	-- different heights and jitter speeds, split into z segments so the top edge
+	-- never looks straight. LOW keeps all three sheets, the same roar and fewer
+	-- segments, turns off smoke and drops most embers. The two reused emitters
+	-- (Ash smoke, Mist embers) are named here for the client tier guard.
+	FireWall = {
+		name = "FireWall",
+		loop = true,
+		cheap = "3 layered sheets at 3 segments, 4 embers/s, no smoke, same roar; no heat grade",
+		sound = "Trial_Fire_Roar",
+		wallWidth = 10.0,
+		segments = count(3, 4, 6),
+		layers = {
+			{
+				role = "base",
+				color = "FireDeep",
+				x = 0.20,
+				base = 0.0,
+				height = 1.90,
+				jitter = 0.26,
+				speed = 2.3,
+				phase = 0.0,
+				thick = 0.28,
+				alpha = 0.94,
+			},
+			{
+				role = "mid",
+				color = "FireOrange",
+				x = 0.02,
+				base = 1.05,
+				height = 2.20,
+				jitter = 0.34,
+				speed = 3.2,
+				phase = 1.7,
+				thick = 0.26,
+				alpha = 0.88,
+			},
+			{
+				role = "tip",
+				color = "FireGold",
+				x = -0.16,
+				base = 2.15,
+				height = 2.50,
+				jitter = 0.44,
+				speed = 4.3,
+				phase = 3.4,
+				thick = 0.24,
+				alpha = 0.84,
+			},
+		},
+		emitters = {
+			{
+				source = "Ash",
+				role = "fireSmoke",
+				enabled = count(0, 1, 1),
+				rate = count(0, 9, 14),
+			},
+			{
+				source = "Mist",
+				role = "fireEmbers",
+				enabled = fixedCount(1),
+				rate = count(4, 10, 16),
+			},
+		},
+		stages = {},
+	},
 	-- Named reference variants the look sheet asks for.
 	ColdArc = {
 		name = "ColdArc",
@@ -797,9 +905,45 @@ function FxData.resolve(name: string, tier: string?): ResolvedRecipe?
 		end
 		table.insert(resolvedStages, copied :: ResolvedStage)
 	end
+	local resolvedLayers: { FireLayer }? = nil
+	local recipeLayers = recipe.layers
+	if recipeLayers ~= nil then
+		local layersOut: { FireLayer } = {}
+		for _, layer in recipeLayers do
+			table.insert(layersOut, table.clone(layer))
+		end
+		resolvedLayers = layersOut
+	end
+	local resolvedEmitters: { ResolvedEmitterSpec }? = nil
+	local recipeEmitters = recipe.emitters
+	if recipeEmitters ~= nil then
+		local emittersOut: { ResolvedEmitterSpec } = {}
+		for _, emitter in recipeEmitters do
+			table.insert(emittersOut, {
+				source = emitter.source,
+				role = emitter.role,
+				enabled = if recipe.fixed == true
+					then emitter.enabled.high
+					else (emitter.enabled[t] or emitter.enabled.high),
+				rate = if recipe.fixed == true then emitter.rate.high else (emitter.rate[t] or emitter.rate.high),
+			})
+		end
+		resolvedEmitters = emittersOut
+	end
+	local resolvedSegments: number? = nil
+	if recipe.loop == true and recipe.segments ~= nil then
+		resolvedSegments = if recipe.fixed == true
+			then recipe.segments.high
+			else (recipe.segments[t] or recipe.segments.high)
+	end
 	return {
 		name = recipe.name,
 		tier = t,
+		loop = recipe.loop == true,
+		wallWidth = recipe.wallWidth,
+		segments = resolvedSegments,
+		layers = resolvedLayers,
+		emitters = resolvedEmitters,
 		stages = resolvedStages,
 		sound = recipe.sound,
 		hitstop = recipe.hitstop,
@@ -818,6 +962,9 @@ function FxData.recipePartCount(name: string, tier: string?): number
 		return 0
 	end
 	local total = 0
+	if resolved.loop == true and resolved.layers ~= nil and resolved.segments ~= nil then
+		total += #resolved.layers * resolved.segments
+	end
 	for _, stage in resolved.stages do
 		if stage.draw == "part" then
 			total += stage.count

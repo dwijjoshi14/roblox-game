@@ -2,14 +2,24 @@
 --[[
 	TrialTwoRun.luau (server)
 	Round 106: builds and moves the run pieces for the Trial Two rework on the
-	existing TrialTwoSet platform. 8 floor panels and a 3-part fire wall.
-	Round 107: the fire looks like fire. A hot melt line sits on the floor just
-	ahead of the front, embers lift off it, smoke rises above it, and the
-	existing warm RimLight is reparented to the fire wall as one low wide warm
-	light. Two existing emitters (the ash lane and the ground mist) are retuned
-	and reparented while the run is live; nothing new is created for smoke,
-	embers, light or texture. activate() puts the run in; deactivate() puts the
-	old deck, light and emitters back for legacy Trial Two or any later run.
+	existing TrialTwoSet platform: 8 floor panels, a hot melt line, and two
+	invisible anchors. The three old flat neon fire sheets are gone in round 120;
+	the layered moving wall is the FxData FireWall loop recipe played by FxKit.
+	Round 107: the existing warm RimLight is reparented to FireFxAnchor as the
+	one fire light. The existing Ash and Mist emitters are retuned and reparented
+	as FireSmoke (above the wall) and FireEmbers (at the front). Nothing new is
+	created for smoke, embers, light or texture. activate() puts the run in;
+	deactivate() puts the old deck, light and emitters back for legacy Trial Two
+	or any later run.
+
+	Round 120 TRL-02: the anchors and folder carry the fire front for the client
+	FxKit loop:
+	  FirePos     world Vector3 of the fire base centre on the deck
+	  FireSmoke   reused Ash emitter on FireSmokeAnchor above the wall
+	  FireEmbers  reused Mist emitter on FireFxAnchor
+	The eight panels keep the 1.5 s warning and then drop. shudderPanel() shakes
+	a warned panel for PANEL_SHUDDER_SECONDS before dropPanel() disables it and
+	drops it 12 studs. Fire kills stay in the server trial tick.
 --]]
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -19,19 +29,19 @@ local TrialTwoRun = {}
 
 local PANEL_COLOR = Color3.fromRGB(20, 23, 29)
 local WARN_COLOR = Color3.fromRGB(255, 138, 36)
-local FIRE_LOW = Color3.fromRGB(255, 88, 24)
-local FIRE_GLOW = Color3.fromRGB(255, 186, 56)
-local FIRE_TOP = Color3.fromRGB(214, 44, 16)
+local WARN_HOT = Color3.fromRGB(255, 218, 130)
 local MELT_COLOR = Color3.fromRGB(255, 200, 78)
 local HIDE_NAMES = { "NearFloor", "FarFloor", "EvenSpan", "NearStripe", "FarStripe" }
 local FX_ANCHOR_AHEAD = 0.35
-local FX_ANCHOR_Y = 3.4
+local FX_ANCHOR_Y = 1.4
+local SMOKE_AHEAD = 0.15
 
 type SavedPart = { part: BasePart, transparency: number, collide: boolean }
 
 type SavedEmitter = {
 	emitter: ParticleEmitter,
 	parent: Instance,
+	name: string,
 	rate: number,
 	lifetime: NumberRange,
 	speed: NumberRange,
@@ -63,11 +73,9 @@ export type Handles = {
 	origin: CFrame,
 	panels: { BasePart },
 	panelHome: { CFrame },
-	fireLow: BasePart,
-	fireGlow: BasePart,
-	fireTop: BasePart,
 	meltLine: BasePart,
 	fxAnchor: BasePart,
+	smokeAnchor: BasePart,
 	base: { SavedPart },
 	fireX: number,
 	fxEnabled: boolean,
@@ -107,6 +115,7 @@ local function saveEmitter(emitter: ParticleEmitter): SavedEmitter
 	return {
 		emitter = emitter,
 		parent = emitter.Parent :: Instance,
+		name = emitter.Name,
 		rate = emitter.Rate,
 		lifetime = emitter.Lifetime,
 		speed = emitter.Speed,
@@ -126,6 +135,7 @@ end
 
 local function restoreEmitter(saved: SavedEmitter): ()
 	local e = saved.emitter
+	e.Name = saved.name
 	e.Rate = saved.rate
 	e.Lifetime = saved.lifetime
 	e.Speed = saved.speed
@@ -143,7 +153,7 @@ local function restoreEmitter(saved: SavedEmitter): ()
 	e.Parent = saved.parent
 end
 
--- Round 107: rising smoke above the front. Slow column, growing and thinning.
+-- Round 107/120: thin smoke above the wall. Slow column, growing and thinning.
 local function configureSmoke(h: Handles): ()
 	local e = h.smoke
 	if e == nil then
@@ -160,8 +170,8 @@ local function configureSmoke(h: Handles): ()
 		NumberSequenceKeypoint.new(1, 3.4),
 	})
 	e.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.55),
-		NumberSequenceKeypoint.new(0.35, 0.72),
+		NumberSequenceKeypoint.new(0, 0.62),
+		NumberSequenceKeypoint.new(0.35, 0.78),
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	e.Color = ColorSequence.new({
@@ -176,14 +186,14 @@ local function configureSmoke(h: Handles): ()
 	e.Acceleration = Vector3.new(0, 1.3, 0)
 end
 
--- Round 107: embers that lift off the front, hot yellow to orange to red.
+-- Round 107/120: embers that rise and fade, hot yellow to orange to red.
 local function configureEmbers(h: Handles): ()
 	local e = h.ember
 	if e == nil then
 		return
 	end
 	e.Rate = TrialTwoRunRules.EMBER_RATE
-	e.Lifetime = NumberRange.new(0.35, 0.85)
+	e.Lifetime = NumberRange.new(0.45, 0.95)
 	e.Speed = NumberRange.new(3.6, 7.5)
 	e.SpreadAngle = Vector2.new(18, 18)
 	e.EmissionDirection = Enum.NormalId.Top
@@ -273,7 +283,9 @@ local function configureBurstEmbers(h: Handles): ()
 end
 
 local function placeAnchor(h: Handles, fireX: number): ()
-	h.fxAnchor.CFrame = h.origin * CFrame.new(fireX + FX_ANCHOR_AHEAD, FX_ANCHOR_Y, TrialTwoRunRules.PANEL_Z_CENTER)
+	local z = TrialTwoRunRules.PANEL_Z_CENTER
+	h.fxAnchor.CFrame = h.origin * CFrame.new(fireX + FX_ANCHOR_AHEAD, FX_ANCHOR_Y, z)
+	h.smokeAnchor.CFrame = h.origin * CFrame.new(fireX + SMOKE_AHEAD, TrialTwoRunRules.FIRE_SMOKE_ANCHOR_Y, z)
 end
 
 local function applyFx(h: Handles, enabled: boolean): ()
@@ -315,6 +327,9 @@ local function restoreFx(h: Handles): ()
 		light.Parent = savedLight.parent
 		h.savedLight = nil
 	end
+	h.smoke = nil
+	h.ember = nil
+	h.light = nil
 	h.fxBound = false
 end
 
@@ -327,17 +342,19 @@ local function bindFx(set: any, h: Handles): ()
 	if smoke and smoke:IsA("ParticleEmitter") then
 		h.savedSmoke = saveEmitter(smoke)
 		h.smoke = smoke
-		smoke.Parent = h.fireTop
-		smoke.Enabled = h.fxEnabled
+		smoke.Name = "FireSmoke"
+		smoke.Parent = h.smokeAnchor
 		configureSmoke(h)
+		smoke.Enabled = h.fxEnabled
 	end
 	local ember = set.mistEmitter
 	if ember and ember:IsA("ParticleEmitter") then
 		h.savedEmber = saveEmitter(ember)
 		h.ember = ember
+		ember.Name = "FireEmbers"
 		ember.Parent = h.fxAnchor
-		ember.Enabled = h.fxEnabled
 		configureEmbers(h)
+		ember.Enabled = h.fxEnabled
 	end
 	local light = set.rimLight
 	if light and light:IsA("PointLight") then
@@ -351,7 +368,9 @@ local function bindFx(set: any, h: Handles): ()
 			enabled = light.Enabled,
 		}
 		h.light = light
-		light.Parent = h.fireLow
+		-- Round 120: RimLight is the one fire light. It is moved off RimStrip,
+		-- not added, so the set stays at 12 lights (its 12-light ceiling).
+		light.Parent = h.fxAnchor
 		light.Color = Color3.fromRGB(
 			TrialTwoRunRules.FIRE_LIGHT_RGB[1],
 			TrialTwoRunRules.FIRE_LIGHT_RGB[2],
@@ -409,41 +428,17 @@ local function build(set: any): Handles
 			Enum.Material.Concrete
 		)
 		panel.CanCollide = true
+		panel:SetAttribute("Dropped", false)
+		panel:SetAttribute("Shudder", false)
 		panels[i] = panel
 		panelHome[i] = cf
 	end
 
-	-- Three neon sheets read as one moving wall of fire. Warm orange and red.
-	local fireLow = makePart(
-		folder,
-		"FireWallLow",
-		Vector3.new(0.6, 3.4, TrialTwoRunRules.PANEL_Z_SIZE),
-		site * CFrame.new(TrialTwoRunRules.FIRE_START_X, 1.7, TrialTwoRunRules.PANEL_Z_CENTER),
-		FIRE_LOW,
-		Enum.Material.Neon
-	)
-	fireLow.Transparency = 0.12
-	local fireGlow = makePart(
-		folder,
-		"FireWallGlow",
-		Vector3.new(0.24, 5.6, TrialTwoRunRules.PANEL_Z_SIZE),
-		site * CFrame.new(TrialTwoRunRules.FIRE_START_X, 2.8, TrialTwoRunRules.PANEL_Z_CENTER),
-		FIRE_GLOW,
-		Enum.Material.Neon
-	)
-	fireGlow.Transparency = 0.2
-	local fireTop = makePart(
-		folder,
-		"FireWallTop",
-		Vector3.new(0.6, 1.6, TrialTwoRunRules.PANEL_Z_SIZE),
-		site * CFrame.new(TrialTwoRunRules.FIRE_START_X, 5.2, TrialTwoRunRules.PANEL_Z_CENTER),
-		FIRE_TOP,
-		Enum.Material.Neon
-	)
-	fireTop.Transparency = 0.15
-
-	-- Round 107: hot melt line on the floor just ahead of the front, so the
-	-- player can read where the fire will reach. One Neon strip, no light.
+	-- Round 120: the three flat fire sheets are replaced by the FxData FireWall
+	-- loop recipe drawn by FxKit on each client. The server keeps only the hot
+	-- melt line and two invisible anchors: FireFxAnchor carries the one moved
+	-- RimLight and the reused Mist embers; FireSmokeAnchor carries the reused
+	-- Ash smoke above the wall top.
 	local meltLine = makePart(
 		folder,
 		"FireMeltLine",
@@ -460,8 +455,6 @@ local function build(set: any): Handles
 	meltLine.Transparency = 0.05
 	meltLine.CanQuery = false
 
-	-- Round 107: one invisible anchor carries the retuned ember emitter at the
-	-- front and moves to a dropped panel for the one-frame ember and dust burst.
 	local fxAnchor = makePart(
 		folder,
 		"FireFxAnchor",
@@ -472,6 +465,22 @@ local function build(set: any): Handles
 	)
 	fxAnchor.Transparency = 1
 	fxAnchor.CanQuery = false
+
+	local smokeAnchor = makePart(
+		folder,
+		"FireSmokeAnchor",
+		Vector3.new(0.2, 0.2, 0.2),
+		site
+			* CFrame.new(
+				TrialTwoRunRules.FIRE_START_X + SMOKE_AHEAD,
+				TrialTwoRunRules.FIRE_SMOKE_ANCHOR_Y,
+				TrialTwoRunRules.PANEL_Z_CENTER
+			),
+		Color3.fromRGB(120, 110, 100),
+		Enum.Material.SmoothPlastic
+	)
+	smokeAnchor.Transparency = 1
+	smokeAnchor.CanQuery = false
 
 	local base: { SavedPart } = {}
 	for _, name in HIDE_NAMES do
@@ -486,11 +495,9 @@ local function build(set: any): Handles
 		origin = site,
 		panels = panels,
 		panelHome = panelHome,
-		fireLow = fireLow,
-		fireGlow = fireGlow,
-		fireTop = fireTop,
 		meltLine = meltLine,
 		fxAnchor = fxAnchor,
+		smokeAnchor = smokeAnchor,
 		base = base,
 		fireX = TrialTwoRunRules.FIRE_START_X,
 		fxEnabled = true,
@@ -502,6 +509,10 @@ local function build(set: any): Handles
 		savedEmber = nil,
 		savedLight = nil,
 	}
+	folder:SetAttribute(
+		"FirePos",
+		(site * CFrame.new(TrialTwoRunRules.FIRE_START_X, 0, TrialTwoRunRules.PANEL_Z_CENTER)).Position
+	)
 	handlesByFolder[set.folder] = h
 	return h
 end
@@ -530,6 +541,7 @@ function TrialTwoRun.activate(set: any): Handles
 		panel.Transparency = 0
 		panel.CanCollide = true
 		panel:SetAttribute("Dropped", false)
+		panel:SetAttribute("Shudder", false)
 	end
 	h.fxEnabled = true
 	if not h.fxBound then
@@ -566,12 +578,10 @@ end
 function TrialTwoRun.setFire(set: any, fireX: number): ()
 	local h = liveHandles(set)
 	local z = TrialTwoRunRules.PANEL_Z_CENTER
-	h.fireLow.CFrame = h.origin * CFrame.new(fireX, 1.7, z)
-	h.fireGlow.CFrame = h.origin * CFrame.new(fireX, 2.8, z)
-	h.fireTop.CFrame = h.origin * CFrame.new(fireX, 5.2, z)
 	h.meltLine.CFrame = h.origin * CFrame.new(fireX + TrialTwoRunRules.MELT_AHEAD, TrialTwoRunRules.MELT_Y, z)
-	h.fireX = fireX
 	placeAnchor(h, fireX)
+	h.folder:SetAttribute("FirePos", (h.origin * CFrame.new(fireX, 0, z)).Position)
+	h.fireX = fireX
 	if h.fxEnabled then
 		h.meltLine.Transparency = 0.04 + 0.05 * (0.5 + 0.5 * math.sin(os.clock() * 7))
 	else
@@ -585,7 +595,30 @@ function TrialTwoRun.warnPanel(set: any, index: number): ()
 	if panel then
 		panel.Color = WARN_COLOR
 		panel.Material = Enum.Material.Neon
+		panel:SetAttribute("Shudder", false)
 	end
+end
+
+-- Round 120: short shudder on the hot panel just before it drops. phase runs
+-- 0..1 over PANEL_SHUDDER_SECONDS. The panel stays on its home spot and shakes
+-- a few hundredths of a stud with a small tilt; dropPanel still owns the fall.
+function TrialTwoRun.shudderPanel(set: any, index: number, phase: number): ()
+	local h = liveHandles(set)
+	local panel: BasePart? = h.panels[index]
+	if panel == nil or panel:GetAttribute("Dropped") == true then
+		return
+	end
+	local k = math.clamp(phase, 0, 1)
+	local amp = TrialTwoRunRules.PANEL_SHUDDER_AMP * (0.35 + 0.65 * k)
+	local tilt = TrialTwoRunRules.PANEL_SHUDDER_TILT * (0.4 + 0.6 * k)
+	local sx = math.sin(phase * 64 + index) * amp
+	local sz = math.cos(phase * 43 + index * 1.7) * amp * 0.55
+	local sy = math.abs(math.sin(phase * 77)) * 0.025 * k
+	local yaw = math.sin(phase * 51 + index) * tilt
+	local roll = math.sin(phase * 67 + index) * tilt
+	panel.CFrame = h.panelHome[index] * CFrame.new(sx, sy, sz) * CFrame.Angles(0, yaw, roll)
+	panel.Color = WARN_COLOR:Lerp(WARN_HOT, 0.25 + 0.25 * math.sin(phase * 55 + index))
+	panel:SetAttribute("Shudder", true)
 end
 
 function TrialTwoRun.dropPanel(set: any, index: number): ()
@@ -595,6 +628,7 @@ function TrialTwoRun.dropPanel(set: any, index: number): ()
 		panel.CanCollide = false
 		panel.Transparency = 1
 		panel.CFrame = h.panelHome[index] - Vector3.new(0, 12, 0)
+		panel:SetAttribute("Shudder", false)
 		panel:SetAttribute("Dropped", true)
 		if h.fxEnabled then
 			burstDrop(h, h.panelHome[index].Position)
@@ -602,9 +636,10 @@ function TrialTwoRun.dropPanel(set: any, index: number): ()
 	end
 end
 
--- Round 107: Studio proof toggle for the phone A/B frame test. True turns the
--- light, smoke, embers, melt line and client roar back on; false hides them
--- while panels and the fire wall keep moving. The client reads FxEnabled.
+-- Studio proof toggle for the phone A/B frame test. True turns the light,
+-- smoke, embers, melt line, layered fire look and client roar back on; false
+-- hides them while panels and fire gameplay keep moving. The client reads
+-- FxEnabled.
 function TrialTwoRun.setFxEnabled(set: any, enabled: boolean): boolean
 	local h = handlesByFolder[set.folder]
 	if h == nil or h.folder.Parent ~= set.folder then

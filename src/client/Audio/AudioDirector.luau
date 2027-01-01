@@ -99,7 +99,7 @@ local function resolve(name: string): (AudioData.Cue?, string)
 		end
 		return nil, ""
 	end
-	local url = cueUrl(cue.Id)
+	local url = cueUrl(AudioData.effectiveId(cue))
 	if url == "" then
 		if not logged[name] then
 			logged[name] = true

@@ -39,10 +39,11 @@ TrialTwoRunRules.MAX_PLAYERS = 4 -- up to 4 Bearers
 -- Round 107: fire look. Two extra run parts (melt line, ember anchor) and the
 -- existing warm RimLight reparented to the wall; smoke and embers reuse the
 -- existing ash and mist emitters. No new light, emitter or texture.
-TrialTwoRunRules.FIRE_FX_PARTS = 2 -- FireMeltLine + FireFxAnchor
+TrialTwoRunRules.FIRE_FX_PARTS = 3 -- FireMeltLine + FireFxAnchor + FireSmokeAnchor
 TrialTwoRunRules.FIRE_LIGHT_RANGE = 18 -- low wide warm light on the front
 TrialTwoRunRules.FIRE_LIGHT_BRIGHTNESS = 2.4
 TrialTwoRunRules.FIRE_LIGHT_RGB = { 255, 124, 42 }
+TrialTwoRunRules.FIRE_SMOKE_ANCHOR_Y = 5.0 -- smoke lifts above the wall top
 TrialTwoRunRules.SMOKE_RATE = 14 -- smoke particles per second above the front
 TrialTwoRunRules.EMBER_RATE = 16 -- embers per second lifting off the front
 TrialTwoRunRules.EMBER_BURST = 26 -- embers on one panel drop
@@ -51,6 +52,13 @@ TrialTwoRunRules.MELT_AHEAD = 0.9 -- studs ahead of the fire plane
 TrialTwoRunRules.MELT_WIDTH = 0.55 -- studs across the floor along the front
 TrialTwoRunRules.MELT_HEIGHT = 0.08
 TrialTwoRunRules.MELT_Y = 0.065 -- just above the panel top
+-- Round 120 TRL-02: panels shudder for a short beat before they drop, and
+-- the heat grade fades in when the fire front is close to the local Bearer.
+TrialTwoRunRules.PANEL_SHUDDER_SECONDS = 0.35 -- shudder window before drop
+TrialTwoRunRules.PANEL_SHUDDER_AMP = 0.09 -- studs of side shake
+TrialTwoRunRules.PANEL_SHUDDER_TILT = 0.02 -- radians of tilt shake
+TrialTwoRunRules.FIRE_HEAT_NEAR = 4 -- studs: full warm edge tint
+TrialTwoRunRules.FIRE_HEAT_FAR = 26 -- studs: no edge tint
 
 -- Enemy groups: triggerX is the furthest active Bearer x that opens the group.
 -- Every group is 2 Silt + 1 Loam, 4 groups = 8 Silt + 4 Loam.

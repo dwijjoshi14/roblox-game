@@ -1255,7 +1255,7 @@ check(
 check(
 	"r79 build stamp single source BuildInfo (Number 113, MenuUI uses BuildInfo.Stamp)",
 	string.find(fs.readFile("src/client/Menu/MenuUI.luau"), "buildStamp.Text = BuildInfo.Stamp", 1, true) ~= nil
-		and string.find(fs.readFile("src/shared/BuildInfo.luau"), "Number = 119", 1, true) ~= nil
+		and string.find(fs.readFile("src/shared/BuildInfo.luau"), "Number = 120", 1, true) ~= nil
 )
 
 -- Round 55: effects pass. Visual only: no balance, cap, hitstop or copy change.
@@ -1596,11 +1596,11 @@ check(
 		and TrialLogic.clearReward("trial-two", true) == 240
 )
 check(
-	"r107 budget: 50 base + 13 run parts, 6 Loam worst wave = 159 <= 194",
-	TrialTwoRunRules.PANEL_COUNT + 3 + TrialTwoRunRules.FIRE_FX_PARTS == 13
-		and T2.Budget.ArenaParts + 13 == 63
-		and T2.Budget.ArenaParts + 13 + TrialTwoRunRules.ALIVE_CAP * T2.Budget.LoamParts == 159
-		and 159 <= T2.Budget.FullWaveParts
+	"r120 budget: 50 base + 11 run parts, 6 Loam worst wave = 157 <= 194",
+	TrialTwoRunRules.PANEL_COUNT + TrialTwoRunRules.FIRE_FX_PARTS == 11
+		and T2.Budget.ArenaParts + 11 == 61
+		and T2.Budget.ArenaParts + 11 + TrialTwoRunRules.ALIVE_CAP * T2.Budget.LoamParts == 157
+		and 157 <= T2.Budget.FullWaveParts
 		and T2.Budget.ArenaLights <= 12
 		and T2.Budget.ArenaEmitters <= 3
 )
@@ -1637,7 +1637,7 @@ check(
 -- ------------------------------------------------------------ Round 107: fire look, sound, melt line
 check(
 	"r107 fire look constants are named and pinned",
-	TrialTwoRunRules.FIRE_FX_PARTS == 2
+	TrialTwoRunRules.FIRE_FX_PARTS == 3
 		and TrialTwoRunRules.FIRE_LIGHT_RANGE == 18
 		and TrialTwoRunRules.FIRE_LIGHT_BRIGHTNESS == 2.4
 		and #TrialTwoRunRules.FIRE_LIGHT_RGB == 3
