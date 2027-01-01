@@ -221,6 +221,137 @@ function TrialLogic.swingStep(lastSwingAt: number, lastIndex: number, now: numbe
 	return true, 1
 end
 
+-- ------------------------------------------------------------------ round 115: CMB-01
+
+local CMB_EPS = 1e-4
+
+-- Seconds from a swing start to the next swing opening (0.6, 0.6, 1.1).
+function TrialLogic.swingInterval(swingIndex: number): number
+	return TrialLogic.swingConfig(swingIndex).Cooldown
+end
+
+-- Active hit frames: windup + strike. A dodge cannot cancel these frames.
+function TrialLogic.swingActiveEnd(swingIndex: number): number
+	local cfg = TrialLogic.swingConfig(swingIndex)
+	return cfg.Windup + cfg.Strike
+end
+
+-- Animation recovery ends after the Recover seconds. Cooldown may run longer.
+function TrialLogic.swingRecoveryEnd(swingIndex: number): number
+	return TrialLogic.swingActiveEnd(swingIndex) + TrialLogic.swingConfig(swingIndex).Recover
+end
+
+function TrialLogic.swingBlocksDodge(swingIndex: number, elapsed: number): boolean
+	return elapsed >= 0 and elapsed < TrialLogic.swingActiveEnd(swingIndex) - CMB_EPS
+end
+
+function TrialLogic.inSwingRecovery(swingIndex: number, elapsed: number): boolean
+	return elapsed >= TrialLogic.swingActiveEnd(swingIndex) - CMB_EPS
+		and elapsed < TrialLogic.swingRecoveryEnd(swingIndex) - CMB_EPS
+end
+
+-- Round 115: a press during recovery or in the last 0.15 s before the next
+-- swing opens is accepted for the one-slot buffer. Active hit frames ignore it.
+function TrialLogic.canBufferSwing(swingIndex: number, elapsed: number): boolean
+	if elapsed < 0 then
+		return false
+	end
+	local spacing = TrialLogic.swingInterval(swingIndex)
+	if elapsed >= spacing - CMB_EPS then
+		return false
+	end
+	if TrialLogic.inSwingRecovery(swingIndex, elapsed) then
+		return true
+	end
+	return elapsed >= spacing - TrialData.Baton.BufferWindow - CMB_EPS
+end
+
+-- Time the current swing opens, and the time its buffered press drops.
+function TrialLogic.swingOpenAt(lastSwingAt: number, lastIndex: number): number
+	return lastSwingAt + TrialLogic.swingInterval(lastIndex)
+end
+
+function TrialLogic.swingBufferExpiresAt(lastSwingAt: number, lastIndex: number): number
+	return TrialLogic.swingOpenAt(lastSwingAt, lastIndex) + TrialData.Baton.BufferWindow
+end
+
+function TrialLogic.bufferReady(lastSwingAt: number, lastIndex: number, now: number): boolean
+	return now >= TrialLogic.swingOpenAt(lastSwingAt, lastIndex) - CMB_EPS
+		and now <= TrialLogic.swingBufferExpiresAt(lastSwingAt, lastIndex) + CMB_EPS
+end
+
+function TrialLogic.bufferExpired(lastSwingAt: number, lastIndex: number, now: number): boolean
+	return now > TrialLogic.swingBufferExpiresAt(lastSwingAt, lastIndex) + CMB_EPS
+end
+
+-- Flat angle from the look vector: swings 1 and 2 cover up to 140 degrees to
+-- either side of forward, swing 3 widens that to 180 degrees.
+function TrialLogic.swingArcDegrees(swingIndex: number): number
+	if math.clamp(math.floor(swingIndex), 1, #TrialData.Baton.Swings) == 3 then
+		return TrialData.Baton.FacingArcHeavy
+	end
+	return TrialData.Baton.FacingArc
+end
+
+function TrialLogic.inFacingArc(lookX: number, lookZ: number, toX: number, toZ: number, swingIndex: number): boolean
+	local lookLen = math.sqrt(lookX * lookX + lookZ * lookZ)
+	local toLen = math.sqrt(toX * toX + toZ * toZ)
+	if toLen <= CMB_EPS then
+		return true
+	end
+	if lookLen <= CMB_EPS then
+		return false
+	end
+	local limit = TrialLogic.swingArcDegrees(swingIndex)
+	if limit >= 180 then
+		return true
+	end
+	local dot = math.clamp((lookX * toX + lookZ * toZ) / (lookLen * toLen), -1, 1)
+	local angle = math.deg(math.acos(dot))
+	return angle <= limit + CMB_EPS
+end
+
+-- Server hit test helper: reach and facing arc together.
+function TrialLogic.canHitSwing(
+	lookX: number,
+	lookZ: number,
+	toX: number,
+	toZ: number,
+	distance: number,
+	swingIndex: number
+): boolean
+	return TrialLogic.inSwingReach(distance, swingIndex) and TrialLogic.inFacingArc(lookX, lookZ, toX, toZ, swingIndex)
+end
+
+-- Shortest smooth turn between two flat directions. alpha runs 0..1 and is
+-- clamped, so the turn never snaps, overshoots or turns the long way round.
+function TrialLogic.turnFacing(fromX: number, fromZ: number, toX: number, toZ: number, alpha: number): (number, number)
+	local fromLen = math.sqrt(fromX * fromX + fromZ * fromZ)
+	local toLen = math.sqrt(toX * toX + toZ * toZ)
+	if toLen <= CMB_EPS then
+		if fromLen <= CMB_EPS then
+			return 0, -1
+		end
+		return fromX / fromLen, fromZ / fromLen
+	end
+	local tx, tz = toX / toLen, toZ / toLen
+	if fromLen <= CMB_EPS then
+		return tx, tz
+	end
+	local fx, fz = fromX / fromLen, fromZ / fromLen
+	local fromAngle = math.atan2(fz, fx)
+	local toAngle = math.atan2(tz, tx)
+	local delta = toAngle - fromAngle
+	while delta > math.pi do
+		delta -= math.pi * 2
+	end
+	while delta < -math.pi do
+		delta += math.pi * 2
+	end
+	local angle = fromAngle + delta * math.clamp(alpha, 0, 1)
+	return math.cos(angle), math.sin(angle)
+end
+
 function TrialLogic.inReach(distance: number): boolean
 	return distance >= 0 and distance <= TrialData.Baton.Reach
 end

@@ -1,12 +1,12 @@
 # MERIDIAN state (single source of truth)
 
-Last updated: round 114, 2027-01-01.
+Last updated: round 115, 2027-01-01.
 
 ## Build
 
-- Repo BUILD: **114** (`src/shared/BuildInfo.luau`, `Number = 114`).
-- Last live BUILD verified on a real join: **114**. Place `72188282576032`, universe `10795591317`, `persistedToCloud` true. Live stamp read BUILD 114 at 1280x901 and 1920x1080 (`~/Pictures/v114_stamp_both_sizes.png`).
-- Previous live build: BUILD 113, commit `61551aa`.
+- Repo BUILD: **115** (`src/shared/BuildInfo.luau`, `Number = 115`).
+- Last live BUILD verified on a real join: **115**. Place `72188282576032`, universe `10795591317`, `persistedToCloud` true. Live stamp read BUILD 115 at 1280x901 and 1920x1080 (`~/Pictures/v115_stamp_both_sizes.png`).
+- Previous live build: BUILD 114, commit `f17dd4a`.
 
 ## Config flags (current state)
 
@@ -48,7 +48,7 @@ The five approved roadmap documents live unchanged in `docs/roadmap/`:
 - `docs/roadmap/VFX_AND_ANIMATION_BLUEPRINT.md`
 - `docs/roadmap/UI_UX_DESIGN.md`
 
-Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01 (done), NET-01 (done), BAL-01 (done), CMB-01, CMB-02, INP-01, UI-01, VFX-01, TRL-02, ST-01, GFT-01, AUD-01, WLD-01, BOS-01, QA-01.
+Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01 (done), NET-01 (done), BAL-01 (done), CMB-01 (done), CMB-02, INP-01, UI-01, VFX-01, TRL-02, ST-01, GFT-01, AUD-01, WLD-01, BOS-01, QA-01.
 
 ## Room placement (ARC-02, round 110)
 
@@ -118,3 +118,16 @@ Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01 (done
 - Studio proof: bot played Trial One on `build/Place_r114.rbxlx` with the plain baton and reached TRIAL FAILED at 67.7 s (44 swings, 17 dodges, 3 flares, 10 bandage requests, 19 hits, hp 1), with zero `[MoveCheck]` warnings. Running place read `BUILD 114 MothHealth 30 ... Clock 90 Purse 120 TeamBonus 25`.
 - Published BUILD 114 to place `72188282576032` with `persistedToCloud: true`; live join stamp read BUILD 114 at 1280x901 and 1920x1080 (`~/Pictures/v114_stamp_both_sizes.png`). Changelog: `docs/design/bugfix-log-round114.md`.
 - Weakest thing a player would notice: without the Hook or Iron Baton, a Moth takes a third baton swing, so it feels tankier during early fights.
+- Round 114 model trust note (carried for a later balance round): the least trusted part is the high-dodge payoff; cautious clears 98.1% vs average 51.1%, so the model is probably too kind to a player who dodges often (dodge timing, i-frame grazing, enemy re-targeting after a dodge). Do not redo balance in round 115.
+
+## Baton chain: facing, buffer, dodge cancel (CMB-01, round 115)
+
+- `TrialData.Baton`: `FacingArc = 140`, `FacingArcHeavy = 180`, `BufferWindow = 0.15`. Chain timings stay 0.6 / 0.6 / 1.1 s, reach 6 / 6 / 7.5, swing 3 double damage, plain baton 10 (Iron 15, Hook 13), dodge numbers unchanged (8 studs, 0.24 s travel, 0.03–0.20 s i-frames, 0.18 s recovery, 0.90 s cooldown).
+- Frame windows from swing start: Hit 1 active **0.00–0.18** / recovery **0.18–0.50** / next open **0.60**; Hit 2 active **0.00–0.15** / recovery **0.15–0.37** / next open **0.60**; Hit 3 active **0.00–0.30** / recovery **0.30–0.80** / next open **1.10**.
+- Facing: server picks the nearest enemy in reach and within 140° of flat look (180° on hit 3), fixes that target at swing start and turns the root CFrame smoothly over the windup (0.10 / 0.08 / 0.18 s, shortest angle, clamped 0..1, no snap or overshoot). No enemy in arc: no hit, facing unchanged. `advanceSwingTurns` on Heartbeat.
+- Buffer: one slot; accepted in recovery or the last 0.15 s before next open: Hit 1 0.18–0.60; Hit 2 0.15–0.37 and 0.45–0.60; Hit 3 0.30–0.80 and 0.95–1.10. Fires at 0.60 / 0.60 / 1.10; drops 0.15 s after that opening frame (0.75 / 0.75 / 1.25) if it cannot start. Extra presses do not queue or refresh. `advanceSwings` on Heartbeat; pause clears it; client `TrialController` mirrors it.
+- Dodge cancel: dodge refused in active hit frames, accepted from 0.18 / 0.15 / 0.30 onward (recovery and tail; also normal cooldown rules). Damage stays (applied at swing start); cancel clears swing turn and buffer; dodge keeps own cooldown/i-frames.
+- Specs: `tests/combat.spec.luau` wired into `scripts/check.sh` (130° hit, 200° miss, 160° hit-3, smooth shortest turn, buffer windows, one-slot and expiry, mash timing 0.6/0.6/1.1/0.6, recovery vs active dodge, unchanged numbers, source wiring). `scripts/check.sh` exit 0.
+- Studio proof on `build/Place_r115.rbxlx`: Trial One swing lined up 130.0° at 4.03 studs landed `Hit(1)` and server root yaw turned behind the shoulder through intermediate values -64.1° → -167.2° → -172.0° → -177.0° → -179.4°; 47 mashed `Swing` actions in 2.75 s produced 4 swing starts at 0.048, 0.648, 1.265, 2.415 s (intervals 0.600, 0.617, 1.150 s, all ≥ 0.6/0.6/1.1); recovery dodge at +0.250 s after a hit was accepted and moved the root 8.5 studs, active-frame dodge at +0.06 s was rejected (no `Dodge` event, 0.18 studs drift) while the hit landed. Zero `[MoveCheck]` warnings.
+- Published BUILD 115 to place `72188282576032` with `persistedToCloud: true`; live join stamp read BUILD 115 at 1280x901 and 1920x1080 (`~/Pictures/v115_stamp_both_sizes.png`). Changelog: `docs/design/bugfix-log-round115.md`.
+- Weakest thing a player would notice: a dodge pressed during the 0.15–0.30 s active hit frames does nothing and gives no refused feedback.

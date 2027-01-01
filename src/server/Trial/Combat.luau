@@ -170,6 +170,44 @@ local function advanceMoves()
 end
 RunService.Heartbeat:Connect(advanceMoves)
 
+-- Round 115 CMB-01: turn the Bearer toward the chosen swing target slowly
+-- over the swing windup. The target direction is fixed at swing start, so a
+-- swing never turns away to a new target, and no target means no turn.
+local function advanceSwingTurns()
+	local now = os.clock()
+	for _, trial in trials do
+		if trial.swingTurnActive then
+			if trial.phase ~= "Active" then
+				trial.swingTurnActive = false
+			elseif not trial.paused then
+				local root = rootOf(trial.player)
+				if root == nil then
+					trial.swingTurnActive = false
+				else
+					local duration = math.max(0.01, TrialLogic.swingConfig(trial.lastSwingIndex).Windup)
+					local elapsed = now - trial.lastSwing
+					if elapsed >= duration - 1e-4 then
+						local p = root.Position
+						root.CFrame = CFrame.lookAt(p, p + Vector3.new(trial.swingTurnToX, 0, trial.swingTurnToZ))
+						trial.swingTurnActive = false
+					elseif elapsed >= 0 then
+						local fx, fz = TrialLogic.turnFacing(
+							trial.swingTurnFromX,
+							trial.swingTurnFromZ,
+							trial.swingTurnToX,
+							trial.swingTurnToZ,
+							elapsed / duration
+						)
+						local p = root.Position
+						root.CFrame = CFrame.lookAt(p, p + Vector3.new(fx, 0, fz))
+					end
+				end
+			end
+		end
+	end
+end
+RunService.Heartbeat:Connect(advanceSwingTurns)
+
 -- Dodge: the client sends only a flat direction (or nothing). The server owns
 -- the cooldown, the step, the i-frames and the clear-space test.
 local function handleDodge(player: Player, trial: Trial, value: unknown)
@@ -185,6 +223,11 @@ local function handleDodge(player: Player, trial: Trial, value: unknown)
 	end
 	local root = rootOf(player)
 	if root == nil then
+		return
+	end
+	-- Round 115 CMB-01: dodge cannot cancel the active hit frames (windup and
+	-- strike). It can start in recovery, where the swing's damage stays earned.
+	if trial.lastSwing > 0 and TrialLogic.swingBlocksDodge(trial.lastSwingIndex, now - trial.lastSwing) then
 		return
 	end
 	local inX, inZ = 0, 0
@@ -218,6 +261,11 @@ local function handleDodge(player: Player, trial: Trial, value: unknown)
 	trial.dodgeStart = now
 	trial.dodgeX = dirX
 	trial.dodgeZ = dirZ
+	-- Round 115: a dodge during recovery cancels the rest of the swing pose,
+	-- clears any buffered press and keeps its own cooldown and i-frames.
+	trial.swingTurnActive = false
+	trial.swingBuffered = false
+	trial.swingBufferedAt = -10
 	noteDodge(trial, now)
 	local pos = root.Position
 	trial.move = {
@@ -334,7 +382,7 @@ local function coreCut(room: Room, killer: Trial)
 	end
 end
 
-local function handleSwing(player: Player, trial: Trial)
+local function handleSwing(player: Player, trial: Trial, fromBuffer: boolean?)
 	if trial.phase ~= "Active" then
 		return
 	end
@@ -342,11 +390,25 @@ local function handleSwing(player: Player, trial: Trial)
 	if moveBlocked(trial, now) then
 		return
 	end
-	if not TrialLogic.canSwing(trial.lastSwing, now) then
-		return
-	end
 	-- Round 48: no swing while a dodge step, its recovery or a knockback runs.
 	if trial.move ~= nil or TrialLogic.dodgeBusy(trial.dodgeStart, now) then
+		return
+	end
+	-- Round 115 CMB-01: while a swing is still cooling down, keep one press
+	-- during recovery or the last 0.15 s. Later presses do not queue or refresh it.
+	local lastIndex = trial.lastSwingIndex
+	local lastCfg = if lastIndex >= 1 and lastIndex <= #TrialData.Baton.Swings
+		then TrialData.Baton.Swings[lastIndex]
+		else nil
+	local since = now - trial.lastSwing
+	if trial.lastSwing > 0 and lastCfg ~= nil and since >= 0 and since < lastCfg.Cooldown - 1e-4 then
+		if not fromBuffer and TrialLogic.canBufferSwing(lastIndex, since) and not trial.swingBuffered then
+			trial.swingBuffered = true
+			trial.swingBufferedAt = now
+		end
+		return
+	end
+	if not TrialLogic.canSwing(trial.lastSwing, now) then
 		return
 	end
 	local root = rootOf(player)
@@ -360,21 +422,40 @@ local function handleSwing(player: Player, trial: Trial)
 	if not allowed then
 		return
 	end
+	trial.swingBuffered = false
+	trial.swingBufferedAt = -10
 	local room = trial.room
 	trial.lastSwing = now
 	trial.lastSwingIndex = swingIndex
 	trial.swing = swingIndex
+	trial.swingTurnActive = false
 	local origin = root.Position
+	local look = root.CFrame.LookVector
+	local flatLen = math.sqrt(look.X * look.X + look.Z * look.Z)
+	local lookX, lookZ = 0, 0
+	if flatLen > 0.001 then
+		lookX, lookZ = look.X / flatLen, look.Z / flatLen
+	end
+	-- Round 115: nearest enemy in the facing arc (140 degrees, swing 3 180)
+	-- and in swing reach. No target in the arc keeps the current facing.
 	local bestIndex = 0
 	local bestDist = math.huge
 	for i, enemy in room.enemies do
 		local dist = flatDistance(enemy.pos, origin)
-		if TrialLogic.inSwingReach(dist, swingIndex) and math.abs(enemy.pos.Y - origin.Y) < 6 and dist < bestDist then
+		local dx = enemy.pos.X - origin.X
+		local dz = enemy.pos.Z - origin.Z
+		if
+			TrialLogic.inSwingReach(dist, swingIndex)
+			and TrialLogic.inFacingArc(lookX, lookZ, dx, dz, swingIndex)
+			and math.abs(enemy.pos.Y - origin.Y) < 6
+			and dist < bestDist
+		then
 			bestDist = dist
 			bestIndex = i
 		end
 	end
 	if bestIndex == 0 then
+		trial.swingTurnActive = false
 		trial.hitId = 0
 		setEvent(trial, TrialData.Events.Swing)
 		return
@@ -382,6 +463,23 @@ local function handleSwing(player: Player, trial: Trial)
 	local record = DataService.get(player)
 	local progress = if record then Progress.sanitize(record.data.progress) else Progress.empty()
 	local enemy = room.enemies[bestIndex]
+	-- Fix the facing target at swing start; turn smoothly over the windup and
+	-- never switch to another target or turn past this one.
+	local toX, toZ = enemy.pos.X - origin.X, enemy.pos.Z - origin.Z
+	local toLen = math.sqrt(toX * toX + toZ * toZ)
+	local faceX, faceZ = toX, toZ
+	if toLen > 0.001 then
+		faceX, faceZ = toX / toLen, toZ / toLen
+	else
+		faceX, faceZ = lookX, lookZ
+	end
+	if flatLen > 0.001 and math.abs(faceX - lookX) + math.abs(faceZ - lookZ) > 0.001 then
+		trial.swingTurnActive = true
+		trial.swingTurnFromX = lookX
+		trial.swingTurnFromZ = lookZ
+		trial.swingTurnToX = faceX
+		trial.swingTurnToZ = faceZ
+	end
 	local base = TrialLogic.weaponDamage(progress.kiosk.ironBaton, trial.hasHook)
 	local damage = TrialLogic.swingDamage(base, swingIndex)
 	local hitPos = Vector3.new(enemy.pos.X, 0.8, enemy.pos.Z)
@@ -407,6 +505,29 @@ local function handleSwing(player: Player, trial: Trial)
 		setEvent(trial, TrialData.Events.Hit)
 	end
 end
+
+-- Round 115 CMB-01: fire one buffered swing when its current swing opens.
+-- It drops 0.15 s after that opening frame if it still cannot start.
+local function advanceSwings()
+	local now = os.clock()
+	for _, trial in trials do
+		if trial.swingBuffered then
+			if trial.phase ~= "Active" then
+				trial.swingBuffered = false
+				trial.swingBufferedAt = -10
+			elseif not trial.paused then
+				local lastIndex = trial.lastSwingIndex
+				if TrialLogic.bufferExpired(trial.lastSwing, lastIndex, now) then
+					trial.swingBuffered = false
+					trial.swingBufferedAt = -10
+				elseif TrialLogic.bufferReady(trial.lastSwing, lastIndex, now) then
+					handleSwing(trial.player, trial, true)
+				end
+			end
+		end
+	end
+end
+RunService.Heartbeat:Connect(advanceSwings)
 
 -- Round 52: shared flare burst. A manual flare (handleFlare) and the Even
 -- Span rule both come through here. It burns at origin: radius and stun come

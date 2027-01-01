@@ -72,6 +72,15 @@ export type Trial = {
 	-- current event (sent to the client for the hitstop length and the pose).
 	lastSwingIndex: number,
 	swing: number,
+	-- Round 115 CMB-01: server facing turn during the swing windup, and the one
+	-- buffered swing press (fires when the current swing opens).
+	swingTurnActive: boolean,
+	swingTurnFromX: number,
+	swingTurnFromZ: number,
+	swingTurnToX: number,
+	swingTurnToZ: number,
+	swingBuffered: boolean,
+	swingBufferedAt: number,
 	line: string,
 	eventId: number,
 	event: string,

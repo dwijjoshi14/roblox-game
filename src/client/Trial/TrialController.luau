@@ -214,6 +214,8 @@ end
 local predictedSwingAt = -10
 local chainIndex = 0
 local chainAt = -10
+-- Round 115 CMB-01: one client-side buffered swing press, mirroring the server.
+local bufferedSwingPending = false
 
 -- Round 48: dodge local mirror. dodgeAt is the last dodge start on this
 -- client, dodgeBusyUntil the end of travel and recovery (movement and swings
@@ -248,8 +250,22 @@ end
 local function resetChain()
 	chainIndex = 0
 	chainAt = -10
+	bufferedSwingPending = false
 	setHeld(false)
 	hitstopState = TrialFeedback.new()
+end
+
+local function predictSwingNow(now: number, index: number)
+	chainAt = now
+	chainIndex = index
+	predictedSwingAt = now
+	local eventData = { swing = index }
+	if hands then
+		(hands :: TrialHands.Hands):onEvent(TrialData.Events.Swing, eventData)
+	end
+	if body then
+		(body :: TrialBody.Body):onEvent(TrialData.Events.Swing, eventData)
+	end
 end
 
 local function sendAction(action: string, value: any)
@@ -258,21 +274,24 @@ local function sendAction(action: string, value: any)
 	-- Round 47: the predicted swing follows the three-hit chain. A rejected
 	-- swing (cooldown, paused) shows one phantom swing; the server still owns
 	-- every number and computes the chain index from its own clock.
+	-- Round 115: an early press during recovery or the last 0.15 s is buffered
+	-- once here too; the server owns the real buffer and chain clock.
 	if action == "Swing" and sessionActive then
 		local now = os.clock()
 		local allowed, nextIndex = TrialLogic.swingStep(chainAt, chainIndex, now)
 		if allowed then
-			chainAt = now
-			chainIndex = nextIndex
-			predictedSwingAt = now
-			local eventData = { swing = nextIndex }
-			if hands then
-				(hands :: TrialHands.Hands):onEvent(TrialData.Events.Swing, eventData)
-			end
-			if body then
-				(body :: TrialBody.Body):onEvent(TrialData.Events.Swing, eventData)
+			bufferedSwingPending = false
+			predictSwingNow(now, nextIndex)
+			Net.TrialAction:FireServer(action, value)
+			return
+		end
+		if chainIndex >= 1 and TrialLogic.canBufferSwing(chainIndex, now - chainAt) then
+			if not bufferedSwingPending then
+				bufferedSwingPending = true
+				Net.TrialAction:FireServer(action, value)
 			end
 		end
+		return
 	end
 	Net.TrialAction:FireServer(action, value)
 end
@@ -326,6 +345,10 @@ local function tryDodge()
 		return
 	end
 	local now = os.clock()
+	-- Round 115: dodge cannot cancel active swing hit frames (windup and strike).
+	if chainIndex >= 1 and chainAt > 0 and TrialLogic.swingBlocksDodge(chainIndex, now - chainAt) then
+		return
+	end
 	if not TrialLogic.canDodge(dodgeAt, now) or now < dodgeBusyUntil then
 		return
 	end
@@ -356,6 +379,7 @@ local function tryDodge()
 	dodgeAt = now
 	dodgeBusyUntil = now + TrialData.Dodge.Duration + TrialData.Dodge.Recovery
 	predictedDodgeAt = now
+	bufferedSwingPending = false
 	if body then
 		(body :: TrialBody.Body):onDodge(now, dirX, dirZ)
 	end
@@ -766,6 +790,7 @@ function TrialController.start()
 				-- Round 47: a finished run resets the chain to swing 1.
 				chainIndex = 0
 				chainAt = -10
+				bufferedSwingPending = false
 				setHeld(false)
 			end
 			lastPhase = data.phase
@@ -921,6 +946,20 @@ function TrialController.start()
 		if hitstopState.hitstop > 0 or hitstopHeld then
 			local sample = TrialFeedback.step(hitstopState, dt, false)
 			setHeld(sample.hitstop > 0)
+		end
+		-- Round 115 CMB-01: show the buffered swing when its opening frame arrives.
+		-- The press was already sent to the server; this only mirrors its timing.
+		if bufferedSwingPending then
+			local now = os.clock()
+			if TrialLogic.bufferExpired(chainAt, chainIndex, now) or now < dodgeBusyUntil then
+				bufferedSwingPending = false
+			elseif TrialLogic.bufferReady(chainAt, chainIndex, now) then
+				local allowed, nextIndex = TrialLogic.swingStep(chainAt, chainIndex, now)
+				if allowed and now >= chainAt + TrialLogic.swingInterval(chainIndex) - 1e-4 then
+					bufferedSwingPending = false
+					predictSwingNow(now, nextIndex)
+				end
+			end
 		end
 	end)
 

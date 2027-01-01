@@ -145,6 +145,9 @@ local function pauseTrial(trial: Trial)
 	room.pausedAt = os.clock()
 	trial.paused = true
 	trial.pausedAt = room.pausedAt
+	-- Round 115: a paused swing drops its buffered press instead of firing on resume.
+	trial.swingBuffered = false
+	trial.swingBufferedAt = -10
 	trial.dirty = true
 end
 

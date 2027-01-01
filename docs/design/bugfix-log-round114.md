@@ -89,6 +89,10 @@ The prediction assumes the average first-timer plays like the FirstTimer profile
 - **Publish**: `build/Place_r114.rbxlx` published to MERIDIAN (placeId `72188282576032`, universe `10795591317`); Studio MCP `list_roblox_studios` reports `file: Place_r114.rbxlx`, `name: MERIDIAN (placeId: 72188282576032)`, `placeId: 72188282576032`, `universeId: 10795591317`, `persistedToCloud: true`.
 - **Live join stamp**: read `BUILD 114` on place `72188282576032` at 1280x901 and 1920x1080 (`~/Pictures/v114_stamp_both_sizes.png`).
 
+## Model trust note (round 115)
+
+The least trusted part of the model is the high-dodge payoff: cautious clears 98.1% while the average first-timer clears 51.1%, so the model is probably too kind to a player who dodges often (dodge timing, i-frame grazing and enemy re-targeting after a dodge). A later round should tighten that part before trusting the cautious profile.
+
 ## Weakest thing a player would notice
 
 Without the Coupling Hook or Iron Baton, a Moth now takes a third baton swing (30 health instead of 20), so the fast, weaving Moth feels noticeably tankier for a new player who has not upgraded their weapon.

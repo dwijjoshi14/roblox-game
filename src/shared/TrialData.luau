@@ -86,6 +86,14 @@ TrialData.Baton = {
 		{ Cooldown = 0.6, Reach = 6, DamageScale = 1, Windup = 0.08, Strike = 0.07, Recover = 0.22 },
 		{ Cooldown = 1.1, Reach = 7.5, DamageScale = 2, Windup = 0.18, Strike = 0.12, Recover = 0.50 },
 	},
+	-- Round 115 CMB-01: facing, input buffer and dodge cancel. Swings 1 and 2
+	-- face a target up to 140 degrees either side of the flat look vector; swing
+	-- 3 widens that to 180 degrees. A press during recovery, or in the last
+	-- 0.15 s before the next swing opens, is buffered once and fires on the next
+	-- swing opening. BufferWindow is also the grace after that opening.
+	FacingArc = 140,
+	FacingArcHeavy = 180,
+	BufferWindow = 0.15,
 }
 
 TrialData.Silt = {
