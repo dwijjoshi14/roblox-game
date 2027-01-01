@@ -17,7 +17,7 @@ function LoadingPlace.apply(
 	layout: LoadingLayout.Layout,
 	width: number,
 	height: number,
-	FOURTH_WALL: { string }
+	SIGNAL_LINES: { string }
 ): ()
 	-- Stars, the gold accent halo and the gears. The gears sit around the hero
 	-- dial and scale with it, so the clock reads the same on phone and desktop.
@@ -79,7 +79,7 @@ function LoadingPlace.apply(
 	local innerW = panel.w - 16
 	local lineY = 20
 	for index, label in titled.bracketLines do
-		local full = "[ " .. FOURTH_WALL[index] .. " ]"
+		local full = "[ " .. SIGNAL_LINES[index] .. " ]"
 		local rows = LoadingLayout.wrappedRows(full, innerW, layout.bracketSize)
 		local lineH = rows * (layout.bracketSize + 2)
 		label.Position = UDim2.fromOffset(8, lineY)

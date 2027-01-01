@@ -1,0 +1,60 @@
+# MERIDIAN state (single source of truth)
+
+Last updated: round 108, 2027-01-01.
+
+## Build
+
+- Repo BUILD: **108** (`src/shared/BuildInfo.luau`, `Number = 108`).
+- Last live BUILD verified on a real join: **108**. Place `72188282576032`, universe `10795591317`, `persistedToCloud` true. Live stamp read BUILD 108 at 1280x901 and 1920x1080 (`~/Pictures/v108_stamp_both_sizes.png`).
+- Previous live build: BUILD 107, commit `24f51fd`.
+
+## Config flags (current state)
+
+All values live in `src/shared/Config.luau`. Published builds ship with every build flag off.
+
+| Flag | State | What it opens |
+| --- | --- | --- |
+| `Config.BuildLampFloor` | `false` | Trial Three: The Lamp Floor set and run. Studio only: dev hook `t3 on` / `t3 off` sets the `ServerScriptService` attribute `MeridianTrialThree`. |
+| `Config.BuildTrialTwoRework` | `false` | Trial Two burning-platform rework. Studio only: `t2 on` / `t2 off` sets the attribute `MeridianTrialTwoRun`; `t2fx on` / `t2fx off` turns the fire look and roar off and on for the phone A/B test. |
+| `Config.HoverReadout` | `false` | One `[HOVER]` menu line per second for pointer and button layout checks. |
+| `Config.Cutscene.Enabled` | `true` | The opening cutscene. Mandatory, plays once per player, ever. |
+
+Player settings defaults (`src/shared/Settings.luau`, not build flags): MusicVolume 0.6, SfxVolume 0.8, ReduceMotion false, CameraKick true, ShowHud true. The loadout settings are keys `P`, no other keybinds in Config.
+
+## Locked names
+
+- Game: **MERIDIAN**. Serial **NOCTURNE**. Tagline **HARBOR LINE · 21:07**. Station **MARLOW STREET**. City **Brinewick**. **Pier Nine**. **Frequency 9**.
+- Roles and systems: **Watchers**, **Bearers**, **Patrons**, **The Signal**, the line, the glass, **Marks**, **Gifts**, **The Ledger**, **Kiosk**, FLARE, PACK, READ WINDOW.
+- Enemies: **Silt**, **Loam**, **Moth**, **Warden**, **Soot**.
+- Trials: **Trial One: Next Stop**. **Trial Two: The Long Platform** (legacy). Trial Two rework plan: **The Burning Platform**. **Trial Three: The Lamp Floor**. Trial Three parts: Hearth, the Cold, Wick Post, Wick Ring, Snuff, Night Bell, The Flood, Floor Gates. Wave names: FIRST DARK, THE COLD, THE NIGHT BELL, THE FLOOD.
+- Copy rule (DEC-01): shipped copy uses only Meridian's own words. No Fourth Wall, Constellation, Star Stream, dokkaebi, Omniscient or Reader. One copy table: `src/shared/TextData.luau`.
+
+## Locked timings and numbers
+
+- **Trial One: Next Stop**: 1:30 clock (90 s), warning 20 s; purse 120 + 25 team bonus; starting purse 40; 3 flares (stun 3 s); Tin Bandage 20 Marks (heals 30); Iron Baton 60 Marks (15 damage); Silt hit 9; 3 Patrons.
+- **Trial Two: The Long Platform (legacy)**: 4:30 clock (270 s), warning 30 s; waves at 20, 85, 150 and 215 s; Even Span opens at 85 s, deck breaks at 150 s, toll 20 Marks; purse 200 + 40 team bonus; starting purse 60; alive cap 8; 9 Silt and 6 Loam solo.
+- **Trial Two rework (flag off)**: fire speed 5.5 studs/s, grace 1.5 s, panel lead 1.5 s, 8 panels x 7 studs, run 54 studs (x -26 to 28), fire start x -31, catch margin 0.8, alive cap 6, health 100, purse 200 + 40, 8 Silt + 4 Loam in 4 groups, up to 4 Bearers. Fire look: light range 18, brightness 2.4, RGB 255,124,42; smoke rate 14; ember rate 16; melt strip 0.55 x 0.08 at 0.9 ahead.
+- **Trial Three: The Lamp Floor (flag off)**: 5:00 clock (300 s); waves at 20, 95, 170 and 235 s; Night Bell at 170 s; final warning and spawn stop at 270 s; clear at 300 s; purse 280 + 50 team bonus; alive cap 6; 21 solo enemies (9 Silt, 6 Soot, 6 Loam); Cold grace 3 s, then 4 health/s; Hearth 8x8 (radius 4) shrinks to 4x4 (radius 2); Wick Ring radius 1.7; lit post pool radius 7.
+- **Loading and save**: MinLoadingSeconds 1.2 s; loading line typing 0.045 s per character, line gap 0.25 s, third line gap 1.0 s; autosave 120 s; hub autosave 60 s; session lock 180 s; DataStore version 4.
+- **Stamp**: `BuildInfo.Stamp = "BUILD {Number}"`; the menu reads it from `BuildInfo` only.
+
+## Hard rules (from the approved roadmap)
+
+- The server owns damage and rewards. The client sends intent only; the server validates and decides.
+- Ceilings per part set: **450 parts, 12 lights, 8 emitters, 14 beams**.
+- Phone frame time: **p95 under 18 ms** at 568 wide.
+- **No personal data in the repo**: no real names, emails, addresses, phone numbers, tokens or keys.
+- No borrowed franchise names in shipped copy (DEC-01).
+- Every round takes one roadmap task, keeps `scripts/check.sh` green, writes one changelog entry, bumps BUILD and commits small.
+
+## Open items that wait on Dwij
+
+- **Asset uploads**: optional `assets/audio/trial_fire_roar_loop.ogg` (new audio id replaces the looped street-fire clip in `AudioData.Trial_Fire_Roar` and removes the roar loop seam). Menu texture slots in `MenuData.Menu.Textures` (WindowGrid, Glow, Ring, RainStreak) are empty until the files in `assets/menu/` are uploaded and their ids are pasted into `src/shared/MenuData.luau`.
+- **Stray places to delete**: the Studio Publish Experience list for MERIDIAN still shows extra places (`redzsz_14's Place: 12312026_1` and two `Untitled Experience` entries). Delete them from the Creator Dashboard.
+- **Real phone run**: phone p95 is measured only in the Studio device emulator (Small phone 568x320). Last valid A/B, round 107 at 568 wide: fire ON mean p95 18.02 ms, fire OFF 18.18 ms, worst frame 19.65 ms ON. Run the live game on a real phone.
+- **Public release**: the game is private and unrated. Public release needs Dwij's go and his audience and rating answers.
+- **Roadmap text**: the approved roadmap is not stored in this repo. Paste it into the repo, or name the next task, so the line below can carry its task id.
+
+## Next roadmap task
+
+Next roadmap task: not named on file yet. DOC-01 and DEC-01 are done; round 109 takes the next item in the approved roadmap order once Dwij adds the roadmap or names the task id.

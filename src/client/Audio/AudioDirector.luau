@@ -247,20 +247,6 @@ function AudioDirector.setLoopVolume(name: string, volume: number): ()
 	handle.sound.Volume = math.clamp(volume, 0, 10)
 end
 
--- Round 107: set a running loop's volume at once, for distance-driven beds.
--- Cancels any fade tween on that loop. Does nothing when the loop is not running.
-function AudioDirector.setLoopVolume(name: string, volume: number): ()
-	local handle = loops[name]
-	if handle == nil or handle.sound.Parent == nil then
-		return
-	end
-	if handle.tween then
-		handle.tween:Cancel()
-		handle.tween = nil
-	end
-	handle.sound.Volume = math.clamp(volume, 0, 10)
-end
-
 -- Fade a loop in over the given seconds (default 0.4). Does nothing when the
 -- loop is already playing. Returns true when the loop is running.
 function AudioDirector.fadeIn(name: string, seconds: number?, options: PlayOptions?): boolean

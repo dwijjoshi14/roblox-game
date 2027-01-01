@@ -189,7 +189,7 @@ check("loading has the title", string.find(loadingSource, "MenuData.Loading.Titl
 check("loading has the single update loop", string.find(loadingSource, "RenderStepped:Connect", 1, true) ~= nil)
 check("loading builds from LoadingLayout", string.find(loadingSource, "LoadingLayout.compute", 1, true) ~= nil)
 check("loading has one update loop", select(2, string.gsub(loadingSource, "RenderStepped:Connect", "")) == 1)
-check("loading has the fourth wall lines", string.find(loadingSource, "FourthWallLine", 1, true) ~= nil)
+check("loading has the signal lines", string.find(loadingSource, "SignalLine", 1, true) ~= nil)
 check("loading has the progress label", string.find(loadingSource, "LoadingLayout.progressLabel", 1, true) ~= nil)
 
 local layoutSource = fs.readFile("src/client/Menu/LoadingLayout.luau")
@@ -197,13 +197,19 @@ check("layout has no asset ids", string.find(layoutSource, "rbxassetid://", 1, t
 check("layout has no roblox globals", string.find(layoutSource, "game:GetService", 1, true) == nil)
 
 -- 10. Loading screen layout fit, frame budget and copy.
-local fourthWall = MenuData.Loading.FourthWall
-check("fourth wall has three lines", #fourthWall == 3)
-check("fourth wall line 1 names the fourth wall", string.find(fourthWall[1], "Fourth Wall", 1, true) ~= nil)
-check("fourth wall line 3 is about the reader", string.find(fourthWall[3], "reader", 1, true) ~= nil)
-check("fourth wall line 2 keeps the story line", string.find(fourthWall[2], "She counted the windows.", 1, true) ~= nil)
-for _, line in fourthWall do
-	check(`fourth wall line short: {line}`, #line <= 90)
+local signalLines = MenuData.Loading.Signal
+check("signal panel has three lines", #signalLines == 3)
+check("signal panel line 1 is the line listening", string.find(signalLines[1], "LINE IS LISTENING", 1, true) ~= nil)
+check(
+	"signal panel line 3 seats the Watchers",
+	string.find(signalLines[3], "WATCHERS", 1, true) ~= nil and string.find(signalLines[3], "SEATS", 1, true) ~= nil
+)
+check(
+	"signal panel line 2 keeps the story line",
+	string.find(signalLines[2], "SHE COUNTED THE WINDOWS.", 1, true) ~= nil
+)
+for _, line in signalLines do
+	check(`signal panel line short: {line}`, #line <= 90)
 end
 check("serial is NOCTURNE", MenuData.Loading.Serial == "NOCTURNE")
 check("twelve roman numerals", #MenuData.Loading.Numerals == 12 and MenuData.Loading.Numerals[1] == "XII")
@@ -226,8 +232,8 @@ check(`frame plan within budget ({planTotal})`, planTotal <= LoadingLayout.Frame
 check("frame budget is 130", LoadingLayout.FrameBudget == 130)
 for _, size in { { 568, 320 }, { 390, 844 } } do
 	local label = `loading {size[1]}x{size[2]}`
-	local layout = LoadingLayout.compute(size[1], size[2], fourthWall)
-	local problems = LoadingLayout.problems(layout, label, fourthWall)
+	local layout = LoadingLayout.compute(size[1], size[2], signalLines)
+	local problems = LoadingLayout.problems(layout, label, signalLines)
 	check(`${label} fits ({#problems} problems)`, #problems == 0)
 	for _, problem in problems do
 		print(`  {problem}`)

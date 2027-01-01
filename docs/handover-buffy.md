@@ -1,5 +1,7 @@
 # MERIDIAN hand-back brief for Buffy / freebuff
 
+> **Superseded.** This file describes BUILD 44/45. The code at the current BUILD wins. For the current build, flags and next task see [docs/STATE.md](STATE.md).
+
 Date: 2026-12-30. Owner: Dwij Joshi. Written by Muse after round 45. Dwij's direction, in
 his words: freebuff does the rest now, and the game must become 10x better across effects,
 animations, fighting style, movement, vibe, setting, the game itself, the trials, the

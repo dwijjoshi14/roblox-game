@@ -24,8 +24,8 @@ local MenuData = {
 		Tagline = L.Tagline,
 		-- Roman numerals on the brass dial, clockwise from the top.
 		Numerals = L.Numerals,
-		-- The fourth wall panel. Two lines type in, then the reader line once only.
-		FourthWall = L.FourthWall,
+		-- Round 108: the Signal panel. Two lines type in, then the Watchers line once only.
+		Signal = L.Signal,
 		-- Phase words for the bracket label: "[ LOADING THE WORLD LINE 87% ]".
 		Phase = L.Phase,
 		Lines = L.Lines,

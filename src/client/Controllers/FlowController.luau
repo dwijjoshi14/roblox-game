@@ -266,7 +266,7 @@ local function runBoot(loading: LoadingScreen.LoadingScreen): string?
 	end
 	loading.setProgress(0.94, PHASE.Opening)
 
-	-- Wait for the fourth wall intro (or its limit) before the final step.
+	-- Wait for the signal intro (or its limit) before the final step.
 	while not loading.readyToFade() do
 		task.wait(0.05)
 	end

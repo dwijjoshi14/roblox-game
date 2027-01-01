@@ -6,10 +6,10 @@
 
 	The screen has two modes:
 	  compact: wide and short (phone landscape, 568 x 320). The brass clock takes the
-	           left side as the hero. Title, fourth wall panel, story and the progress
+	           left side as the hero. Title, signal panel, story and the progress
 	           row stack in a reading column on the right.
 	  tall:    portrait (phone, 390 x 844). Title on top, the clock centred and big,
-	           then the progress row directly under the dial, the fourth wall panel
+	           then the progress row directly under the dial, the signal panel
 	           and the story line.
 
 	The loading screen is a clock face you fall into (docs/design/title-sequence.md):
@@ -132,10 +132,10 @@ LoadingLayout.Timing = {
 	SerialStart = 0.5, -- NOCTURNE types in
 	SerialCharSeconds = 0.045,
 	BracketIn = 0.45,
-	LineStart = 0.6, -- first fourth wall line starts typing
+	LineStart = 0.6, -- first signal line starts typing
 	CharSeconds = 0.045, -- one character
 	LineGap = 0.25, -- gap between line 1 and line 2
-	ReaderGap = 1.0, -- gap before the third (reader) line
+	SignalGap = 1.0, -- gap before the third (Watchers) line
 	SnapAtProgress = 0.35, -- the one forward snap, tied to real progress
 	SnapAfter = 2.4, -- or at this time if the load is fast
 	SnapSeconds = 0.16,
@@ -170,7 +170,7 @@ function LoadingLayout.wrappedRows(line: string, width: number, size: number): n
 	return math.max(1, math.ceil(#line / perRow))
 end
 
--- Count rows for all three fourth wall entries, each drawn as "[ text ]".
+-- Count rows for all three signal entries, each drawn as "[ text ]".
 function LoadingLayout.bracketRows(lines: { string }, width: number, size: number): number
 	local rows = 0
 	for _, line in lines do
@@ -179,9 +179,9 @@ function LoadingLayout.bracketRows(lines: { string }, width: number, size: numbe
 	return rows
 end
 
-function LoadingLayout.compute(w: number, h: number, fourthWall: { string }?): Layout
+function LoadingLayout.compute(w: number, h: number, signalLines: { string }?): Layout
 	local mode = LoadingLayout.modeFor(w, h)
-	local lines = fourthWall or {}
+	local lines = signalLines or {}
 
 	if mode == "compact" then
 		-- Wide and short (phone landscape): the brass clock takes the left side
@@ -356,7 +356,7 @@ local function insideScreen(rect: Rect, w: number, h: number): boolean
 end
 
 -- Returns a list of problems. Empty means the layout fits.
-function LoadingLayout.problems(layout: Layout, label: string, fourthWall: { string }?): { string }
+function LoadingLayout.problems(layout: Layout, label: string, signalLines: { string }?): { string }
 	local out: { string } = {}
 	local mono = LoadingLayout.MonoFactor
 	local holo = LoadingLayout.HoloFactor
@@ -448,14 +448,14 @@ function LoadingLayout.problems(layout: Layout, label: string, fourthWall: { str
 	if needed > layout.bracket.h then
 		table.insert(out, `{label}: bracket needs {needed}px but has {layout.bracket.h}px ({layout.bracketRows} rows)`)
 	end
-	if fourthWall and #fourthWall > 0 then
+	if signalLines and #signalLines > 0 then
 		local innerW = layout.bracket.w - 16
-		for _, line in fourthWall do
+		for _, line in signalLines do
 			if #line > 90 then
-				table.insert(out, `${label}: fourth wall line too long for the box`)
+				table.insert(out, `${label}: signal line too long for the box`)
 			end
 			if LoadingLayout.wrappedRows("[ " .. line .. " ]", innerW, layout.bracketSize) > 3 then
-				table.insert(out, `${label}: fourth wall line wraps past 3 rows`)
+				table.insert(out, `${label}: signal line wraps past 3 rows`)
 			end
 		end
 	end

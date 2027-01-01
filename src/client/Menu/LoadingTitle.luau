@@ -1,7 +1,7 @@
 --!strict
 --[[
 	LoadingTitle.luau
-	Creates the title block, the tilted glass fourth wall panel, the story and percent
+	Creates the title block, the tilted glass signal panel, the story and percent
 	labels and the shutter wipe frames for LoadingScreen. Returns the handles the
 	animator drives. See docs/design/title-sequence.md.
 --]]
@@ -136,10 +136,10 @@ function LoadingTitle.build(root: Frame, gui: ScreenGui, options: Options): Hand
 	taglineLimit.MinTextSize = 7
 	taglineLimit.Parent = tagline
 
-	-- ============================================================== fourth wall glass panel
+	-- ============================================================== signal glass panel
 
 	local bracketRig = make("Frame", {
-		Name = "FourthWallRig",
+		Name = "SignalRig",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
@@ -149,7 +149,7 @@ function LoadingTitle.build(root: Frame, gui: ScreenGui, options: Options): Hand
 	})
 
 	local bracketPanel = make("Frame", {
-		Name = "FourthWallPanel",
+		Name = "SignalPanel",
 		BackgroundColor3 = PANEL_BLUE,
 		BackgroundTransparency = 0.58,
 		BorderSizePixel = 0,

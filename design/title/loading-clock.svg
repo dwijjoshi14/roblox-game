@@ -123,7 +123,7 @@
   <text x="800" y="134" font-family="Michroma" font-size="20" fill="#f5f1e8" text-anchor="middle" letter-spacing="4">NOCTURNE</text>
   <text x="800" y="158" font-family="Space Mono" font-size="13" fill="#4fc3f7" text-anchor="middle">HARBOR LINE  ·  21:07</text>
 
-  <!-- tilted glass fourth wall panel on the dial -->
+  <!-- tilted glass signal panel on the dial -->
   <g transform="rotate(-4 1270 470)">
     <rect x="1060" y="380" width="420" height="180" fill="url(#glass)" stroke="#4fc3f7" stroke-opacity="0.6"/>
     <rect x="1060" y="380" width="420" height="180" fill="url(#sheen)"/>
@@ -131,10 +131,10 @@
     <rect x="1464" y="544" width="12" height="12" fill="none" stroke="#ffc857" stroke-width="2"/>
     <circle cx="1077" cy="399" r="3" fill="#ffc857"/>
     <g font-family="Space Mono" font-size="16" fill="#f5f1e8">
-      <text x="1084" y="428" fill="#ffc857">[ The Fourth Wall is activating. ]</text>
-      <text x="1084" y="462">[ The Fourth Wall says: She counted the</text>
-      <text x="1084" y="484">windows. ]</text>
-      <text x="1084" y="520" fill="#ffc857">[ The reader is watching from outside_. ]</text>
+      <text x="1084" y="428" fill="#ffc857">[ THE LINE IS LISTENING. ]</text>
+      <text x="1084" y="462">[ THE SIGNAL SAYS: SHE COUNTED THE</text>
+      <text x="1084" y="484">WINDOWS. ]</text>
+      <text x="1084" y="520" fill="#ffc857">[ THE WATCHERS HAVE TAKEN THEIR SEATS. ]</text>
     </g>
   </g>
 

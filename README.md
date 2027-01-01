@@ -13,6 +13,7 @@ the place file the Rojo build produces.
 
 | Part | Where |
 | --- | --- |
+| Current state: build, flags, locked names, next task | [docs/STATE.md](docs/STATE.md) |
 | Research playbook (repos, 20 videos, market, numbers, polish) | [docs/research-playbook.md](docs/research-playbook.md) |
 | What is installed and what was tested | [docs/toolchain.md](docs/toolchain.md) |
 | Working with Roblox Studio MCP on Dwij's PC | [docs/studio-workflow.md](docs/studio-workflow.md) |

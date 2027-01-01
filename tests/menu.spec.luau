@@ -112,18 +112,18 @@ check(
 	`{planTotal}/{LoadingLayout.FrameBudget}`
 )
 check("loading frame budget stays 130", LoadingLayout.FrameBudget == 130)
-local fourthWall = MenuData.Loading.FourthWall
+local signalLines = MenuData.Loading.Signal
 for _, size in { { 568, 320 }, { 390, 844 }, { 1920, 1080 } } do
 	local label = `loading {size[1]}x{size[2]}`
-	local layout = LoadingLayout.compute(size[1], size[2], fourthWall)
-	local problems = LoadingLayout.problems(layout, label, fourthWall)
+	local layout = LoadingLayout.compute(size[1], size[2], signalLines)
+	local problems = LoadingLayout.problems(layout, label, signalLines)
 	check(`${label} fits`, #problems == 0, `{layout.mode}`)
 	for _, problem in problems do
 		print(`  {problem}`)
 	end
 end
-check("tall layout keeps a dial hero", LoadingLayout.compute(390, 844, fourthWall).dial.size >= 200)
-check("compact layout keeps a dial hero", LoadingLayout.compute(568, 320, fourthWall).dial.size >= 150)
+check("tall layout keeps a dial hero", LoadingLayout.compute(390, 844, signalLines).dial.size >= 200)
+check("compact layout keeps a dial hero", LoadingLayout.compute(568, 320, signalLines).dial.size >= 150)
 
 local buildSource = source("src/client/Menu/LoadingBuild.luau")
 for _, needle in { "goldHalo", "stagePips", "Ghost", "ghostGlow", "ghostEyes" } do

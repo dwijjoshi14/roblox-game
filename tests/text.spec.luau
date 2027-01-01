@@ -67,11 +67,41 @@ walk(TextData, "TextData")
 check(`table has every shipped line ({total} strings)`, total >= 130)
 print(`text table: {total} lines, longest {longest}/{limit}`)
 
+-- ------------------------------------------------------------ Round 108 (DEC-01)
+-- Shipped copy uses Meridian's own words. No borrowed franchise names anywhere.
+local bannedCopy = { "fourth wall", "constellation", "star stream", "dokkaebi", "omniscient", "reader" }
+local function scanCopy(value: any, path: string)
+	if type(value) == "table" then
+		for key, child in value do
+			scanCopy(child, `{path}.{tostring(key)}`)
+		end
+		return
+	end
+	if type(value) ~= "string" then
+		return
+	end
+	local lowered = string.lower(value)
+	for _, word in bannedCopy do
+		check(`{path} has no borrowed name ({word})`, string.find(lowered, word, 1, true) == nil)
+	end
+end
+scanCopy(TextData, "TextData")
+check("loading signal panel keeps three lines", #TextData.Loading.Signal == 3)
+check("loading signal line 1 is the line listening", TextData.Loading.Signal[1] == "THE LINE IS LISTENING.")
+check("loading signal line 3 seats the Watchers", TextData.Loading.Signal[3] == "THE WATCHERS HAVE TAKEN THEIR SEATS.")
+check(
+	"menu system lines name the Watchers and the Signal",
+	TextData.Menu.SystemLines[1] == "The Watchers are watching."
+		and TextData.Menu.SystemLines[2] == "The Signal runs above the line."
+		and TextData.Menu.SystemLines[3] == "The Signal is still listening."
+)
+check("cutscene sky line names the Watchers", TextData.Cutscene.Sky[1] == "[The Watchers are watching]")
+
 -- ------------------------------------------------------------ one source
 
 check("cutscene texts come from TextData", CutsceneData.Texts == TextData.Cutscene)
 check("menu title comes from TextData", MenuData.Title == TextData.Menu.Title)
-check("menu loading copy comes from TextData", MenuData.Loading.FourthWall == TextData.Loading.FourthWall)
+check("menu loading copy comes from TextData", MenuData.Loading.Signal == TextData.Loading.Signal)
 check("trial window comes from TextData", TrialData.Window == TextData.Trial.Window)
 check("trial toast lines come from TextData", TrialData.Lines == TextData.Trial.Lines)
 check("trial hud templates exist", TrialData.Hud == TextData.Trial.Hud)

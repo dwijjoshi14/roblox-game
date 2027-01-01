@@ -12,7 +12,7 @@
 	hand and the pips all read the same real value.
 
 	The fade waits for real work in FlowController (PreloadAsync and the profile wait) and
-	for the second fourth wall line to finish. fadeOut() yields until the screen is gone,
+	for the second signal line to finish. fadeOut() yields until the screen is gone,
 	so the cutscene and the menu never start under it, and the close eases to black
 	instead of cutting.
 --]]
@@ -37,7 +37,7 @@ local FLASH_WHITE = Color3.fromHex("#FFF6DC")
 
 local TIMING = LoadingLayout.Timing
 local PHASE = MenuData.Loading.Phase
-local FOURTH_WALL = MenuData.Loading.FourthWall
+local SIGNAL_LINES = MenuData.Loading.Signal
 
 -- One named step per stage of the real boot. The order is the order FlowController
 -- reports them in: preload, server profile, settle, open, ready.
@@ -97,7 +97,7 @@ local function new(): LoadingScreen
 	local built = LoadingBuild.build(root, width, height)
 	local titled = LoadingTitle.build(root, gui, {
 		title = MenuData.Loading.Title,
-		lineName = "FourthWallLine",
+		lineName = "SignalLine",
 	})
 	local farLayer = built.farLayer
 	local nebulae = built.nebulae
@@ -142,14 +142,14 @@ local function new(): LoadingScreen
 	local fade = titled.fade
 	-- ============================================================== layout, state, loop, API
 
-	local layout: LoadingLayout.Layout = LoadingLayout.compute(width, height, FOURTH_WALL)
+	local layout: LoadingLayout.Layout = LoadingLayout.compute(width, height, SIGNAL_LINES)
 
 	local function applyLayout()
 		local size = gui.AbsoluteSize
 		width = math.max(1, size.X)
 		height = math.max(1, size.Y)
-		layout = LoadingLayout.compute(width, height, FOURTH_WALL)
-		LoadingPlace.apply(built, titled, layout, width, height, FOURTH_WALL)
+		layout = LoadingLayout.compute(width, height, SIGNAL_LINES)
+		LoadingPlace.apply(built, titled, layout, width, height, SIGNAL_LINES)
 	end
 
 	applyLayout()
@@ -158,13 +158,13 @@ local function new(): LoadingScreen
 	local lineEnd: { number } = { 0, 0, 0 }
 	do
 		lineStart[1] = TIMING.LineStart
-		lineEnd[1] = lineStart[1] + #FOURTH_WALL[1] * TIMING.CharSeconds
+		lineEnd[1] = lineStart[1] + #SIGNAL_LINES[1] * TIMING.CharSeconds
 		lineStart[2] = lineEnd[1] + TIMING.LineGap
-		lineEnd[2] = lineStart[2] + #FOURTH_WALL[2] * TIMING.CharSeconds
-		lineStart[3] = lineEnd[2] + TIMING.ReaderGap
-		lineEnd[3] = lineStart[3] + #FOURTH_WALL[3] * TIMING.CharSeconds
+		lineEnd[2] = lineStart[2] + #SIGNAL_LINES[2] * TIMING.CharSeconds
+		lineStart[3] = lineEnd[2] + TIMING.SignalGap
+		lineEnd[3] = lineStart[3] + #SIGNAL_LINES[3] * TIMING.CharSeconds
 	end
-	local readerShown = false
+	local watchersShown = false
 	local fadeReadyAt = math.min(lineEnd[2] + 0.15, TIMING.TypingLimit)
 
 	local elapsed = 0
@@ -539,14 +539,14 @@ local function new(): LoadingScreen
 			end
 		end
 
-		-- Fourth wall typing, one character at a time, blip every third one.
-		if elapsed >= lineStart[3] and not readerShown then
-			readerShown = true
+		-- Signal panel typing, one character at a time, blip every third one.
+		if elapsed >= lineStart[3] and not watchersShown then
+			watchersShown = true
 		end
 		for index, label in bracketLines do
-			local allowed = index < 3 or readerShown
+			local allowed = index < 3 or watchersShown
 			if allowed and elapsed >= lineStart[index] then
-				local full = FOURTH_WALL[index]
+				local full = SIGNAL_LINES[index]
 				local shown = math.clamp(math.floor((elapsed - lineStart[index]) / TIMING.CharSeconds) + 1, 0, #full)
 				if shown > shownChars[index] then
 					if shown % 3 == 1 then

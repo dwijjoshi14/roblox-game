@@ -1,5 +1,7 @@
 # MERIDIAN handover from Buffy to Muse
 
+> **Superseded.** This file describes BUILD 44/45. The code at the current BUILD wins. For the current build, flags and next task see [docs/STATE.md](STATE.md).
+
 Date: 2026-12-30. Owner: Dwij Joshi. Prepared by Buffy so Muse can run the Meridian rounds for a while, then hand it back.
 
 ## What this is

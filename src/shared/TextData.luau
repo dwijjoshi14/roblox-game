@@ -20,11 +20,12 @@ TextData.Loading = {
 	Serial = "NOCTURNE",
 	Tagline = "HARBOR LINE  ·  21:07",
 	Numerals = { "XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI" },
-	-- The fourth wall panel. Two lines type in, then the reader line once only.
-	FourthWall = {
-		"The Fourth Wall has your ticket.",
-		"The Fourth Wall says: She counted the windows.",
-		"The Fourth Wall says: The reader is at the glass.",
+	-- Round 108: the Signal panel. Two lines type in, then the Watchers line once
+	-- only. Meridian's own voice; no borrowed names.
+	Signal = {
+		"THE LINE IS LISTENING.",
+		"THE SIGNAL SAYS: SHE COUNTED THE WINDOWS.",
+		"THE WATCHERS HAVE TAKEN THEIR SEATS.",
 	},
 	Phase = {
 		Loading = "LOADING THE WORLD LINE",
@@ -83,9 +84,9 @@ TextData.Menu = {
 	},
 	-- Gold bracketed system lines in the menu sky.
 	SystemLines = {
-		"The Constellations are watching.",
-		"The Star Stream runs above the line.",
-		"The Fourth Wall is still reading.",
+		"The Watchers are watching.",
+		"The Signal runs above the line.",
+		"The Signal is still listening.",
 	},
 	Sign = { Name = "MARLOW STREET", Time = "21:07" },
 	RouteBoard = {
@@ -132,7 +133,7 @@ TextData.Cutscene = {
 		Line2 = "Read it all. The gold is in the fine print.",
 	},
 	Sky = {
-		"[The Constellations are watching]",
+		"[The Watchers are watching]",
 		"[Row upon row, they take their seats]",
 		"[The harbour holds its breath]",
 		"[The page turns. The ink is still wet.]",
