@@ -1,12 +1,12 @@
 # MERIDIAN state (single source of truth)
 
-Last updated: round 110, 2027-01-01.
+Last updated: round 111, 2027-01-01.
 
 ## Build
 
-- Repo BUILD: **110** (`src/shared/BuildInfo.luau`, `Number = 110`).
-- Last live BUILD verified on a real join: **110**. Place `72188282576032`, universe `10795591317`, `persistedToCloud` true. Live stamp read BUILD 110 at 1280x901 and 1920x1080 (`~/Pictures/v110_stamp_both_sizes.png`).
-- Previous live build: BUILD 109, commit `b049f1a`.
+- Repo BUILD: **111** (`src/shared/BuildInfo.luau`, `Number = 111`).
+- Last live BUILD verified on a real join: **111**. Place `72188282576032`, universe `10795591317`, `persistedToCloud` true. Live stamp read BUILD 111 at 1280x901 and 1920x1080 (`~/Pictures/v111_stamp_both_sizes.png`).
+- Previous live build: BUILD 110, commit `dfcbbb2`.
 
 ## Config flags (current state)
 
@@ -35,7 +35,7 @@ Player settings defaults (`src/shared/Settings.luau`, not build flags): MusicVol
 - **Trial Two: The Long Platform (legacy)**: 4:30 clock (270 s), warning 30 s; waves at 20, 85, 150 and 215 s; Even Span opens at 85 s, deck breaks at 150 s, toll 20 Marks; purse 200 + 40 team bonus; starting purse 60; alive cap 8; 9 Silt and 6 Loam solo.
 - **Trial Two rework (flag off)**: fire speed 5.5 studs/s, grace 1.5 s, panel lead 1.5 s, 8 panels x 7 studs, run 54 studs (x -26 to 28), fire start x -31, catch margin 0.8, alive cap 6, health 100, purse 200 + 40, 8 Silt + 4 Loam in 4 groups, up to 4 Bearers. Fire look: light range 18, brightness 2.4, RGB 255,124,42; smoke rate 14; ember rate 16; melt strip 0.55 x 0.08 at 0.9 ahead.
 - **Trial Three: The Lamp Floor (flag off)**: 5:00 clock (300 s); waves at 20, 95, 170 and 235 s; Night Bell at 170 s; final warning and spawn stop at 270 s; clear at 300 s; purse 280 + 50 team bonus; alive cap 6; 21 solo enemies (9 Silt, 6 Soot, 6 Loam); Cold grace 3 s, then 4 health/s; Hearth 8x8 (radius 4) shrinks to 4x4 (radius 2); Wick Ring radius 1.7; lit post pool radius 7.
-- **Loading and save**: MinLoadingSeconds 1.2 s; loading line typing 0.045 s per character, line gap 0.25 s, third line gap 1.0 s; autosave 120 s; hub autosave 60 s; session lock 180 s; DataStore version 4.
+- **Loading and save**: MinLoadingSeconds 1.2 s; loading line typing 0.045 s per character, line gap 0.25 s, third line gap 1.0 s; autosave 120 s; hub autosave 60 s; session lock 180 s; DataStore version 5 (schema v5, `trials[id] = {clears,best,patron}`, `gifts`, `records`, `pages`).
 - **Stamp**: `BuildInfo.Stamp = "BUILD {Number}"`; the menu reads it from `BuildInfo` only.
 
 ## Approved roadmap
@@ -75,4 +75,13 @@ Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01, NET-
 
 ## Next roadmap task
 
-Next roadmap task: DAT-01, save data audit and hardening (round 111). ARC-02 is done (round 110).
+## Save schema v5 (DAT-01, round 111)
+
+- `Config.DataStoreVersion = 5`. `src/shared/Progress.luau` holds the v5 shape: `version`, flat fields the game reads today, `trials` keyed by `trial-one`, `trial-two`, `trial-three` with `{ clears, best, patron }`, `gifts`, `records = { patronCarried, lastResult }`, and `pages`. Unknown fields on the profile and inside progress are copied through sanitize and migration.
+- `src/shared/Migrations.luau` migrates every shipped shape in order: v1 profile (no cutscene, no progress), v2 (cutsceneSeen), v3 (progress checkpoint; early and Trial One/Two field growth), v4 (Trial Three fields, plus the old shorthand readout keys `trialOne`, `t2clears`, `t2best`, `signal`), then v5. Literal old shapes live in `tests/progress.spec.luau`.
+- Corrupt or partial payloads load as defaults, keep the raw payload under `User_<id>_backup`, and log one line with the reason. Missing fields migrate with defaults; a real save is never wiped for a missing field. The load line `[Save] source=... error=...` format is unchanged.
+- Lock rule: a blocked lock retries in the background (`DataService._retryBlocked`), reloads the stored profile before writing, merges in-session progress, then saves. A failed write keeps the lock and retries (`_retryPending`) instead of releasing it; the lock is only released after a successful save or when the TTL ends.
+- Saves happen on trial clear, trial fail, kiosk purchase and leaving; `DataService.touch` never writes. A persistent session-only warning banner is shown through `Net.SessionNotice` while the session is blocked, memory-only or a save is retrying.
+- Marks cap stays 999: the HUD, hub board and old saves are built around three digits. Review note for DAT-01; no economy change.
+- Round 111 Studio proof (cloud-linked `Place_r111.rbxlx`): first load line `[Save] source=DataStore marks=700 cleared=4 ... error=none`; Trial One clear saved to `marks=870 clears=5`; stop and restart Play read `[Save] source=DataStore marks=870 cleared=5 ... error=none` and menu `SAVE: 870 marks, cleared 5  //  DataStore` (`~/Pictures/v111_studio_menu.png`, `~/Pictures/v111_studio_rejoin_menu.png`). Live BUILD 111 stamp read at both sizes (`~/Pictures/v111_stamp_both_sizes.png`).
+- Round 110 weak-spot check: Trial Two opened in `TrialRoom_1` at `-6000` and returned to `Menu` after clear; Trial Three opened in `TrialRoom_2` with the Studio flag. The fail return path was not separately driven.

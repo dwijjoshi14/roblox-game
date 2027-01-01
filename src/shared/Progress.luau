@@ -4,11 +4,14 @@
 	The saved checkpoint of one player. Plain data and pure functions, so Lune can
 	test every rule without Roblox.
 
-	The save is small on purpose: chapter, checkpoint id, Marks, health, Gifts,
-	unlocked chapters and the time of the last write. The server owns it. The client
-	only ever receives a copy.
+	Schema version 5 is the one save shape:
+	  version, marks, clear count, trials keyed by trial id, gifts, records, pages,
+	  plus the flat fields the game still reads.
+	Each trial entry is { clears, best, patron }.
+	Unknown fields are copied through sanitize and migration so a future build can
+	add data without an older build dropping it.
 
-	Autosave beats (fixed places, never on every hit):
+	Autosave beats (fixed places, never on every tick):
 	  AfterCutscene  right after the opening cutscene ends -> Trial One starts
 	  Wave1..Wave3   after each wave of Trial One
 	  TrialClear     after Trial One clears, unlocks Chapter 2
@@ -22,46 +25,85 @@ local TrialData = if script ~= nil then require(script.Parent:WaitForChild("Tria
 local P = TextData.Progress
 
 export type KioskData = {
+	-- Bandages owned from the kiosk (0 or 1).
 	bandage: number,
+	-- Whether the Iron Baton kiosk upgrade is owned.
 	ironBaton: boolean,
+	-- Whether the Brass Flare kiosk upgrade is owned.
 	signalFlare: boolean,
 }
 
-export type SaveData = {
-	chapter: number,
-	checkpoint: string,
-	marks: number,
-	health: number,
-	gifts: { string },
-	unlockedChapters: { number },
-	savedAt: number,
-	-- Trial One extras: chosen Patron ("", "none" or a Patron id), kiosk goods,
-	-- the one-time starting purse flag, best clear time (seconds, 0 = none),
-	-- clear count and whether the Patron Mark is still held.
+export type TrialRecord = {
+	-- Number of clears for this trial id.
+	clears: number,
+	-- Best clear time in seconds for this trial (0 = none yet).
+	best: number,
+	-- Patron chosen on this trial ("" = none chosen, "none" = declined, or an id).
 	patron: string,
-	kiosk: KioskData,
-	purseGranted: boolean,
-	bestClearSeconds: number,
-	clearCount: number,
-	patronMarkHeld: boolean,
-	-- Trial Two extras: unlock/clear record, best time, clear count, one-time
-	-- starting purse, and the current Trial Two Patron pledge ("", "none" or id).
-	trialOneCleared: boolean,
-	trialTwoBestSeconds: number,
-	trialTwoClearCount: number,
-	trialTwoPurseGranted: boolean,
-	trialTwoPatron: string,
-	-- Round 103: Trial Three clear record and best time. The shared lastResult
-	-- field carries its result too. No Trial Three purse this round.
-	trialThreeBestSeconds: number,
-	trialThreeClearCount: number,
-	-- Hub record: how many times a Patron Mark carried the player back after a
-	-- fall, and the last result ("", "clear" or "fail") for the platform beat.
+}
+
+export type RecordsData = {
+	-- How many times a Patron Mark carried the player back after a fall.
 	patronCarried: number,
+	-- Last platform result: "", "clear" or "fail".
 	lastResult: string,
-	-- Round 20: one free carry from the fourth clear. The next Trial Two fall
-	-- is carried back at no cost and consumes it.
+}
+
+export type SaveData = {
+	-- Schema version of this save, always 5 after sanitize.
+	version: number,
+	-- Story chapter the player is on (1 or 2).
+	chapter: number,
+	-- Last saved checkpoint id ("" when nothing is saved yet).
+	checkpoint: string,
+	-- Marks in the purse (cap 999: three digits on the HUD and existing balances).
+	marks: number,
+	-- Current health, kept for future saves that leave mid-run.
+	health: number,
+	-- Gifts owned by the player, as a unique list of gift names.
+	gifts: { string },
+	-- Chapters unlocked, sorted unique ids (always includes 1).
+	unlockedChapters: { number },
+	-- Unix time of the last save write.
+	savedAt: number,
+	-- Trial One Patron choice ("" none yet, "none" declined, or a Patron id).
+	patron: string,
+	-- Kiosk goods owned between runs.
+	kiosk: KioskData,
+	-- Whether the one-time Trial One starting purse was granted.
+	purseGranted: boolean,
+	-- Trial One best clear time in seconds (0 = none), mirrored from trials.
+	bestClearSeconds: number,
+	-- Trial One clear count (0 = not cleared), mirrored from trials.
+	clearCount: number,
+	-- Whether a Patron Mark is held on the player right now.
+	patronMarkHeld: boolean,
+	-- Whether Trial One has been cleared (gates Trial Two).
+	trialOneCleared: boolean,
+	-- Trial Two best clear time in seconds (0 = none), mirrored from trials.
+	trialTwoBestSeconds: number,
+	-- Trial Two clear count, mirrored from trials.
+	trialTwoClearCount: number,
+	-- Whether the one-time Trial Two starting purse was granted.
+	trialTwoPurseGranted: boolean,
+	-- Trial Two Patron pledge ("" none yet, "none" declined, or a Patron id).
+	trialTwoPatron: string,
+	-- Trial Three best clear time in seconds (0 = none), mirrored from trials.
+	trialThreeBestSeconds: number,
+	-- Trial Three clear count, mirrored from trials.
+	trialThreeClearCount: number,
+	-- How many times a Patron Mark carried the player back, mirrored in records.
+	patronCarried: number,
+	-- Last platform result: "", "clear" or "fail", mirrored in records.
+	lastResult: string,
+	-- Whether a free carry from the fourth clear is waiting to be used.
 	freeCarry: boolean,
+	-- Per-trial records keyed by trial id: "trial-one", "trial-two", "trial-three".
+	trials: { [string]: TrialRecord },
+	-- Global records shared by the platform and hub board.
+	records: RecordsData,
+	-- Story pages collected, keyed by page id (empty until pages ship).
+	pages: { [string]: boolean },
 }
 
 export type BeatDef = {
@@ -73,7 +115,10 @@ export type BeatDef = {
 
 local Progress = {}
 
+Progress.Version = 5
+Progress.TrialIds = { "trial-one", "trial-two", "trial-three" }
 Progress.MaxChapter = 2
+-- Cap stays 999: the HUD, hub board and old saves are built around three digits.
 Progress.MaxMarks = 999
 Progress.MaxBestSeconds = 86400
 Progress.MaxClearCount = 1000000000
@@ -81,8 +126,65 @@ Progress.MaxHealth = 100
 Progress.MinHealth = 0
 Progress.MaxGifts = 8
 Progress.MaxGiftLength = 40
+Progress.MaxPages = 200
 Progress.MaxBandages = 1
 Progress.PatronIds = { "none", "lamplighter", "tallyman", "moth" }
+
+local KNOWN_SAVE_KEYS: { [string]: boolean } = {
+	version = true,
+	chapter = true,
+	checkpoint = true,
+	marks = true,
+	health = true,
+	gifts = true,
+	unlockedChapters = true,
+	savedAt = true,
+	patron = true,
+	kiosk = true,
+	purseGranted = true,
+	bestClearSeconds = true,
+	clearCount = true,
+	patronMarkHeld = true,
+	trialOneCleared = true,
+	trialTwoBestSeconds = true,
+	trialTwoClearCount = true,
+	trialTwoPurseGranted = true,
+	trialTwoPatron = true,
+	trialThreeBestSeconds = true,
+	trialThreeClearCount = true,
+	patronCarried = true,
+	lastResult = true,
+	freeCarry = true,
+	trials = true,
+	records = true,
+	pages = true,
+	-- Legacy alias keys accepted from old saves and the old dev readout.
+	trialOne = true,
+	t2clears = true,
+	t2best = true,
+	signal = true,
+}
+local KNOWN_TRIAL_KEYS: { [string]: boolean } = { clears = true, best = true, patron = true }
+local KNOWN_RECORD_KEYS: { [string]: boolean } = { patronCarried = true, lastResult = true }
+
+local function deepCopy(value: any): any
+	if typeof(value) ~= "table" then
+		return value
+	end
+	local copy = {}
+	for key, item in value do
+		copy[key] = deepCopy(item)
+	end
+	return copy
+end
+
+local function copyUnknown(from: { [any]: any }, to: { [any]: any }, known: { [string]: boolean })
+	for key, value in from do
+		if typeof(key) ~= "string" or not known[key] then
+			to[key] = deepCopy(value)
+		end
+	end
+end
 
 Progress.Chapters = {
 	{ id = 1, name = P.Chapter1, station = P.Station1 },
@@ -113,9 +215,14 @@ for _, name in beatOrder do
 	checkpointLabels[def.checkpoint] = def.label
 end
 
+local function emptyTrial(): TrialRecord
+	return { clears = 0, best = 0, patron = "" }
+end
+
 -- The starting save. `checkpoint = ""` means nothing has been saved yet.
 function Progress.empty(): SaveData
 	return {
+		version = Progress.Version,
 		chapter = 1,
 		checkpoint = "",
 		marks = 0,
@@ -139,6 +246,13 @@ function Progress.empty(): SaveData
 		patronCarried = 0,
 		lastResult = "",
 		freeCarry = false,
+		trials = {
+			["trial-one"] = emptyTrial(),
+			["trial-two"] = emptyTrial(),
+			["trial-three"] = emptyTrial(),
+		},
+		records = { patronCarried = 0, lastResult = "" },
+		pages = {},
 	}
 end
 
@@ -169,7 +283,78 @@ local function clampInt(value: unknown, min: number, max: number, fallback: numb
 	return math.clamp(math.floor(value), min, max)
 end
 
--- Turn any loaded or received table into a complete, valid save.
+local function cleanBest(value: unknown, clockSeconds: number): number
+	if typeof(value) ~= "number" or not math.isfinite(value) then
+		return 0
+	end
+	local best = math.clamp(value, 0, Progress.MaxBestSeconds)
+	if best > clockSeconds then
+		return 0
+	end
+	return best
+end
+
+local function cleanPatron(value: unknown): string
+	if typeof(value) == "string" then
+		for _, id in Progress.PatronIds do
+			if value == id then
+				return id
+			end
+		end
+	end
+	return ""
+end
+
+local function mergeBest(a: number, b: number): number
+	if a <= 0 then
+		return b
+	end
+	if b <= 0 then
+		return a
+	end
+	return math.min(a, b)
+end
+
+local function boolish(value: unknown): boolean
+	return value == true or (typeof(value) == "number" and value > 0)
+end
+
+-- Keep the flat fields the game reads today in step with the v5 tables.
+local function syncDerived(out: SaveData): SaveData
+	out.version = Progress.Version
+	local one = out.trials["trial-one"]
+	if one == nil then
+		one = emptyTrial()
+		out.trials["trial-one"] = one
+	end
+	local two = out.trials["trial-two"]
+	if two == nil then
+		two = emptyTrial()
+		out.trials["trial-two"] = two
+	end
+	local three = out.trials["trial-three"]
+	if three == nil then
+		three = emptyTrial()
+		out.trials["trial-three"] = three
+	end
+	one.clears = out.clearCount
+	one.best = out.bestClearSeconds
+	one.patron = out.patron
+	two.clears = out.trialTwoClearCount
+	two.best = out.trialTwoBestSeconds
+	two.patron = out.trialTwoPatron
+	three.clears = out.trialThreeClearCount
+	three.best = out.trialThreeBestSeconds
+	out.records.patronCarried = out.patronCarried
+	out.records.lastResult = out.lastResult
+	out.patronMarkHeld = (out.patron ~= "" and out.patron ~= "none")
+		or (out.trialTwoPatron ~= "" and out.trialTwoPatron ~= "none")
+		or (one.patron ~= "" and one.patron ~= "none")
+		or (two.patron ~= "" and two.patron ~= "none")
+	return out
+end
+
+-- Turn any loaded or received table into a complete, valid v5 save.
 function Progress.sanitize(input: unknown): SaveData
 	local out = Progress.empty()
 	if typeof(input) ~= "table" then
@@ -188,13 +373,19 @@ function Progress.sanitize(input: unknown): SaveData
 	local seenGifts: { [string]: boolean } = {}
 	local gifts: { string } = {}
 	if typeof(source.gifts) == "table" then
-		for _, gift in source.gifts :: { any } do
-			if typeof(gift) == "string" and #gift > 0 and #gift <= Progress.MaxGiftLength and not seenGifts[gift] then
+		for key, gift in source.gifts :: { [any]: any } do
+			local name: string? = nil
+			if typeof(gift) == "string" then
+				name = gift
+			elseif typeof(key) == "string" and gift == true then
+				name = key
+			end
+			if name ~= nil and #name > 0 and #name <= Progress.MaxGiftLength and not seenGifts[name] then
 				if #gifts >= Progress.MaxGifts then
 					break
 				end
-				seenGifts[gift] = true
-				table.insert(gifts, gift)
+				seenGifts[name] = true
+				table.insert(gifts, name)
 			end
 		end
 	end
@@ -216,67 +407,136 @@ function Progress.sanitize(input: unknown): SaveData
 	table.sort(unlocked)
 	out.unlockedChapters = unlocked
 
-	if typeof(source.patron) == "string" then
-		for _, id in Progress.PatronIds do
-			if source.patron == id then
-				out.patron = id
-				break
-			end
+	-- Trials map: read any existing entries first, then overlay old flat fields.
+	local rawTrials = if typeof(source.trials) == "table" then source.trials :: { [any]: any } else {}
+	for _, id in Progress.TrialIds do
+		local rawTrial = rawTrials[id]
+		if typeof(rawTrial) == "table" then
+			local entry = rawTrial :: { [any]: any }
+			local clock = if id == "trial-one"
+				then TrialData.Clock.Seconds
+				elseif id == "trial-two" then TrialData.TrialTwo.Clock.Seconds
+				else TrialData.TrialThree.Clock.Seconds
+			local clean: TrialRecord = {
+				clears = clampInt(entry.clears, 0, Progress.MaxClearCount, 0),
+				best = cleanBest(entry.best, clock),
+				patron = cleanPatron(entry.patron),
+			}
+			local target = clean :: { [any]: any }
+			copyUnknown(entry, target, KNOWN_TRIAL_KEYS)
+			out.trials[id] = clean
 		end
 	end
+
+	-- Legacy flat fields and shorthand aliases still load without loss.
+	local oldSignal = source.signal
 	if typeof(source.kiosk) == "table" then
 		local kiosk = source.kiosk :: { [any]: any }
 		out.kiosk.bandage = clampInt(kiosk.bandage, 0, Progress.MaxBandages, 0)
 		out.kiosk.ironBaton = kiosk.ironBaton == true
 		out.kiosk.signalFlare = kiosk.signalFlare == true
 	end
-	out.purseGranted = source.purseGranted == true
-	out.bestClearSeconds = if typeof(source.bestClearSeconds) == "number"
-			and math.isfinite(source.bestClearSeconds)
-		then math.clamp(source.bestClearSeconds, 0, Progress.MaxBestSeconds)
-		else 0
-	-- The record scale follows the trial clock. A Trial One clear time longer than
-	-- the 1:30 clock (for example 2:00 from the old 2 minute build) cannot come
-	-- from this build, so the old record is cleared instead of shown.
-	if out.bestClearSeconds > TrialData.Clock.Seconds then
-		out.bestClearSeconds = 0
+	if out.kiosk.signalFlare ~= true and oldSignal == true then
+		out.kiosk.signalFlare = true
 	end
-	out.clearCount = clampInt(source.clearCount, 0, Progress.MaxClearCount, 0)
+	out.purseGranted = source.purseGranted == true
+
+	local legacyClearCount = clampInt(source.clearCount, 0, Progress.MaxClearCount, 0)
+	local legacyBest = cleanBest(source.bestClearSeconds, TrialData.Clock.Seconds)
+	local legacy2Best = cleanBest(source.trialTwoBestSeconds, TrialData.TrialTwo.Clock.Seconds)
+	legacy2Best = mergeBest(legacy2Best, cleanBest(source.t2best, TrialData.TrialTwo.Clock.Seconds))
+	local legacy2Clears = clampInt(source.trialTwoClearCount, 0, Progress.MaxClearCount, 0)
+	if typeof(source.t2clears) == "number" and math.isfinite(source.t2clears) then
+		legacy2Clears = math.max(legacy2Clears, clampInt(source.t2clears, 0, Progress.MaxClearCount, 0))
+	end
+	local legacy3Best = cleanBest(source.trialThreeBestSeconds, TrialData.TrialThree.Clock.Seconds)
+	local legacy3Clears = clampInt(source.trialThreeClearCount, 0, Progress.MaxClearCount, 0)
+
+	local one = out.trials["trial-one"]
+	one.clears = math.max(one.clears, legacyClearCount)
+	one.best = mergeBest(one.best, legacyBest)
+	out.patron = if cleanPatron(source.patron) ~= "" then cleanPatron(source.patron) else one.patron
+	if out.patron ~= "" then
+		one.patron = out.patron
+	end
+
+	local two = out.trials["trial-two"]
+	two.clears = math.max(two.clears, legacy2Clears)
+	two.best = mergeBest(two.best, legacy2Best)
+	out.trialTwoPatron = if cleanPatron(source.trialTwoPatron) ~= ""
+		then cleanPatron(source.trialTwoPatron)
+		else two.patron
+	if out.trialTwoPatron ~= "" then
+		two.patron = out.trialTwoPatron
+	end
+	out.trialTwoPurseGranted = source.trialTwoPurseGranted == true
+
+	local three = out.trials["trial-three"]
+	three.clears = math.max(three.clears, legacy3Clears)
+	three.best = mergeBest(three.best, legacy3Best)
+
+	out.bestClearSeconds = one.best
+	out.clearCount = one.clears
+	out.trialTwoBestSeconds = two.best
+	out.trialTwoClearCount = two.clears
+	out.trialThreeBestSeconds = three.best
+	out.trialThreeClearCount = three.clears
+
 	-- Legacy saves that already cleared Trial One keep their unlock.
 	local legacyCleared = out.checkpoint == "chapter1.clear" or table.find(out.unlockedChapters, 2) ~= nil
-	out.trialOneCleared = source.trialOneCleared == true or (source.trialOneCleared == nil and legacyCleared)
-	out.trialTwoBestSeconds = if typeof(source.trialTwoBestSeconds) == "number"
-			and math.isfinite(source.trialTwoBestSeconds)
-		then math.clamp(source.trialTwoBestSeconds, 0, Progress.MaxBestSeconds)
-		else 0
-	if out.trialTwoBestSeconds > TrialData.TrialTwo.Clock.Seconds then
-		out.trialTwoBestSeconds = 0
+	local explicitCleared = source.trialOneCleared
+	if explicitCleared == nil then
+		explicitCleared = source.trialOne
 	end
-	out.trialTwoClearCount = clampInt(source.trialTwoClearCount, 0, Progress.MaxClearCount, 0)
-	out.trialTwoPurseGranted = source.trialTwoPurseGranted == true
-	-- Round 103: old saves without these fields load clean at zero.
-	out.trialThreeBestSeconds = if typeof(source.trialThreeBestSeconds) == "number"
-			and math.isfinite(source.trialThreeBestSeconds)
-		then math.clamp(source.trialThreeBestSeconds, 0, Progress.MaxBestSeconds)
-		else 0
-	if out.trialThreeBestSeconds > TrialData.TrialThree.Clock.Seconds then
-		out.trialThreeBestSeconds = 0
+	if typeof(explicitCleared) == "boolean" then
+		out.trialOneCleared = explicitCleared
+	else
+		out.trialOneCleared = legacyCleared or out.clearCount > 0 or boolish(explicitCleared)
 	end
-	out.trialThreeClearCount = clampInt(source.trialThreeClearCount, 0, Progress.MaxClearCount, 0)
-	if typeof(source.trialTwoPatron) == "string" then
-		for _, id in Progress.PatronIds do
-			if source.trialTwoPatron == id then
-				out.trialTwoPatron = id
-				break
+
+	-- Records table with the old flat fields as mirrors.
+	local rawRecords: { [any]: any } = {}
+	if typeof(source.records) == "table" then
+		rawRecords = source.records :: { [any]: any }
+	end
+	local recordCarried = clampInt(
+		if source.patronCarried ~= nil then source.patronCarried else rawRecords.patronCarried,
+		0,
+		Progress.MaxClearCount,
+		0
+	)
+	local lastResult = if source.lastResult ~= nil then source.lastResult else rawRecords.lastResult
+	if lastResult ~= "clear" and lastResult ~= "fail" then
+		lastResult = ""
+	end
+	out.lastResult = if lastResult == "clear" or lastResult == "fail" then lastResult else ""
+	out.patronCarried = recordCarried
+	local recordsExtra = out.records :: { [any]: any }
+	copyUnknown(rawRecords, recordsExtra, KNOWN_RECORD_KEYS)
+	out.records.patronCarried = out.patronCarried
+	out.records.lastResult = out.lastResult
+
+	out.freeCarry = source.freeCarry == true
+
+	-- Pages collected, keyed by page id.
+	if typeof(source.pages) == "table" then
+		local count = 0
+		for key, value in source.pages :: { [any]: any } do
+			if typeof(key) == "string" and #key > 0 and #key <= 64 and value == true then
+				if count >= Progress.MaxPages then
+					break
+				end
+				out.pages[key] = true
+				count += 1
 			end
 		end
 	end
-	out.patronMarkHeld = (out.patron ~= "" and out.patron ~= "none")
-		or (out.trialTwoPatron ~= "" and out.trialTwoPatron ~= "none")
-	out.patronCarried = clampInt(source.patronCarried, 0, Progress.MaxClearCount, 0)
-	out.lastResult = if source.lastResult == "clear" or source.lastResult == "fail" then source.lastResult else ""
-	out.freeCarry = source.freeCarry == true
-	return out
+
+	-- Unknown top-level fields ride along unchanged.
+	local outAny = out :: { [any]: any }
+	copyUnknown(source, outAny, KNOWN_SAVE_KEYS)
+
+	return syncDerived(out)
 end
 
 -- Trial Two opens only after Trial One is cleared.
@@ -322,7 +582,7 @@ function Progress.recordClear(save: SaveData, elapsedSeconds: number, reward: nu
 		table.insert(out.unlockedChapters, 2)
 		table.sort(out.unlockedChapters)
 	end
-	return out
+	return syncDerived(out)
 end
 
 -- Record one cleared Trial Two: add reward up to the purse cap, count the clear,
@@ -347,7 +607,7 @@ function Progress.recordTrialTwoClear(save: SaveData, elapsedSeconds: number, re
 		table.insert(out.unlockedChapters, 2)
 		table.sort(out.unlockedChapters)
 	end
-	return out
+	return syncDerived(out)
 end
 
 -- Round 105: record one cleared Trial Three run. Adds the reward once, counts
@@ -367,7 +627,7 @@ function Progress.recordTrialThreeClear(save: SaveData, elapsedSeconds: number, 
 	end
 	out.lastResult = "clear"
 	out.savedAt = math.max(0, math.floor(now))
-	return out
+	return syncDerived(out)
 end
 
 -- Record one failed run for the platform beat. The purse, goods and records
@@ -386,7 +646,7 @@ function Progress.recordFail(save: SaveData, now: number, fromTrialTwo: boolean?
 		out.patronCarried = clampInt(out.patronCarried + 1, 0, Progress.MaxClearCount, 0)
 	end
 	out.savedAt = math.max(0, math.floor(now))
-	return out
+	return syncDerived(out)
 end
 
 -- Trial Two Patron beat. A real choice with a cost either way:
@@ -416,10 +676,8 @@ function Progress.applyTrialTwoPatron(
 		out.patron = choice
 		out.trialTwoPatron = choice
 	end
-	out.patronMarkHeld = (out.patron ~= "" and out.patron ~= "none")
-		or (out.trialTwoPatron ~= "" and out.trialTwoPatron ~= "none")
 	out.savedAt = math.max(0, math.floor(now))
-	return out
+	return syncDerived(out)
 end
 
 -- Round 18 reward aftermath: one choice on the second clear of Trial One.
@@ -460,7 +718,7 @@ function Progress.applyAftermath(
 	end
 	out.marks = clampInt(out.marks + gain, 0, Progress.MaxMarks, 0)
 	out.savedAt = math.max(0, math.floor(now))
-	return out
+	return syncDerived(out)
 end
 
 -- Round 19 third clear: stage favor. One flat Marks payment, no choice and no
@@ -470,7 +728,7 @@ function Progress.applyFavor(save: SaveData, marks: number, now: number): SaveDa
 	local gain = if typeof(marks) == "number" and math.isfinite(marks) then math.max(0, math.floor(marks)) else 0
 	out.marks = clampInt(out.marks + gain, 0, Progress.MaxMarks, 0)
 	out.savedAt = math.max(0, math.floor(now))
-	return out
+	return syncDerived(out)
 end
 
 -- Round 20 fourth clear: stage carry. One flat Marks payment and one free
@@ -481,7 +739,7 @@ function Progress.applyCarry(save: SaveData, marks: number, now: number): SaveDa
 	out.marks = clampInt(out.marks + gain, 0, Progress.MaxMarks, 0)
 	out.freeCarry = true
 	out.savedAt = math.max(0, math.floor(now))
-	return out
+	return syncDerived(out)
 end
 
 -- Apply one fixed autosave beat. Returns nil for an unknown beat.
@@ -498,7 +756,7 @@ function Progress.applyBeat(save: SaveData, beat: string, now: number): SaveData
 		table.insert(out.unlockedChapters, def.unlock)
 		table.sort(out.unlockedChapters)
 	end
-	return out
+	return syncDerived(out)
 end
 
 -- Hub heartbeat: refresh the timestamp only, never move the checkpoint back.
@@ -517,6 +775,66 @@ function Progress.merge(existing: SaveData?, incoming: SaveData?): SaveData
 		return kept
 	end
 	return cleanNew
+end
+
+-- Merge a save reloaded after a blocked lock with the progress made in this
+-- session while the save was blocked. Nothing already earned is dropped.
+function Progress.mergeRecovered(stored: SaveData?, live: SaveData?): SaveData
+	local a = Progress.sanitize(stored)
+	local b = Progress.sanitize(live)
+	if not Progress.isMeaningful(b) then
+		a.savedAt = math.max(a.savedAt, b.savedAt)
+		return a
+	end
+	if not Progress.isMeaningful(a) then
+		return b
+	end
+	local newer = if b.savedAt >= a.savedAt then b else a
+	local older = if b.savedAt >= a.savedAt then a else b
+	local out = Progress.sanitize(newer)
+	for _, id in Progress.TrialIds do
+		local n = out.trials[id]
+		local o = older.trials[id]
+		n.clears = math.max(n.clears, o.clears)
+		n.best = mergeBest(n.best, o.best)
+		if n.patron == "" then
+			n.patron = o.patron
+		end
+	end
+	out.clearCount = out.trials["trial-one"].clears
+	out.bestClearSeconds = out.trials["trial-one"].best
+	out.trialTwoClearCount = out.trials["trial-two"].clears
+	out.trialTwoBestSeconds = out.trials["trial-two"].best
+	out.trialThreeClearCount = out.trials["trial-three"].clears
+	out.trialThreeBestSeconds = out.trials["trial-three"].best
+	out.patronCarried = math.max(out.patronCarried, older.patronCarried)
+	out.records.patronCarried = out.patronCarried
+	for _, gift in older.gifts do
+		if #out.gifts < Progress.MaxGifts and not table.find(out.gifts, gift) then
+			table.insert(out.gifts, gift)
+		end
+	end
+	for _, chapter in older.unlockedChapters do
+		if not table.find(out.unlockedChapters, chapter) then
+			table.insert(out.unlockedChapters, chapter)
+		end
+	end
+	table.sort(out.unlockedChapters)
+	for key, value in older.pages do
+		if value == true then
+			out.pages[key] = true
+		end
+	end
+	local extraNew = newer :: { [any]: any }
+	local extraOld = older :: { [any]: any }
+	local outAny = out :: { [any]: any }
+	for key, value in extraOld do
+		if (typeof(key) ~= "string" or not KNOWN_SAVE_KEYS[key]) and outAny[key] == nil then
+			outAny[key] = deepCopy(value)
+		end
+	end
+	local _ = extraNew
+	return syncDerived(out)
 end
 
 return Progress

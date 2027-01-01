@@ -105,6 +105,73 @@ local function applySetting(key: string, value: number | boolean, fromServer: bo
 	end
 end
 
+local sessionBanner: TextLabel? = nil
+
+local function hideSessionBanner()
+	if sessionBanner then
+		sessionBanner.Visible = false
+	end
+end
+
+local function showSessionBanner(text: string)
+	local playerGui = game:GetService("Players").LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	if playerGui == nil then
+		return
+	end
+	if sessionBanner == nil or sessionBanner.Parent == nil then
+		local gui = Instance.new("ScreenGui")
+		gui.Name = "SessionNoticeGui"
+		gui.ResetOnSpawn = false
+		gui.DisplayOrder = 200
+		gui.IgnoreGuiInset = true
+		gui.Parent = playerGui
+		local label = Instance.new("TextLabel")
+		label.Name = "SessionNotice"
+		label.AnchorPoint = Vector2.new(0.5, 0)
+		label.Position = UDim2.new(0.5, 0, 0, 8)
+		label.Size = UDim2.new(0.9, 0, 0, 34)
+		label.BackgroundColor3 = Color3.fromRGB(38, 28, 14)
+		label.BackgroundTransparency = 0.08
+		label.BorderSizePixel = 0
+		label.TextColor3 = Palette.Warn
+		label.Font = Enum.Font.GothamBold
+		label.TextSize = 13
+		label.TextWrapped = true
+		label.TextScaled = false
+		label.ZIndex = 200
+		label.Parent = gui
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 4)
+		corner.Parent = label
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = Palette.Warn
+		stroke.Thickness = 1
+		stroke.Transparency = 0.25
+		stroke.Parent = label
+		sessionBanner = label
+	end
+	local banner = sessionBanner
+	if banner == nil then
+		return
+	end
+	banner.Text = text
+	banner.Visible = true
+end
+
+local function showSessionReason(sessionOnly: unknown, reason: unknown)
+	if sessionOnly ~= true then
+		hideSessionBanner()
+		return
+	end
+	if reason == "locked" then
+		showSessionBanner(Ui.SessionBannerLocked)
+	elseif reason == "save-failed" then
+		showSessionBanner(Ui.SessionBannerRetry)
+	else
+		showSessionBanner(Ui.SessionBannerMemory)
+	end
+end
+
 local function requestProfile()
 	local ok, snapshot = pcall(function()
 		return Net.RequestProfile:InvokeServer()
@@ -124,6 +191,7 @@ local function requestProfile()
 		if hudGuide then
 			hudGuide(if fallbackMode then Ui.GuideNoApi else fill(Ui.GuideReady, { version = Config.Version }))
 		end
+		showSessionReason(fallbackMode, if fallbackMode then "memory" else nil)
 	else
 		warn("[UIController] Could not load profile; using local defaults")
 		if hudGuide then
@@ -612,6 +680,10 @@ function UIController.start()
 		end
 	end)
 
+	Net.SessionNotice.OnClientEvent:Connect(function(sessionOnly: unknown, reason: unknown)
+		showSessionReason(sessionOnly, reason)
+	end)
+
 	Net.ServerHello.OnClientEvent:Connect(function(version: unknown, isFallback: unknown)
 		fallbackMode = isFallback == true
 		if hudGuide then
@@ -624,6 +696,7 @@ function UIController.start()
 				hudChipPing(Ui.DataSaved, Palette.CyanHolo)
 			end
 		end
+		showSessionReason(fallbackMode, if fallbackMode then "memory" else nil)
 	end)
 
 	task.spawn(requestProfile)

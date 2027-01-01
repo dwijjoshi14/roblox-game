@@ -6,17 +6,22 @@
 	Design notes:
 	- Data is loaded once, kept in memory, and written by UpdateAsync with retries.
 	- A session lock (SessionLock.luau) in its own key stops two servers from
-	  owning one profile at the same time. The autosave loop refreshes the lock.
+	  owning one profile at the same time. The background loop refreshes the lock.
+	- If the lock is busy, the player plays in memory while a background retry
+	  takes the lock and reloads the stored profile before any write. The lock is
+	  never released after a failed write; it stays until its TTL or until a retry
+	  save succeeds.
 	- A real save is never overwritten by an empty one: Progress.merge keeps the
 	  stored checkpoint when the new copy has no progress in it.
+	- Corrupt or partial payloads load as defaults, keep the raw payload under
+	  User_<id>_backup, and log one line with the reason. Missing fields are fine
+	  and migrate with defaults so a real save is never wiped.
 	- If DataStores are unreachable (Studio without API access, or a Roblox outage),
 	  the player gets an in-memory profile marked `fallback = true`.
 	  A fallback profile is NEVER written, so it cannot overwrite real data.
+	- A plain persistent banner tells the client when the session is memory-only.
 	- Studio uses its own store name (see Config.StudioStoreSuffix).
 	- The server flushes every profile on PlayerRemoving and on BindToClose.
-
-	This is the safe baseline. Before a live launch with valuable items, move to
-	session locking (ProfileStore) so two servers can never own one profile.
 --]]
 
 local DataStoreService = game:GetService("DataStoreService")
@@ -25,6 +30,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Migrations = require(Shared:WaitForChild("Migrations"))
 local Net = require(Shared:WaitForChild("Net"))
 local Progress = require(Shared:WaitForChild("Progress"))
 local SettingsSchema = require(Shared:WaitForChild("Settings"))
@@ -33,32 +39,62 @@ local DevShared = require(Shared:WaitForChild("DevHook"))
 local DevHook = require(script.Parent.Parent:WaitForChild("DevHook"))
 
 export type ProfileData = {
+	-- Schema version of this profile, always 5 after migration.
 	version: number,
+	-- Player settings map (volume, reduce motion, HUD visibility).
 	settings: { [string]: SettingsSchema.SettingValue },
+	-- How many times this player has joined.
 	joinCount: number,
+	-- Unix time of the first join ever.
 	firstJoined: number,
+	-- Unix time of the latest join.
 	lastJoined: number,
-	-- Opening cutscene flag. False until the cutscene plays to the end once.
+	-- Opening cutscene flag: false until the cutscene plays to the end once.
 	cutsceneSeen: boolean,
-	-- true once a checkpoint has been written at least once.
+	-- True once a real checkpoint exists in progress.
 	hasSave: boolean,
-	-- chapter, checkpoint, Marks, health, Gifts, unlocked chapters, savedAt.
+	-- The player's v5 progress save (marks, trials, gifts, records, pages).
 	progress: Progress.SaveData,
 }
 
 export type Record = {
+	-- Live profile data for this session.
 	data: ProfileData,
+	-- True when this session is memory-only and must never write.
 	fallback: boolean,
+	-- True when there are changes the store has not accepted yet.
 	dirty: boolean,
+	-- True once load() has filled this record.
 	loaded: boolean,
+	-- Session id that owns the session lock, when one is held.
 	sessionId: string?,
+	-- True while this server holds the session lock.
 	locked: boolean,
-	-- Round 45: bumped by every touch(); a save only clears dirty when the
-	-- generation it snapshotted is still current, so a change made while a
-	-- save is in flight is never silently marked saved.
+	-- True while the lock is blocked and the background retry keeps trying.
+	blocked: boolean,
+	-- True after a save write failed and is still being retried.
+	saveFailed: boolean,
+	-- Bumped by every touch(); a save clears dirty only for its own generation.
 	generation: number,
-	-- Round 45: one save at a time per player; later callers coalesce.
+	-- True while one save for this player is in flight.
 	saving: boolean,
+}
+
+type Snapshot = ProfileData
+
+type PendingFinal = {
+	-- Profile DataStore key waiting for a final save retry.
+	key: string,
+	-- Lock key held for this pending save.
+	lockKey: string,
+	-- Session id that owns the lock.
+	lockId: string,
+	-- Player name for the log line.
+	name: string,
+	-- Sanitised profile copy to write.
+	snapshot: Snapshot,
+	-- Unix time when the held lock expires by TTL.
+	expiresAt: number,
 }
 
 local CURRENT_VERSION = Config.DataStoreVersion
@@ -67,10 +103,10 @@ local RETRY_ATTEMPTS = 3
 local DataService = {}
 
 local records: { [Player]: Record } = {}
--- Round 45: players whose profile load is in flight, set synchronously before
--- any yield so a join during start() cannot start a second load (and a second
--- session lock) for the same player.
+-- Players whose profile load is in flight, set synchronously before any yield.
 local loading: { [Player]: boolean } = {}
+-- Final saves that failed on leave; the lock stays held while these retry.
+local pendingFinal: { PendingFinal } = {}
 local recordAdded = Instance.new("BindableEvent") -- waiters for remotes that arrive early
 
 local function storeName(): string
@@ -91,40 +127,8 @@ local function defaultData(): ProfileData
 	}
 end
 
--- Fill missing fields and run future migrations here.
 local function reconcile(raw: unknown): ProfileData
-	local data = defaultData()
-	if typeof(raw) ~= "table" then
-		return data
-	end
-	local source = raw :: { [any]: any }
-	-- Round 45: NaN/inf/huge values in a corrupt or legacy store must not ride
-	-- into every later save (a NaN joinCount fails UpdateAsync forever).
-	local function cleanCount(value: any, fallback: number): number
-		if typeof(value) ~= "number" or not math.isfinite(value) then
-			return fallback
-		end
-		return math.clamp(math.floor(value), 0, 100000000)
-	end
-	local function cleanTime(value: any, fallback: number): number
-		if typeof(value) ~= "number" or not math.isfinite(value) or value <= 0 then
-			return fallback
-		end
-		return math.floor(value)
-	end
-	data.version = cleanCount(source.version, 1)
-	data.settings = SettingsSchema.sanitize(source.settings)
-	data.joinCount = cleanCount(source.joinCount, 0)
-	data.firstJoined = cleanTime(source.firstJoined, data.firstJoined)
-	data.lastJoined = cleanTime(source.lastJoined, data.lastJoined)
-	-- Version 1 profiles have no cutsceneSeen field, so they start as false.
-	data.cutsceneSeen = source.cutsceneSeen == true
-	-- Version 3 adds the checkpoint save. Older profiles start with no save.
-	data.progress = Progress.sanitize(source.progress)
-	data.hasSave = source.hasSave == true and Progress.isMeaningful(data.progress)
-	-- Migrations: bump CURRENT_VERSION and convert old fields here.
-	data.version = CURRENT_VERSION
-	return data
+	return Migrations.migrateProfile(raw, os.time()) :: ProfileData
 end
 
 local function retry(attempts: number, label: string, fn: () -> any): (boolean, any)
@@ -149,6 +153,10 @@ local function keyFor(player: Player): string
 	return `User_{player.UserId}`
 end
 
+local function backupKeyFor(player: Player): string
+	return `User_{player.UserId}_backup`
+end
+
 local function lockKeyFor(player: Player): string
 	return `User_{player.UserId}_lock`
 end
@@ -164,6 +172,65 @@ local function getStore(): (DataStore?, string?)
 	return nil, tostring(result)
 end
 
+-- Keep the raw payload under a backup key and log one line naming the reason.
+local function backupPayload(store: DataStore, player: Player, raw: unknown, reason: string)
+	local bkey = backupKeyFor(player)
+	local ok, err = pcall(function()
+		store:UpdateAsync(bkey, function(_old: any)
+			return raw
+		end)
+	end)
+	if ok then
+		warn(`[DataService] Corrupt save backed up key={bkey} reason={reason}`)
+	else
+		warn(`[DataService] Corrupt save backup failed key={bkey} reason={reason} error={err}`)
+	end
+end
+
+local function noticeFor(record: Record): (boolean, string?)
+	if record.blocked then
+		return true, "locked"
+	elseif record.fallback then
+		return true, "memory"
+	elseif record.saveFailed then
+		return true, "save-failed"
+	end
+	return false, nil
+end
+
+local function announce(player: Player, record: Record)
+	local on, reason = noticeFor(record)
+	-- pcall: the client may not have the remote yet; the next state change retries.
+	pcall(function()
+		Net.SessionNotice:FireClient(player, on, reason)
+	end)
+end
+
+local function snapshotOf(record: Record): Snapshot
+	local snapshot = table.clone(record.data)
+	snapshot.settings = table.clone(record.data.settings)
+	snapshot.progress = Progress.sanitize(record.data.progress)
+	return snapshot
+end
+
+-- Write one snapshot with UpdateAsync, keeping firstJoined and never letting an
+-- empty progress copy overwrite a real stored save.
+local function writeSnapshot(store: DataStore, key: string, snapshot: Snapshot): (boolean, any)
+	return retry(RETRY_ATTEMPTS, "save", function()
+		return store:UpdateAsync(key, function(old: any)
+			if typeof(old) == "table" and typeof(old.firstJoined) == "number" then
+				snapshot.firstJoined = math.min(snapshot.firstJoined, old.firstJoined)
+			end
+			local oldProgress = if typeof(old) == "table" and typeof(old.progress) == "table" then old.progress else nil
+			snapshot.progress = Progress.merge(oldProgress, snapshot.progress)
+			if Progress.isMeaningful(snapshot.progress) then
+				snapshot.hasSave = true
+			end
+			return snapshot
+		end)
+	end)
+end
+
 -- Load the profile for a player. Yields. Always returns a record.
 function DataService.load(player: Player): Record
 	local existing = records[player]
@@ -174,12 +241,12 @@ function DataService.load(player: Player): Record
 	local sourceError: string? = storeErr
 	local data: ProfileData? = nil
 	local fallback = store == nil
+	local blocked = false
 	local sessionId: string? = nil
 	local locked = false
+	local corruptReason: string? = nil
 
-	-- Round 45: take the session lock BEFORE reading the profile. Reading
-	-- first let a second server hold stale data, acquire the lock after the
-	-- first server saved and released, then overwrite the newer save.
+	-- Take the session lock BEFORE reading the profile.
 	-- A locked profile falls back to memory so this server never writes over
 	-- another session; the read still happens so the menu can show the save.
 	if store then
@@ -197,8 +264,9 @@ function DataService.load(player: Player): Record
 			locked = true
 		else
 			fallback = true
+			blocked = true
 			sourceError = `Session lock busy for {player.Name}`
-			warn(`[DataService] Session lock busy for {player.Name}; using memory fallback for this session`)
+			warn(`[DataService] Session lock busy for {player.Name}; memory only while the lock retry runs`)
 		end
 	end
 
@@ -207,7 +275,19 @@ function DataService.load(player: Player): Record
 			return store:GetAsync(keyFor(player))
 		end)
 		if ok then
-			data = reconcile(loaded)
+			if loaded == nil then
+				data = defaultData()
+			else
+				local valid, reason = Migrations.inspect(loaded)
+				if not valid then
+					local cleanReason = reason or "corrupt payload"
+					backupPayload(store, player, loaded, cleanReason)
+					corruptReason = cleanReason
+					data = defaultData()
+				else
+					data = reconcile(loaded)
+				end
+			end
 		else
 			-- Read failed. Do not overwrite real data with defaults later.
 			-- Give the lock back so a rejoin is not blocked by our dead session.
@@ -229,6 +309,8 @@ function DataService.load(player: Player): Record
 		loaded = true,
 		sessionId = sessionId,
 		locked = locked,
+		blocked = blocked,
+		saveFailed = false,
 		generation = 0,
 		saving = false,
 	}
@@ -242,6 +324,8 @@ function DataService.load(player: Player): Record
 	print(
 		`[Save] source={source} marks={loadedProgress.marks} cleared={loadedProgress.clearCount} trialTwoCleared={loadedProgress.trialTwoClearCount} trialTwoBest={loadedProgress.trialTwoBestSeconds} trialThreeCleared={loadedProgress.trialThreeClearCount} trialThreeBest={loadedProgress.trialThreeBestSeconds} error={errText}`
 	)
+	local _ = corruptReason
+	announce(player, record)
 	recordAdded:Fire(player)
 	return record
 end
@@ -251,10 +335,8 @@ function DataService.get(player: Player): Record?
 end
 
 -- Save and clear `dirty` for one player. Yields. Never throws.
--- Round 45: one save at a time per player. Concurrent callers wait for the
--- in-flight save, then run one trailing save if newer changes arrived, so an
--- older snapshot can never land last and revert a newer reward, and a change
--- made during a save is never marked saved by that save completing.
+-- One save at a time per player. Concurrent callers wait for the in-flight
+-- save, then run one trailing save if newer changes arrived.
 function DataService.save(player: Player): boolean
 	local record = records[player]
 	if not record then
@@ -267,8 +349,6 @@ function DataService.save(player: Player): boolean
 		while record.saving do
 			task.wait(0.05)
 		end
-		-- The in-flight save covered everything up to its generation; only a
-		-- change that arrived during it still needs writing.
 		if not record.dirty or record.fallback then
 			return true
 		end
@@ -279,37 +359,34 @@ function DataService.save(player: Player): boolean
 	end
 	local store = getStore()
 	if not store then
+		record.saveFailed = true
+		announce(player, record)
 		return false
 	end
 	record.saving = true
 	local generation = record.generation
 	record.data.lastJoined = os.time()
-	local snapshot = table.clone(record.data)
-	snapshot.settings = table.clone(record.data.settings)
-	snapshot.progress = Progress.sanitize(record.data.progress)
-	local ok = retry(RETRY_ATTEMPTS, "save", function()
-		return store:UpdateAsync(keyFor(player), function(old)
-			-- Keep firstJoined from the stored copy if ours is newer than the store.
-			if typeof(old) == "table" and typeof((old :: any).firstJoined) == "number" then
-				snapshot.firstJoined = math.min(snapshot.firstJoined, (old :: any).firstJoined)
-			end
-			-- Never overwrite a real save with an empty one.
-			local oldProgress = if typeof(old) == "table" then (old :: any).progress else nil
-			snapshot.progress = Progress.merge(oldProgress, snapshot.progress)
-			if Progress.isMeaningful(snapshot.progress) then
-				snapshot.hasSave = true
-			end
-			return snapshot
-		end)
-	end)
+	local snapshot = snapshotOf(record)
+	local ok = writeSnapshot(store, keyFor(player), snapshot)
 	record.saving = false
-	if ok and record.generation == generation then
-		record.dirty = false
+	if ok then
+		if record.generation == generation then
+			record.dirty = false
+		end
+		if record.saveFailed then
+			record.saveFailed = false
+			announce(player, record)
+		end
+		return true
 	end
-	return ok
+	-- Progress stays dirty and the lock is NOT released. Autosave retries it.
+	record.saveFailed = true
+	announce(player, record)
+	warn(`[DataService] Save failed for {player.Name}; progress kept and write will retry`)
+	return false
 end
 
--- Mark a record as changed so the next autosave writes it.
+-- Mark a record as changed so the next save event writes it.
 function DataService.touch(player: Player)
 	local record = records[player]
 	if record then
@@ -318,15 +395,127 @@ function DataService.touch(player: Player)
 	end
 end
 
+-- Background retry for a lock-blocked profile: take the lock, reload the stored
+-- save before writing, merge in-session progress, then save once.
+function DataService._retryBlocked(player: Player): boolean
+	local record = records[player]
+	if not record or not record.blocked or player.Parent ~= Players then
+		return false
+	end
+	local store = getStore()
+	if not store then
+		return false
+	end
+	local candidate = SessionLock.newId(player.UserId)
+	local ok, owned = SessionLock.acquire(store, lockKeyFor(player), candidate, os.time(), Config.Save.LockSeconds, 1)
+	if not (ok and owned) then
+		return false
+	end
+	local loadOk, loaded = retry(1, "reload", function()
+		return store:GetAsync(keyFor(player))
+	end)
+	if not loadOk then
+		SessionLock.release(store, lockKeyFor(player), candidate)
+		return false
+	end
+	local loadedData: ProfileData
+	if loaded == nil then
+		loadedData = defaultData()
+	else
+		local valid, reason = Migrations.inspect(loaded)
+		if not valid then
+			backupPayload(store, player, loaded, reason or "corrupt payload")
+			loadedData = defaultData()
+		else
+			loadedData = reconcile(loaded)
+		end
+	end
+	local localData = record.data
+	loadedData.settings = if record.generation > 0 then table.clone(localData.settings) else loadedData.settings
+	loadedData.cutsceneSeen = loadedData.cutsceneSeen or localData.cutsceneSeen
+	loadedData.firstJoined = math.min(loadedData.firstJoined, localData.firstJoined)
+	loadedData.joinCount = math.max(loadedData.joinCount + 1, localData.joinCount)
+	loadedData.lastJoined = os.time()
+	loadedData.progress = Progress.mergeRecovered(loadedData.progress, localData.progress)
+	loadedData.hasSave = Progress.isMeaningful(loadedData.progress)
+	loadedData.version = CURRENT_VERSION
+	record.data = loadedData
+	record.sessionId = candidate
+	record.locked = true
+	record.blocked = false
+	record.fallback = false
+	record.saveFailed = false
+	record.dirty = true
+	record.generation += 1
+	announce(player, record)
+	DataService.save(player)
+	return true
+end
+
+-- Retry final saves that failed on leave. The lock stays until a save lands or
+-- its TTL expires.
+function DataService._retryPending()
+	local now = os.time()
+	for index = #pendingFinal, 1, -1 do
+		local item = pendingFinal[index]
+		if now >= item.expiresAt then
+			warn(`[DataService] Final save retry window ended for {item.name}; lock left to TTL`)
+			table.remove(pendingFinal, index)
+		else
+			local store = getStore()
+			if store then
+				local ok = writeSnapshot(store, item.key, item.snapshot)
+				if ok then
+					SessionLock.release(store, item.lockKey, item.lockId)
+					print(`[DataService] Final save recovered for {item.name}`)
+					table.remove(pendingFinal, index)
+				else
+					warn(`[DataService] Final save retry failed for {item.name}; lock kept until TTL`)
+				end
+			end
+		end
+	end
+end
+
+function DataService._pendingFinalCount(): number
+	return #pendingFinal
+end
+
 function DataService.release(player: Player)
 	loading[player] = nil
 	local record = records[player]
 	if record then
-		DataService.save(player)
-		if record.locked and record.sessionId then
-			local store = getStore()
-			if store then
+		local store: DataStore? = nil
+		if record.locked or not record.fallback then
+			store = getStore()
+		end
+		if record.fallback then
+			-- Memory-only session: no write happened, so any owned lock can go.
+			if record.locked and record.sessionId and store then
 				SessionLock.release(store, lockKeyFor(player), record.sessionId)
+			end
+		else
+			local saved = DataService.save(player)
+			if record.locked and record.sessionId then
+				if saved then
+					if store then
+						SessionLock.release(store, lockKeyFor(player), record.sessionId)
+					end
+				else
+					-- Never release the lock after a failed write. Keep it and
+					-- retry in the background until the TTL or a successful save.
+					warn(`[DataService] Final save failed for {player.Name}; keeping session lock until TTL`)
+					if store then
+						table.insert(pendingFinal, {
+							key = keyFor(player),
+							lockKey = lockKeyFor(player),
+							lockId = record.sessionId,
+							name = player.Name,
+							snapshot = snapshotOf(record),
+							expiresAt = os.time() + Config.Save.LockSeconds,
+						})
+					end
+				end
 			end
 		end
 	end
@@ -338,8 +527,6 @@ function DataService.waitFor(player: Player): Record?
 	if records[player] then
 		return records[player]
 	end
-	-- Round 45: poll, so the deadline fires even when no other player's record
-	-- arrives to wake an Event:Wait (a hung load used to hang waiters forever).
 	local deadline = os.clock() + 20
 	while not records[player] and player.Parent == Players and os.clock() < deadline do
 		task.wait(0.1)
@@ -354,16 +541,15 @@ function DataService.init()
 			task.wait(Config.AutosaveSeconds)
 			for _, player in Players:GetPlayers() do
 				local record = records[player]
-				if record and record.dirty and not record.fallback then
+				if record and record.dirty and not record.fallback and not record.blocked then
 					DataService.save(player)
 				end
 			end
 		end
 	end)
-	-- Round 45: refresh session locks on their own faster loop (60 s against a
-	-- 180 s TTL), so slow saves cannot starve the refresh past expiry. If
-	-- ownership is lost, demote the record to memory-only at once: this server
-	-- must never keep writing over the session that took over.
+	-- Refresh session locks on their own faster loop (60 s against a 180 s TTL).
+	-- If ownership is lost, demote to memory-only but keep retrying the lock and
+	-- reload before any later write.
 	task.spawn(function()
 		while true do
 			task.wait(60)
@@ -382,15 +568,37 @@ function DataService.init()
 						)
 						if not (ok and owned) then
 							record.locked = false
+							record.sessionId = nil
 							record.fallback = true
-							record.dirty = false
+							record.blocked = true
+							record.dirty = true
+							announce(player, record)
 							warn(
-								`[DataService] Session lock lost for {player.Name}; memory-only for the rest of this session`
+								`[DataService] Session lock lost for {player.Name}; memory only while the lock retry runs`
 							)
 						end
 					end
 				end
 			end
+		end
+	end)
+	-- Blocked-lock retry loop: keeps trying in the background and reloads first.
+	task.spawn(function()
+		while true do
+			task.wait(15)
+			for _, player in Players:GetPlayers() do
+				local record = records[player]
+				if record and record.blocked then
+					DataService._retryBlocked(player)
+				end
+			end
+		end
+	end)
+	-- Failed final save retry loop; the lock stays held until a save lands.
+	task.spawn(function()
+		while true do
+			task.wait(10)
+			DataService._retryPending()
 		end
 	end)
 end
@@ -410,6 +618,7 @@ function DataService.start()
 			return
 		end
 		Net.ServerHello:FireClient(player, Config.Version, record.fallback)
+		announce(player, record)
 	end
 
 	Players.PlayerAdded:Connect(function(player)
@@ -425,9 +634,6 @@ function DataService.start()
 	end)
 
 	game:BindToClose(function()
-		-- Round 45: wait for the releases to actually finish (a save with
-		-- retries plus lock release can take well over the old fixed 3 s),
-		-- capped inside the BindToClose budget.
 		for _, player in Players:GetPlayers() do
 			task.spawn(DataService.release, player)
 		end
@@ -451,7 +657,9 @@ function DataService._devGrant(player: Player, grant: any): (boolean, string)
 	rec.data.hasSave = Progress.isMeaningful(rec.data.progress)
 	rec.data.cutsceneSeen = true
 	rec.fallback = true
+	rec.blocked = false
 	rec.dirty = false
+	announce(player, rec)
 	return true, "granted in memory only"
 end
 

@@ -11,7 +11,7 @@ local Config = {
 
 	-- DataStore
 	DataStoreName = "PlayerProfile",
-	DataStoreVersion = 4,
+	DataStoreVersion = 5,
 	AutosaveSeconds = 120,
 	-- Studio uses a separate store name, so tests never touch live data.
 	StudioStoreSuffix = "_studio",
@@ -77,6 +77,7 @@ local Config = {
 		-- Trial One: client asks (TrialAction), server sends state snapshots (TrialState).
 		TrialAction = "TrialAction",
 		TrialState = "TrialState",
+		SessionNotice = "SessionNotice",
 	},
 } :: any
 

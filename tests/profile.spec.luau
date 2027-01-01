@@ -105,10 +105,12 @@ end
 type HarnessOptions = {
 	failRead: boolean?,
 	failWrite: boolean?,
+	failProfileWrite: boolean?,
 }
 
 local function newHarness(options: HarnessOptions): any
 	local warnings: { string } = {}
+	local prints: { string } = {}
 	local playersService: any = newInstance("Players")
 	local playerList: { any } = {}
 	function playersService:GetPlayers(): { any }
@@ -122,6 +124,7 @@ local function newHarness(options: HarnessOptions): any
 	local saved: { [string]: any } = {}
 	local storeNames: { string } = {}
 	local writeCount = 0
+	local failProfileWrite = options.failProfileWrite == true
 
 	local dataStoreService: any = {}
 	function dataStoreService:GetDataStore(name: string)
@@ -134,7 +137,7 @@ local function newHarness(options: HarnessOptions): any
 				return deepCopy(saved[key])
 			end,
 			UpdateAsync = function(_self: any, key: string, transform: (any) -> any)
-				if options.failWrite then
+				if options.failWrite or (failProfileWrite and string.match(key, "^User_%d+$") ~= nil) then
 					error("write failed")
 				end
 				writeCount += 1
@@ -185,6 +188,8 @@ local function newHarness(options: HarnessOptions): any
 	rawset(netModuleInstance, "Name", "Net")
 	local devHookModule = newInstance("ModuleScript")
 	rawset(devHookModule, "Name", "DevHook")
+	local migrationsModule = newInstance("ModuleScript")
+	rawset(migrationsModule, "Name", "Migrations")
 	shared:AddChild(configModule)
 	shared:AddChild(settingsModule)
 	shared:AddChild(progressModule)
@@ -192,6 +197,7 @@ local function newHarness(options: HarnessOptions): any
 	shared:AddChild(trialDataModule)
 	shared:AddChild(netModuleInstance)
 	shared:AddChild(devHookModule)
+	shared:AddChild(migrationsModule)
 
 	local modules: { [any]: any } = {}
 	local function requireFake(target: any): any
@@ -271,6 +277,14 @@ local function newHarness(options: HarnessOptions): any
 		Instance = instanceLibrary,
 		task = fakeTask,
 		os = fakeOs,
+		print = function(...: any)
+			local parts = { ... }
+			local text = ""
+			for index, part in parts do
+				text ..= (if index > 1 then " " else "") .. tostring(part)
+			end
+			table.insert(prints, text)
+		end,
 		warn = function(...: any)
 			local parts = { ... }
 			local text = ""
@@ -312,6 +326,10 @@ local function newHarness(options: HarnessOptions): any
 		require = requireFake,
 	})
 	modules[devHookModule] = loadModule("src/shared/DevHook.luau", "DevHook", {
+		script = { Parent = shared },
+		require = requireFake,
+	})
+	modules[migrationsModule] = loadModule("src/shared/Migrations.luau", "Migrations", {
 		script = { Parent = shared },
 		require = requireFake,
 	})
@@ -373,6 +391,7 @@ local function newHarness(options: HarnessOptions): any
 	local hellos: { any } = {}
 	local settingChanges: { any } = {}
 	local pongs: { any } = {}
+	local notices: { any } = {}
 
 	function net.ServerHello.FireClient(_self: any, player: any, version: any, fallback: any)
 		table.insert(hellos, { player = player, version = version, fallback = fallback })
@@ -382,6 +401,9 @@ local function newHarness(options: HarnessOptions): any
 	end
 	function net.Pong.FireClient(_self: any, player: any, sentAt: any, serverTime: any)
 		table.insert(pongs, { player = player, sentAt = sentAt, serverTime = serverTime })
+	end
+	function net.SessionNotice.FireClient(_self: any, player: any, sessionOnly: any, reason: any)
+		table.insert(notices, { player = player, sessionOnly = sessionOnly, reason = reason })
 	end
 
 	local nextUserId = 100
@@ -430,12 +452,17 @@ local function newHarness(options: HarnessOptions): any
 		hellos = hellos,
 		settingChanges = settingChanges,
 		pongs = pongs,
+		notices = notices,
+		prints = prints,
 		saved = saved,
 		storeNames = storeNames,
 		writeCount = function(): number
 			return writeCount
 		end,
 		warnings = warnings,
+		setFailProfileWrite = function(value: boolean)
+			failProfileWrite = value
+		end,
 		close = function()
 			for _, fn in bindToCloseHandlers do
 				fn()
@@ -591,6 +618,253 @@ do
 		check("fallback setting not kept", profile2.settings.ReduceMotion == false)
 		check("fallback join count resets", profile2.joinCount == 1)
 	end
+end
+
+-- 4. Corrupt and partial payloads: defaults, raw backup, one reason line.
+do
+	local h = newHarness({})
+	h.start()
+	h.saved["User_404"] = "not a table"
+	local player = h.addPlayer(404, "Corrupt")
+	check("corrupt payload loads defaults", h.dataService._isFallback(player) == false)
+	local record = h.dataService.get(player)
+	check(
+		"corrupt payload progress defaults",
+		record ~= nil and record.data.progress.version == 5 and record.data.hasSave == false
+	)
+	check("corrupt raw payload kept under backup key", h.saved["User_404_backup"] == "not a table")
+	local backupSeen = false
+	local reasonSeen = false
+	for _, line in h.warnings do
+		if string.find(line, "User_404_backup", 1, true) ~= nil then
+			backupSeen = true
+		end
+		if string.find(line, "reason=payload is not a table", 1, true) ~= nil then
+			reasonSeen = true
+		end
+	end
+	check("corrupt backup logged key and reason", backupSeen and reasonSeen)
+	local loadLine = ""
+	for _, line in h.prints do
+		if string.find(line, "[Save] source=DataStore", 1, true) ~= nil then
+			loadLine = line
+		end
+	end
+	check(
+		"load log line keeps source and error format",
+		string.find(loadLine, "[Save] source=DataStore marks=0 cleared=0", 1, true) ~= nil
+			and string.find(loadLine, "trialThreeBest=0 error=none", 1, true) ~= nil
+	)
+	h.removePlayer(player)
+
+	local h2 = newHarness({})
+	h2.start()
+	h2.saved["User_405"] = { version = 5, progress = "broken" }
+	local partial = h2.addPlayer(405, "Partial")
+	local partialRecord = h2.dataService.get(partial)
+	check(
+		"partial payload loads defaults",
+		partialRecord ~= nil
+			and partialRecord.data.progress.version == 5
+			and partialRecord.data.progress.checkpoint == ""
+	)
+	check("partial raw payload kept under backup key", h2.saved["User_405_backup"].progress == "broken")
+	local partialReason = false
+	for _, line in h2.warnings do
+		if string.find(line, "reason=progress is not a table", 1, true) ~= nil then
+			partialReason = true
+		end
+	end
+	check("partial payload logs reason", partialReason)
+end
+
+-- 5. Missing fields and unknown fields: migrate to v5, never wipe, keep unknown.
+do
+	local h = newHarness({})
+	h.start()
+	h.saved["User_406"] = {
+		version = 4,
+		settings = { ReduceMotion = true, MusicVolume = 0.4, SfxVolume = 0.7, ShowHud = true },
+		joinCount = 3,
+		firstJoined = 1699990000,
+		lastJoined = 1699999000,
+		cutsceneSeen = true,
+		hasSave = true,
+		unknownProfile = "keep-profile",
+		progress = {
+			chapter = 2,
+			checkpoint = "chapter2.clear",
+			marks = 420,
+			health = 85,
+			gifts = { "Gift of the Lamp" },
+			unlockedChapters = { 1, 2 },
+			savedAt = 1699999000,
+			patron = "moth",
+			kiosk = { bandage = 1, ironBaton = true },
+			purseGranted = true,
+			bestClearSeconds = 55,
+			clearCount = 2,
+			patronMarkHeld = true,
+			trialOneCleared = true,
+			trialTwoBestSeconds = 270,
+			trialTwoClearCount = 1,
+			trialTwoPurseGranted = true,
+			trialTwoPatron = "lamplighter",
+			patronCarried = 1,
+			lastResult = "clear",
+			freeCarry = true,
+			customProgress = "keep-progress",
+		},
+	}
+	local player = h.addPlayer(406, "OldSave")
+	local record = h.dataService.get(player)
+	check("old v4 save is not treated as corrupt", h.saved["User_406_backup"] == nil)
+	check(
+		"old v4 save migrates to version 5",
+		record ~= nil and record.data.version == 5 and record.data.progress.version == 5
+	)
+	if record then
+		local p = record.data.progress
+		check("old flat marks and gifts kept", p.marks == 420 and p.gifts[1] == "Gift of the Lamp")
+		check(
+			"old kiosk and patron kept",
+			p.kiosk.signalFlare == false and p.patron == "moth" and p.patronMarkHeld == true
+		)
+		check(
+			"trials map built for trial one",
+			p.trials["trial-one"].clears == 2
+				and p.trials["trial-one"].best == 55
+				and p.trials["trial-one"].patron == "moth"
+		)
+		check(
+			"trials map built for trial two",
+			p.trials["trial-two"].clears == 1
+				and p.trials["trial-two"].best == 270
+				and p.trials["trial-two"].patron == "lamplighter"
+		)
+		check("records table built", p.records.patronCarried == 1 and p.records.lastResult == "clear")
+		check("pages table is empty", next(p.pages) == nil)
+		check("unknown progress field kept", (p :: any).customProgress == "keep-progress")
+		check("unknown profile field kept", (record.data :: any).unknownProfile == "keep-profile")
+	end
+	h.removePlayer(player)
+	local stored = h.saved["User_406"]
+	check(
+		"re-saved profile stays v5 and keeps unknown fields",
+		stored ~= nil
+			and stored.version == 5
+			and stored.progress.version == 5
+			and stored.unknownProfile == "keep-profile"
+			and stored.progress.customProgress == "keep-progress"
+			and stored.progress.trials["trial-one"].clears == 2
+			and stored.progress.records.lastResult == "clear"
+	)
+end
+
+-- 6. Lock-blocked player retries in background and reloads before writing.
+do
+	local h = newHarness({})
+	h.start()
+	h.saved["User_407_lock"] = { id = "other-server", expiresAt = 1700001000 }
+	h.saved["User_407"] = {
+		version = 4,
+		settings = { ReduceMotion = false, MusicVolume = 0.5, SfxVolume = 0.5, ShowHud = true },
+		joinCount = 2,
+		firstJoined = 1699990000,
+		lastJoined = 1699999000,
+		cutsceneSeen = true,
+		hasSave = true,
+		progress = {
+			chapter = 1,
+			checkpoint = "chapter1.wave2",
+			marks = 321,
+			health = 100,
+			gifts = {},
+			unlockedChapters = { 1 },
+			savedAt = 1699999500,
+			kiosk = { bandage = 0, ironBaton = false, signalFlare = false },
+			trialOneCleared = false,
+			lastResult = "",
+		},
+	}
+	local player = h.addPlayer(407, "Blocked")
+	local record = h.dataService.get(player)
+	check("blocked lock starts memory only", record ~= nil and record.fallback == true and record.blocked == true)
+	check(
+		"blocked lock shows persistent banner reason",
+		#h.notices >= 1 and h.notices[#h.notices].sessionOnly == true and h.notices[#h.notices].reason == "locked"
+	)
+	if record then
+		record.data.progress.marks = 777
+		record.data.progress.savedAt = 1700000000
+		record.data.progress.trialOneCleared = true
+		record.data.progress.checkpoint = "chapter1.clear"
+		record.data.hasSave = true
+		h.dataService.touch(player)
+	end
+	-- The other session releases; the next background retry takes the lock,
+	-- reloads the stored profile first, merges local progress, then saves.
+	h.saved["User_407_lock"] = { id = "", expiresAt = 0 }
+	local recovered = h.dataService._retryBlocked(player)
+	check("background retry takes the lock and reloads", recovered == true)
+	local after = h.dataService.get(player)
+	check(
+		"blocked session becomes saved",
+		after ~= nil and after.fallback == false and after.blocked == false and after.locked == true
+	)
+	check("recovery hides session banner", #h.notices >= 1 and h.notices[#h.notices].sessionOnly == false)
+	check(
+		"blocked local progress survives recovery",
+		after ~= nil and after.data.progress.marks == 777 and after.data.progress.trialOneCleared == true
+	)
+	check(
+		"recovery saved v5 with local progress",
+		h.saved["User_407"].progress.version == 5 and h.saved["User_407"].progress.marks == 777
+	)
+	check(
+		"recovered lock is owned, not tombstone",
+		h.saved["User_407_lock"].id ~= "" and h.saved["User_407_lock"].expiresAt > 1700000000
+	)
+end
+
+-- 7. Failed final save keeps the lock, logs it, retries and never loses progress.
+do
+	local h = newHarness({ failProfileWrite = true })
+	h.start()
+	local player = h.addPlayer(408, "FailWrite")
+	local accepted = h.net.SetSetting.OnServerInvoke(player, "ReduceMotion", true)
+	check("setting accepted before failed save", accepted == true)
+	local record = h.dataService.get(player)
+	check("load took the lock", record ~= nil and record.locked == true and record.sessionId ~= nil)
+	h.removePlayer(player)
+	local lock = h.saved["User_408_lock"]
+	check("failed final save keeps lock (no tombstone)", lock ~= nil and lock.id ~= "" and lock.expiresAt > 1700000000)
+	check(
+		"failed final save leaves profile write pending",
+		h.saved["User_408"] == nil and h.dataService._pendingFinalCount() == 1
+	)
+	local keptLine = false
+	for _, line in h.warnings do
+		if string.find(line, "keeping session lock until TTL", 1, true) ~= nil then
+			keptLine = true
+		end
+	end
+	check("failed final save logs kept lock", keptLine)
+	check("failed save shows banner", #h.notices >= 1 and h.notices[#h.notices].reason == "save-failed")
+	-- The store recovers: the pending retry saves and only then releases the lock.
+	h.setFailProfileWrite(false)
+	h.dataService._retryPending()
+	check("pending save retry lands", h.saved["User_408"] ~= nil and h.saved["User_408"].settings.ReduceMotion == true)
+	check(
+		"lock released only after retry save",
+		h.saved["User_408_lock"].id == "" and h.dataService._pendingFinalCount() == 0
+	)
+	local rejoined = h.addPlayer(408, "FailWrite")
+	local profile = h.net.RequestProfile.OnServerInvoke(rejoined)
+	check(
+		"progress survived failed final save",
+		profile ~= nil and profile.fallback == false and profile.settings.ReduceMotion == true
+	)
 end
 
 if failures == 0 then

@@ -120,7 +120,7 @@ function DevHook.grantProgress(progress: any, grant: Grant?, now: number): any
 		out.trialTwoClearCount = math.max(1, out.trialTwoClearCount)
 		out.lastResult = "none"
 	end
-	return out
+	return Progress.sanitize(out)
 end
 
 -- Plan for jumping straight to a wave of a trial. nil when the wave does not exist.

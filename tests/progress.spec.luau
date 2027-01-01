@@ -16,6 +16,7 @@ local Flow = require("../src/shared/Flow")
 local LoadingLayout = require("../src/client/Menu/LoadingLayout")
 local MenuData = require("../src/shared/MenuData")
 local Progress = require("../src/shared/Progress")
+local Migrations = require("../src/shared/Migrations")
 
 local failures = 0
 
@@ -59,6 +60,235 @@ check(
 )
 check("sanitize savedAt clamp", dirty.savedAt == 0)
 check("sanitize nil gives empty", Progress.sanitize(nil).checkpoint == "")
+
+-- 2b. Schema v5 migration from literal shipped shapes.
+local v1Shape = {
+	version = 1,
+	settings = { ReduceMotion = true, MusicVolume = 0.4, SfxVolume = 0.7, ShowHud = true },
+	joinCount = 3,
+	firstJoined = 1690000001,
+	lastJoined = 1690000100,
+}
+local v2Shape = {
+	version = 2,
+	settings = { ReduceMotion = true, MusicVolume = 0.4, SfxVolume = 0.7, ShowHud = true },
+	joinCount = 4,
+	firstJoined = 1690000001,
+	lastJoined = 1690000200,
+	cutsceneSeen = true,
+}
+local v3EarlyShape = {
+	version = 3,
+	settings = { ReduceMotion = false, MusicVolume = 0.6, SfxVolume = 0.8, ShowHud = true },
+	joinCount = 5,
+	firstJoined = 1690000001,
+	lastJoined = 1690000300,
+	cutsceneSeen = true,
+	hasSave = true,
+	progress = {
+		chapter = 1,
+		checkpoint = "chapter1.wave2",
+		marks = 120,
+		health = 100,
+		gifts = { "Gift of the Lamp" },
+		unlockedChapters = { 1 },
+		savedAt = 1690000250,
+	},
+}
+local v3TrialShape = {
+	version = 3,
+	settings = { ReduceMotion = false, MusicVolume = 0.6, SfxVolume = 0.8, ShowHud = true },
+	joinCount = 6,
+	firstJoined = 1690000001,
+	lastJoined = 1690000400,
+	cutsceneSeen = true,
+	hasSave = true,
+	progress = {
+		chapter = 2,
+		checkpoint = "chapter2.clear",
+		marks = 640,
+		health = 85,
+		gifts = { "Gift of the Lamp", "Pier Nine Ticket" },
+		unlockedChapters = { 1, 2 },
+		savedAt = 1690000350,
+		patron = "moth",
+		kiosk = { bandage = 1, ironBaton = true, signalFlare = true },
+		purseGranted = true,
+		bestClearSeconds = 61.5,
+		clearCount = 3,
+		patronMarkHeld = true,
+		trialOneCleared = true,
+		trialTwoBestSeconds = 270,
+		trialTwoClearCount = 2,
+		trialTwoPurseGranted = true,
+		trialTwoPatron = "lamplighter",
+		patronCarried = 1,
+		lastResult = "clear",
+		freeCarry = true,
+	},
+}
+local v4Shape = {
+	version = 4,
+	settings = { ReduceMotion = false, MusicVolume = 0.6, SfxVolume = 0.8, ShowHud = true },
+	joinCount = 7,
+	firstJoined = 1690000001,
+	lastJoined = 1690000500,
+	cutsceneSeen = true,
+	hasSave = true,
+	futureProfileField = "keep-me",
+	progress = {
+		chapter = 2,
+		checkpoint = "chapter2.hub",
+		marks = 780,
+		health = 90,
+		gifts = { "Gift of the Lamp" },
+		unlockedChapters = { 1, 2 },
+		savedAt = 1690000450,
+		patron = "tallyman",
+		kiosk = { bandage = 0, ironBaton = true, signalFlare = true },
+		purseGranted = true,
+		bestClearSeconds = 58,
+		clearCount = 4,
+		patronMarkHeld = true,
+		trialOneCleared = true,
+		trialTwoBestSeconds = 265,
+		trialTwoClearCount = 1,
+		trialTwoPurseGranted = true,
+		trialTwoPatron = "moth",
+		trialThreeBestSeconds = 0,
+		trialThreeClearCount = 0,
+		patronCarried = 2,
+		lastResult = "clear",
+		freeCarry = true,
+		futureProgressField = { nested = true },
+	},
+}
+local v4ReadoutShape = {
+	version = 4,
+	settings = { ReduceMotion = false, MusicVolume = 0.6, SfxVolume = 0.8, ShowHud = true },
+	joinCount = 8,
+	firstJoined = 1690000001,
+	lastJoined = 1690000900,
+	cutsceneSeen = true,
+	hasSave = true,
+	progress = {
+		chapter = 1,
+		checkpoint = "chapter1.clear",
+		marks = 540,
+		health = 100,
+		gifts = { "Gift of the Lamp" },
+		unlockedChapters = { 1, 2 },
+		savedAt = 1690000800,
+		kiosk = { bandage = 1, ironBaton = false },
+		trialOne = true,
+		t2clears = 2,
+		t2best = 270,
+		lastResult = "clear",
+		signal = true,
+		trialThreeBestSeconds = 0,
+		trialThreeClearCount = 0,
+	},
+}
+local v1Migrated = Migrations.migrateProfile(v1Shape, 1700000000)
+check("v1 migrates to profile v5", v1Migrated.version == 5 and v1Migrated.progress.version == 5)
+check(
+	"v1 keeps settings, joins, times",
+	v1Migrated.settings.ReduceMotion == true
+		and v1Migrated.joinCount == 3
+		and v1Migrated.firstJoined == 1690000001
+		and v1Migrated.lastJoined == 1690000100
+)
+check(
+	"v1 adds cutscene, save flag and empty progress",
+	v1Migrated.cutsceneSeen == false
+		and v1Migrated.hasSave == false
+		and v1Migrated.progress.marks == 0
+		and v1Migrated.progress.trials["trial-one"].clears == 0
+)
+local v2Migrated = Migrations.migrateProfile(v2Shape, 1700000000)
+check(
+	"v2 keeps cutsceneSeen and stays empty progress",
+	v2Migrated.version == 5
+		and v2Migrated.cutsceneSeen == true
+		and v2Migrated.hasSave == false
+		and v2Migrated.progress.checkpoint == ""
+)
+local v3EarlyMigrated = Migrations.migrateProfile(v3EarlyShape, 1700000000)
+check(
+	"v3 early progress keeps marks, checkpoint and gifts",
+	v3EarlyMigrated.version == 5
+		and v3EarlyMigrated.progress.marks == 120
+		and v3EarlyMigrated.progress.checkpoint == "chapter1.wave2"
+		and v3EarlyMigrated.progress.gifts[1] == "Gift of the Lamp"
+		and v3EarlyMigrated.hasSave == true
+)
+local v3TrialMigrated = Migrations.migrateProfile(v3TrialShape, 1700000000)
+check(
+	"v3 trial fields land in the trials map",
+	v3TrialMigrated.progress.trials["trial-one"].clears == 3
+		and v3TrialMigrated.progress.trials["trial-one"].best == 61.5
+		and v3TrialMigrated.progress.trials["trial-one"].patron == "moth"
+		and v3TrialMigrated.progress.trials["trial-two"].clears == 2
+		and v3TrialMigrated.progress.trials["trial-two"].best == 270
+		and v3TrialMigrated.progress.trials["trial-two"].patron == "lamplighter"
+)
+check(
+	"v3 keeps kiosk, records, free carry, gifts",
+	v3TrialMigrated.progress.kiosk.bandage == 1
+		and v3TrialMigrated.progress.kiosk.ironBaton == true
+		and v3TrialMigrated.progress.kiosk.signalFlare == true
+		and v3TrialMigrated.progress.records.patronCarried == 1
+		and v3TrialMigrated.progress.records.lastResult == "clear"
+		and v3TrialMigrated.progress.freeCarry == true
+		and v3TrialMigrated.progress.marks == 640
+		and #v3TrialMigrated.progress.gifts == 2
+)
+local v4Migrated = Migrations.migrateProfile(v4Shape, 1700000000)
+check(
+	"v4 keeps trial three fields, flat mirrors and unknown fields",
+	v4Migrated.version == 5
+		and v4Migrated.futureProfileField == "keep-me"
+		and v4Migrated.progress.futureProgressField.nested == true
+		and v4Migrated.progress.trialThreeBestSeconds == 0
+		and v4Migrated.progress.trialThreeClearCount == 0
+		and v4Migrated.progress.trials["trial-one"].clears == 4
+		and v4Migrated.progress.trials["trial-one"].patron == "tallyman"
+		and v4Migrated.progress.trials["trial-two"].best == 265
+		and v4Migrated.progress.records.patronCarried == 2
+)
+local readoutMigrated = Migrations.migrateProfile(v4ReadoutShape, 1700000000)
+check(
+	"old readout keys migrate with nothing lost",
+	readoutMigrated.progress.marks == 540
+		and readoutMigrated.progress.trialOneCleared == true
+		and readoutMigrated.progress.trials["trial-two"].clears == 2
+		and readoutMigrated.progress.trials["trial-two"].best == 270
+		and readoutMigrated.progress.kiosk.signalFlare == true
+		and readoutMigrated.progress.records.lastResult == "clear"
+		and readoutMigrated.progress.trialThreeClearCount == 0
+		and readoutMigrated.progress.trialThreeBestSeconds == 0
+)
+check("fresh nil profile migrates to v5", Migrations.migrateProfile(nil, 1700000000).progress.version == 5)
+local corruptOk, corruptReason = Migrations.inspect({ version = 5, progress = "broken" })
+check("corrupt payload is rejected with a reason", corruptOk == false and corruptReason == "progress is not a table")
+local badStringOk, badStringReason = Migrations.inspect("corrupt")
+check(
+	"non-table payload is rejected with a reason",
+	badStringOk == false and badStringReason == "payload is not a table"
+)
+check(
+	"corrupt payload sanitizes to defaults",
+	Progress.sanitize("corrupt").version == 5 and Progress.sanitize("corrupt").checkpoint == ""
+)
+local v5 = Progress.sanitize(v4Migrated.progress)
+check(
+	"v5 trials, records, pages survive a sanitize round trip",
+	v5.version == 5
+		and v5.trials["trial-one"].clears == 4
+		and v5.records.lastResult == "clear"
+		and type(v5.pages) == "table"
+		and (v5 :: any).futureProgressField.nested == true
+)
 
 -- 3. Autosave beats: the fixed list and what each one writes.
 local beats = { "AfterCutscene", "Wave1", "Wave2", "Wave3", "TrialClear", "HubEnter" }
@@ -374,6 +604,39 @@ check(
 	"data service guards empty saves",
 	string.find(fs.readFile("src/server/Services/DataService.luau"), "Progress.merge", 1, true) ~= nil
 )
+
+check("net defines SessionNotice", string.find(netSource, "SessionNotice", 1, true) ~= nil)
+local dataSource = fs.readFile("src/server/Services/DataService.luau")
+check("data service prints the save readout line", string.find(dataSource, "[Save] source={source}", 1, true) ~= nil)
+check("data service keeps backup key", string.find(dataSource, "_backup", 1, true) ~= nil)
+check("data service retries blocked locks", string.find(dataSource, "_retryBlocked", 1, true) ~= nil)
+check(
+	"data service keeps lock on failed write",
+	string.find(dataSource, "keeping session lock until TTL", 1, true) ~= nil
+)
+check("data service announces session banner", string.find(dataSource, "Net.SessionNotice:FireClient", 1, true) ~= nil)
+local uiControllerSource = fs.readFile("src/client/Controllers/UIController.luau")
+check("client has the persistent session banner", string.find(uiControllerSource, "SessionNoticeGui", 1, true) ~= nil)
+check(
+	"session banner has plain warning copy",
+	string.find(fs.readFile("src/shared/TextData.luau"), "SessionBannerLocked", 1, true) ~= nil
+)
+local saveEvents = {
+	trialFail = fs.readFile("src/server/Trial/Combat.luau"),
+	kiosk = fs.readFile("src/server/Trial/Kiosk.luau"),
+	clear = fs.readFile("src/server/Trial/Patrons.luau"),
+}
+check(
+	"trial fail saves",
+	string.find(saveEvents.trialFail, "Progress.recordFail", 1, true) ~= nil
+		and string.find(saveEvents.trialFail, "saveRecord(player)", 1, true) ~= nil
+)
+check(
+	"kiosk purchase saves",
+	string.find(saveEvents.kiosk, "DataService.touch", 1, true) ~= nil
+		and string.find(saveEvents.kiosk, "saveRecord(player)", 1, true) ~= nil
+)
+check("trial clear saves", string.find(saveEvents.clear, "FlowService.autosave", 1, true) ~= nil)
 
 if failures == 0 then
 	print("progress.spec: all checks passed")
