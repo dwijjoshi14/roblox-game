@@ -1,12 +1,13 @@
 # MERIDIAN state (single source of truth)
 
-Last updated: round 126, 2027-01-01.
+Last updated: round 127, 2027-01-01.
 
 ## Build
 
-- Repo BUILD: **126** (BUILD 126, `src/shared/BuildInfo.luau`, `Number = 126`).
-- Last live BUILD verified on a real join: **126** (round 126). Place `72188282576032`, universe `10795591317`. Published via Studio `Publish Experience` (`MERIDIAN is ready to test!`); live join read BUILD 126 at 1280x901 and 1920x1080 (`~/Pictures/v126_stamp_both_sizes.png`). Round 126 publish and live join proof are recorded in `docs/design/bugfix-log-round126.md`.
-- Previous live build: BUILD 125 (commit `2e5e551`, round 125 WLD-01). Round 126 commit: the BOS-01 commit on main carrying this note.
+- Repo BUILD: **127** (BUILD 127, `src/shared/BuildInfo.luau`, `Number = 127`).
+- Last live BUILD verified on a real join: **127** (round 127). Place `72188282576032`, universe `10795591317`. Published via Studio `Publish Experience` (`MERIDIAN is ready to test!`); live join read BUILD 127 at 1280x901 and 1920x1080 (`~/Pictures/v127_stamp_both_sizes.png`). Round 127 publish and live join proof are recorded in `docs/design/bugfix-log-round127.md`.
+- Previous live build: BUILD 126 (commit `2c5f291`, round 126 BOS-01). Round 127 commit: the Conductor mesh and frame commit on main carrying this note.
+- Earlier: BUILD 125 (commit `2e5e551`, round 125 WLD-01).
 
 ## Config flags (current state)
 
@@ -98,9 +99,23 @@ Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01 (done
 - Live publish: BUILD 126 published to place `72188282576032` (`universeId 10795591317`); live join read **BUILD 126** at 1280x901 and 1920x1080 (`~/Pictures/v126_stamp_both_sizes.png`).
 - Weakest thing a player would notice: the Conductor is blocky primitive parts that glide and tilt, with no real walk or attack frames; the cold-blue tells carry more of the fight than his body does.
 
+## Round 127 (Conductor mesh and frames)
+
+- Look and rig: `blender/conductor_assets.py` builds The Conductor headless in Blender 4.2.9 as 14 mesh objects (12,668 triangles), imported as a **compact rig** of 14 MeshParts (no skinned mesh; skinning on a phone would cost bone deformation every frame and still need the 13 tells and one light). `assets/models/Conductor.rbxmx` holds the uploaded mesh templates under `ReplicatedStorage.Assets.Conductor`.
+- Look rules: tall thin 5.75-stud frame, long coat enamel `#0F384C`, ivory shirt and white gloves, deep navy peaked conductor cap, pale still face, charcoal trousers and pointed shoes; gold `#FFC857` only on the baton (Neon) and watch chain; one cold blue `Highlight` rim plus one cold blue `BatonLight` PointLight; no emitters or beams. The 13 cold blue tells are unchanged.
+- Frames: `src/shared/ConductorRig.luau` holds joint anchors, palette, 8 base clips (Idle breathing, Walk, Turn, Baton raise, Baton strike, Coat off, Stagger, Death) and 7 attack frame sets (`read_arc`, `read_line`, `call_arc`, `held_ring`, `frayed_arc`, `last_call`, `departure_ring`). Every attack has its impact key exactly at the existing tell and its end at tell + recovery; slowed windups scale with the server timer. `BossView.luau` clones the MeshParts, poses joints each frame and reads only server snapshots; the server keeps phases, damage and rewards.
+- Phase 3 coat beat: snapshot `coatOff` or `phase >= 3` plays the 0.55 s `CoatOff` clip, then hides `Coat`; arms become rolled shirt sleeves, the watch chain stays gold, and the cold rim shifts to cold white. Existing sounds only; the beat adds `SFX_Shutter_Wipe` in `TrialController.syncBossAudio`.
+- Unchanged: damage (14, 16, 17, 22, 20, 20, 26), tells, recoveries, seat scaling, gift interactions and payout.
+- Budget: 14 body + 13 tells = **27 parts**, 1 light, 0 emitters, 0 beams; worst Trial Three wave 140 + 27 = **167 <= 170** arena cap; lights 8 <= 12, emitters 3 <= 8, beams 0 <= 14. Trial Three `BossParts = 27`; `BossData.Rig` records the compact rig and 12,668 triangles.
+- Docs: `docs/design/bugfix-log-round127.md`, `docs/design/boss-art-note-round127.md`, `docs/design/boss-conductor.md` (Round 127 update). Tests: `tests/round127.spec.luau` covers rig, frame set, timing match to each tell, palette, unchanged numbers, budget and docs; `scripts/check.sh` exits 0 with ALL CHECKS PASSED.
+- Studio Play proof on `build/Place_r127.rbxlx`: 14 MeshPart rig with real mesh ids, `ColdRim` `#7FB8FF` Highlight, one `BatonLight`, `Coat` visible in phase 1 and hidden after the phase 3 beat, arm colour shirt `#E2D8C8`, phase 1 and phase 3 arc and line tells visible, baton raises during windup and falls to the floor on death; no `BossView`/`ConductorRig` client errors.
+- Live publish: BUILD 127 published to place `72188282576032` (`universeId 10795591317`) via `Publish Experience` (`MERIDIAN is ready to test!`); live join read **BUILD 127** at 1280x901 and 1920x1080 (`~/Pictures/v127_stamp_both_sizes.png`).
+- Not tested: real-phone p95 under 18 ms at 568x320 with the mesh rig live (Studio frames were only downscaled to 568x320 for a look check), and a free-camera view of the mesh (the game camera puts the player avatar in front of the Conductor at close range).
+- Weakest thing a player would notice: from the normal third-person camera the player's own avatar covers much of the Conductor at close range, so the cap and long coat outline carry his silhouette more than his face or baton.
+
 ## Next roadmap task
 
-BOS-01 is done in round 126. Next: QA-01.
+BOS-01 is done in round 126 and the Conductor mesh and frame pass is done in round 127. Next: QA-01.
 
 ## Save schema v5 (DAT-01, round 111)
 
@@ -297,3 +312,13 @@ BOS-01 is done in round 126. Next: QA-01.
 - **Checks:** `bash scripts/check.sh` exit 0, ALL CHECKS PASSED; `tests/round124.spec.luau` all checks passed (77 cues); performance budget all scenes within budget.
 - **Studio Play probe:** SoundGroups and EQ confirmed (`SfxClose -1/0/+4`, `SfxFar +1/-7/-24`); duck while legacy gold-window cue played gave `Music=0.301`, `Sfx=0.800`, all ambience `0.401` (-6 dB on music + ambience, Sfx untouched), restored to `0.600/0.800/0.800`. `AMB_Menu_Bed` (id `1516791621`) loaded, length 59.42 s, on `AmbienceMenu`; `SFX_Dodge_01` (id `9120713942`) loaded, length 2.11 s. Layer probe: LOW `CombatHit` at 20 studs added 1 Sound (`SFX_Hit_Light_Far@SfxFar:0.16`); HIGH added 2 (`SFX_Hit_Light_01@SfxClose:0.20`, `SFX_Hit_Light_Far@SfxFar:0.08`). `Trial_Fire_Far` loaded and looped on `SfxFar`. No `[AudioDirector]` warnings or audio errors. Both library ids still need a device listen on phone/live.
 - **Publish and live stamp:** published BUILD 124 to place `72188282576032` (`universeId 10795591317`, `persistedToCloud: true`); Edit DataModel `place=72188282576032 game=10795591317 build=BUILD 124`. Live join read **BUILD 124** at 1280x901 and 1920x1080 (`~/Pictures/v124_stamp_both_sizes.png`). Changelog: `docs/design/bugfix-log-round124.md`.
+
+## Round 127 (ART-01): The Conductor mesh body and frames
+
+- Mesh: `blender/conductor_assets.py` (Blender 4.2.9 headless) builds the Conductor as 14 MeshParts / 12,668 triangles in studs: peaked conductor hat, still sculpted face, enamel `#0F384C` long coat, ivory shirt/waistcoat, white gloves, charcoal trousers/shoes, gold `#FFC857` baton and watch chain only, deep navy hat. Outputs `exports/conductor/Mrd_Conductor.glb`, `.blend`, `conductor_render.png` and `conductor_meta.json`. Imported in Studio 3D Importer (Front / Top / Stud) and committed as `assets/models/Conductor.rbxmx` under `ReplicatedStorage.Assets.Conductor`.
+- Rig: **compact rig** chosen (no skinned mesh): 14 body MeshParts + 13 tell parts = **27 parts**, 1 light (`BatonLight`), 1 cold-blue `Highlight` (`ColdRim`), 0 emitters, 0 beams. Joint anchors, mesh centres, palette and frame tables live in `src/shared/ConductorRig.luau`; `src/client/Trial/BossView.luau` clones the mesh templates and drives joints from server snapshots.
+- Frames: Idle breathing (2.4 s), Walk (0.72 s), Turn (0.42 s), Baton raise (0.55 s), Baton strike (0.32 s), Coat off (0.55 s beat), Stagger (0.9 s), Death (1.6 s), plus one frame set for each of the 7 existing attacks. Hit keys land exactly at the existing tells and recovery ends at tell + recovery; slowed windups scale to `BossData.windupSeconds`.
+- Phase 3: coat-off beat plays, then `Coat` hides; torso and arms show rolled shirt sleeves, white gloves and gold watch chain stay; rim shifts cold white; tells stay cold blue `#7FB8FF`. Sound uses existing ids only: `SFX_Shutter_Wipe` added for the coat-off beat through `AudioDirector`; no new audio rows or empty ids.
+- Numbers unchanged: damage (14/16/17/22/20/20/26), tells and recovery, phase thresholds (2/3, 1/3), seat scaling (600/900/1200/1500 HP; 1.00/1.15/1.30/1.45x), Last Train / Lantern Ring / False Light, payout (280 + 50) and Retrace beat.
+- Budget: worst Trial Three wave 140 + 27 = **167 <= 170** arena cap; lights 8 <= 12; emitters 3 <= 8; beams 0 <= 14. `TrialData.TrialThree.Budget.BossParts = 27`. Phone p95 under 18 ms at 568x320 is not measured on a real phone this round.
+- Docs: `docs/design/boss-art-note-round127.md`, `docs/design/bugfix-log-round127.md`; boss design doc updated. Tests: `tests/round127.spec.luau` (rig, palette, mesh template, all clips, all 7 attack frame timings, unchanged numbers, budget, docs), run by `scripts/check.sh`. BUILD 127.

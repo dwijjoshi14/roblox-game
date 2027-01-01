@@ -2,26 +2,31 @@
 --[[
 	BossView.luau (client)
 	Round 126 BOS-01: The Conductor's client rig, tells and health bar.
+	Round 127 ART-01: real mesh body and frame set.
 
-	Server snapshots own every number: health, phase, position, facing, state,
-	attack and tell end. This module only builds and poses the person:
-	  * a slim conductor with a cap, long navy coat, white gloves and a gold
-	    baton with one cold blue light (12 body parts, no emitters, no beams);
-	  * phase 3 hides the coat and coat tail, rolls the sleeves and quickens
-	    the pose. He is a person, not a monster;
-	  * 13 flat cold blue tell parts draw the same arc, line and hollow ring
-	    language as the trial effects (4 arc segments, 8 ring dashes, 1 line);
-	  * one small health bar with the phase name.
-
-	Tell geometry matches BossData: arc angle/range, line length/half width,
-	ring radius. Tell parts hide when the snapshot is not in Windup.
+	The Conductor is a compact rig of 14 Blender MeshParts (assets/models/
+	Conductor.rbxmx) posed from named joint CFrames. Server snapshots own every
+	number: health, phase, position, facing, state, attack and tell end. This
+	module only reads the snapshot and draws:
+	  * idle breathing, walk, turn, baton raise, baton strike, coat off beat,
+	    stagger and death frames from ConductorRig;
+	  * one matching attack frame set per attack, hit frame on the existing
+	    tell and recovery on the existing recovery;
+	  * phase 3 hides the long coat after the thrown-coat beat and tints the
+	    arms to rolled shirt sleeves; the watch chain stays gold;
+	  * 13 flat cold blue tell parts (4 arc, 8 ring, 1 line), drawn from the
+	    server geometry so they match the hit test;
+	  * one cold blue baton light, one cold blue Highlight rim and one health
+	    bar GUI. No emitters, no beams.
 --]]
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
 local BossData = require(Shared:WaitForChild("BossData"))
+local ConductorRig = require(Shared:WaitForChild("ConductorRig"))
 local Net = require(Shared:WaitForChild("Net"))
 
 export type View = {
@@ -32,11 +37,36 @@ export type View = {
 
 local COLD = Color3.fromRGB(127, 184, 255)
 local COLD_WHITE = Color3.fromRGB(226, 240, 255)
-local NAVY = Color3.fromRGB(12, 20, 34)
 local ENAMEL = Color3.fromRGB(15, 56, 76)
-local CHARCOAL = Color3.fromRGB(19, 23, 30)
-local SKIN = Color3.fromRGB(226, 216, 200)
+local SHIRT = Color3.fromRGB(226, 216, 200)
 local GOLD = Color3.fromRGB(255, 200, 87)
+
+local COLOURS = {
+	Coat = ENAMEL,
+	Hat = Color3.fromRGB(10, 21, 34),
+	Torso = SHIRT,
+	Head = Color3.fromRGB(226, 212, 190),
+	Glove = Color3.fromRGB(238, 241, 245),
+	Leg = Color3.fromRGB(18, 22, 30),
+	Gold = GOLD,
+}
+
+local PART_COLOUR = {
+	Head = "Head",
+	Hat = "Hat",
+	Torso = "Torso",
+	Coat = "Coat",
+	ArmLUpper = "Coat",
+	ArmLLower = "Coat",
+	GloveL = "Glove",
+	ArmRUpper = "Coat",
+	ArmRLower = "Coat",
+	GloveR = "Glove",
+	Baton = "Gold",
+	WatchChain = "Gold",
+	LegL = "Leg",
+	LegR = "Leg",
+}
 
 local function makePart(parent: Instance, name: string, size: Vector3, color: Color3, material: Enum.Material?): Part
 	local part = Instance.new("Part")
@@ -46,6 +76,7 @@ local function makePart(parent: Instance, name: string, size: Vector3, color: Co
 	part.CanQuery = false
 	part.CanTouch = false
 	part.CastShadow = false
+	part.Massless = true
 	part.TopSurface = Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth
 	part.Size = size
@@ -54,6 +85,10 @@ local function makePart(parent: Instance, name: string, size: Vector3, color: Co
 	part.Transparency = 1
 	part.Parent = parent
 	return part
+end
+
+local function v3(values: { number }): Vector3
+	return Vector3.new(values[1], values[2], values[3])
 end
 
 local BossView = {}
@@ -65,8 +100,9 @@ function BossView.new(): View
 		trialId = "",
 		phase = "Idle",
 		rig = nil :: Model?,
-		body = {} :: { [string]: Part },
+		body = {} :: { [string]: BasePart },
 		light = nil :: PointLight?,
+		rim = nil :: Highlight?,
 		tells = {} :: { [string]: { Part } },
 		tellFolder = nil :: Folder?,
 		hud = nil :: ScreenGui?,
@@ -80,6 +116,25 @@ function BossView.new(): View
 		lastAttack = "",
 		deadClock = 0,
 		animClock = 0,
+		idleClock = 0,
+		walkClock = 0,
+		walkWeight = 0,
+		turnClock = 99,
+		enterClock = 0,
+		staggerClock = 0,
+		resolveClock = 0,
+		resolveAttack = "",
+		coatBeatClock = 99,
+		coatOffSeen = false,
+		sawSnapshot = false,
+		snapSpeed = 0,
+		lastSnapPos = nil :: Vector3?,
+		lastSnapAt = 0,
+		lastFaceX = 0,
+		lastFaceZ = 1,
+		colourPhase = -1,
+		pose = ConductorRig.sampleClip("Idle", 0),
+		tempPose = ConductorRig.sampleClip("Idle", 0),
 		pos = nil :: Vector3?,
 		faceX = 0,
 		faceZ = 1,
@@ -165,6 +220,14 @@ function BossView.new(): View
 		self.phaseLabel = phaseLabel
 	end
 
+	local function colourFor(partName: string, phase: number): Color3
+		if partName == "ArmLUpper" or partName == "ArmLLower" or partName == "ArmRUpper" or partName == "ArmRLower" then
+			return if phase >= 3 then SHIRT else ENAMEL
+		end
+		local key = PART_COLOUR[partName]
+		return COLOURS[key] or ENAMEL
+	end
+
 	local function ensureRig(): ()
 		if self.rig ~= nil and self.rig.Parent ~= nil then
 			return
@@ -172,28 +235,52 @@ function BossView.new(): View
 		local model = Instance.new("Model")
 		model.Name = "ConductorRig"
 		model.Parent = workspace
-		local body = {}
-		body.Hips = makePart(model, "Hips", Vector3.new(1.35, 0.5, 0.8), CHARCOAL)
-		body.Torso = makePart(model, "Torso", Vector3.new(1.6, 1.45, 0.82), NAVY)
-		body.Coat = makePart(model, "Coat", Vector3.new(1.82, 1.55, 0.96), Color3.fromRGB(10, 18, 30))
-		body.CoatTail = makePart(model, "CoatTail", Vector3.new(1.78, 1.65, 0.22), Color3.fromRGB(8, 14, 24))
-		body.Head = makePart(model, "Head", Vector3.new(0.82, 0.86, 0.78), SKIN)
-		body.Cap = makePart(model, "Cap", Vector3.new(0.96, 0.34, 0.9), NAVY, Enum.Material.Fabric)
-		body.Brim =
-			makePart(model, "Brim", Vector3.new(0.88, 0.1, 0.48), Color3.fromRGB(6, 10, 18), Enum.Material.Leather)
-		body.ArmL = makePart(model, "ArmL", Vector3.new(0.4, 1.34, 0.44), NAVY)
-		body.ArmR = makePart(model, "ArmR", Vector3.new(0.4, 1.34, 0.44), NAVY)
-		body.LegL = makePart(model, "LegL", Vector3.new(0.48, 1.42, 0.54), CHARCOAL)
-		body.LegR = makePart(model, "LegR", Vector3.new(0.48, 1.42, 0.54), CHARCOAL)
-		body.Baton =
-			makePart(model, "Baton", Vector3.new(0.1, 0.1, 1.9), Color3.fromRGB(255, 232, 180), Enum.Material.Neon)
+		local assets = ReplicatedStorage:FindFirstChild("Assets")
+		local templateSet = if assets ~= nil then assets:FindFirstChild("Conductor") else nil
+		local body: { [string]: BasePart } = {}
+		for _, partName in ConductorRig.Rig.Order do
+			local jointName = ConductorRig.PartJoint[partName]
+			local jointDef = ConductorRig.Rig.Joints[jointName]
+			local template = if templateSet ~= nil then templateSet:FindFirstChild(jointDef.part) else nil
+			local part: BasePart
+			if template ~= nil and template:IsA("MeshPart") then
+				local placed = template:Clone()
+				part = placed
+				part.Name = partName
+				part.CFrame = CFrame.identity
+				part.Anchored = true
+				part.CanCollide = false
+				part.CanQuery = false
+				part.CanTouch = false
+				part.CastShadow = false
+				part.Massless = true
+				placed.Parent = model
+			else
+				part = makePart(model, partName, v3(ConductorRig.Rig.Size[partName]), ENAMEL)
+			end
+			part.Color = colourFor(partName, 1)
+			part.Material = if partName == "Baton"
+				then Enum.Material.Neon
+				else if partName == "WatchChain" then Enum.Material.SmoothPlastic else Enum.Material.SmoothPlastic
+			part.Transparency = 1
+			body[partName] = part
+		end
 		local light = Instance.new("PointLight")
 		light.Name = "BatonLight"
 		light.Color = COLD
 		light.Brightness = 0
-		light.Range = 7
+		light.Range = 8
 		light.Shadows = false
 		light.Parent = body.Baton
+		local rim = Instance.new("Highlight")
+		rim.Name = "ColdRim"
+		rim.Adornee = model
+		rim.FillColor = COLD
+		rim.FillTransparency = 1
+		rim.OutlineColor = COLD
+		rim.OutlineTransparency = 0
+		rim.Enabled = true
+		rim.Parent = model
 		local tellFolder = Instance.new("Folder")
 		tellFolder.Name = "ConductorTells"
 		tellFolder.Parent = workspace
@@ -217,10 +304,12 @@ function BossView.new(): View
 		self.rig = model
 		self.body = body
 		self.light = light
+		self.rim = rim
 		self.tells = tells
 		self.tellFolder = tellFolder
 		self.pos = nil
 		self.deadClock = 0
+		self.colourPhase = -1
 	end
 
 	local function hideAllTells(): ()
@@ -310,20 +399,81 @@ function BossView.new(): View
 		end
 	end
 
+	local function applyPose(rootCF: CFrame, floorBase: CFrame, pose: { [string]: any }): ()
+		local body = self.body
+		local rig = ConductorRig.Rig
+		local centre = rig.Centre
+		local function placed(jointName: string, jointCF: CFrame): ()
+			local part = body[jointName]
+			if part == nil then
+				return
+			end
+			local c = centre[jointName]
+			part.CFrame = jointCF * CFrame.new(c[1], c[2], c[3])
+		end
+		local torsoJoint = rootCF
+			* CFrame.new(0, 2.80, 0)
+			* CFrame.Angles(pose.torsoPitch, pose.torsoYaw, pose.torsoRoll)
+		placed("Torso", torsoJoint)
+		placed("WatchChain", torsoJoint)
+		local coatJoint = torsoJoint
+			* CFrame.Angles(pose.coatPitch, pose.coatYaw, pose.coatRoll)
+			* CFrame.new(pose.coatSide, pose.coatUp, pose.coatBack)
+		placed("Coat", coatJoint)
+		local headJoint = torsoJoint
+			* CFrame.new(0, 1.64, 0)
+			* CFrame.Angles(pose.headPitch, pose.headYaw, pose.headRoll)
+		placed("Head", headJoint)
+		local hatJoint = headJoint * CFrame.new(0, 0.74, 0) * CFrame.Angles(pose.hatPitch, 0, pose.hatRoll)
+		placed("Hat", hatJoint)
+		local armLUpper = torsoJoint
+			* CFrame.new(0.93, 1.43, 0)
+			* CFrame.Angles(pose.armLPitch, pose.armLYaw, pose.armLRoll)
+		placed("ArmLUpper", armLUpper)
+		local armLLower = armLUpper * CFrame.new(0.07, -0.89, 0) * CFrame.Angles(pose.elbowL, 0, 0)
+		placed("ArmLLower", armLLower)
+		local gloveL = armLLower * CFrame.new(0, -0.87, -0.02)
+		placed("GloveL", gloveL)
+		local armRUpper = torsoJoint
+			* CFrame.new(-0.93, 1.43, 0)
+			* CFrame.Angles(pose.armRPitch, pose.armRYaw, pose.armRRoll)
+		placed("ArmRUpper", armRUpper)
+		local armRLower = armRUpper * CFrame.new(-0.07, -0.89, 0) * CFrame.Angles(pose.elbowR, 0, 0)
+		placed("ArmRLower", armRLower)
+		local gloveR = armRLower * CFrame.new(0, -0.87, -0.02)
+		placed("GloveR", gloveR)
+		local batonJoint = gloveR * CFrame.new(0, -0.05, -0.03) * CFrame.Angles(pose.batonPitch, 0, pose.batonRoll)
+		local batonPart = body.Baton
+		if batonPart ~= nil then
+			local drop = math.clamp(pose.batonDrop, 0, 1)
+			local batonCF = batonJoint * CFrame.new(centre.Baton[1], centre.Baton[2], centre.Baton[3])
+			if drop > 0.001 then
+				local floorBaton = floorBase * CFrame.new(-1.05, 0.16, -0.35) * CFrame.Angles(0, 0, math.rad(90))
+				batonCF = batonCF:Lerp(floorBaton, drop)
+			end
+			batonPart.CFrame = batonCF
+		end
+		local legL = rootCF * CFrame.new(0.36, 2.72, 0) * CFrame.Angles(pose.legLPitch, 0, pose.legLRoll)
+		placed("LegL", legL)
+		local legR = rootCF * CFrame.new(-0.36, 2.72, 0) * CFrame.Angles(pose.legRPitch, 0, pose.legRRoll)
+		placed("LegR", legR)
+	end
+
 	local function pose(boss: Net.BossSnapshot, dt: number): ()
 		local rig = self.rig
 		local body = self.body
 		if rig == nil then
 			return
 		end
+		local step = math.min(math.max(dt, 0), 0.1)
 		local tx, ty, tz = boss.x, boss.y, boss.z
+		local floorTarget = Vector3.new(tx, ty - 3.1, tz)
 		if self.pos == nil then
-			self.pos = Vector3.new(tx, ty, tz)
+			self.pos = floorTarget
 			self.faceX, self.faceZ = boss.faceX, boss.faceZ
 		else
 			local k = 1 - math.exp(-math.max(dt, 0.001) * 16)
-			local target = Vector3.new(tx, ty, tz)
-			self.pos = (self.pos :: Vector3):Lerp(target, k)
+			self.pos = (self.pos :: Vector3):Lerp(floorTarget, k)
 			local nfx, nfz = boss.faceX, boss.faceZ
 			local fl = math.sqrt(nfx * nfx + nfz * nfz)
 			if fl > 0.01 then
@@ -340,120 +490,105 @@ function BossView.new(): View
 			fx, fz = fx / len, fz / len
 		end
 		local pos = self.pos :: Vector3
-		local root = CFrame.lookAt(pos, pos + Vector3.new(fx, 0, fz))
+		local floorBase = CFrame.new(pos) * CFrame.lookAt(Vector3.zero, Vector3.new(fx, 0, fz))
 		local state = boss.state
 		local attackName: string = tostring(boss.attack)
 		local phase = boss.phase
 		local dead = boss.dead == true
 		local coatOff = boss.coatOff == true or phase >= 3
-		self.animClock += dt * (if state == "Idle" then (if phase >= 3 then 11 else 7.5) else 3)
-		local walk = math.sin(self.animClock) * (if state == "Idle" then 1 else 0)
-		local bob = math.abs(math.sin(self.animClock)) * 0.06 * (if state == "Idle" then 1 else 0)
-		local armLX, armRX, armLZ, armRZ = walk * 0.55, -walk * 0.55, 0.08, -0.08
-		local lean, twist, squash = 0, 0, 0
-		local tell = nil
-		if state == "Windup" and attackName ~= "" then
-			tell = BossData.attack(attackName)
-			local total = math.max(0.05, boss.tellTotal)
-			local left = math.max(
-				0,
-				if boss.tellEndsAt > 0 then boss.tellEndsAt - workspace:GetServerTimeNow() else boss.tellLeft
-			)
-			local charge = math.clamp(1 - left / total, 0, 1)
-			local urgency = if phase >= 3 then 1.5 else 1
-			armRX = 0
-			armRZ = 0
-			if tell ~= nil then
-				if tell.kind == "arc" then
-					armRX = -0.85 * urgency
-					armRZ = 2.15
-					twist = (0.45 + charge * 0.25) * (if phase >= 3 then -1 else 1)
-				elseif tell.kind == "ring" then
-					armRX = 2.95
-					armRZ = 0.22
-					lean = -0.12 * charge
-					squash = 0.04 * charge
-				elseif tell.kind == "line" then
-					armRX = 1.5
-					armRZ = 0.12
-					lean = 0.06 * charge
-					twist = 0.12 * charge
-				end
-			end
-			local shake = charge * (if phase >= 3 then 0.045 else 0.022)
-			pos += Vector3.new(math.sin(self.time * 47) * shake, 0, math.cos(self.time * 53) * shake)
-		elseif state == "Stagger" then
-			lean = 0.36
-			armLX, armRX = 0.35, 0.35
-			armLZ, armRZ = 0.5, -0.5
-		elseif state == "Recover" then
-			local recoverName = tostring(boss.attack)
-			if recoverName == "read_arc" or recoverName == "call_arc" or recoverName == "frayed_arc" then
-				armRX, armRZ = 1.15, 0.9
-			elseif recoverName == "held_ring" or recoverName == "departure_ring" then
-				armRX = 1.35
-			else
-				armRX = 1.2
-			end
-			lean = 0.12
-		elseif state == "Enter" then
-			armLX, armRX = 0.22, -0.2
-		end
+		local coatBeat = coatOff and self.coatBeatClock < ConductorRig.CoatOffSeconds
+
+		self.turnClock += step
+		self.enterClock += step
+		self.staggerClock += step
+		self.resolveClock += step
+		self.coatBeatClock += step
+		local moving = (state == "Idle" or state == "Enter") and self.snapSpeed > 0.7 and not dead
+		local targetWalk = if moving then 1 else 0
+		self.walkWeight += (targetWalk - self.walkWeight) * (1 - math.exp(-step * 10))
+		local phaseScale = if phase >= 3 then 1.3 else 1.0
+		self.idleClock += step * (if phase >= 3 then 1.35 else 1.0)
+		self.walkClock += step * phaseScale
+
+		local out = self.pose
 		if dead then
 			self.deadClock += dt
-			local fall = math.clamp(self.deadClock / 0.45, 0, 1)
-			local ease = 1 - (1 - fall) * (1 - fall)
-			root = root * CFrame.new(0, -0.4 * ease, 0) * CFrame.Angles(math.rad(-82) * ease, 0, math.rad(8) * ease)
-			armLX, armRX, armLZ, armRZ = 0.15, 0.1, 1.1, -0.9
-			walk = 0
-			bob = 0
+			local clipT = math.min(self.deadClock, ConductorRig.DeathSeconds)
+			ConductorRig.sampleClip("Death", clipT, out)
+		elseif coatBeat then
+			ConductorRig.sampleClip("CoatOff", math.min(self.coatBeatClock, ConductorRig.CoatOffSeconds), out)
+		elseif state == "Windup" and attackName ~= "" then
+			local frames = ConductorRig.AttackFrames[attackName]
+			if frames ~= nil then
+				local actualTotal = BossData.windupSeconds(attackName, boss.slowed == true)
+				local left = math.max(
+					0,
+					if boss.tellEndsAt > 0 then boss.tellEndsAt - workspace:GetServerTimeNow() else boss.tellLeft
+				)
+				local elapsed = math.clamp(actualTotal - left, 0, actualTotal)
+				local clipT = if actualTotal > 0 then (elapsed / actualTotal) * frames.Tell else 0
+				ConductorRig.sampleAttack(attackName, clipT, out)
+			else
+				ConductorRig.sampleClip("Idle", self.idleClock, out)
+			end
+		elseif state == "Recover" then
+			local name = if self.resolveAttack ~= "" then self.resolveAttack else attackName
+			local frames = ConductorRig.AttackFrames[name]
+			if frames ~= nil then
+				ConductorRig.sampleAttack(name, frames.Tell + self.resolveClock, out)
+			else
+				ConductorRig.sampleClip("Idle", self.idleClock, out)
+			end
+		elseif state == "Stagger" then
+			ConductorRig.sampleClip("Stagger", math.min(self.staggerClock, ConductorRig.StaggerSeconds), out)
+		elseif state == "Enter" then
+			ConductorRig.sampleClip("BatonRaise", math.min(self.enterClock, 0.55), out)
+		else
+			ConductorRig.sampleClip("Idle", self.idleClock, out)
+			if self.walkWeight > 0.01 then
+				ConductorRig.sampleClip("Walk", self.walkClock, self.tempPose)
+				ConductorRig.blend(out, self.tempPose, self.walkWeight, out)
+			end
+			if self.turnClock < ConductorRig.TurnSeconds then
+				local u = math.clamp(self.turnClock / ConductorRig.TurnSeconds, 0, 1)
+				local weight = math.sin(u * math.pi)
+				ConductorRig.sampleClip("Turn", self.turnClock, self.tempPose)
+				ConductorRig.blend(out, self.tempPose, weight * 0.85, out)
+			end
+			if phase >= 3 then
+				out.torsoPitch -= 0.04
+				out.headPitch -= 0.03
+				out.armLRoll += 0.07
+				out.armRRoll -= 0.07
+				out.elbowL += 0.1
+				out.elbowR += 0.12
+			end
 		end
-		local rootBase = root * CFrame.new(0, bob, 0)
-		local showCoat = not coatOff and not dead
-		body.Coat.Transparency = if showCoat then 0 else 1
-		body.CoatTail.Transparency = if showCoat then 0 else 1
-		body.Brim.Transparency = if dead then 1 else 0
-		body.Cap.Transparency = if dead then 0.25 else 0
-		local torsoColor = if coatOff then Color3.fromRGB(220, 214, 198) else NAVY
-		body.Torso.Color = torsoColor
-		body.ArmL.Color = if coatOff then Color3.fromRGB(224, 220, 208) else NAVY
-		body.ArmR.Color = if coatOff then Color3.fromRGB(224, 220, 208) else NAVY
-		body.Torso.Transparency = 0
-		body.Head.Transparency = 0
-		body.Hips.Transparency = 0
-		body.ArmL.Transparency = 0
-		body.ArmR.Transparency = 0
-		body.LegL.Transparency = 0
-		body.LegR.Transparency = 0
-		local function placed(name: string, localCF: CFrame): ()
-			local part = body[name]
-			part.CFrame = rootBase * localCF
+
+		-- Phase colour pass (only when the phase changes).
+		if self.colourPhase ~= phase then
+			self.colourPhase = phase
+			for partName, part in body do
+				part.Color = colourFor(partName, phase)
+			end
 		end
-		placed("Hips", CFrame.new(0, -0.58, 0))
-		placed("Torso", CFrame.new(0, 0.42 + squash, 0) * CFrame.Angles(lean, twist, 0))
-		placed("Coat", CFrame.new(0, 0.32 + squash, 0.03) * CFrame.Angles(lean, twist, 0))
-		placed("CoatTail", CFrame.new(0, -0.88, 0.34) * CFrame.Angles(lean + 0.08, twist, 0))
-		placed(
-			"Head",
-			CFrame.new(0, 1.52 + squash, 0)
-				* CFrame.Angles(lean * 0.5, twist * 0.4 + (if state == "Windup" then 0.1 else 0), 0)
-		)
-		placed("Cap", CFrame.new(0, 2.04 + squash, 0.02) * CFrame.Angles(lean * 0.5, twist * 0.4, 0))
-		placed("Brim", CFrame.new(0, 1.92 + squash, -0.42) * CFrame.Angles(lean * 0.5 - 0.12, twist * 0.4, 0))
-		local hipL = CFrame.new(-0.42, -0.78, 0) * CFrame.Angles(walk * 0.5, 0, 0.03)
-		local hipR = CFrame.new(0.42, -0.78, 0) * CFrame.Angles(-walk * 0.5, 0, -0.03)
-		placed("LegL", hipL * CFrame.new(0, -0.7, 0))
-		placed("LegR", hipR * CFrame.new(0, -0.7, 0))
-		local shoulderL = CFrame.new(-1.02, 0.95 + squash, 0)
-			* CFrame.Angles(lean, twist, 0)
-			* CFrame.Angles(armLX, 0, armLZ)
-		local shoulderR = CFrame.new(1.02, 0.95 + squash, 0)
-			* CFrame.Angles(lean, twist, 0)
-			* CFrame.Angles(armRX, 0, armRZ)
-		placed("ArmL", shoulderL * CFrame.new(0, -0.67, 0))
-		placed("ArmR", shoulderR * CFrame.new(0, -0.67, 0))
-		body.Baton.CFrame = rootBase * shoulderR * CFrame.new(0, -1.25, -0.3) * CFrame.Angles(math.rad(75), 0, 0)
-		body.Baton.Transparency = if dead then 0.35 else 0
+
+		local showCoat = not coatOff or coatBeat
+		for _, partName in ConductorRig.Rig.Order do
+			local part = body[partName]
+			if part ~= nil then
+				if partName == "Coat" then
+					part.Transparency = if showCoat then 0 else 1
+				else
+					part.Transparency = 0
+				end
+			end
+		end
+		local rootCF = floorBase
+			* CFrame.new(0, out.rootY, -out.rootForward)
+			* CFrame.Angles(out.rootPitch, out.rootYaw, out.rootRoll)
+		applyPose(rootCF, floorBase, out)
+
 		local light = self.light
 		if light ~= nil then
 			if dead then
@@ -465,6 +600,12 @@ function BossView.new(): View
 				light.Color = if phase >= 3 then COLD_WHITE else COLD
 			end
 		end
+		local rim = self.rim
+		if rim ~= nil then
+			rim.OutlineColor = if phase >= 3 then COLD_WHITE else COLD
+			rim.Enabled = true
+		end
+
 		-- Tells are drawn from the server geometry so they match the hit test.
 		hideAllTells()
 		if not dead then
@@ -481,6 +622,7 @@ function BossView.new(): View
 				showTell(self.flashAttack, boss, 0.08, true)
 			end
 		end
+
 		-- HUD bar.
 		if self.hud ~= nil and self.barFill ~= nil and self.phaseLabel ~= nil then
 			local ratio = math.clamp(boss.hp / math.max(1, boss.maxHp), 0, 1)
@@ -516,8 +658,44 @@ function BossView.new(): View
 		if self.hud ~= nil then
 			self.hud.Enabled = true
 		end
+		local now = workspace:GetServerTimeNow()
+		local snapPos = Vector3.new(boss.x, boss.y, boss.z)
+		if self.lastSnapPos ~= nil then
+			local gap = math.clamp(now - self.lastSnapAt, 0.05, 0.6)
+			local delta = snapPos - (self.lastSnapPos :: Vector3)
+			local horizontal = Vector3.new(delta.X, 0, delta.Z).Magnitude
+			local speed = horizontal / gap
+			self.snapSpeed = math.clamp(speed, 0, 12)
+			local nfx, nfz = boss.faceX, boss.faceZ
+			local fl = math.sqrt(nfx * nfx + nfz * nfz)
+			if fl > 0.01 then
+				nfx, nfz = nfx / fl, nfz / fl
+			end
+			local dot = nfx * self.lastFaceX + nfz * self.lastFaceZ
+			local movingNow = self.snapSpeed > 0.7
+			if dot < 0.92 and boss.state == "Idle" and not movingNow and boss.dead ~= true then
+				self.turnClock = 0
+			end
+			self.lastFaceX, self.lastFaceZ = nfx, nfz
+		else
+			self.lastFaceX, self.lastFaceZ = boss.faceX, boss.faceZ
+		end
+		self.lastSnapPos = snapPos
+		self.lastSnapAt = now
 		if boss.phase ~= self.lastPhase then
+			local oldPhase = self.lastPhase
 			self.lastPhase = boss.phase
+			if boss.phase >= 3 and oldPhase < 3 and self.sawSnapshot then
+				self.coatBeatClock = 0
+			end
+		end
+		if (boss.coatOff == true or boss.phase >= 3) and not self.coatOffSeen then
+			self.coatOffSeen = true
+			if not self.sawSnapshot then
+				self.coatBeatClock = 99
+			end
+		elseif boss.coatOff ~= true and boss.phase < 3 then
+			self.coatOffSeen = false
 		end
 		if boss.attackId ~= self.lastAttackId then
 			self.lastAttackId = boss.attackId
@@ -525,12 +703,21 @@ function BossView.new(): View
 		end
 		if boss.resolveId ~= self.lastResolveId then
 			self.lastResolveId = boss.resolveId
+			self.resolveAttack = if boss.attack ~= "" then boss.attack else self.lastAttack
+			self.resolveClock = 0
 			self.flashAttack = if boss.attack ~= "" then boss.attack else self.lastAttack
 			self.flashUntil = self.time + 0.16
+		end
+		if boss.state == "Stagger" and self.staggerClock > 1.2 then
+			self.staggerClock = 0
+		end
+		if boss.state == "Enter" and self.enterClock > 2 then
+			self.enterClock = 0
 		end
 		if boss.dead ~= true then
 			self.deadClock = 0
 		end
+		self.sawSnapshot = true
 		if self.rig == nil or self.body.Torso == nil then
 			return
 		end
@@ -553,6 +740,7 @@ function BossView.new(): View
 			self.rig = nil
 			self.body = {}
 			self.light = nil
+			self.rim = nil
 		end
 		if self.tellFolder ~= nil then
 			self.tellFolder:Destroy()
@@ -575,6 +763,19 @@ function BossView.new(): View
 		self.lastPhase = 1
 		self.trialId = ""
 		self.phase = "Idle"
+		self.lastSnapPos = nil
+		self.snapSpeed = 0
+		self.walkWeight = 0
+		self.turnClock = 99
+		self.coatBeatClock = 99
+		self.coatOffSeen = false
+		self.sawSnapshot = false
+		self.colourPhase = -1
+		self.deadClock = 0
+		self.enterClock = 0
+		self.staggerClock = 0
+		self.resolveClock = 0
+		self.resolveAttack = ""
 	end
 
 	return view

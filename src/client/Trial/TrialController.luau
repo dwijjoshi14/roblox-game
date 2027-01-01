@@ -786,6 +786,10 @@ local function syncBossAudio(data: Net.TrialSnapshot)
 		end
 		bossCuePhase = boss.phase
 		AudioDirector.play("SFX_Sys_Warning_01", { Volume = 0.5, Pitch = 1.08 - boss.phase * 0.05 })
+		if boss.phase >= 3 then
+			-- Round 127 ART-01: the coat comes off on an existing uploaded whoosh.
+			AudioDirector.play("SFX_Shutter_Wipe", { Volume = 0.5, Pitch = 0.84 })
+		end
 	end
 	if boss.attackId ~= bossAttackSeen then
 		bossAttackSeen = boss.attackId

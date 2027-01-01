@@ -1,0 +1,385 @@
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
+	<Item class="Model" referent="RBX0">
+		<Properties>
+			<string name="Name">Conductor</string>
+		</Properties>
+		<Item class="MeshPart" referent="RBX1">
+			<Properties>
+				<string name="Name">Cond_Head</string>
+				<Content name="MeshId">
+					<url>rbxassetid://88749996929681</url>
+				</Content>
+				<Vector3 name="size">
+					<X>0.65</X>
+					<Y>0.98492527</Y>
+					<Z>0.73</Z>
+				</Vector3>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<bool name="CanQuery">false</bool>
+				<bool name="CanTouch">false</bool>
+				<bool name="CastShadow">false</bool>
+				<bool name="Massless">true</bool>
+				<token name="Material">272</token>
+				<Color3uint8 name="Color3uint8">4293055678</Color3uint8>
+				<CoordinateFrame name="CFrame">
+					<X>0</X><Y>0</Y><Z>0</Z>
+					<R00>1</R00><R01>0</R01><R02>0</R02>
+					<R10>0</R10><R11>1</R11><R12>0</R12>
+					<R20>0</R20><R21>0</R21><R22>1</R22>
+				</CoordinateFrame>
+			</Properties>
+		</Item>
+		<Item class="MeshPart" referent="RBX2">
+			<Properties>
+				<string name="Name">Cond_Hat</string>
+				<Content name="MeshId">
+					<url>rbxassetid://88113907258645</url>
+				</Content>
+				<Vector3 name="size">
+					<X>0.966</X>
+					<Y>0.6373472</Y>
+					<Z>1.2932932</Z>
+				</Vector3>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<bool name="CanQuery">false</bool>
+				<bool name="CanTouch">false</bool>
+				<bool name="CastShadow">false</bool>
+				<bool name="Massless">true</bool>
+				<token name="Material">272</token>
+				<Color3uint8 name="Color3uint8">4278850850</Color3uint8>
+				<CoordinateFrame name="CFrame">
+					<X>0</X><Y>0</Y><Z>0</Z>
+					<R00>1</R00><R01>0</R01><R02>0</R02>
+					<R10>0</R10><R11>1</R11><R12>0</R12>
+					<R20>0</R20><R21>0</R21><R22>1</R22>
+				</CoordinateFrame>
+			</Properties>
+		</Item>
+		<Item class="MeshPart" referent="RBX3">
+			<Properties>
+				<string name="Name">Cond_Torso</string>
+				<Content name="MeshId">
+					<url>rbxassetid://115892656934971</url>
+				</Content>
+				<Vector3 name="size">
+					<X>1.46</X>
+					<Y>1.9391346</Y>
+					<Z>0.8687988</Z>
+				</Vector3>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<bool name="CanQuery">false</bool>
+				<bool name="CanTouch">false</bool>
+				<bool name="CastShadow">false</bool>
+				<bool name="Massless">true</bool>
+				<token name="Material">272</token>
+				<Color3uint8 name="Color3uint8">4293056712</Color3uint8>
+				<CoordinateFrame name="CFrame">
+					<X>0</X><Y>0</Y><Z>0</Z>
+					<R00>1</R00><R01>0</R01><R02>0</R02>
+					<R10>0</R10><R11>1</R11><R12>0</R12>
+					<R20>0</R20><R21>0</R21><R22>1</R22>
+				</CoordinateFrame>
+			</Properties>
+		</Item>
+		<Item class="MeshPart" referent="RBX4">
+			<Properties>
+				<string name="Name">Cond_Coat</string>
+				<Content name="MeshId">
+					<url>rbxassetid://91800127277730</url>
+				</Content>
+				<Vector3 name="size">
+					<X>2.1414955</X>
+					<Y>4.0432682</Y>
+					<Z>1.2039307</Z>
+				</Vector3>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<bool name="CanQuery">false</bool>
+				<bool name="CanTouch">false</bool>
+				<bool name="CastShadow">false</bool>
+				<bool name="Massless">true</bool>
+				<token name="Material">272</token>
+				<Color3uint8 name="Color3uint8">4279187532</Color3uint8>
+				<CoordinateFrame name="CFrame">
+					<X>0</X><Y>0</Y><Z>0</Z>
+					<R00>1</R00><R01>0</R01><R02>0</R02>
+					<R10>0</R10><R11>1</R11><R12>0</R12>
+					<R20>0</R20><R21>0</R21><R22>1</R22>
+				</CoordinateFrame>
+			</Properties>
+		</Item>
+		<Item class="MeshPart" referent="RBX5">
+			<Properties>
+				<string name="Name">Cond_ArmLUpper</string>
+				<Content name="MeshId">
+					<url>rbxassetid://78548924652046</url>
+				</Content>
+				<Vector3 name="size">
+					<X>0.5</X>
+					<Y>1.13328695</Y>
+					<Z>0.48</Z>
+				</Vector3>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<bool name="CanQuery">false</bool>
+				<bool name="CanTouch">false</bool>
+				<bool name="CastShadow">false</bool>
+				<bool name="Massless">true</bool>
+				<token name="Material">272</token>
+				<Color3uint8 name="Color3uint8">4279187532</Color3uint8>
+				<CoordinateFrame name="CFrame">
+					<X>0</X><Y>0</Y><Z>0</Z>
+					<R00>1</R00><R01>0</R01><R02>0</R02>
+					<R10>0</R10><R11>1</R11><R12>0</R12>
+					<R20>0</R20><R21>0</R21><R22>1</R22>
+				</CoordinateFrame>
+			</Properties>
+		</Item>
+		<Item class="MeshPart" referent="RBX6">
+			<Properties>
+				<string name="Name">Cond_ArmLLower</string>
+				<Content name="MeshId">
+					<url>rbxassetid://121305754094758</url>
+				</Content>
+				<Vector3 name="size">
+					<X>0.36</X>
+					<Y>0.86731005</Y>
+					<Z>0.345644</Z>
+				</Vector3>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<bool name="CanQuery">false</bool>
+				<bool name="CanTouch">false</bool>
+				<bool name="CastShadow">false</bool>
+				<bool name="Massless">true</bool>
+				<token name="Material">272</token>
+				<Color3uint8 name="Color3uint8">4279187532</Color3uint8>
+				<CoordinateFrame name="CFrame">
+					<X>0</X><Y>0</Y><Z>0</Z>
+					<R00>1</R00><R01>0</R01><R02>0</R02>
+					<R10>0</R10><R11>1</R11><R12>0</R12>
+					<R20>0</R20><R21>0</R21><R22>1</R22>
+				</CoordinateFrame>
+			</Properties>
+		</Item>
+		<Item class="MeshPart" referent="RBX7">
+			<Properties>
+				<string name="Name">Cond_GloveL</string>
+				<Content name="MeshId">
+					<url>rbxassetid://84943937354431</url>
+				</Content>
+				<Vector3 name="size">
+					<X>0.31807226</X>
+					<Y>0.44346857</Y>
+					<Z>0.30575943</Z>
+				</Vector3>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<bool name="CanQuery">false</bool>
+				<bool name="CanTouch">false</bool>
+				<bool name="CastShadow">false</bool>
+				<bool name="Massless">true</bool>
+				<token name="Material">272</token>
+				<Color3uint8 name="Color3uint8">4293849589</Color3uint8>
+				<CoordinateFrame name="CFrame">
+					<X>0</X><Y>0</Y><Z>0</Z>
+					<R00>1</R00><R01>0</R01><R02>0</R02>
+					<R10>0</R10><R11>1</R11><R12>0</R12>
+					<R20>0</R20><R21>0</R21><R22>1</R22>
+				</CoordinateFrame>
+			</Properties>
+		</Item>
+		<Item class="MeshPart" referent="RBX8">
+			<Properties>
+				<string name="Name">Cond_ArmRUpper</string>
+				<Content name="MeshId">
+					<url>rbxassetid://95937494231833</url>
+				</Content>
+				<Vector3 name="size">
+					<X>0.5</X>
+					<Y>1.13328695</Y>
+					<Z>0.48</Z>
+				</Vector3>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<bool name="CanQuery">false</bool>
+				<bool name="CanTouch">false</bool>
+				<bool name="CastShadow">false</bool>
+				<bool name="Massless">true</bool>
+				<token name="Material">272</token>
+				<Color3uint8 name="Color3uint8">4279187532</Color3uint8>
+				<CoordinateFrame name="CFrame">
+					<X>0</X><Y>0</Y><Z>0</Z>
+					<R00>1</R00><R01>0</R01><R02>0</R02>
+					<R10>0</R10><R11>1</R11><R12>0</R12>
+					<R20>0</R20><R21>0</R21><R22>1</R22>
+				</CoordinateFrame>
+			</Properties>
+		</Item>
+		<Item class="MeshPart" referent="RBX9">
+			<Properties>
+				<string name="Name">Cond_ArmRLower</string>
+				<Content name="MeshId">
+					<url>rbxassetid://101803089926962</url>
+				</Content>
+				<Vector3 name="size">
+					<X>0.36</X>
+					<Y>0.86731005</Y>
+					<Z>0.345644</Z>
+				</Vector3>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<bool name="CanQuery">false</bool>
+				<bool name="CanTouch">false</bool>
+				<bool name="CastShadow">false</bool>
+				<bool name="Massless">true</bool>
+				<token name="Material">272</token>
+				<Color3uint8 name="Color3uint8">4279187532</Color3uint8>
+				<CoordinateFrame name="CFrame">
+					<X>0</X><Y>0</Y><Z>0</Z>
+					<R00>1</R00><R01>0</R01><R02>0</R02>
+					<R10>0</R10><R11>1</R11><R12>0</R12>
+					<R20>0</R20><R21>0</R21><R22>1</R22>
+				</CoordinateFrame>
+			</Properties>
+		</Item>
+		<Item class="MeshPart" referent="RBX10">
+			<Properties>
+				<string name="Name">Cond_GloveR</string>
+				<Content name="MeshId">
+					<url>rbxassetid://120138104618690</url>
+				</Content>
+				<Vector3 name="size">
+					<X>0.31807226</X>
+					<Y>0.44346857</Y>
+					<Z>0.30575943</Z>
+				</Vector3>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<bool name="CanQuery">false</bool>
+				<bool name="CanTouch">false</bool>
+				<bool name="CastShadow">false</bool>
+				<bool name="Massless">true</bool>
+				<token name="Material">272</token>
+				<Color3uint8 name="Color3uint8">4293849589</Color3uint8>
+				<CoordinateFrame name="CFrame">
+					<X>0</X><Y>0</Y><Z>0</Z>
+					<R00>1</R00><R01>0</R01><R02>0</R02>
+					<R10>0</R10><R11>1</R11><R12>0</R12>
+					<R20>0</R20><R21>0</R21><R22>1</R22>
+				</CoordinateFrame>
+			</Properties>
+		</Item>
+		<Item class="MeshPart" referent="RBX11">
+			<Properties>
+				<string name="Name">Cond_Baton</string>
+				<Content name="MeshId">
+					<url>rbxassetid://71864976007425</url>
+				</Content>
+				<Vector3 name="size">
+					<X>0.154</X>
+					<Y>1.4838476</Y>
+					<Z>0.1464627</Z>
+				</Vector3>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<bool name="CanQuery">false</bool>
+				<bool name="CanTouch">false</bool>
+				<bool name="CastShadow">false</bool>
+				<bool name="Massless">true</bool>
+				<token name="Material">288</token>
+				<Color3uint8 name="Color3uint8">4294953047</Color3uint8>
+				<CoordinateFrame name="CFrame">
+					<X>0</X><Y>0</Y><Z>0</Z>
+					<R00>1</R00><R01>0</R01><R02>0</R02>
+					<R10>0</R10><R11>1</R11><R12>0</R12>
+					<R20>0</R20><R21>0</R21><R22>1</R22>
+				</CoordinateFrame>
+			</Properties>
+		</Item>
+		<Item class="MeshPart" referent="RBX12">
+			<Properties>
+				<string name="Name">Cond_WatchChain</string>
+				<Content name="MeshId">
+					<url>rbxassetid://71193494574721</url>
+				</Content>
+				<Vector3 name="size">
+					<X>0.8204708</X>
+					<Y>0.7154708</Y>
+					<Z>0.0925</Z>
+				</Vector3>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<bool name="CanQuery">false</bool>
+				<bool name="CanTouch">false</bool>
+				<bool name="CastShadow">false</bool>
+				<bool name="Massless">true</bool>
+				<token name="Material">272</token>
+				<Color3uint8 name="Color3uint8">4294953047</Color3uint8>
+				<CoordinateFrame name="CFrame">
+					<X>0</X><Y>0</Y><Z>0</Z>
+					<R00>1</R00><R01>0</R01><R02>0</R02>
+					<R10>0</R10><R11>1</R11><R12>0</R12>
+					<R20>0</R20><R21>0</R21><R22>1</R22>
+				</CoordinateFrame>
+			</Properties>
+		</Item>
+		<Item class="MeshPart" referent="RBX13">
+			<Properties>
+				<string name="Name">Cond_LegL</string>
+				<Content name="MeshId">
+					<url>rbxassetid://100832645636915</url>
+				</Content>
+				<Vector3 name="size">
+					<X>0.53991485</X>
+					<Y>2.7254133</Y>
+					<Z>0.95</Z>
+				</Vector3>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<bool name="CanQuery">false</bool>
+				<bool name="CanTouch">false</bool>
+				<bool name="CastShadow">false</bool>
+				<bool name="Massless">true</bool>
+				<token name="Material">272</token>
+				<Color3uint8 name="Color3uint8">4279375390</Color3uint8>
+				<CoordinateFrame name="CFrame">
+					<X>0</X><Y>0</Y><Z>0</Z>
+					<R00>1</R00><R01>0</R01><R02>0</R02>
+					<R10>0</R10><R11>1</R11><R12>0</R12>
+					<R20>0</R20><R21>0</R21><R22>1</R22>
+				</CoordinateFrame>
+			</Properties>
+		</Item>
+		<Item class="MeshPart" referent="RBX14">
+			<Properties>
+				<string name="Name">Cond_LegR</string>
+				<Content name="MeshId">
+					<url>rbxassetid://111696289805803</url>
+				</Content>
+				<Vector3 name="size">
+					<X>0.53991485</X>
+					<Y>2.7254133</Y>
+					<Z>0.95</Z>
+				</Vector3>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<bool name="CanQuery">false</bool>
+				<bool name="CanTouch">false</bool>
+				<bool name="CastShadow">false</bool>
+				<bool name="Massless">true</bool>
+				<token name="Material">272</token>
+				<Color3uint8 name="Color3uint8">4279375390</Color3uint8>
+				<CoordinateFrame name="CFrame">
+					<X>0</X><Y>0</Y><Z>0</Z>
+					<R00>1</R00><R01>0</R01><R02>0</R02>
+					<R10>0</R10><R11>1</R11><R12>0</R12>
+					<R20>0</R20><R21>0</R21><R22>1</R22>
+				</CoordinateFrame>
+			</Properties>
+		</Item>
+	</Item>
+</roblox>

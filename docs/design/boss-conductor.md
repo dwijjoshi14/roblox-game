@@ -1,4 +1,6 @@
-# The Conductor: boss design notes (Round 126, BOS-01)
+# The Conductor: boss design notes (Round 126, BOS-01; updated Round 127)
+
+> **Round 127 update (BUILD 127):** The Conductor now has a real mesh body and frame set. `blender/conductor_assets.py` builds 14 MeshParts (12,668 triangles) in Blender 4.2.9; they are imported and committed as `assets/models/Conductor.rbxmx`. The chosen rig is a **compact rig** (14 MeshParts + 13 tell parts = 27 parts, 1 light, 0 emitters, 0 beams; worst wave 140 + 27 = 167 <= 170). Frames live in `src/shared/ConductorRig.luau`: Idle breathing, Walk, Turn, Baton raise, Baton strike, Coat off, Stagger and Death, plus one frame set per attack timed to its existing tell and recovery. Phase 3 plays the coat-off beat, hides the coat after 0.55 s and tints the arms to rolled shirt sleeves; the watch chain stays gold. See `docs/design/boss-art-note-round127.md` and `docs/design/bugfix-log-round127.md`. Damage, seat scaling, gifts and payout are unchanged.
 
 The Conductor is MERIDIAN's first real boss. He runs the Line and is the reason the trials exist. He was once a Bearer and now calls the tune. He is a person, not a monster: a slim figure in a long navy coat, cap and white gloves, carrying a gold baton and one cold blue light. His calm is the point. He reads you in phase 1, calls the line in phase 2, and in phase 3 he takes his coat off and stops being calm.
 
@@ -71,8 +73,8 @@ The gift rows in `GiftData` are unchanged. The boss reads them and applies them 
 ## 7. Budget and performance
 
 - **Static set:** Lamp Floor set 60 parts, 7 lights, 3 emitters, 0 beams. Round 126 adds the same flare handles the other two sets carry (`FlareZone`, `FlareCore`, `FlareLight`, `FlareSmoke`: two parts, one light, one emitter) because Trial Three now runs live with a signal flare on its kiosk list; `Rooms.resetFlareSet` also guards missing handles. The boss adds nothing on the server set.
-- **Client boss:** `BossData.Rig` = 12 body parts + 13 tell parts, 1 light (`BatonLight`), 0 emitters, 0 beams = 25 parts. One small health bar GUI (no parts).
-- **Worst Trial Three wave:** 140 parts (60 static + 80 wave) + 25 boss parts = **165**, inside the 170 arena parts cap and far below the 450 / 12 / 8 / 14 ceilings. Total lights 7 + 1 = 8 <= 12, emitters 3 + 0 = 3 <= 8, beams 0 <= 14.
+- **Client boss (Round 127):** `BossData.Rig` = 14 body MeshParts + 13 tell parts, 1 light (`BatonLight`), 0 emitters, 0 beams = 27 parts. One small health bar GUI (no parts).
+- **Worst Trial Three wave:** 140 parts (60 static + 80 wave) + 27 boss parts = **167**, inside the 170 arena parts cap and below the 450 / 12 / 8 / 14 ceilings. Total lights 7 + 1 = 8 <= 12, emitters 3 + 0 = 3 <= 8, beams 0 <= 14.
 - **Phone p95:** the boss adds 25 anchored, non-colliding, non-querying parts and one short loop light, reuses the FxKit pool (no new emitters/beams) and sends snapshots at the existing throttled rate. A fresh 568x320 p95 profile with the boss live was not re-run on a real phone; Studio emulator / live evidence is recorded in the round log.
 - **Snapshot rate:** `Snapshot.send` keeps its 0.2 s throttle; tells are drawn from `tellEndsAt` against `workspace:GetServerTimeNow()` each frame, so the drawn tell length does not stretch with snapshot gaps.
 
@@ -89,6 +91,6 @@ Logs: `[Boss] enter`, `[Boss] tell`, `[Boss] resolve`, `[Boss] hit`, `[Boss] pha
 
 ## 9. Known limits
 
-- The rig is built from flat parts and primitives, not a mesh character. It reads as a conductor by silhouette (cap, coat, gloves, baton) rather than by animation frames.
+- Round 126's flat-part silhouette is replaced in Round 127 by a compact rig of 14 Blender MeshParts with keyed frames (`ConductorRig.luau`). Mesh detail is intentionally simple: no face textures, no cloth simulation, rigid two-part legs (no knees) and rigid coat tails.
 - Boss music reuses existing uploaded MERIDIAN tracks; if dedicated conductor stems are uploaded later, change only `BossData.Phases[n].musicCue` and the `AudioData` row.
 - Real-phone p95 with the boss and lights live still needs a run on a phone.

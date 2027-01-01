@@ -487,7 +487,7 @@ local logExists = pcall(read, "docs/design/bugfix-log-round124.md")
 check("round124 bugfix log exists", logExists)
 local state = read("docs/STATE.md")
 check("round124 STATE names round 124 and BUILD 124", has(state, "BUILD 124") and has(state, "Round 124"))
-check("round124 BUILD carries forward", BuildInfo.Number == 126 and BuildInfo.Stamp == "BUILD 126")
+check("round124 BUILD carries forward", BuildInfo.Number == 127 and BuildInfo.Stamp == "BUILD 127")
 check("round124 check script runs this spec", has(read("scripts/check.sh"), "lune run tests/round124.spec.luau"))
 
 if failures == 0 then

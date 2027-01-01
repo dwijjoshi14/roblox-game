@@ -367,12 +367,13 @@ function BossData.lastTrainStagger(phase: number): number
 	return BossData.LastTrain.StaggerSeconds
 end
 
--- Client rig and telegraph budget. The Conductor is a person: 12 parts for the
--- body and coat, 13 flat tell parts (4 arc, 8 ring, 1 line), ONE cold baton
--- light, no emitter and no beam. With the worst Trial Three wave (138 parts
--- including the 58-part static set) the total is 163, inside the 170 arena cap.
+-- Client rig and telegraph budget. Round 127 ART-01: the Conductor is a
+-- compact rig of 14 Blender MeshParts (no skinned mesh), 13 flat tell parts
+-- (4 arc, 8 ring, 1 line), ONE cold baton light, one cold-rim Highlight,
+-- no emitter and no beam. With the worst Trial Three wave (140 parts
+-- including the 60-part static set) the total is 167, inside the 170 arena cap.
 BossData.Rig = {
-	BodyParts = 12,
+	BodyParts = 14,
 	TellParts = 13,
 	ArcTellParts = 4,
 	RingTellParts = 8,
@@ -380,6 +381,10 @@ BossData.Rig = {
 	Lights = 1,
 	Emitters = 0,
 	Beams = 0,
+	Skinned = false,
+	RigKind = "compact",
+	MeshSet = "Conductor",
+	MeshTriangles = 12668,
 }
 
 BossData.Budget = {
@@ -388,7 +393,7 @@ BossData.Budget = {
 	Lights = BossData.Rig.Lights,
 	Emitters = BossData.Rig.Emitters,
 	Beams = BossData.Rig.Beams,
-	FullWaveParts = 138,
+	FullWaveParts = 140,
 }
 
 BossData.PhaseCues = {

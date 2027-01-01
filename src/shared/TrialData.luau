@@ -1202,10 +1202,11 @@ TrialData.TrialThree = {
 		ArenaLights = 7,
 		ArenaEmitters = 3,
 		FullWaveParts = 140,
-		-- Round 126 BOS-01: the Conductor body 12 + tells 13, one light, no
-		-- emitter and no beam. 140 worst wave + 25 = 165, under the 170 cap;
-		-- total stays under 450 parts, 12 lights, 8 emitters and 14 beams.
-		BossParts = 25,
+		-- Round 127 ART-01: the Conductor compact mesh rig 14 MeshParts + tells
+		-- 13, one light, no emitter and no beam. 140 worst wave + 27 = 167,
+		-- under the 170 cap; total stays under 450 parts, 12 lights, 8 emitters
+		-- and 14 beams.
+		BossParts = 27,
 		BossLights = 1,
 		BossEmitters = 0,
 		BossBeams = 0,
