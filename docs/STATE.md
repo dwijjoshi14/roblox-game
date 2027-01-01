@@ -5,7 +5,7 @@ Last updated: round 109, 2027-01-01.
 ## Build
 
 - Repo BUILD: **109** (`src/shared/BuildInfo.luau`, `Number = 109`).
-- Last live BUILD verified on a real join: **108**. Place `72188282576032`, universe `10795591317`, `persistedToCloud` true. Live stamp read BUILD 108 at 1280x901 and 1920x1080 (`~/Pictures/v108_stamp_both_sizes.png`).
+- Last live BUILD verified on a real join: **109**. Place `72188282576032`, universe `10795591317`, `persistedToCloud` true. Live stamp read BUILD 109 at 1280x901 and 1920x1080 (`~/Pictures/v109_stamp_both_sizes.png`).
 - Previous live build: BUILD 108, commit `04261e3`.
 
 ## Config flags (current state)
