@@ -50,6 +50,7 @@ export type GateHandle = {
 
 export type Handles = {
 	folder: Folder,
+	origin: CFrame,
 	spawn: CFrame,
 	spawns: { CFrame },
 	points: { [string]: Vector3 },
@@ -111,13 +112,14 @@ local function addLight(part: BasePart, name: string, range: number, brightness:
 	return light
 end
 
-function TrialLampFloor.build(): Handles
-	local existing = Workspace:FindFirstChild("TrialThreeSet")
+function TrialLampFloor.build(origin: CFrame?, folderName: string?): Handles
+	local setName = folderName or "TrialThreeSet"
+	local existing = Workspace:FindFirstChild(setName)
 	if existing then
 		existing:Destroy()
 	end
 	local folder = Instance.new("Folder")
-	folder.Name = "TrialThreeSet"
+	folder.Name = setName
 	folder.Parent = Workspace
 
 	local coldWhite = color(214, 228, 236)
@@ -454,26 +456,58 @@ function TrialLampFloor.build(): Handles
 		textureIds += 1
 	end
 
+	local site = origin or CFrame.identity
+	folder:SetAttribute("RoomOriginX", site.Position.X)
+	folder:SetAttribute("RoomOriginY", site.Position.Y)
+	folder:SetAttribute("RoomOriginZ", site.Position.Z)
+	for _, child in folder:GetDescendants() do
+		if child:IsA("BasePart") then
+			child.CFrame = site * child.CFrame
+		end
+	end
+	local function worldPos(v: Vector3): Vector3
+		return site:PointToWorldSpace(v)
+	end
+	for _, post in wickPosts do
+		post.ringCenter = worldPos(post.ringCenter)
+	end
+	for _, gate in gates do
+		gate.point = worldPos(gate.point)
+	end
+	local worldPoints: { [string]: Vector3 } = {}
+	for key, value in points do
+		worldPoints[key] = worldPos(value)
+	end
+	local o = site.Position
+
 	return {
 		folder = folder,
-		spawn = CFrame.new(0, 3, -1.2),
+		origin = site,
+		spawn = site * CFrame.new(0, 3, -1.2),
 		spawns = {
-			CFrame.new(0, 3, -1.2),
-			CFrame.new(-3, 3, -1.2),
-			CFrame.new(3, 3, -1.2),
-			CFrame.new(0, 3, -3),
+			site * CFrame.new(0, 3, -1.2),
+			site * CFrame.new(-3, 3, -1.2),
+			site * CFrame.new(3, 3, -1.2),
+			site * CFrame.new(0, 3, -3),
 		},
-		points = points,
-		kiosk = Vector3.new(0, 0, 0.4),
-		hearth = points.Hearth,
+		points = worldPoints,
+		kiosk = worldPos(Vector3.new(0, 0, 0.4)),
+		hearth = worldPoints.Hearth,
 		hearthSlab = hearthSlab,
 		hearthRim = hearthRim,
 		wickPosts = wickPosts,
 		gates = gates,
-		bounds = { minX = -21.2, maxX = 21.2, minZ = -21.2, maxZ = 21.2, floorY = 0, ceilY = 10 },
+		bounds = {
+			minX = -21.2 + o.X,
+			maxX = 21.2 + o.X,
+			minZ = -21.2 + o.Z,
+			maxZ = 21.2 + o.Z,
+			floorY = o.Y,
+			ceilY = 10 + o.Y,
+		},
 		ashPart = ashPart,
 		ashEmitter = ashEmitter,
-		ashHome = ashHome,
+		ashHome = site * ashHome,
 		mistPart = mistPart,
 		mistEmitter = mistEmitter,
 		parts = parts,

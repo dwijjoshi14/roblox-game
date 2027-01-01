@@ -25,6 +25,7 @@ local TrialTrain = require(script.Parent.Parent:WaitForChild("TrialTrain"))
 
 local TrialFolder = script.Parent.Parent:WaitForChild("Trial")
 local Hub = require(TrialFolder:WaitForChild("Hub"))
+local SetPool = require(TrialFolder:WaitForChild("SetPool"))
 local Snapshot = require(TrialFolder:WaitForChild("Snapshot"))
 local Rooms = require(TrialFolder:WaitForChild("Rooms"))
 local Waves = require(TrialFolder:WaitForChild("Waves"))
@@ -39,6 +40,7 @@ type Trial = Hub.Trial
 local TrialService = {}
 
 local S: any = {}
+SetPool.install(S)
 Snapshot.install(S)
 Rooms.install(S)
 Waves.install(S)
@@ -66,7 +68,6 @@ local refreshPatronMark = S.refreshPatronMark
 local detachMember = S.detachMember
 local clearSilt = S.clearSilt
 local runTick = S.runTick
-local trainSet = S.trainSet
 
 local function onAction(player: Player, action: unknown, value: unknown)
 	if typeof(action) ~= "string" then
@@ -194,10 +195,8 @@ end
 
 function TrialService.init()
 	FlowService.setActiveTrialProbe(activeTrialProbe)
-	local set = trainSet()
-	print(`[TrialService] Trial One train: {set.parts} parts, {set.lights} lights, {set.emitters} emitters`)
+	print("[TrialService] Per-room sets build when a room starts and destroy when it empties")
 	print(`[TrialService] {TextData.TrialTwo.Station} opens after Trial One clears`)
-	print("[TrialService] Trial Three Lamp Floor builds on entry")
 	Net.TrialAction.OnServerEvent:Connect(function(player: Player, action: unknown, value: unknown)
 		local results = table.pack(pcall(onAction, player, action, value))
 		if not results[1] then

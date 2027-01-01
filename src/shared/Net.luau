@@ -126,6 +126,8 @@ export type FlowSnapshot = {
 export type TrialSnapshot = {
 	active: boolean,
 	trialId: string?,
+	-- Round 110: the room's own set folder is TrialRoom_<roomId>.
+	roomId: number?,
 	phase: "Idle" | "Active" | "Clear" | "Fail",
 	-- true while the server holds a solo run
 	paused: boolean?,

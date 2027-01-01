@@ -109,7 +109,7 @@ check(
 		and string.find(serverSource, "local spawn = set.farSpawns[slot + 1] or farSpawn", 1, true) ~= nil
 		and string.find(serverSource, "member.spawn = spawn", 1, true) ~= nil
 		and string.find(serverSource, "removeEnemyAt(room, i, false)", 1, true) ~= nil
-		and string.find(serverSource, "resetPlatform(platformSet())", 1, true) ~= nil
+		and string.find(serverSource, "resetPlatform(pset)", 1, true) ~= nil
 )
 check(
 	"Trial Two knockback and dodge clamp to room bounds, not a missing table",
@@ -781,14 +781,9 @@ check(
 check(
 	"r51 a Trial Two room resets the deck only when it is new",
 	string.find(serverSource, "local open = findOpenRoom(trialId)", 1, true) ~= nil
-		and string.find(
-			serverSource,
-			"local room: Room = if open ~= nil then open else createRoom(trialId, def)",
-			1,
-			true
-		) ~= nil
-		and string.find(serverSource, 'if open == nil and trialId == "trial-two" then', 1, true) ~= nil
-		and string.find(serverSource, "resetPlatform(platformSet())", 1, true) ~= nil
+		and string.find(serverSource, "local newRoom = open == nil", 1, true) ~= nil
+		and string.find(serverSource, "if newRoom then", 1, true) ~= nil
+		and string.find(serverSource, "resetPlatform(pset)", 1, true) ~= nil
 		and string.find(serverSource, "TrialTwoRun.activate(pset)", 1, true) ~= nil
 )
 check(
@@ -892,7 +887,7 @@ check(
 		and string.find(serverSource, "fireFlare(trial, root.Position)", 1, true) ~= nil
 		and string.find(
 			serverSource,
-			"fireFlare(holder, Vector3.new(rule.Center.x, rule.Center.y, rule.Center.z))",
+			"fireFlare(holder, Vector3.new(o.X + rule.Center.x, o.Y + rule.Center.y, o.Z + rule.Center.z))",
 			1,
 			true
 		) ~= nil
@@ -904,7 +899,7 @@ check(
 		and string.find(serverSource, "spanTick(room, if room.paused then 0 else dt, set)", 1, true) ~= nil
 		and string.find(
 			spanBody,
-			'if member.phase == "Active" and insideSpan(rootOf(member.player), rule) then',
+			'if member.phase == "Active" and insideSpan(room, rootOf(member.player), rule) then',
 			1,
 			true
 		) ~= nil
@@ -1161,7 +1156,8 @@ local iDeck = string.find(moveBody, "nextZ = math.clamp(nextZ, -6.5, 18.0)", 1, 
 local iClamp = string.find(moveBody, 'if room.trialId == "trial-two" and not room.broken then', 1, true) or 0
 check(
 	"r53 enemy clamp runs on the deck only, inside the 85 to 150 s window",
-	string.find(moveBody, "elseif enemy.pos.Z < DOOR_Z then", 1, true) ~= nil
+	string.find(moveBody, "elseif inside then", 1, true) ~= nil
+		and string.find(moveBody, "local inside = nextZ < DOOR_Z", 1, true) ~= nil
 		and iDeck > 0
 		and iClamp > iDeck
 		and string.find(moveBody, "room.elapsed >= gap.OpenAt and room.elapsed < gap.BreakAt", 1, true) ~= nil
@@ -1257,9 +1253,9 @@ check(
 		and string.find(serverSource, "function TrialService._devWarden", 1, true) ~= nil
 )
 check(
-	"r79 build stamp single source BuildInfo (Number 109, MenuUI uses BuildInfo.Stamp)",
+	"r79 build stamp single source BuildInfo (Number 110, MenuUI uses BuildInfo.Stamp)",
 	string.find(fs.readFile("src/client/Menu/MenuUI.luau"), "buildStamp.Text = BuildInfo.Stamp", 1, true) ~= nil
-		and string.find(fs.readFile("src/shared/BuildInfo.luau"), "Number = 109", 1, true) ~= nil
+		and string.find(fs.readFile("src/shared/BuildInfo.luau"), "Number = 110", 1, true) ~= nil
 )
 
 -- Round 55: effects pass. Visual only: no balance, cap, hitstop or copy change.

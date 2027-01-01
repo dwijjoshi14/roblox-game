@@ -1,12 +1,12 @@
 # MERIDIAN state (single source of truth)
 
-Last updated: round 109, 2027-01-01.
+Last updated: round 110, 2027-01-01.
 
 ## Build
 
-- Repo BUILD: **109** (`src/shared/BuildInfo.luau`, `Number = 109`).
-- Last live BUILD verified on a real join: **109**. Place `72188282576032`, universe `10795591317`, `persistedToCloud` true. Live stamp read BUILD 109 at 1280x901 and 1920x1080 (`~/Pictures/v109_stamp_both_sizes.png`).
-- Previous live build: BUILD 108, commit `04261e3`.
+- Repo BUILD: **110** (`src/shared/BuildInfo.luau`, `Number = 110`).
+- Last live BUILD verified on a real join: **110**. Place `72188282576032`, universe `10795591317`, `persistedToCloud` true. Live stamp read BUILD 110 at 1280x901 and 1920x1080 (`~/Pictures/v110_stamp_both_sizes.png`).
+- Previous live build: BUILD 109, commit `b049f1a`.
 
 ## Config flags (current state)
 
@@ -50,6 +50,13 @@ The five approved roadmap documents live unchanged in `docs/roadmap/`:
 
 Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01, NET-01, BAL-01, CMB-01, CMB-02, INP-01, UI-01, VFX-01, TRL-02, ST-01, GFT-01, AUD-01, WLD-01, BOS-01, QA-01.
 
+## Room placement (ARC-02, round 110)
+
+- Hub stays at the world origin `{0, 0, 0}`. Each trial room gets its own set at a fixed site from `src/shared/TrialRoomSites.luau`: slot 1 `{-6000, 0, 0}`, slot 2 `{6000, 0, 0}`; `SiteDistance = 12000`, `MAX_ROOMS = 2`. No two room sets stream together.
+- Set folder name is `TrialRoom_<roomId>`. The server builds a room's set when the room starts (`src/server/Trial/SetPool.luau`) and destroys it when the room empties; the snapshot carries `roomId` so the client finds its own set. Hub stays at origin; every room returns there on exit.
+- A third start request is refused with `TextData.Trial.Lines.Busy` ("Every room is live. Wait for one to clear.") and the menu opens again. Before the teleport the server asks streaming for the destination site, waits for the character and room parts, and checks the landing is inside the room bounds before the countdown starts.
+- Save and snapshot paths are unchanged: room score, wave and clear still go through the same server modules (`Snapshot`, `Waves`, `Combat`, `Rooms`, `Patrons`, `DevCommands`).
+
 ## Hard rules (from the approved roadmap)
 
 - The server owns damage and rewards. The client sends intent only; the server validates and decides.
@@ -68,4 +75,4 @@ Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01, NET-
 
 ## Next roadmap task
 
-Next roadmap task: ARC-02, per-room sets (round 110). ARC-01 is done (round 109).
+Next roadmap task: DAT-01, save data audit and hardening (round 111). ARC-02 is done (round 110).

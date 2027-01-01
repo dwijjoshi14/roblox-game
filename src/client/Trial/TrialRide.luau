@@ -24,11 +24,12 @@ local Ease = require(Shared:WaitForChild("Ease"))
 local MaterialLibrary = require(Shared:WaitForChild("MaterialLibrary"))
 local DeviceTier = require(Shared:WaitForChild("DeviceTier"))
 local TrialData = require(Shared:WaitForChild("TrialData"))
+local TrialRoomSites = require(Shared:WaitForChild("TrialRoomSites"))
 local TrialCamera = require(script.Parent:WaitForChild("TrialCamera"))
 local TrainScale = TrialData.TrainScale
 
 export type Ride = {
-	start: (self: Ride, trialId: string) -> (),
+	start: (self: Ride, trialId: string, roomId: number?) -> (),
 	stop: (self: Ride) -> (),
 	setSway: (self: Ride, enabled: boolean) -> (),
 	destroy: (self: Ride) -> (),
@@ -240,9 +241,13 @@ function TrialRide.new(): Ride
 		-- on the ceiling part. No parts and no lights are added to the sets.
 		local ceilingPart = folder:FindFirstChild("CarriageCeiling")
 		if ceilingPart and ceilingPart:IsA("BasePart") then
+			local ox = tonumber(folder:GetAttribute("RoomOriginX")) or 0
+			local oy = tonumber(folder:GetAttribute("RoomOriginY")) or 0
+			local oz = tonumber(folder:GetAttribute("RoomOriginZ")) or 0
+			local site = Vector3.new(ox, oy, oz)
 			local function addSway(
 				name: string,
-				topWorld: Vector3,
+				localTop: Vector3,
 				length: number,
 				phase: number,
 				amplitude: number,
@@ -251,6 +256,7 @@ function TrialRide.new(): Ride
 				width1: number,
 				color: Color3
 			)
+				local topWorld = site + localTop
 				local top = Instance.new("Attachment")
 				top.Name = name .. "Top"
 				top.Parent = ceilingPart
@@ -414,9 +420,10 @@ function TrialRide.new(): Ride
 	end
 
 	-- Collect tunnel pieces and spread their wrap phases so lights pass evenly.
-	local function collect()
+	local function collect(roomId: number?)
 		restore()
-		local folder = workspace:FindFirstChild("TrialOneSet")
+		local folder =
+			workspace:FindFirstChild(if roomId ~= nil then TrialRoomSites.folderName(roomId) else "TrialOneSet")
 		if folder == nil then
 			return
 		end
@@ -530,12 +537,12 @@ function TrialRide.new(): Ride
 	local ride: Ride
 
 	ride = {
-		start = function(_self: Ride, trialId: string)
+		start = function(_self: Ride, trialId: string, roomId: number?)
 			if trialId ~= "trial-one" then
 				_self:stop()
 				return
 			end
-			collect()
+			collect(roomId)
 			elapsed = 0
 			active = true
 			if not bound then

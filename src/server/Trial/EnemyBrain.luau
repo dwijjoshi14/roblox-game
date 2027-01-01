@@ -19,7 +19,6 @@ local emitMotes: any = nil
 local flatDistance: any = nil
 local nearestLitPost: any = nil
 local paintWick: any = nil
-local platformSet: any = nil
 local roomDirty: any = nil
 local roomSay: any = nil
 local rootOf: any = nil
@@ -80,8 +79,9 @@ local function scaledLook(base: any, k: number): any
 end
 
 local function spawnEnemy(room: Room, wave: number, kind: string, pointName: string, warden: boolean?)
-	local set = setFor(room.trialId)
-	local fallback = if room.trialId == "trial-two" then set.points.PlatformRight else Vector3.new(0, 0, 0)
+	local set = setFor(room)
+	local o = set.origin.Position
+	local fallback = if room.trialId == "trial-two" then set.points.PlatformRight else Vector3.new(o.X, 0, o.Z)
 	local point = set.points[pointName] or fallback
 	local id = room.nextEnemyId
 	room.nextEnemyId += 1
@@ -97,7 +97,7 @@ local function spawnEnemy(room: Room, wave: number, kind: string, pointName: str
 		end
 	end
 	local pos = Vector3.new(point.X, 0.45, point.Z)
-	local focus = if room.trialId == "trial-two" then Vector3.new(0, 0.45, 4) else Vector3.new(0, 0.45, 0)
+	local focus = if room.trialId == "trial-two" then Vector3.new(o.X, 0.45, o.Z + 4) else Vector3.new(o.X, 0.45, o.Z)
 	local base = CFrame.lookAt(pos, focus)
 	rig.model:PivotTo(base)
 	local edef = enemyDefFor(room.def, kind)
@@ -142,7 +142,7 @@ local function removeEnemyAt(room: Room, index: number, burst: boolean)
 	local enemy = room.enemies[index]
 	table.remove(room.enemies, index)
 	if burst then
-		local set = setFor(room.trialId)
+		local set = setFor(room)
 		emitMotes(set, enemy.pos + Vector3.new(0, 0.7, 0), TrialData.Feedback.KillMotes)
 		table.insert(room.dying, {
 			rig = enemy.rig,
@@ -171,22 +171,29 @@ local TRAIN_MAX_X = 21.2
 local TRAIN_MIN_Z = -3.4
 local TRAIN_MAX_Z = 3.4
 
+local function insideCarriage(room: Room, pos: Vector3): boolean
+	return pos.Z - room.origin.Position.Z < DOOR_Z
+end
+
 local function aimPoint(room: Room, enemy: Enemy, targetPos: Vector3): Vector3
 	if room.trialId == "trial-one" or room.trialId == "trial-three" then
 		return Vector3.new(targetPos.X, 0, targetPos.Z)
 	end
-	local set = platformSet()
-	local siltInside = enemy.pos.Z < DOOR_Z
-	local targetInside = targetPos.Z < DOOR_Z
+	local set = setFor(room)
+	local o = set.origin.Position
+	local ex = enemy.pos.X - o.X
+	local ez = enemy.pos.Z - o.Z
+	local siltInside = ez < DOOR_Z
+	local targetInside = targetPos.Z - o.Z < DOOR_Z
 	if siltInside and not targetInside then
-		if math.abs(enemy.pos.X) <= DOOR_HALF and enemy.pos.Z >= DOOR_LANE_Z then
-			return Vector3.new(targetPos.X, 0, -5.5)
+		if math.abs(ex) <= DOOR_HALF and ez >= DOOR_LANE_Z then
+			return Vector3.new(targetPos.X, 0, o.Z - 5.5)
 		end
 		return set.doorInside
 	end
 	if not siltInside and targetInside then
-		if math.abs(enemy.pos.X) <= DOOR_HALF and enemy.pos.Z < -6.6 then
-			return Vector3.new(targetPos.X, 0, -11.0)
+		if math.abs(ex) <= DOOR_HALF and ez < -6.6 then
+			return Vector3.new(targetPos.X, 0, o.Z - 11.0)
 		end
 		return set.doorOutside
 	end
@@ -201,8 +208,10 @@ local function moveEnemy(room: Room, enemy: Enemy, aim: Vector3, dt: number, spe
 	end
 	local step = math.min(dist, speed * dt)
 	local dir = to / dist
-	local nextX = enemy.pos.X + dir.X * step
-	local nextZ = enemy.pos.Z + dir.Z * step
+	local o = room.origin.Position
+	local nextX = enemy.pos.X - o.X + dir.X * step
+	local nextZ = enemy.pos.Z - o.Z + dir.Z * step
+	local inside = nextZ < DOOR_Z
 
 	if room.trialId == "trial-one" then
 		-- Inside the car: the benches and walls keep every enemy in the aisle.
@@ -212,10 +221,10 @@ local function moveEnemy(room: Room, enemy: Enemy, aim: Vector3, dt: number, spe
 		-- Lamp Floor: open room, walls clamp at the 44 x 44 bounds.
 		nextX = math.clamp(nextX, -20.6, 20.6)
 		nextZ = math.clamp(nextZ, -20.6, 20.6)
-	elseif enemy.pos.Z < DOOR_Z then
+	elseif inside then
 		-- Inside the Trial Two carriage: walls clamp, the doorway corridor lets Silt through.
 		nextX = math.clamp(nextX, -11.3, 11.3)
-		if math.abs(enemy.pos.X) <= DOOR_HALF and enemy.pos.Z >= DOOR_LANE_Z then
+		if math.abs(enemy.pos.X - o.X) <= DOOR_HALF and enemy.pos.Z - o.Z >= DOOR_LANE_Z then
 			nextZ = math.clamp(nextZ, -13.0, -6.6)
 		else
 			nextZ = math.clamp(nextZ, -13.0, -8.35)
@@ -223,7 +232,7 @@ local function moveEnemy(room: Room, enemy: Enemy, aim: Vector3, dt: number, spe
 	else
 		-- On the platform: open floor, carriage side blocked except the doorway.
 		nextX = math.clamp(nextX, -27.0, 27.0)
-		if math.abs(enemy.pos.X) <= DOOR_HALF then
+		if math.abs(enemy.pos.X - o.X) <= DOOR_HALF then
 			nextZ = math.clamp(nextZ, -13.0, 18.0)
 		else
 			nextZ = math.clamp(nextZ, -6.5, 18.0)
@@ -239,7 +248,7 @@ local function moveEnemy(room: Room, enemy: Enemy, aim: Vector3, dt: number, spe
 				-- any nearer band position hold the near clamp, 13.6 and above and
 				-- any farther band position hold the far clamp.
 				local mid = (gap.NearClamp + gap.FarClamp) * 0.5
-				if enemy.pos.X < mid then
+				if enemy.pos.X - o.X < mid then
 					nextX = math.min(nextX, gap.NearClamp)
 				else
 					nextX = math.max(nextX, gap.FarClamp)
@@ -247,7 +256,7 @@ local function moveEnemy(room: Room, enemy: Enemy, aim: Vector3, dt: number, spe
 			end
 		end
 	end
-	enemy.pos = Vector3.new(nextX, 0.45, nextZ)
+	enemy.pos = Vector3.new(o.X + nextX, 0.45, o.Z + nextZ)
 end
 
 local function poseSilt(room: Room, enemy: Enemy, targetPos: Vector3)
@@ -459,7 +468,7 @@ local function updateEnemies(room: Room, dt: number)
 				if flatDistance(enemy.pos, postPos) <= 1.3 then
 					room.wickLit[postIndex] = false
 					enemy.snuffLock = 3.0
-					local set = setFor("trial-three")
+					local set = setFor(room)
 					local post = set.wickPosts[postIndex]
 					if post then
 						paintWick(post, false)
@@ -485,7 +494,7 @@ local function updateEnemies(room: Room, dt: number)
 						or room.trialId == "trial-three"
 						or room.twoRework
 					then true
-					else (enemy.pos.Z < DOOR_Z) == (targetPos.Z < DOOR_Z)
+					else insideCarriage(room, enemy.pos) == insideCarriage(room, targetPos)
 				if
 					sameZone
 					and target.player.Parent == Players
@@ -516,7 +525,7 @@ local function updateEnemies(room: Room, dt: number)
 					or room.trialId == "trial-three"
 					or room.twoRework
 				then true
-				else (enemy.pos.Z < DOOR_Z) == (targetPos.Z < DOOR_Z)
+				else insideCarriage(room, enemy.pos) == insideCarriage(room, targetPos)
 			if sameZone and enemy.attackCooldown <= 0 and flatDistance(enemy.pos, targetPos) <= edef.AttackRange then
 				enemy.state = "Windup"
 				enemy.windupLeft = edef.Windup
@@ -551,7 +560,6 @@ function EnemyBrain.bind(S: any)
 	flatDistance = S.flatDistance
 	nearestLitPost = S.nearestLitPost
 	paintWick = S.paintWick
-	platformSet = S.platformSet
 	roomDirty = S.roomDirty
 	roomSay = S.roomSay
 	rootOf = S.rootOf

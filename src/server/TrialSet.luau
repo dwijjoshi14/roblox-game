@@ -57,6 +57,7 @@ export type SiltRig = {
 
 export type Handles = {
 	folder: Folder,
+	origin: CFrame,
 	spawn: CFrame,
 	-- Round 51: four co-op spawn CFrames on the near deck (slot 0 to 3), and the
 	-- four matching far-deck spawns for a Bearer who joins a broken room.
@@ -193,13 +194,14 @@ local function addLabel(
 end
 
 -- Build (or find) the trial set. Safe to call more than once.
-function TrialSet.build(): Handles
-	local existing = Workspace:FindFirstChild("TrialTwoSet")
+function TrialSet.build(origin: CFrame?, folderName: string?): Handles
+	local setName = folderName or "TrialTwoSet"
+	local existing = Workspace:FindFirstChild(setName)
 	if existing then
 		existing:Destroy()
 	end
 	local folder = Instance.new("Folder")
-	folder.Name = "TrialTwoSet"
+	folder.Name = setName
 	folder.Parent = Workspace
 
 	local coldWhite = color(214, 228, 236)
@@ -660,77 +662,107 @@ function TrialSet.build(): Handles
 		end
 	end
 
+	local site = origin or CFrame.identity
+	folder:SetAttribute("RoomOriginX", site.Position.X)
+	folder:SetAttribute("RoomOriginY", site.Position.Y)
+	folder:SetAttribute("RoomOriginZ", site.Position.Z)
+	for _, child in folder:GetDescendants() do
+		if child:IsA("BasePart") then
+			child.CFrame = site * child.CFrame
+		end
+	end
+	local function worldPos(v: Vector3): Vector3
+		return site:PointToWorldSpace(v)
+	end
+	local function worldBounds(b: any): any
+		local o = site.Position
+		return {
+			minX = b.minX + o.X,
+			maxX = b.maxX + o.X,
+			minZ = b.minZ + o.Z,
+			maxZ = b.maxZ + o.Z,
+			floorY = b.floorY + o.Y,
+			ceilY = b.ceilY + o.Y,
+		}
+	end
+	local points: { [string]: Vector3 } = {
+		CarriageFront = Vector3.new(-10.5, 0, -10.7),
+		CarriageRear = Vector3.new(10.5, 0, -10.7),
+		PlatformLeft = Vector3.new(-25, 0, 4),
+		PlatformRight = Vector3.new(25, 0, 4),
+		-- Round 50: far-deck points for waves 3 and 4.
+		SpanEdge = Vector3.new(14.5, 0, -4),
+		KioskEnd = Vector3.new(27, 0, 13),
+		HallEnd = Vector3.new(28, 0, 6),
+		FarBack = Vector3.new(22, 0, 16),
+		-- Round 106: run points along the burning-platform lane (data only).
+		RunA = Vector3.new(-10, 0, 2),
+		RunB = Vector3.new(-8, 0, 6),
+		RunC = Vector3.new(-4, 0, 4),
+		RunD = Vector3.new(4, 0, 2),
+		RunE = Vector3.new(6, 0, 6),
+		RunF = Vector3.new(10, 0, 4),
+		RunG = Vector3.new(14, 0, 2),
+		RunH = Vector3.new(16, 0, 6),
+		RunI = Vector3.new(20, 0, 4),
+		RunJ = Vector3.new(18, 0, 6),
+		RunK = Vector3.new(22, 0, 2),
+		RunL = Vector3.new(24, 0, 5),
+	}
+	local worldPoints: { [string]: Vector3 } = {}
+	for key, value in points do
+		worldPoints[key] = worldPos(value)
+	end
+
 	return {
 		folder = folder,
-		spawn = CFrame.new(0, 3, 4),
+		origin = site,
+		spawn = site * CFrame.new(0, 3, 4),
 		-- Round 51: co-op slots. Slot 0 is today's solo spawn; slots 1 to 3 are
 		-- still on the near deck, clear of the bay, the bench, the puddle and the
 		-- gap. farSpawns slot 0 is today's far spawn; slots 1 to 3 are clear of
 		-- the kiosk and the hall glow.
 		spawns = {
-			CFrame.new(0, 3, 4),
-			CFrame.new(-5, 3, 4),
-			CFrame.new(5, 3, 4),
-			CFrame.new(0, 3, 9),
+			site * CFrame.new(0, 3, 4),
+			site * CFrame.new(-5, 3, 4),
+			site * CFrame.new(5, 3, 4),
+			site * CFrame.new(0, 3, 9),
 		},
-		farSpawn = CFrame.new(20, 3, 8),
+		farSpawn = site * CFrame.new(20, 3, 8),
 		farSpawns = {
-			CFrame.new(20, 3, 8),
-			CFrame.new(16, 3, 6),
-			CFrame.new(24, 3, 5),
-			CFrame.new(18, 3, 14),
+			site * CFrame.new(20, 3, 8),
+			site * CFrame.new(16, 3, 6),
+			site * CFrame.new(24, 3, 5),
+			site * CFrame.new(18, 3, 14),
 		},
-		doorOutside = Vector3.new(0, 0, -6.4),
-		doorInside = Vector3.new(0, 0, -9.4),
-		points = {
-			CarriageFront = Vector3.new(-10.5, 0, -10.7),
-			CarriageRear = Vector3.new(10.5, 0, -10.7),
-			PlatformLeft = Vector3.new(-25, 0, 4),
-			PlatformRight = Vector3.new(25, 0, 4),
-			-- Round 50: far-deck points for waves 3 and 4.
-			SpanEdge = Vector3.new(14.5, 0, -4),
-			KioskEnd = Vector3.new(27, 0, 13),
-			HallEnd = Vector3.new(28, 0, 6),
-			FarBack = Vector3.new(22, 0, 16),
-			-- Round 106: run points along the burning-platform lane (data only).
-			RunA = Vector3.new(-10, 0, 2),
-			RunB = Vector3.new(-8, 0, 6),
-			RunC = Vector3.new(-4, 0, 4),
-			RunD = Vector3.new(4, 0, 2),
-			RunE = Vector3.new(6, 0, 6),
-			RunF = Vector3.new(10, 0, 4),
-			RunG = Vector3.new(14, 0, 2),
-			RunH = Vector3.new(16, 0, 6),
-			RunI = Vector3.new(20, 0, 4),
-			RunJ = Vector3.new(18, 0, 6),
-			RunK = Vector3.new(22, 0, 2),
-			RunL = Vector3.new(24, 0, 5),
-		},
-		kiosk = kioskPos,
+		doorOutside = worldPos(Vector3.new(0, 0, -6.4)),
+		doorInside = worldPos(Vector3.new(0, 0, -9.4)),
+		points = worldPoints,
+		kiosk = worldPos(kioskPos),
 		evenSpan = evenSpan,
 		nearParts = { nearFloor, nearStripe, nearEdge, evenSpan },
 		-- Round 50: bounds for dodge and knockback (TrialLogic.boundsRoom). Round
 		-- 49 had no bounds here, so TrialService.clearRun errored on Trial Two.
 		-- Whole platform before the break (deck plus carriage bay), far deck after.
-		bounds = {
+		bounds = worldBounds({
 			minX = -32,
 			maxX = 32,
 			minZ = -13,
 			maxZ = 19,
 			floorY = 0,
 			ceilY = 16,
-		},
-		farBounds = {
+		}),
+		farBounds = worldBounds({
 			minX = 13,
 			maxX = 32,
 			minZ = -7,
 			maxZ = 19,
 			floorY = 0,
 			ceilY = 16,
-		},
+		}),
 		ashPart = ashPart,
 		ashEmitter = ashEmitter,
-		ashHome = ashHome,
+		ashHome = site * ashHome,
 		mistPart = mistPart,
 		mistEmitter = mistEmitter,
 		flareZone = flareZone,

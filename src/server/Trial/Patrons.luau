@@ -209,12 +209,16 @@ end
 
 -- Round 52: standing Bearer with feet inside the span box (x 9..13, z -7..19)
 -- at deck height. The root sits about 3 studs above the deck when standing.
-local function insideSpan(root: BasePart?, rule: any): boolean
+local function insideSpan(room: Room, root: BasePart?, rule: any): boolean
 	if root == nil then
 		return false
 	end
 	local p = root.Position
-	return p.X >= rule.MinX and p.X <= rule.MaxX and p.Z >= rule.MinZ and p.Z <= rule.MaxZ and p.Y > -2 and p.Y < 9
+	local o = room.origin.Position
+	local x = p.X - o.X
+	local y = p.Y - o.Y
+	local z = p.Z - o.Z
+	return x >= rule.MinX and x <= rule.MaxX and z >= rule.MinZ and z <= rule.MaxZ and y > -2 and y < 9
 end
 
 -- Round 52: one toast line for the room. The flare spender keeps its Flare or
@@ -247,7 +251,7 @@ spanTick = function(room: Room, dt: number, set: TrialSet.Handles)
 	local span = set.evenSpan
 	local on: { Trial } = {}
 	for _, member in memberList(room) do
-		if member.phase == "Active" and insideSpan(rootOf(member.player), rule) then
+		if member.phase == "Active" and insideSpan(room, rootOf(member.player), rule) then
 			table.insert(on, member)
 		end
 	end
@@ -330,7 +334,8 @@ spanTick = function(room: Room, dt: number, set: TrialSet.Handles)
 				end
 			end
 			if holder ~= nil then
-				fireFlare(holder, Vector3.new(rule.Center.x, rule.Center.y, rule.Center.z))
+				local o = room.origin.Position
+				fireFlare(holder, Vector3.new(o.X + rule.Center.x, o.Y + rule.Center.y, o.Z + rule.Center.z))
 				spender = holder
 				lit = true
 				state = "hold"

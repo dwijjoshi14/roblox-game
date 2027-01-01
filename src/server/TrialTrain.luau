@@ -56,6 +56,7 @@ export type SpotHandle = {
 
 export type Handles = {
 	folder: Folder,
+	origin: CFrame,
 	spawns: { CFrame },
 	points: { [string]: Vector3 },
 	kiosk: Vector3,
@@ -217,13 +218,14 @@ local function addLabel(
 end
 
 -- Build (or find) the train set. Safe to call more than once.
-function TrialTrain.build(): Handles
-	local existing = Workspace:FindFirstChild("TrialOneSet")
+function TrialTrain.build(origin: CFrame?, folderName: string?): Handles
+	local setName = folderName or "TrialOneSet"
+	local existing = Workspace:FindFirstChild(setName)
 	if existing then
 		existing:Destroy()
 	end
 	local folder = Instance.new("Folder")
-	folder.Name = "TrialOneSet"
+	folder.Name = setName
 	folder.Parent = Workspace
 
 	local charcoal = color(30, 33, 38)
@@ -1243,32 +1245,61 @@ function TrialTrain.build(): Handles
 		textureIdCount += 1
 	end
 
+	local site = origin or CFrame.identity
+	folder:SetAttribute("RoomOriginX", site.Position.X)
+	folder:SetAttribute("RoomOriginY", site.Position.Y)
+	folder:SetAttribute("RoomOriginZ", site.Position.Z)
+	for _, child in folder:GetDescendants() do
+		if child:IsA("BasePart") then
+			child.CFrame = site * child.CFrame
+		end
+	end
+	local function worldPos(v: Vector3): Vector3
+		return site:PointToWorldSpace(v)
+	end
+	local function worldBounds(b: any): any
+		local o = site.Position
+		return {
+			minX = b.minX + o.X,
+			maxX = b.maxX + o.X,
+			minZ = b.minZ + o.Z,
+			maxZ = b.maxZ + o.Z,
+			floorY = b.floorY + o.Y,
+			ceilY = b.ceilY + o.Y,
+		}
+	end
+	for _, spot in spots do
+		spot.position = worldPos(spot.position)
+		spot.home = worldPos(spot.home)
+	end
+
 	return {
 		folder = folder,
+		origin = site,
 		spawns = {
-			CFrame.lookAt(scalePos(Vector3.new(-9, 3.0, 0)), scalePos(Vector3.new(0, 3.0, 0))),
-			CFrame.lookAt(scalePos(Vector3.new(-3, 3.0, 0)), scalePos(Vector3.new(0, 3.0, 0))),
-			CFrame.lookAt(scalePos(Vector3.new(3, 3.0, 0)), scalePos(Vector3.new(0, 3.0, 0))),
-			CFrame.lookAt(scalePos(Vector3.new(9, 3.0, 0)), scalePos(Vector3.new(0, 3.0, 0))),
+			site * CFrame.lookAt(scalePos(Vector3.new(-9, 3.0, 0)), scalePos(Vector3.new(0, 3.0, 0))),
+			site * CFrame.lookAt(scalePos(Vector3.new(-3, 3.0, 0)), scalePos(Vector3.new(0, 3.0, 0))),
+			site * CFrame.lookAt(scalePos(Vector3.new(3, 3.0, 0)), scalePos(Vector3.new(0, 3.0, 0))),
+			site * CFrame.lookAt(scalePos(Vector3.new(9, 3.0, 0)), scalePos(Vector3.new(0, 3.0, 0))),
 		},
 		points = {
-			FrontDoor = scalePos(Vector3.new(-21.2, 0, 0)),
-			RearDoor = scalePos(Vector3.new(21.2, 0, 0)),
-			VentLeft = scalePos(Vector3.new(-10, 0, -3.2)),
-			VentRight = scalePos(Vector3.new(10, 0, 3.2)),
-			Rack = scalePos(Vector3.new(-17.5, 0, -3.2)),
-			WindowGapL = scalePos(Vector3.new(-2.5, 0, -3.2)),
-			WindowGapR = scalePos(Vector3.new(2.5, 0, 3.2)),
+			FrontDoor = worldPos(scalePos(Vector3.new(-21.2, 0, 0))),
+			RearDoor = worldPos(scalePos(Vector3.new(21.2, 0, 0))),
+			VentLeft = worldPos(scalePos(Vector3.new(-10, 0, -3.2))),
+			VentRight = worldPos(scalePos(Vector3.new(10, 0, 3.2))),
+			Rack = worldPos(scalePos(Vector3.new(-17.5, 0, -3.2))),
+			WindowGapL = worldPos(scalePos(Vector3.new(-2.5, 0, -3.2))),
+			WindowGapR = worldPos(scalePos(Vector3.new(2.5, 0, 3.2))),
 		},
-		kiosk = scalePos(Vector3.new(23.3, 0, 2.4)),
-		bounds = {
+		kiosk = worldPos(scalePos(Vector3.new(23.3, 0, 2.4))),
+		bounds = worldBounds({
 			minX = -22.0 * SX,
 			maxX = 22.0 * SX,
 			minZ = -5.3 * SZ,
 			maxZ = 5.3 * SZ,
 			floorY = 0,
 			ceilY = 7.15 * SY,
-		},
+		}),
 		spots = spots,
 		spotOrder = spotOrder,
 		lamps = lamps,
@@ -1277,7 +1308,7 @@ function TrialTrain.build(): Handles
 		eyes = eyes,
 		ashPart = ashPart,
 		ashEmitter = ashEmitter,
-		ashHome = ashHome,
+		ashHome = site * ashHome,
 		mistPart = mistPart,
 		mistEmitter = mistEmitter,
 		flareZone = flareZone,

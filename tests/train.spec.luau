@@ -50,7 +50,7 @@ for _, needle in
 		"EndLamp",
 		'addLight(endLamp, "EndLight"',
 		"CFrame.lookAt(scalePos(Vector3.new(-9, 3.0, 0))",
-		"kiosk = scalePos(",
+		"kiosk = worldPos(scalePos(",
 		"minX = -22.0 * SX",
 		"ceilY = 7.15 * SY",
 	}

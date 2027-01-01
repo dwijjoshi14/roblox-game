@@ -1282,7 +1282,7 @@ return function(check: (string, boolean) -> ())
 		"server builds the train for Trial One and the platform for Trial Two",
 		string.find(serverSource, "TrialTrain.build", 1, true) ~= nil
 			and string.find(serverSource, "TrialSet.build", 1, true) ~= nil
-			and string.find(serverSource, "function setFor", 1, true) ~= nil
+			and string.find(serverSource, "S.setFor = function", 1, true) ~= nil
 	)
 	check(
 		"server spawns Moth, Loam and Silt",
@@ -1356,9 +1356,8 @@ return function(check: (string, boolean) -> ())
 			or string.find(trialEffectsSource, 'for _, prefix in { "Silt", "Loam", "Moth" }', 1, true) ~= nil
 	)
 	check(
-		"TrialEffects picks the folder by trial id",
-		string.find(trialEffectsSource, 'if trialId == "trial-two" then "TrialTwoSet" else "TrialOneSet"', 1, true)
-			~= nil
+		"TrialEffects picks the folder by room id",
+		string.find(trialEffectsSource, "TrialRoomSites.folderName(roomId)", 1, true) ~= nil
 	)
 	check(
 		"TrialEffects gives the close call a small kick",
@@ -1411,7 +1410,7 @@ return function(check: (string, boolean) -> ())
 	check(
 		"controller plays the train ride and tunnel beds",
 		string.find(clientController, "TrialRide.new", 1, true) ~= nil
-			and string.find(clientController, "ride:start(currentTrialId)", 1, true) ~= nil
+			and string.find(clientController, "ride:start(currentTrialId, currentRoomId)", 1, true) ~= nil
 			and string.find(clientController, 'AudioDirector.fadeIn("CUT_SFX_Tunnel_Rush"', 1, true) ~= nil
 			and string.find(clientController, 'AudioDirector.fadeIn("CUT_Amb_Train_Loop"', 1, true) ~= nil
 	)

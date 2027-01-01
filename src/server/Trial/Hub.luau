@@ -128,6 +128,10 @@ export type Room = {
 	trialId: string,
 	def: any,
 	phase: Phase,
+	-- Round 110: this room's own set at its fixed site.
+	origin: CFrame,
+	folderName: string,
+	ready: boolean,
 	members: { [Player]: Trial },
 	elapsed: number,
 	wave: number,

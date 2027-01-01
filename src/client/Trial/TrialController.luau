@@ -18,6 +18,7 @@ local TrialData = require(Shared:WaitForChild("TrialData"))
 local TrialFeedback = require(Shared:WaitForChild("TrialFeedback"))
 local TrialLayout = require(Shared:WaitForChild("TrialLayout"))
 local TrialLogic = require(Shared:WaitForChild("TrialLogic"))
+local TrialRoomSites = require(Shared:WaitForChild("TrialRoomSites"))
 
 local AudioDirector = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("AudioDirector"))
 local TrialBody = require(script.Parent:WaitForChild("TrialBody"))
@@ -111,6 +112,7 @@ local sessionActive = false
 local sessionToken = 0
 local lastPhase = ""
 local currentTrialId = ""
+local currentRoomId: number? = nil
 local lastEventId = 0
 local lastFlareId = 0
 local lowHealthOn = false
@@ -173,9 +175,11 @@ local function localPart(): BasePart?
 	return character:FindFirstChild("HumanoidRootPart") :: BasePart?
 end
 
--- Each trial has its own set folder: the train for Trial One, the platform for Trial Two.
+-- Round 110: each room's set lives in its own folder TrialRoom_<roomId>.
 local function setPart(name: string): BasePart?
-	local folderName = if currentTrialId == "trial-two" then "TrialTwoSet" else "TrialOneSet"
+	local folderName = if currentRoomId ~= nil
+		then TrialRoomSites.folderName(currentRoomId)
+		else if currentTrialId == "trial-two" then "TrialTwoSet" else "TrialOneSet"
 	local set = workspace:FindFirstChild(folderName)
 	if set == nil then
 		return nil
@@ -475,7 +479,9 @@ local function stepFireAudio()
 		stopFireRoar()
 		return
 	end
-	local set = workspace:FindFirstChild("TrialTwoSet")
+	local set = workspace:FindFirstChild(
+		if currentRoomId ~= nil then TrialRoomSites.folderName(currentRoomId) else "TrialTwoSet"
+	)
 	local runFolder = if set then set:FindFirstChild("TrialTwoRunSet") else nil
 	local firePart = if runFolder then runFolder:FindFirstChild("FireWallLow") else nil
 	if runFolder == nil or firePart == nil or not firePart:IsA("BasePart") then
@@ -579,6 +585,7 @@ local function stopSession()
 	lastFlareId = 0
 	lastPhase = ""
 	currentTrialId = ""
+	currentRoomId = nil
 	resetChain()
 end
 
@@ -636,7 +643,7 @@ function TrialController.start()
 		local effects = fx :: TrialEffects.Effects
 		effects:setCameraKick(cameraKickOn and not reduceMotionOn)
 		ride:setSway(not reduceMotionOn)
-		ride:start(currentTrialId)
+		ride:start(currentTrialId, currentRoomId)
 		if unbindFraming == nil then
 			unbindFraming = TrialCamera.add(framingOffset)
 		end
@@ -647,7 +654,7 @@ function TrialController.start()
 		activeBody:setTouchMove(0)
 		activeBody:start(currentTrialId)
 		activeHands:start(currentTrialId)
-		activeEnemyAnim:start(currentTrialId)
+		activeEnemyAnim:start(currentTrialId, currentRoomId)
 		TrialGrade.apply()
 		hud:show()
 		effects:show()
@@ -709,8 +716,8 @@ function TrialController.start()
 	Net.TrialStart.OnClientEvent:Connect(function(payload: unknown)
 		if typeof(payload) == "table" then
 			local message = (payload :: any).message
-			if typeof(message) == "string" then
-				ensureView():say(message)
+			if typeof(message) == "string" and view ~= nil then
+				view:say(message)
 			end
 		end
 	end)
@@ -734,11 +741,13 @@ function TrialController.start()
 			dismissed = false
 		end
 		local trialId = data.trialId or "trial-one"
-		if trialId ~= currentTrialId then
+		local roomId = if typeof(data.roomId) == "number" then data.roomId else nil
+		if trialId ~= currentTrialId or (roomId ~= nil and roomId ~= currentRoomId) then
 			if sessionActive then
 				stopSession()
 			end
 			currentTrialId = trialId
+			currentRoomId = roomId
 		end
 		if data.phase ~= lastPhase then
 			if data.phase == "Active" then
@@ -758,7 +767,7 @@ function TrialController.start()
 		local effects = fx :: TrialEffects.Effects
 		hud:apply(data)
 		effects:setHealth(data.health, data.maxHealth)
-		effects:setClock(data.secondsLeft, data.phase, data.trialId)
+		effects:setClock(data.secondsLeft, data.phase, data.trialId, roomId or currentRoomId)
 		-- Round 104: trial-three only Cold tint; other trials pass zero.
 		local coldOn = data.trialId == "trial-three"
 		effects:setCold(if coldOn then (data.cold or 0) else 0, coldOn and data.coldDrain == true)

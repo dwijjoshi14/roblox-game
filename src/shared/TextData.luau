@@ -293,6 +293,7 @@ TextData.Trial = {
 	},
 	-- Short lines for the tactical toast strip under the HUD.
 	Lines = {
+		Busy = "Every room is live. Wait for one to clear.",
 		Arrived = "The tunnel. 40 Marks. The doors hold shut.",
 		Wave1 = "Wave 1. Moths at the vents. Eyes in the dark.",
 		Wave2 = "Wave 2. Silt seeps under the doors.",

@@ -13,6 +13,7 @@ local SERVER_MODULES = {
 	"Patrons",
 	"DevCommands",
 	"Rooms",
+	"SetPool",
 	"Snapshot",
 	"Kiosk",
 }

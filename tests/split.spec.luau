@@ -69,6 +69,7 @@ local SERVER_MODULES = {
 	"Kiosk",
 	"Patrons",
 	"Rooms",
+	"SetPool",
 	"Snapshot",
 	"Waves",
 }

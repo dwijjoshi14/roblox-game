@@ -20,13 +20,13 @@ local trials = Hub.trials
 local clearEnemies: any = nil
 local detachMember: any = nil
 local insideSpan: any = nil
-local lampFloorSet: any = nil
 local memberCount: any = nil
 local memberList: any = nil
 local mirrorHealth: any = nil
 local onAction: any = nil
-local platformSet: any = nil
+local releaseSet: any = nil
 local roomDirty: any = nil
+local setFor: any = nil
 local rootOf: any = nil
 local seatCount: any = nil
 local send: any = nil
@@ -129,14 +129,15 @@ local function _devSpan(player: Player): (boolean, string)
 	end
 	local room = trial.room
 	local rule = room.def.EvenSpan
-	local cx, cz = 0, 0
+	local o = room.origin.Position
+	local cx, cz = o.X, o.Z
 	if rule ~= nil then
-		cx, cz = rule.Center.x, rule.Center.z
+		cx, cz = o.X + rule.Center.x, o.Z + rule.Center.z
 	end
 	local realOnSpan = 0
 	local flares = {}
 	for _, member in memberList(room) do
-		if member.phase == "Active" and rule ~= nil and insideSpan(rootOf(member.player), rule) then
+		if member.phase == "Active" and rule ~= nil and insideSpan(room, rootOf(member.player), rule) then
 			realOnSpan += 1
 		end
 		table.insert(flares, `s{member.slot + 1}={member.flares}`)
@@ -307,11 +308,20 @@ local function _devCold(player: Player): (boolean, string)
 	local room = trial.room
 	local litText = "false"
 	if room.trialId == "trial-three" then
-		local set = lampFloorSet()
+		local set = setFor(room)
+		local o = room.origin.Position
 		local root = rootOf(player)
-		litText = if root
-			then tostring(TrialCold.isLit(root.Position.X, root.Position.Z, wickPostList(room, set), room.hearthHalf))
-			else "noroot"
+		if root then
+			local posts = wickPostList(room, set)
+			local localPosts: { TrialCold.Post } = {}
+			for i, post in posts do
+				localPosts[i] = { x = post.x - o.X, z = post.z - o.Z, lit = post.lit }
+			end
+			litText =
+				tostring(TrialCold.isLit(root.Position.X - o.X, root.Position.Z - o.Z, localPosts, room.hearthHalf))
+		else
+			litText = "noroot"
+		end
 	end
 	local wicks = 0
 	for _, on in room.wickLit do
@@ -368,10 +378,11 @@ local function _devRun(player: Player): (boolean, string)
 	end
 	local room = trial.room
 	local root = rootOf(player)
+	local o = room.origin.Position
 	local x, y = 0, 0
 	if root then
-		x = root.Position.X
-		y = root.Position.Y
+		x = root.Position.X - o.X
+		y = root.Position.Y - o.Y
 	end
 	local warned, dropped, groups = 0, 0, 0
 	for i = 1, TrialTwoRules.PANEL_COUNT do
@@ -388,7 +399,8 @@ local function _devRun(player: Player): (boolean, string)
 		end
 	end
 	local panel2 = if room.panelDropped[2] then "dropped" elseif room.panelWarned[2] then "warned" else "safe"
-	local runParts, runLights, runEmitters = TrialTwoRun.counts()
+	local set = setFor(room)
+	local runParts, runLights, runEmitters = TrialTwoRun.counts(set)
 	return true,
 		string.format(
 			"hp=%.1f elapsed=%.1f x=%.1f y=%.1f fireX=%.1f doorX=%.1f warned=%d dropped=%d panel2=%s alive=%d spawned=%d groups=%d swing=%d hitId=%d phase=%s rework=%s runParts=%d runLights=%d runEmitters=%d fireFx=%s",
@@ -411,7 +423,7 @@ local function _devRun(player: Player): (boolean, string)
 			runParts,
 			runLights,
 			runEmitters,
-			if TrialTwoRun.isFxOn() then "on" else "off"
+			if TrialTwoRun.isFxOn(set) then "on" else "off"
 		)
 end
 
@@ -427,7 +439,7 @@ local function _devFireFx(player: Player, arg: any): (boolean, string)
 		return false, "no trial two rework room"
 	end
 	local on = not (arg == "off" or arg == false)
-	local ok = TrialTwoRun.setFxEnabled(platformSet(), on)
+	local ok = TrialTwoRun.setFxEnabled(setFor(trial.room), on)
 	return ok, `trial two fire fx {if on then "on" else "off"}`
 end
 
@@ -446,6 +458,7 @@ local function _devRerunTwo(player: Player): (boolean, string)
 		clearEnemies(oldRoom)
 		oldRoom.phase = "Idle"
 		rooms[oldRoom.id] = nil
+		releaseSet(oldRoom.id)
 	end
 	startTrial(player, "trial-two", false)
 	local fresh = trials[player]
@@ -631,16 +644,16 @@ function DevCommands.bind(S: any)
 	clearEnemies = S.clearEnemies
 	detachMember = S.detachMember
 	insideSpan = S.insideSpan
-	lampFloorSet = S.lampFloorSet
 	memberCount = S.memberCount
 	memberList = S.memberList
 	mirrorHealth = S.mirrorHealth
 	onAction = S.onAction
-	platformSet = S.platformSet
+	releaseSet = S.releaseSet
 	roomDirty = S.roomDirty
 	rootOf = S.rootOf
 	seatCount = S.seatCount
 	send = S.send
+	setFor = S.setFor
 	spawnEnemy = S.spawnEnemy
 	startTrial = S.startTrial
 	trialThreeOpen = S.trialThreeOpen

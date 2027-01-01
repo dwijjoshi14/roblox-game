@@ -29,6 +29,7 @@ local TrialData = require(Shared:WaitForChild("TrialData"))
 local TrialFeedback = require(Shared:WaitForChild("TrialFeedback"))
 local TrialLayout = require(Shared:WaitForChild("TrialLayout"))
 local TrialLogic = require(Shared:WaitForChild("TrialLogic"))
+local TrialRoomSites = require(Shared:WaitForChild("TrialRoomSites"))
 local Ease = require(Shared:WaitForChild("Ease"))
 local TrialCamera = require(script.Parent:WaitForChild("TrialCamera"))
 
@@ -74,7 +75,7 @@ export type Effects = {
 	setCameraKick: (self: Effects, enabled: boolean) -> (),
 	setHealth: (self: Effects, health: number, maxHealth: number) -> (),
 	setCold: (self: Effects, level: number, draining: boolean) -> (),
-	setClock: (self: Effects, secondsLeft: number, phase: string, trialId: string?) -> (),
+	setClock: (self: Effects, secondsLeft: number, phase: string, trialId: string?, roomId: number?) -> (),
 	destroy: (self: Effects) -> (),
 }
 
@@ -84,13 +85,16 @@ local function rgb(c: { number }): Color3
 	return Color3.fromRGB(c[1] * 255, c[2] * 255, c[3] * 255)
 end
 
--- Each trial has its own set folder: the train for Trial One, the platform for Trial Two.
-local function setFolder(trialId: string?): Instance?
-	return workspace:FindFirstChild(if trialId == "trial-two" then "TrialTwoSet" else "TrialOneSet")
+-- Round 110: each room's set lives in its own folder TrialRoom_<roomId>.
+local function setFolder(roomId: number?): Instance?
+	if roomId == nil then
+		return nil
+	end
+	return workspace:FindFirstChild(TrialRoomSites.folderName(roomId))
 end
 
-local function findSetPart(name: string, trialId: string?): BasePart?
-	local set = setFolder(trialId)
+local function findSetPart(name: string, roomId: number?): BasePart?
+	local set = setFolder(roomId)
 	if set == nil then
 		return nil
 	end
@@ -101,8 +105,8 @@ local function findSetPart(name: string, trialId: string?): BasePart?
 	return nil
 end
 
-local function findFlareLight(trialId: string?): PointLight?
-	local set = setFolder(trialId)
+local function findFlareLight(roomId: number?): PointLight?
+	local set = setFolder(roomId)
 	if set == nil then
 		return nil
 	end
@@ -113,8 +117,8 @@ local function findFlareLight(trialId: string?): PointLight?
 	return nil
 end
 
-local function findSiltModel(hitId: number, trialId: string?): Model?
-	local set = setFolder(trialId)
+local function findSiltModel(hitId: number, roomId: number?): Model?
+	local set = setFolder(roomId)
 	if set == nil then
 		return nil
 	end
@@ -492,6 +496,7 @@ function TrialEffects.new(): Effects
 	local active = false
 	local cameraKickEnabled = true
 	local activeTrialId = "trial-one"
+	local activeRoomId: number? = nil
 	local flareCore: BasePart? = nil
 	local flareZone: BasePart? = nil
 	local flareLight: PointLight? = nil
@@ -556,7 +561,7 @@ function TrialEffects.new(): Effects
 		if activeTrialId ~= "trial-two" then
 			return
 		end
-		local set = setFolder(activeTrialId)
+		local set = setFolder(activeRoomId)
 		if set == nil then
 			return
 		end
@@ -594,7 +599,7 @@ function TrialEffects.new(): Effects
 		if activeTrialId ~= "trial-one" then
 			return
 		end
-		local set = setFolder(activeTrialId)
+		local set = setFolder(activeRoomId)
 		if set == nil then
 			return
 		end
@@ -627,7 +632,9 @@ function TrialEffects.new(): Effects
 				anchor.CanTouch = false
 				anchor.Transparency = 1
 				anchor.Size = Vector3.new(0.2, 0.2, 0.2)
-				anchor.CFrame = CFrame.new(left.Position.X + 2.0, 4.4, -5.0)
+				local oy = tonumber(set:GetAttribute("RoomOriginY")) or 0
+				local oz = tonumber(set:GetAttribute("RoomOriginZ")) or 0
+				anchor.CFrame = CFrame.new(left.Position.X + 2.0, oy + 4.4, oz - 5.0)
 				anchor.Parent = set
 				local light = Instance.new("PointLight")
 				light.Color = Color3.fromRGB(255, 214, 172)
@@ -686,8 +693,8 @@ function TrialEffects.new(): Effects
 		giftBurstAt = -1
 	end
 
-	local function findDeckLight(trialId: string?): PointLight?
-		local set = setFolder(trialId)
+	local function findDeckLight(roomId: number?): PointLight?
+		local set = setFolder(roomId)
 		if set == nil then
 			return nil
 		end
@@ -713,7 +720,7 @@ function TrialEffects.new(): Effects
 		if activeTrialId ~= "trial-two" then
 			return
 		end
-		local set = setFolder(activeTrialId)
+		local set = setFolder(activeRoomId)
 		if set == nil then
 			return
 		end
@@ -774,9 +781,10 @@ function TrialEffects.new(): Effects
 	end
 
 	-- Switching trial swaps the set folder; drop any cached parts from the other set.
-	local function setActiveTrial(trialId: string?)
+	local function setActiveTrial(trialId: string?, roomId: number?)
 		local id = trialId or "trial-one"
-		if id ~= activeTrialId then
+		local rid = if roomId ~= nil then roomId else activeRoomId
+		if id ~= activeTrialId or rid ~= activeRoomId then
 			restoreDeck()
 			deckParts = {}
 			restoreLamps()
@@ -793,6 +801,7 @@ function TrialEffects.new(): Effects
 			stopCombatFx()
 			loamSteps = {}
 			activeTrialId = id
+			activeRoomId = rid
 			flareCore = nil
 			flareZone = nil
 			flareLight = nil
@@ -806,13 +815,13 @@ function TrialEffects.new(): Effects
 
 	local function refreshFlareParts()
 		if flareCore == nil or flareCore.Parent == nil then
-			flareCore = findSetPart("FlareCore", activeTrialId)
+			flareCore = findSetPart("FlareCore", activeRoomId)
 		end
 		if flareZone == nil or flareZone.Parent == nil then
-			flareZone = findSetPart("FlareZone", activeTrialId)
+			flareZone = findSetPart("FlareZone", activeRoomId)
 		end
 		if flareLight == nil or flareLight.Parent == nil then
-			flareLight = findFlareLight(activeTrialId)
+			flareLight = findFlareLight(activeRoomId)
 		end
 	end
 
@@ -1358,10 +1367,14 @@ function TrialEffects.new(): Effects
 		if activeTrialId ~= "trial-two" then
 			return
 		end
+		local set = setFolder(activeRoomId)
+		local ox = if set then tonumber(set:GetAttribute("RoomOriginX")) or 0 else 0
+		local oy = if set then tonumber(set:GetAttribute("RoomOriginY")) or 0 else 0
+		local oz = if set then tonumber(set:GetAttribute("RoomOriginZ")) or 0 else 0
 		local count = FX.Break.DustCount
 		for i = 1, count do
 			local f = (i - 0.5) / count
-			local pos = Vector3.new(-11 + 24 * f, 0.25 + 0.2 * (i % 2), 1.2 + (i * 5) % 11)
+			local pos = Vector3.new(ox - 11 + 24 * f, oy + 0.25 + 0.2 * (i % 2), oz + 1.2 + (i * 5) % 11)
 			spawnPuff(
 				pos,
 				FX.Break.DustLife * (0.85 + 0.1 * (i % 3)),
@@ -1376,7 +1389,7 @@ function TrialEffects.new(): Effects
 
 	local function updateDust(dt: number, allowSpawn: boolean)
 		if allowSpawn then
-			local set = setFolder(activeTrialId)
+			local set = setFolder(activeRoomId)
 			if set == nil then
 				loamSteps = {}
 				loamModels = {}
@@ -1589,7 +1602,7 @@ function TrialEffects.new(): Effects
 		end
 		if breakLit or deckPulseStart >= 0 then
 			if deckLight == nil or deckLight.Parent == nil then
-				deckLight = findDeckLight(activeTrialId)
+				deckLight = findDeckLight(activeRoomId)
 			end
 		end
 		if breakLit then
@@ -1787,7 +1800,8 @@ function TrialEffects.new(): Effects
 	local effects: Effects
 
 	local function onEvent(eventName: string, data: Net.TrialSnapshot)
-		setActiveTrial(data.trialId)
+		local rid = if typeof(data.roomId) == "number" then data.roomId else activeRoomId
+		setActiveTrial(data.trialId, rid)
 		if #lampStates == 0 and activeTrialId == "trial-two" then
 			refreshLampStates()
 		end
@@ -1804,7 +1818,7 @@ function TrialEffects.new(): Effects
 			local hitModel: Model? = nil
 			local id = data.hitId
 			if typeof(id) == "number" then
-				local model = findSiltModel(id, activeTrialId)
+				local model = findSiltModel(id, activeRoomId)
 				if model then
 					hitModel = model
 					flash.Adornee = model
@@ -1857,7 +1871,8 @@ function TrialEffects.new(): Effects
 	end
 
 	local function onFlare(data: Net.TrialSnapshot)
-		setActiveTrial(data.trialId)
+		local rid = if typeof(data.roomId) == "number" then data.roomId else activeRoomId
+		setActiveTrial(data.trialId, rid)
 		TrialFeedback.onFlare(state)
 		refreshFlareParts()
 		zoneOpen = -1
@@ -1866,7 +1881,7 @@ function TrialEffects.new(): Effects
 		local fxX = data.fxX
 		local fxZ = data.fxZ
 		if typeof(fxX) == "number" and typeof(fxZ) == "number" then
-			local set = setFolder(activeTrialId)
+			local set = setFolder(activeRoomId)
 			if set ~= nil then
 				local radius = if activeTrialId == "trial-two"
 					then TrialData.TrialTwo.Flare.Radius
@@ -2001,6 +2016,7 @@ function TrialEffects.new(): Effects
 				deckLight.Brightness = 0
 			end
 			deckLight = nil
+			activeRoomId = nil
 			zoneOpen = -1
 			state = TrialFeedback.new()
 		end,
@@ -2028,9 +2044,9 @@ function TrialEffects.new(): Effects
 			coldRatio = math.clamp(level, 0, 1)
 			coldDraining = draining
 		end,
-		setClock = function(_self: Effects, secondsLeft: number, phase: string, trialId: string?)
-			if trialId ~= nil then
-				setActiveTrial(trialId)
+		setClock = function(_self: Effects, secondsLeft: number, phase: string, trialId: string?, roomId: number?)
+			if trialId ~= nil or roomId ~= nil then
+				setActiveTrial(trialId, roomId)
 			end
 			clockSeconds = secondsLeft
 			clockPhase = phase

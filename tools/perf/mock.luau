@@ -1057,8 +1057,13 @@ local okRead, source = pcall(fs.readFile, path)
 if not okRead then
 error("perf mock: missing file " .. path)
 end
-local scriptRef = makeModuleRef(path, nil)
 local dir = path:match("^(.*)/") or "."
+local scriptParent = nil
+if dir ~= "." then
+	local parentDir = dir:match("^(.*)/")
+	scriptParent = makeFolderRef(dir, if parentDir then makeFolderRef(parentDir, nil) else nil)
+end
+local scriptRef = makeModuleRef(path, scriptParent)
 local function moduleRequire(target)
 if type(target) == "string" then
 local rel = target

@@ -60,6 +60,7 @@ type SavedLight = {
 
 export type Handles = {
 	folder: Folder,
+	origin: CFrame,
 	panels: { BasePart },
 	panelHome: { CFrame },
 	fireLow: BasePart,
@@ -79,7 +80,7 @@ export type Handles = {
 	savedLight: SavedLight?,
 }
 
-local handles: Handles? = nil
+local handlesByFolder: { [Instance]: Handles } = {}
 
 local function makePart(
 	parent: Instance,
@@ -272,7 +273,7 @@ local function configureBurstEmbers(h: Handles): ()
 end
 
 local function placeAnchor(h: Handles, fireX: number): ()
-	h.fxAnchor.CFrame = CFrame.new(fireX + FX_ANCHOR_AHEAD, FX_ANCHOR_Y, TrialTwoRunRules.PANEL_Z_CENTER)
+	h.fxAnchor.CFrame = h.origin * CFrame.new(fireX + FX_ANCHOR_AHEAD, FX_ANCHOR_Y, TrialTwoRunRules.PANEL_Z_CENTER)
 end
 
 local function applyFx(h: Handles, enabled: boolean): ()
@@ -391,13 +392,14 @@ local function build(set: any): Handles
 	local folder = Instance.new("Folder")
 	folder.Name = "TrialTwoRunSet"
 	folder.Parent = set.folder
+	local site: CFrame = if set.origin ~= nil then set.origin else CFrame.identity
 
 	local panels: { BasePart } = {}
 	local panelHome: { CFrame } = {}
 	for i = 1, TrialTwoRunRules.PANEL_COUNT do
 		local left = TrialTwoRunRules.panelLeft(i)
 		local cx = left + TrialTwoRunRules.PANEL_LENGTH * 0.5
-		local cf = CFrame.new(cx, -0.2, TrialTwoRunRules.PANEL_Z_CENTER)
+		local cf = site * CFrame.new(cx, -0.2, TrialTwoRunRules.PANEL_Z_CENTER)
 		local panel = makePart(
 			folder,
 			`RunPanel{i}`,
@@ -416,7 +418,7 @@ local function build(set: any): Handles
 		folder,
 		"FireWallLow",
 		Vector3.new(0.6, 3.4, TrialTwoRunRules.PANEL_Z_SIZE),
-		CFrame.new(TrialTwoRunRules.FIRE_START_X, 1.7, TrialTwoRunRules.PANEL_Z_CENTER),
+		site * CFrame.new(TrialTwoRunRules.FIRE_START_X, 1.7, TrialTwoRunRules.PANEL_Z_CENTER),
 		FIRE_LOW,
 		Enum.Material.Neon
 	)
@@ -425,7 +427,7 @@ local function build(set: any): Handles
 		folder,
 		"FireWallGlow",
 		Vector3.new(0.24, 5.6, TrialTwoRunRules.PANEL_Z_SIZE),
-		CFrame.new(TrialTwoRunRules.FIRE_START_X, 2.8, TrialTwoRunRules.PANEL_Z_CENTER),
+		site * CFrame.new(TrialTwoRunRules.FIRE_START_X, 2.8, TrialTwoRunRules.PANEL_Z_CENTER),
 		FIRE_GLOW,
 		Enum.Material.Neon
 	)
@@ -434,7 +436,7 @@ local function build(set: any): Handles
 		folder,
 		"FireWallTop",
 		Vector3.new(0.6, 1.6, TrialTwoRunRules.PANEL_Z_SIZE),
-		CFrame.new(TrialTwoRunRules.FIRE_START_X, 5.2, TrialTwoRunRules.PANEL_Z_CENTER),
+		site * CFrame.new(TrialTwoRunRules.FIRE_START_X, 5.2, TrialTwoRunRules.PANEL_Z_CENTER),
 		FIRE_TOP,
 		Enum.Material.Neon
 	)
@@ -446,11 +448,12 @@ local function build(set: any): Handles
 		folder,
 		"FireMeltLine",
 		Vector3.new(TrialTwoRunRules.MELT_WIDTH, TrialTwoRunRules.MELT_HEIGHT, TrialTwoRunRules.PANEL_Z_SIZE * 0.96),
-		CFrame.new(
-			TrialTwoRunRules.FIRE_START_X + TrialTwoRunRules.MELT_AHEAD,
-			TrialTwoRunRules.MELT_Y,
-			TrialTwoRunRules.PANEL_Z_CENTER
-		),
+		site
+			* CFrame.new(
+				TrialTwoRunRules.FIRE_START_X + TrialTwoRunRules.MELT_AHEAD,
+				TrialTwoRunRules.MELT_Y,
+				TrialTwoRunRules.PANEL_Z_CENTER
+			),
 		MELT_COLOR,
 		Enum.Material.Neon
 	)
@@ -463,7 +466,7 @@ local function build(set: any): Handles
 		folder,
 		"FireFxAnchor",
 		Vector3.new(0.2, 0.2, 0.2),
-		CFrame.new(TrialTwoRunRules.FIRE_START_X + FX_ANCHOR_AHEAD, FX_ANCHOR_Y, TrialTwoRunRules.PANEL_Z_CENTER),
+		site * CFrame.new(TrialTwoRunRules.FIRE_START_X + FX_ANCHOR_AHEAD, FX_ANCHOR_Y, TrialTwoRunRules.PANEL_Z_CENTER),
 		Color3.fromRGB(255, 120, 40),
 		Enum.Material.SmoothPlastic
 	)
@@ -480,6 +483,7 @@ local function build(set: any): Handles
 
 	local h: Handles = {
 		folder = folder,
+		origin = site,
 		panels = panels,
 		panelHome = panelHome,
 		fireLow = fireLow,
@@ -498,12 +502,12 @@ local function build(set: any): Handles
 		savedEmber = nil,
 		savedLight = nil,
 	}
-	handles = h
+	handlesByFolder[set.folder] = h
 	return h
 end
 
 local function liveHandles(set: any): Handles
-	local h = handles
+	local h = handlesByFolder[set.folder]
 	if h == nil or h.folder.Parent ~= set.folder then
 		if h ~= nil then
 			restoreFx(h)
@@ -543,7 +547,7 @@ end
 
 function TrialTwoRun.deactivate(set: any): ()
 	local existing = set.folder:FindFirstChild("TrialTwoRunSet")
-	local h = handles
+	local h = handlesByFolder[set.folder]
 	if h ~= nil then
 		restoreFx(h)
 		for _, saved in h.base do
@@ -556,16 +560,16 @@ function TrialTwoRun.deactivate(set: any): ()
 	if existing then
 		existing:Destroy()
 	end
-	handles = nil
+	handlesByFolder[set.folder] = nil
 end
 
 function TrialTwoRun.setFire(set: any, fireX: number): ()
 	local h = liveHandles(set)
 	local z = TrialTwoRunRules.PANEL_Z_CENTER
-	h.fireLow.CFrame = CFrame.new(fireX, 1.7, z)
-	h.fireGlow.CFrame = CFrame.new(fireX, 2.8, z)
-	h.fireTop.CFrame = CFrame.new(fireX, 5.2, z)
-	h.meltLine.CFrame = CFrame.new(fireX + TrialTwoRunRules.MELT_AHEAD, TrialTwoRunRules.MELT_Y, z)
+	h.fireLow.CFrame = h.origin * CFrame.new(fireX, 1.7, z)
+	h.fireGlow.CFrame = h.origin * CFrame.new(fireX, 2.8, z)
+	h.fireTop.CFrame = h.origin * CFrame.new(fireX, 5.2, z)
+	h.meltLine.CFrame = h.origin * CFrame.new(fireX + TrialTwoRunRules.MELT_AHEAD, TrialTwoRunRules.MELT_Y, z)
 	h.fireX = fireX
 	placeAnchor(h, fireX)
 	if h.fxEnabled then
@@ -602,7 +606,7 @@ end
 -- light, smoke, embers, melt line and client roar back on; false hides them
 -- while panels and the fire wall keep moving. The client reads FxEnabled.
 function TrialTwoRun.setFxEnabled(set: any, enabled: boolean): boolean
-	local h = handles
+	local h = handlesByFolder[set.folder]
 	if h == nil or h.folder.Parent ~= set.folder then
 		return false
 	end
@@ -613,13 +617,31 @@ function TrialTwoRun.setFxEnabled(set: any, enabled: boolean): boolean
 	return true
 end
 
-function TrialTwoRun.isFxOn(): boolean
-	local h = handles
-	return h ~= nil and h.fxEnabled
+function TrialTwoRun.isFxOn(set: any?): boolean
+	if set ~= nil then
+		local h = handlesByFolder[set.folder]
+		return h ~= nil and h.fxEnabled
+	end
+	for _, h in handlesByFolder do
+		if h.folder.Parent ~= nil and h.fxEnabled then
+			return true
+		end
+	end
+	return false
 end
 
-function TrialTwoRun.counts(): (number, number, number)
-	local h = handles
+function TrialTwoRun.counts(set: any?): (number, number, number)
+	local h: Handles? = nil
+	if set ~= nil then
+		h = handlesByFolder[set.folder]
+	else
+		for _, entry in handlesByFolder do
+			if entry.folder.Parent ~= nil then
+				h = entry
+				break
+			end
+		end
+	end
 	if h == nil or h.folder.Parent == nil then
 		return 0, 0, 0
 	end

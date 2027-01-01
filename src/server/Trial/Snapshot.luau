@@ -203,6 +203,7 @@ local function send(player: Player, trial: Trial, force: boolean)
 	local snapshot: Net.TrialSnapshot = {
 		active = trial.phase == "Active",
 		trialId = trial.trialId,
+		roomId = room.id,
 		phase = trial.phase,
 		paused = trial.paused,
 		-- Round 45: pause belongs to the room, not the whole server. A solo
@@ -278,48 +279,50 @@ end
 -- Round 105: Night Bell halves the Hearth to 4 x 4. Same slab and four rim
 -- bars, no new part; the rim stays 0.30 tall so the half edge still reads.
 local function shrinkHearth(set: TrialLampFloor.Handles)
+	local o = set.origin.Position
 	set.hearthSlab.Size = Vector3.new(4, set.hearthSlab.Size.Y, 4)
 	for _, bar in set.hearthRim do
 		local y = bar.Position.Y
 		if bar.Name == "HearthRimN" then
 			bar.Size = Vector3.new(4.4, bar.Size.Y, 0.22)
-			bar.CFrame = CFrame.new(0, y, -2.2)
+			bar.CFrame = CFrame.new(o.X, y, o.Z - 2.2)
 		elseif bar.Name == "HearthRimS" then
 			bar.Size = Vector3.new(4.4, bar.Size.Y, 0.22)
-			bar.CFrame = CFrame.new(0, y, 2.2)
+			bar.CFrame = CFrame.new(o.X, y, o.Z + 2.2)
 		elseif bar.Name == "HearthRimW" then
 			bar.Size = Vector3.new(0.22, bar.Size.Y, 4.4)
-			bar.CFrame = CFrame.new(-2.2, y, 0)
+			bar.CFrame = CFrame.new(o.X - 2.2, y, o.Z)
 		elseif bar.Name == "HearthRimE" then
 			bar.Size = Vector3.new(0.22, bar.Size.Y, 4.4)
-			bar.CFrame = CFrame.new(2.2, y, 0)
+			bar.CFrame = CFrame.new(o.X + 2.2, y, o.Z)
 		end
 	end
 end
 
 local function resetHearth(set: TrialLampFloor.Handles)
+	local o = set.origin.Position
 	set.hearthSlab.Size = Vector3.new(8, set.hearthSlab.Size.Y, 8)
 	for _, bar in set.hearthRim do
 		local y = bar.Position.Y
 		if bar.Name == "HearthRimN" then
 			bar.Size = Vector3.new(8.4, bar.Size.Y, 0.22)
-			bar.CFrame = CFrame.new(0, y, -4.2)
+			bar.CFrame = CFrame.new(o.X, y, o.Z - 4.2)
 		elseif bar.Name == "HearthRimS" then
 			bar.Size = Vector3.new(8.4, bar.Size.Y, 0.22)
-			bar.CFrame = CFrame.new(0, y, 4.2)
+			bar.CFrame = CFrame.new(o.X, y, o.Z + 4.2)
 		elseif bar.Name == "HearthRimW" then
 			bar.Size = Vector3.new(0.22, bar.Size.Y, 8.4)
-			bar.CFrame = CFrame.new(-4.2, y, 0)
+			bar.CFrame = CFrame.new(o.X - 4.2, y, o.Z)
 		elseif bar.Name == "HearthRimE" then
 			bar.Size = Vector3.new(0.22, bar.Size.Y, 8.4)
-			bar.CFrame = CFrame.new(4.2, y, 0)
+			bar.CFrame = CFrame.new(o.X + 4.2, y, o.Z)
 		end
 	end
 end
 
 -- Round 105: nearest lit Wick Post for a Soot. Returns index and post centre.
 local function nearestLitPost(room: Room, fromPos: Vector3): (number?, Vector3?)
-	local set = setFor("trial-three")
+	local set = setFor(room)
 	local best: number? = nil
 	local bestPos: Vector3? = nil
 	local bestD = math.huge

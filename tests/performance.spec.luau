@@ -15,6 +15,7 @@ local fs = require("@lune/fs")
 local process = require("@lune/process")
 
 local Audit = require("../tools/perf/audit")
+local M = require("../tools/perf/mock")
 
 -- Ceilings from docs/design/performance-budget.md. Targets: 30 fps on a
 -- midrange Android phone, Roblox 30 fps guidance (see the doc for citations).
@@ -158,6 +159,148 @@ trialTrain.uniqueTextureCount = report.trialTrain.uniqueTextureCount
 check("trial train", "parts", trialTrain.parts, 230)
 check("trial train", "lights", trialTrain.lights, 12)
 check("trial train", "particle emitters", trialTrain.emitters, 8)
+
+-- Round 110 (ARC-02): per-room sets at fixed sites. Two live rooms must not
+-- bleed into each other or over the existing per-set ceilings, a third room is
+-- refused, and every instance the sets made is gone after release.
+local RoomSites = M.loadModule("src/shared/TrialRoomSites.luau")
+local SetPool = M.loadModule("src/server/Trial/SetPool.luau")
+
+local function setStats(folder: any): any
+	local out: any = {
+		parts = 0,
+		lights = 0,
+		emitters = 0,
+		beams = 0,
+		textures = 0,
+		minX = math.huge,
+		maxX = -math.huge,
+	}
+	for _, d in folder:GetDescendants() do
+		if d:IsA("BasePart") then
+			out.parts += 1
+			if d.CFrame ~= nil then
+				out.minX = math.min(out.minX, d.CFrame.Position.X)
+				out.maxX = math.max(out.maxX, d.CFrame.Position.X)
+			end
+		elseif d:IsA("Light") then
+			out.lights += 1
+		elseif d.ClassName == "ParticleEmitter" then
+			out.emitters += 1
+		elseif d.ClassName == "Beam" then
+			out.beams += 1
+		elseif d.ClassName == "Texture" then
+			out.textures += 1
+		end
+	end
+	return out
+end
+
+local siteBaseCount = #M.workspace:GetDescendants()
+local roomOne = SetPool.acquire(1, "trial-one")
+local roomTwo = SetPool.acquire(2, "trial-two")
+local roomThree = SetPool.acquire(3, "trial-three")
+check("per-room pool", "live rooms", SetPool.activeCount(), 2)
+if roomOne == nil or roomTwo == nil or roomThree ~= nil then
+	failures += 1
+	print("FAIL per-room pool: two rooms must acquire and the third must be refused")
+else
+	print(
+		string.format(
+			"per-room sites: room1=%s %s room2=%s %s distance=%.0f",
+			roomOne.folderName,
+			tostring(roomOne.origin.Position),
+			roomTwo.folderName,
+			tostring(roomTwo.origin.Position),
+			(roomOne.origin.Position - roomTwo.origin.Position).Magnitude
+		)
+	)
+	local s1 = setStats(roomOne.handles.folder)
+	local s2 = setStats(roomTwo.handles.folder)
+	print(
+		string.format(
+			"per-room sets: room1 parts=%d lights=%d emitters=%d beams=%d x=[%.0f..%.0f]; room2 parts=%d lights=%d emitters=%d beams=%d x=[%.0f..%.0f]",
+			s1.parts,
+			s1.lights,
+			s1.emitters,
+			s1.beams,
+			s1.minX,
+			s1.maxX,
+			s2.parts,
+			s2.lights,
+			s2.emitters,
+			s2.beams,
+			s2.minX,
+			s2.maxX
+		)
+	)
+	-- Existing ceilings, unchanged, applied per room set.
+	check("room 1 trial-one set", "parts", s1.parts, 230)
+	check("room 1 trial-one set", "lights", s1.lights, 12)
+	check("room 1 trial-one set", "particle emitters", s1.emitters, 8)
+	check("room 1 trial-one set", "beams", s1.beams, Budget.beams)
+	check("room 2 trial-two set", "parts", s2.parts, 170)
+	check("room 2 trial-two set", "lights", s2.lights, 12)
+	check("room 2 trial-two set", "particle emitters", s2.emitters, 8)
+	check("room 2 trial-two set", "beams", s2.beams, Budget.beams)
+	-- Offsets are recorded once and keep the two sets far apart.
+	local ox1 = roomOne.origin.Position.X
+	local ox2 = roomTwo.origin.Position.X
+	if
+		RoomSites.MAX_ROOMS ~= 2
+		or RoomSites.SiteDistance ~= 12000
+		or math.abs(ox1 - ox2) ~= 12000
+		or ox1 >= 0
+		or ox2 <= 0
+	then
+		failures += 1
+		print("FAIL per-room sites: offsets must be -6000 and 6000 with SiteDistance 12000")
+	end
+	-- No part bleed: every part of each set sits at its own site, far from the other.
+	if s1.minX < ox1 - 400 or s1.maxX > ox1 + 400 or s2.minX < ox2 - 400 or s2.maxX > ox2 + 400 then
+		failures += 1
+		print("FAIL per-room sets: parts leaked away from their own site")
+	end
+	-- Release one: its folder is gone, the other room keeps its set.
+	SetPool.release(1)
+	if
+		M.workspace:FindFirstChild(roomOne.folderName) ~= nil
+		or M.workspace:FindFirstChild(roomTwo.folderName) == nil
+		or SetPool.activeCount() ~= 1
+	then
+		failures += 1
+		print("FAIL per-room pool: releasing room 1 must destroy only its set")
+	end
+	-- The freed slot is reused, then all rooms close back to the baseline count.
+	local roomThreeAgain = SetPool.acquire(3, "trial-three")
+	if roomThreeAgain == nil then
+		failures += 1
+		print("FAIL per-room pool: freed slot was not reusable")
+	else
+		local s3 = setStats(roomThreeAgain.handles.folder)
+		print(
+			string.format(
+				"per-room set: room3 trial-three parts=%d lights=%d emitters=%d beams=%d",
+				s3.parts,
+				s3.lights,
+				s3.emitters,
+				s3.beams
+			)
+		)
+		check("room 3 trial-three set", "parts", s3.parts, 59)
+		check("room 3 trial-three set", "lights", s3.lights, 10)
+		check("room 3 trial-three set", "particle emitters", s3.emitters, 3)
+		check("room 3 trial-three set", "beams", s3.beams, Budget.beams)
+		SetPool.release(3)
+	end
+	SetPool.release(2)
+	local siteFinalCount = #M.workspace:GetDescendants()
+	print(string.format("per-room pool instances: before=%d after=%d", siteBaseCount, siteFinalCount))
+	if siteFinalCount ~= siteBaseCount or SetPool.activeCount() ~= 0 then
+		failures += 1
+		print("FAIL per-room pool: set instances leaked after release")
+	end
+end
 local cityNames = { "Water", "Viaduct", "City", "Street", "HarbourBridge", "Giant", "NightSea" }
 local trainNames = {
 	"TrainExterior",

@@ -28,6 +28,7 @@ local keepInside: any = nil
 local memberCount: any = nil
 local memberList: any = nil
 local mirrorHealth: any = nil
+local releaseSet: any = nil
 local removeEnemyAt: any = nil
 local resetWicks: any = nil
 local roomDirty: any = nil
@@ -76,6 +77,7 @@ local function clearSilt(trial: Trial)
 	end
 	clearEnemies(room)
 	rooms[room.id] = nil
+	releaseSet(room.id)
 end
 
 local function aliveInWave(room: Room, wave: number): number
@@ -205,7 +207,8 @@ local function activeTickTwoRun(room: Room, dt: number)
 		return
 	end
 	local def = room.def
-	local set = setFor("trial-two")
+	local set = setFor(room)
+	local o = set.origin.Position
 	room.elapsed = TrialLogic.heldElapsed(room.elapsed, dt, room.paused)
 	local fireX = TrialTwoRules.fireXAt(room.elapsed)
 	room.runFireX = fireX
@@ -235,7 +238,7 @@ local function activeTickTwoRun(room: Room, dt: number)
 	-- The fire burns any enemy it passes so the alive cap keeps moving forward.
 	for i = #room.enemies, 1, -1 do
 		local enemy = room.enemies[i]
-		if enemy ~= nil and enemy.pos.X <= fireX then
+		if enemy ~= nil and enemy.pos.X - o.X <= fireX then
 			removeEnemyAt(room, i, false)
 		end
 	end
@@ -247,25 +250,26 @@ local function activeTickTwoRun(room: Room, dt: number)
 			local root = rootOf(member.player)
 			if root then
 				local p = root.Position
-				if p.Y < -6 then
+				local lx, ly = p.X - o.X, p.Y - o.Y
+				if ly < -6 then
 					print(
-						`[TrialTwo] fall kill elapsed={string.format("%.1f", room.elapsed)} x={string.format(
+						`[TrialTwo] fall kill elapsed={string.format("%.1f", room.elapsed)} x={string.format("%.1f", lx)} y={string.format(
 							"%.1f",
-							p.X
-						)} y={string.format("%.1f", p.Y)}`
+							ly
+						)}`
 					)
 					teleportToSpawn(member.player, member.spawn)
 					failMember(member, def.Lines.Fall)
-				elseif p.X <= fireX + TrialTwoRules.FIRE_CATCH_MARGIN then
+				elseif lx <= fireX + TrialTwoRules.FIRE_CATCH_MARGIN then
 					print(
-						`[TrialTwo] fire kill elapsed={string.format("%.1f", room.elapsed)} x={string.format(
+						`[TrialTwo] fire kill elapsed={string.format("%.1f", room.elapsed)} x={string.format("%.1f", lx)} fireX={string.format(
 							"%.1f",
-							p.X
-						)} fireX={string.format("%.1f", fireX)}`
+							fireX
+						)}`
 					)
 					failMember(member, def.Lines.Fire)
-				elseif p.Y <= TrialTwoRules.DOOR_CLEAR_MAX_Y and p.X > progressX then
-					progressX = p.X
+				elseif ly <= TrialTwoRules.DOOR_CLEAR_MAX_Y and lx > progressX then
+					progressX = lx
 				end
 			end
 		end
@@ -282,8 +286,8 @@ local function activeTickTwoRun(room: Room, dt: number)
 				local root = rootOf(member.player)
 				if
 					root == nil
-					or root.Position.X < TrialTwoRules.DOOR_X
-					or root.Position.Y > TrialTwoRules.DOOR_CLEAR_MAX_Y
+					or root.Position.X - o.X < TrialTwoRules.DOOR_X
+					or root.Position.Y - o.Y > TrialTwoRules.DOOR_CLEAR_MAX_Y
 				then
 					allAtDoor = false
 				end
@@ -341,13 +345,17 @@ local function activeTick(room: Room, dt: number)
 	if room.trialId == "trial-three" then
 		-- Round 105: full run. Clock, waves, Soot, Night Bell, Cold, clear.
 		local def = room.def
-		local set = setFor("trial-three")
+		local set = setFor(room)
+		local o = set.origin.Position
+		local function outOfBounds(p: Vector3): boolean
+			local lx, ly, lz = p.X - o.X, p.Y - o.Y, p.Z - o.Z
+			return ly < -12 or lx < -21.4 or lx > 21.4 or lz < -21.4 or lz > 21.4 or ly > 12
+		end
 		room.elapsed = TrialLogic.heldElapsed(room.elapsed, dt, room.paused)
 		for _, member in memberList(room) do
 			local root = rootOf(member.player)
 			if root then
-				local p = root.Position
-				if p.Y < -12 or p.X < -21.4 or p.X > 21.4 or p.Z < -21.4 or p.Z > 21.4 or p.Y > 12 then
+				if outOfBounds(root.Position) then
 					teleportToSpawn(member.player, member.spawn)
 				end
 			end
@@ -369,16 +377,20 @@ local function activeTick(room: Room, dt: number)
 		end
 		-- Cold tick with the current Hearth size.
 		local posts = wickPostList(room, set)
+		local localPosts: { TrialCold.Post } = {}
+		for i, post in posts do
+			localPosts[i] = { x = post.x - o.X, z = post.z - o.Z, lit = post.lit }
+		end
 		local safeDt = if room.paused then 0 else dt
 		for _, member in memberList(room) do
 			local root = rootOf(member.player)
 			if root then
 				local p = root.Position
-				if p.Y < -12 or p.X < -21.4 or p.X > 21.4 or p.Z < -21.4 or p.Z > 21.4 or p.Y > 12 then
+				if outOfBounds(p) then
 					teleportToSpawn(member.player, member.spawn)
 					p = member.spawn.Position
 				end
-				local lit = TrialCold.isLit(p.X, p.Z, posts, room.hearthHalf)
+				local lit = TrialCold.isLit(p.X - o.X, p.Z - o.Z, localPosts, room.hearthHalf)
 				local before = member.coldGrace
 				local nextGrace, damage = TrialCold.step(before, lit, safeDt)
 				member.coldGrace = nextGrace
@@ -467,7 +479,8 @@ local function activeTick(room: Room, dt: number)
 	end
 	local def = room.def
 	room.elapsed = TrialLogic.heldElapsed(room.elapsed, dt, room.paused)
-	local set = setFor(room.trialId)
+	local set = setFor(room)
+	local o = set.origin.Position
 
 	if room.trialId == "trial-one" then
 		keepInside(room, set)
@@ -482,10 +495,11 @@ local function activeTick(room: Room, dt: number)
 			local root = rootOf(member.player)
 			if root then
 				local p = root.Position
-				if p.Y < -12 then
+				local lx, ly, lz = p.X - o.X, p.Y - o.Y, p.Z - o.Z
+				if ly < -12 then
 					teleportToSpawn(member.player, member.spawn)
 					failMember(member, def.Lines.Fall)
-				elseif p.X < -33 or p.X > 33 or p.Z < -16 or p.Z > 21 or p.Y > 16 then
+				elseif lx < -33 or lx > 33 or lz < -16 or lz > 21 or ly > 16 then
 					teleportToSpawn(member.player, member.spawn)
 				end
 			end
@@ -626,6 +640,7 @@ function Waves.bind(S: any)
 	memberCount = S.memberCount
 	memberList = S.memberList
 	mirrorHealth = S.mirrorHealth
+	releaseSet = S.releaseSet
 	removeEnemyAt = S.removeEnemyAt
 	resetWicks = S.resetWicks
 	roomDirty = S.roomDirty

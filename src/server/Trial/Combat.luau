@@ -27,6 +27,7 @@ local memberCount: any = nil
 local memberList: any = nil
 local mirrorHealth: any = nil
 local paintWick: any = nil
+local releaseSet: any = nil
 local removeEnemyAt: any = nil
 local roomBounds: any = nil
 local rootOf: any = nil
@@ -35,7 +36,6 @@ local say: any = nil
 local send: any = nil
 local setEvent: any = nil
 local setFor: any = nil
-local trainSet: any = nil
 local wickPostList: any = nil
 local fireFlare: any = nil
 
@@ -75,6 +75,7 @@ local function failMember(trial: Trial, line: string)
 	if memberCount(room) == 0 then
 		clearEnemies(room)
 		rooms[room.id] = nil
+		releaseSet(room.id)
 	end
 	-- Round 96: a down ends the run cleanly. The Fail beat is sent, then this
 	-- Bearer's trial closes and the flow returns to the menu (flow=Menu), so it
@@ -390,7 +391,7 @@ local function handleSwing(player: Player, trial: Trial)
 			coreCut(room, trial)
 		end
 	else
-		emitMotes(setFor(room.trialId), hitPos, TrialData.Feedback.HitMotes)
+		emitMotes(setFor(room), hitPos, TrialData.Feedback.HitMotes)
 		setEvent(trial, TrialData.Events.Hit)
 	end
 end
@@ -403,7 +404,7 @@ fireFlare = function(trial: Trial, origin: Vector3): number
 	local room = trial.room
 	local def = trial.def
 	trial.flares -= 1
-	local set = setFor(room.trialId)
+	local set = setFor(room)
 	trial.flareId += 1
 	trial.fxX = origin.X
 	trial.fxY = origin.Y
@@ -452,7 +453,7 @@ local function handleFlare(player: Player, trial: Trial)
 			return
 		end
 		local room = trial.room
-		local set = setFor("trial-three")
+		local set = setFor(room)
 		local posts = wickPostList(room, set)
 		local index = TrialCold.nearestUnlitRing(root.Position.X, root.Position.Z, posts)
 		if index == nil then
@@ -548,7 +549,7 @@ local function handleSearch(player: Player, trial: Trial, value: unknown)
 	end
 	local room = trial.room
 	local def = trial.def
-	local set = trainSet()
+	local set = setFor(room)
 	local origin = root.Position
 	local wantedId = if typeof(value) == "string" then value else nil
 	local chosen: TrialTrain.SpotHandle? = nil
@@ -660,6 +661,7 @@ function Combat.bind(S: any)
 	mirrorHealth = S.mirrorHealth
 	paintWick = S.paintWick
 	removeEnemyAt = S.removeEnemyAt
+	releaseSet = S.releaseSet
 	roomBounds = S.roomBounds
 	rootOf = S.rootOf
 	saveRecord = S.saveRecord
@@ -667,7 +669,6 @@ function Combat.bind(S: any)
 	send = S.send
 	setEvent = S.setEvent
 	setFor = S.setFor
-	trainSet = S.trainSet
 	wickPostList = S.wickPostList
 end
 

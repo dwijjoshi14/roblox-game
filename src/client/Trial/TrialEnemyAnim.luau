@@ -22,9 +22,10 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Anim = require(Shared:WaitForChild("Anim"))
 local Ease = require(Shared:WaitForChild("Ease"))
 local TrialData = require(Shared:WaitForChild("TrialData"))
+local TrialRoomSites = require(Shared:WaitForChild("TrialRoomSites"))
 
 export type EnemyAnim = {
-	start: (self: EnemyAnim, trialId: string) -> (),
+	start: (self: EnemyAnim, trialId: string, roomId: number?) -> (),
 	stop: (self: EnemyAnim) -> (),
 	setHeld: (self: EnemyAnim, held: boolean) -> (),
 	onEvent: (self: EnemyAnim, eventName: string, data: any) -> (),
@@ -125,6 +126,7 @@ function TrialEnemyAnim.new(): EnemyAnim
 	local held = false
 	local elapsed = 0
 	local activeTrialId = "trial-one"
+	local activeRoomId: number? = nil
 	local tracks: { [Model]: Track } = {}
 	local dying: { Dying } = {}
 	-- Round 48 frame budget: the set folder is scanned again only when a child
@@ -869,7 +871,9 @@ function TrialEnemyAnim.new(): EnemyAnim
 		end
 		elapsed += dt
 		local pulse = 0.5 + 0.5 * math.sin(elapsed * 18)
-		local set = workspace:FindFirstChild(if activeTrialId == "trial-two" then "TrialTwoSet" else "TrialOneSet")
+		local set = if activeRoomId ~= nil
+			then workspace:FindFirstChild(TrialRoomSites.folderName(activeRoomId))
+			else workspace:FindFirstChild(if activeTrialId == "trial-two" then "TrialTwoSet" else "TrialOneSet")
 		if set ~= setRef then
 			bindSet(set)
 		end
@@ -915,7 +919,9 @@ function TrialEnemyAnim.new(): EnemyAnim
 		if type(hitId) ~= "number" then
 			return nil
 		end
-		local set = workspace:FindFirstChild(if activeTrialId == "trial-two" then "TrialTwoSet" else "TrialOneSet")
+		local set = if activeRoomId ~= nil
+			then workspace:FindFirstChild(TrialRoomSites.folderName(activeRoomId))
+			else workspace:FindFirstChild(if activeTrialId == "trial-two" then "TrialTwoSet" else "TrialOneSet")
 		if set == nil then
 			return nil
 		end
@@ -1000,11 +1006,15 @@ function TrialEnemyAnim.new(): EnemyAnim
 
 	local enemyAnim: EnemyAnim
 	enemyAnim = {
-		start = function(_self: EnemyAnim, trialId: string)
-			if active then
+		start = function(_self: EnemyAnim, trialId: string, roomId: number?)
+			if active and activeTrialId == trialId and activeRoomId == roomId then
 				return
 			end
+			if active then
+				_self:stop()
+			end
 			activeTrialId = trialId
+			activeRoomId = roomId
 			active = true
 			elapsed = 0
 			if not bound then
@@ -1023,6 +1033,7 @@ function TrialEnemyAnim.new(): EnemyAnim
 				RunService:UnbindFromRenderStep(RENDER_NAME)
 			end
 			bindSet(nil)
+			activeRoomId = nil
 			trackList = {}
 			restoreAll()
 		end,
