@@ -1412,8 +1412,8 @@ return function(check: (string, boolean) -> ())
 		"controller plays the train ride and tunnel beds",
 		string.find(clientController, "TrialRide.new", 1, true) ~= nil
 			and string.find(clientController, "ride:start(currentTrialId, currentRoomId)", 1, true) ~= nil
-			and string.find(clientController, 'AudioDirector.fadeIn("CUT_SFX_Tunnel_Rush"', 1, true) ~= nil
-			and string.find(clientController, 'AudioDirector.fadeIn("CUT_Amb_Train_Loop"', 1, true) ~= nil
+			and string.find(clientController, 'AudioDirector.fadeIn("AMB_Trial_Tunnel_Loop"', 1, true) ~= nil
+			and string.find(clientController, 'AudioDirector.fadeIn("AMB_Trial_Train_Loop"', 1, true) ~= nil
 	)
 	check(
 		"controller maps close call, search and wave sounds",

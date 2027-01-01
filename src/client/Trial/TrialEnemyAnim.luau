@@ -176,10 +176,17 @@ local function scaledLook(base: any, k: number): any
 	return copy
 end
 
-function TrialEnemyAnim.new(): EnemyAnim
+-- Round 124 AUD-01: optional callbacks. onTell fires once on each windup tell
+-- edge (kind, world position) so TrialController can play the tell layer mix.
+export type AnimOptions = {
+	onTell: ((kind: string, position: Vector3) -> ())?,
+}
+
+function TrialEnemyAnim.new(options: AnimOptions?): EnemyAnim
 	local folder = Instance.new("Folder")
 	folder.Name = "TrialDeathFx"
 	folder.Parent = workspace
+	local onTell = if options then options.onTell else nil
 	-- Round 47: flat floor markers for enemy attack tells. One pooled part per
 	-- living enemy, no lights and no emitters.
 	local telegraphFolder = Instance.new("Folder")
@@ -400,6 +407,9 @@ function TrialEnemyAnim.new(): EnemyAnim
 		if on ~= track.tellOn then
 			track.tellOn = on
 			highlight.Enabled = on
+			if on and onTell ~= nil then
+				onTell(track.kind, track.model:GetPivot().Position)
+			end
 			if track.kind == "Moth" then
 				for _, name in { "Eye1", "Eye2" } do
 					local eye = parts[name]

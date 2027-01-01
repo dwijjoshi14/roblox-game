@@ -669,7 +669,7 @@ check(
 	"r123 no fourth cold blue enemy is spawned",
 	not has(enemy, "GiftData.Strain.PerActiveCast")
 		and not has(combat, "GiftData.Strain.PerActiveCast\n")
-		and has(read("src/shared/BuildInfo.luau"), "Number = 123")
+		and has(read("src/shared/BuildInfo.luau"), "Number = 124")
 		and has(read("scripts/check.sh"), "lune run tests/round123.spec.luau")
 )
 

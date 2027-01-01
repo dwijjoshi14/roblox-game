@@ -129,21 +129,35 @@ local uploaded: { [string]: string } = {
 	Trial_Fire_Roar = "139487082562952",
 	Trial_Fire_Crackle = "123733201769741",
 	SFX_Moth_Wings = "107846615294313",
+	-- Round 124 AUD-01: layer, lane and announcement cues on uploaded ids.
+	SFX_Sys_Announcement_01 = "134857833987136",
+	SFX_Hit_Light_Far = "95023120248455",
+	SFX_Hit_Heavy_Far = "88393296530277",
+	SFX_Tell_Close = "99823332959141",
+	SFX_Tell_Far = "99823332959141",
+	Trial_Fire_Far = "139487082562952",
+	AMB_Trial_Rain_Loop = "92313950092826",
+	AMB_Trial_Train_Loop = "98116012307729",
+	AMB_Trial_Tunnel_Loop = "119313644191369",
+}
+-- Round 124 AUD-01: Creator Store library ids used with no new upload. These
+-- need a device listen in a live run until confirmed audible.
+local library: { [string]: string } = {
+	SFX_Dodge_01 = "9120713942",
+	AMB_Menu_Bed = "1516791621",
 }
 for name, id in uploaded do
 	local cue = AudioData.Cues[name]
 	check(`uploaded id on {name}`, cue ~= nil and cue.Id == id)
 end
--- Round 48: the dodge hook has a cue and an empty id slot on purpose (no new
--- asset this round). It is the one known unwired cue.
-local stillEmpty: { [string]: boolean } = {
-	SFX_Dodge_01 = true,
-}
+-- Round 124 AUD-01: no cue may have an empty id any more. Every cue uses
+-- either an uploaded id or a verified Creator Store library id.
 for name, cue in AudioData.Cues do
 	if cue.Id ~= "" then
-		check(`{name} id is one of the uploaded files`, uploaded[name] == cue.Id)
+		local ok = uploaded[name] == cue.Id or library[name] == cue.Id
+		check(`{name} id is uploaded or a known library id`, ok)
 	else
-		check(`empty cue {name} is a known unwired cue`, stillEmpty[name] == true)
+		check(`{name} has no empty id`, false)
 	end
 end
 -- The four ambience loops loop and sit low; the two score beds are one shots.

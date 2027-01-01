@@ -1,12 +1,12 @@
 # MERIDIAN state (single source of truth)
 
-Last updated: round 123, 2027-01-01.
+Last updated: round 124, 2027-01-01.
 
 ## Build
 
-- Repo BUILD: **123** (`src/shared/BuildInfo.luau`, `Number = 123`).
-- Last live BUILD verified on a real join: **123**. Place `72188282576032`, universe `10795591317`, `persistedToCloud` true. Live stamp read BUILD 123 at 1280x901 and 1920x1080 (`~/Pictures/v123_stamp_both_sizes.png`).
-- Previous live build: BUILD 122, commit `f301ea6`.
+- Repo BUILD: **124** (`src/shared/BuildInfo.luau`, `Number = 124`).
+- Last live BUILD verified on a real join: **124**. Place `72188282576032`, universe `10795591317`, `persistedToCloud` true. Live stamp read BUILD 124 at 1280x901 and 1920x1080 (`~/Pictures/v124_stamp_both_sizes.png`).
+- Previous live build: BUILD 123, commit `1bf7d8f`.
 
 ## Config flags (current state)
 
@@ -75,7 +75,7 @@ Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01 (done
 
 ## Next roadmap task
 
-Next: AUD-01.
+AUD-01 is done in round 124. Next: WLD-01.
 
 ## Save schema v5 (DAT-01, round 111)
 
@@ -258,3 +258,17 @@ Next: AUD-01.
 - **Not driven:** Warm Return ally speedup with a second real player in Studio (covered by pure tests and source checks); gamepad ButtonR3 on physical hardware (same single Gift action as R and touch GIFT; keyboard R and touch were exercised); physical phone p95 timing (FX stays inside existing pooled tier caps).
 - **Publish and live stamp:** published BUILD 123 to place `72188282576032` (`universeId 10795591317`, `persistedToCloud: true`); live join read **BUILD 123** at 1280x901 and 1920x1080 (`~/Pictures/v123_stamp_both_sizes.png`).
 - Weakest thing a player would notice: Warm Return does nothing in solo play; with no other Bearer in the room to bandage, holding Lamplighter changes only the passive text, not the bandage speed.
+
+## Round 124 AUD-01: audio gaps, layers, ducking and ambience lanes
+
+- **BUILD 124.** Authoritative sound list created at `docs/design/sound-list.md` (all 77 cues, no empty id); `docs/sound-list.md` mirrors it. Specs: `tests/round124.spec.luau` (mixer, ducking amounts, overlapping ducks/release, layer selection by distance and Effects Quality, ambience lanes, wiring, docs, BUILD). Changelog: `docs/design/bugfix-log-round124.md`.
+- **Gaps:** `SFX_Dodge_01 = "9120713942"` ("Whoosh Fast Swish By 5 (SFX)", Pro Sound Effects, Creator Store). `AMB_Menu_Bed = "1516791621"` ("Rain Effect", Roblox). Both library ids are marked **needs device listen**; follow-up uploads `assets/audio/dodge_step.mp3` and `assets/audio/menu_ambience.mp3` are listed in the sound list if device permission fails. No cue has an empty id.
+- **Mixer:** one `src/shared/AudioMixer.luau` instance owned by `AudioDirector`. Channels: `Music`, `Sfx`, `SfxClose` (high +4 dB), `SfxFar` (high -24 dB, mid -7 dB), `Voice`, `AmbienceMenu`, `AmbienceCutscene`, `AmbienceTrial`. `MusicVolume` drives `Music`; `SfxVolume` drives the rest, including both layer groups and all ambience lanes.
+- **Ducking:** -6 dB (gain 0.501) on `Music` and all three ambience lanes while a voice line (`CUT_VO_PA_Line`), trial announcement (`SFX_Sys_Announcement_01` from `SignalCard`) or cutscene narration (`CUT_VO_Toll_Line1`/`Line2`) plays. Releases on `Sound.Ended` (with safety timer and 0.5 s check). Overlapping lines hold the duck. `Sfx` and `Voice` are not ducked. Batch-3 `Duck = false` pins stay and the trigger is `DuckKind`.
+- **Close/far layers:** `CombatHit` (`SFX_Hit_Light_01` / `SFX_Hit_Light_Far`), `CombatHeavy` (`SFX_Hit_Heavy_01` / `SFX_Hit_Heavy_Far`), `EnemyTell` (`SFX_Tell_Close` / `SFX_Tell_Far`, fired on windup tell edge from `TrialEnemyAnim.onTell`), `FireWall` (`Trial_Fire_Roar` / `Trial_Fire_Far`, high detail `Trial_Fire_Crackle`). Far cues reuse uploaded ids with lower volume/pitch on `SfxFar`. Enemy tell distances use the flat distance from the local Bearer to the enemy position; combat hits use the server hit point.
+- **Effects Quality:** `AudioMixer.chooseLayers` picks one dominant layer on LOW, blends close and far on MEDIUM/HIGH; fire wall runs 1 loop on LOW, 2 on MEDIUM, 3 on HIGH. `TrialController.applyEffectsQuality` calls `AudioDirector.setQuality`. `fireWallMix` returns primitives only (no per-frame table allocation).
+- **Ambience lanes:** menu owns `AMB_Menu_Bed` on `AmbienceMenu`; cutscene keeps `CUT_Amb_Rain_Loop`, `CUT_Amb_Train_Loop`, `CUT_SFX_Tunnel_Rush` on `AmbienceCutscene`; trial uses separate rows `AMB_Trial_Rain_Loop`, `AMB_Trial_Train_Loop`, `AMB_Trial_Tunnel_Loop` plus clock/low-health on `AmbienceTrial`. Menu no longer plays the cutscene beds and trial no longer plays cutscene cue names.
+- **Roar guard:** untouched (`Trial_Fire_Roar.Id = "139487082562952"`, `RoarId = ""`, `AudioData.effectiveId`); `FxData` FireWall sound stays `Trial_Fire_Roar`.
+- **Checks:** `bash scripts/check.sh` exit 0, ALL CHECKS PASSED; `tests/round124.spec.luau` all checks passed (77 cues); performance budget all scenes within budget.
+- **Studio Play probe:** SoundGroups and EQ confirmed (`SfxClose -1/0/+4`, `SfxFar +1/-7/-24`); duck while legacy gold-window cue played gave `Music=0.301`, `Sfx=0.800`, all ambience `0.401` (-6 dB on music + ambience, Sfx untouched), restored to `0.600/0.800/0.800`. `AMB_Menu_Bed` (id `1516791621`) loaded, length 59.42 s, on `AmbienceMenu`; `SFX_Dodge_01` (id `9120713942`) loaded, length 2.11 s. Layer probe: LOW `CombatHit` at 20 studs added 1 Sound (`SFX_Hit_Light_Far@SfxFar:0.16`); HIGH added 2 (`SFX_Hit_Light_01@SfxClose:0.20`, `SFX_Hit_Light_Far@SfxFar:0.08`). `Trial_Fire_Far` loaded and looped on `SfxFar`. No `[AudioDirector]` warnings or audio errors. Both library ids still need a device listen on phone/live.
+- **Publish and live stamp:** published BUILD 124 to place `72188282576032` (`universeId 10795591317`, `persistedToCloud: true`); Edit DataModel `place=72188282576032 game=10795591317 build=BUILD 124`. Live join read **BUILD 124** at 1280x901 and 1920x1080 (`~/Pictures/v124_stamp_both_sizes.png`). Changelog: `docs/design/bugfix-log-round124.md`.

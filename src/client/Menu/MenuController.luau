@@ -54,8 +54,7 @@ local function close(restoreGameGui: boolean?)
 		scene = nil
 	end
 	AudioDirector.fadeOut("MUS_Menu_Theme_01", 0.6)
-	AudioDirector.fadeOut("CUT_Amb_Rain_Loop", 0.6)
-	AudioDirector.fadeOut("CUT_Amb_Train_Loop", 0.6)
+	AudioDirector.fadeOut("AMB_Menu_Bed", 0.6)
 	local gui = Players.LocalPlayer:FindFirstChild("PlayerGui")
 	local openVeil = gui and gui:FindFirstChild("MenuOpenVeil")
 	if openVeil then
@@ -225,9 +224,8 @@ function MenuController.open(snapshot: Net.FlowSnapshot, resultHandler: ((string
 	newScene.start()
 	scene = newScene
 	AudioDirector.fadeIn("MUS_Menu_Theme_01", 1.2)
-	-- Hub ambience: rain on the roof and the carriage rumble, low under the music.
-	AudioDirector.fadeIn("CUT_Amb_Rain_Loop", 1.0)
-	AudioDirector.fadeIn("CUT_Amb_Train_Loop", 1.0)
+	-- Round 124 AUD-01: the menu owns its own ambience lane and bed.
+	AudioDirector.fadeIn("AMB_Menu_Bed", 1.0)
 
 	ui = MenuUI.new({
 		hasSave = snapshot.hasSave == true,

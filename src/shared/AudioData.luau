@@ -33,6 +33,14 @@ export type Cue = {
 	PitchMax: number,
 	MaxDistance: number,
 	Duck: boolean,
+	-- Round 124 AUD-01: optional mixer fields. Layer is "close" or "far" for a
+	-- sound layer cue; Lane names an ambience lane; DuckKind ("voice",
+	-- "announcement", "narration") makes the mixer duck music and ambience while
+	-- the cue plays. Plain cues leave these nil.
+	Layer: string?,
+	Lane: string?,
+	DuckKind: string?,
+	DuckSeconds: number?,
 }
 
 local AudioData = {}
@@ -172,6 +180,7 @@ AudioData.Cues = {
 		PitchMax = 1,
 		MaxDistance = 0,
 		Duck = false,
+		Lane = "AmbienceCutscene",
 	},
 	CUT_Amb_Train_Loop = {
 		File = "train_rumble.mp3",
@@ -182,6 +191,7 @@ AudioData.Cues = {
 		PitchMax = 1,
 		MaxDistance = 0,
 		Duck = false,
+		Lane = "AmbienceCutscene",
 	},
 	CUT_SFX_Tunnel_Rush = {
 		File = "tunnel_rush.mp3",
@@ -192,6 +202,7 @@ AudioData.Cues = {
 		PitchMax = 1,
 		MaxDistance = 0,
 		Duck = false,
+		Lane = "AmbienceCutscene",
 	},
 	CUT_SFX_Gold_Window_Hum = {
 		File = "CUT_SFX_Gold_Window_Hum.mp3",
@@ -273,8 +284,10 @@ AudioData.Cues = {
 		PitchMin = 1,
 		PitchMax = 1,
 		MaxDistance = 0,
-		-- No duck: the score stays at 0.40 or above under the voice.
+		-- Round 124 AUD-01: Duck stays false for the old batch-3 guard; DuckKind
+		-- routes the duck through AudioMixer (music + ambience drop -6 dB).
 		Duck = false,
+		DuckKind = "voice",
 	},
 	CUT_SFX_Gold_Window_Open = {
 		File = "gold_window_boom.mp3",
@@ -314,8 +327,9 @@ AudioData.Cues = {
 		PitchMin = 1,
 		PitchMax = 1,
 		MaxDistance = 0,
-		-- No duck: the score stays at 0.40 or above under the voice.
+		-- Round 124 AUD-01: cutscene narration ducks music and ambience via the mixer.
 		Duck = false,
+		DuckKind = "narration",
 	},
 	CUT_VO_Toll_Line2 = {
 		File = "CUT_VO_Toll_Line2.mp3",
@@ -325,8 +339,9 @@ AudioData.Cues = {
 		PitchMin = 1,
 		PitchMax = 1,
 		MaxDistance = 0,
-		-- No duck: the score stays at 0.40 or above under the voice.
+		-- Round 124 AUD-01: cutscene narration ducks music and ambience via the mixer.
 		Duck = false,
+		DuckKind = "narration",
 	},
 	CUT_SFX_Window_Type = {
 		File = "typewriter_tick.mp3",
@@ -480,6 +495,20 @@ AudioData.Cues = {
 		MaxDistance = 0,
 		Duck = false,
 	},
+	-- Round 124 AUD-01: the trial announcement card plays this cue; it ducks
+	-- the music bed and the ambience lane through AudioMixer while it sounds.
+	SFX_Sys_Announcement_01 = {
+		File = "panel_appear.mp3",
+		Id = "134857833987136",
+		Looped = false,
+		Volume = 0.32,
+		PitchMin = 1,
+		PitchMax = 1,
+		MaxDistance = 0,
+		Duck = false,
+		DuckKind = "announcement",
+		DuckSeconds = 2.5,
+	},
 	SFX_Sys_TypewriterTick_01 = {
 		File = "typewriter_tick.mp3",
 		Id = "96311550524296",
@@ -579,6 +608,7 @@ AudioData.Cues = {
 		PitchMax = 1.05,
 		MaxDistance = 50,
 		Duck = false,
+		Layer = "close",
 	},
 	SFX_Hit_Heavy_01 = {
 		File = "hit_heavy.mp3",
@@ -589,6 +619,7 @@ AudioData.Cues = {
 		PitchMax = 1.04,
 		MaxDistance = 55,
 		Duck = false,
+		Layer = "close",
 	},
 	SFX_Pickup_01 = {
 		File = "pickup.mp3",
@@ -649,6 +680,7 @@ AudioData.Cues = {
 		PitchMax = 1,
 		MaxDistance = 0,
 		Duck = false,
+		Lane = "AmbienceTrial",
 	},
 	AMB_Trial_LowHealth_Loop = {
 		File = "low_health_loop.mp3",
@@ -659,6 +691,7 @@ AudioData.Cues = {
 		PitchMax = 1,
 		MaxDistance = 0,
 		Duck = false,
+		Lane = "AmbienceTrial",
 	},
 	SFX_Trial_Flare_Blast = {
 		File = "flare_blast.mp3",
@@ -680,11 +713,12 @@ AudioData.Cues = {
 		MaxDistance = 50,
 		Duck = false,
 	},
-	-- Round 48: dodge whoosh hook. Id is empty on purpose: no new asset this
-	-- round, the call is skipped quietly and logged once until a file lands here.
+	-- Round 124 AUD-01: dodge step whoosh. Roblox Creator Store library id
+	-- 9120713942 "Whoosh Fast Swish By 5 (SFX)" by Pro Sound Effects. No new
+	-- upload needed; mark as needing device listen until heard in a live run.
 	SFX_Dodge_01 = {
 		File = "dodge_step.mp3",
-		Id = "",
+		Id = "9120713942",
 		Looped = false,
 		Volume = 0.42,
 		PitchMin = 0.96,
@@ -729,6 +763,119 @@ AudioData.Cues = {
 		PitchMax = 1.06,
 		MaxDistance = 45,
 		Duck = false,
+	},
+
+	-- ============================================================ Round 124 AUD-01 layers and lanes
+	-- Far combat layers reuse the uploaded hit ids, at a lower volume and pitch
+	-- and on the dull SfxFar SoundGroup (high cut). The close layers are
+	-- SFX_Hit_Light_01 and SFX_Hit_Heavy_01 on the bright SfxClose group.
+	SFX_Hit_Light_Far = {
+		File = "hit_light.mp3",
+		Id = "95023120248455",
+		Looped = false,
+		Volume = 0.16,
+		PitchMin = 0.80,
+		PitchMax = 0.88,
+		MaxDistance = 0,
+		Duck = false,
+		Layer = "far",
+	},
+	SFX_Hit_Heavy_Far = {
+		File = "hit_heavy.mp3",
+		Id = "88393296530277",
+		Looped = false,
+		Volume = 0.22,
+		PitchMin = 0.68,
+		PitchMax = 0.76,
+		MaxDistance = 0,
+		Duck = false,
+		Layer = "far",
+	},
+	-- Enemy windup tells: a two-layer gold blip on an uploaded guide id. Close is
+	-- brighter and higher, far is quieter and lower on the dull group.
+	SFX_Tell_Close = {
+		File = "guide_blip.mp3",
+		Id = "99823332959141",
+		Looped = false,
+		Volume = 0.30,
+		PitchMin = 1.12,
+		PitchMax = 1.20,
+		MaxDistance = 0,
+		Duck = false,
+		Layer = "close",
+	},
+	SFX_Tell_Far = {
+		File = "guide_blip.mp3",
+		Id = "99823332959141",
+		Looped = false,
+		Volume = 0.10,
+		PitchMin = 0.78,
+		PitchMax = 0.88,
+		MaxDistance = 0,
+		Duck = false,
+		Layer = "far",
+	},
+	-- Fire wall far bed: the uploaded street fire clip on the dull group. The
+	-- close layer is Trial_Fire_Roar (roar guard untouched); crackle is the HIGH
+	-- detail layer. MEDIUM loads roar + far, LOW loads only the close roar.
+	Trial_Fire_Far = {
+		File = "street_fire.mp3",
+		Id = "139487082562952",
+		Looped = true,
+		Volume = 0.11,
+		PitchMin = 0.45,
+		PitchMax = 0.55,
+		MaxDistance = 0,
+		Duck = false,
+		Layer = "far",
+	},
+	-- Menu ambience lane: its own bed, separate from the cutscene and trial beds.
+	-- Roblox Creator Store library id 1516791621 "Rain Effect" by Roblox.
+	AMB_Menu_Bed = {
+		File = "menu_ambience.mp3",
+		Id = "1516791621",
+		Looped = true,
+		Volume = 0.16,
+		PitchMin = 1,
+		PitchMax = 1,
+		MaxDistance = 0,
+		Duck = false,
+		Lane = "AmbienceMenu",
+	},
+	-- Trial ride beds: own cues on the AmbienceTrial lane so the cutscene never
+	-- shares the trial bed (same uploaded files, separate cue rows).
+	AMB_Trial_Rain_Loop = {
+		File = "rain_on_train.mp3",
+		Id = "92313950092826",
+		Looped = true,
+		Volume = 0.20,
+		PitchMin = 1,
+		PitchMax = 1,
+		MaxDistance = 0,
+		Duck = false,
+		Lane = "AmbienceTrial",
+	},
+	AMB_Trial_Train_Loop = {
+		File = "train_rumble.mp3",
+		Id = "98116012307729",
+		Looped = true,
+		Volume = 0.25,
+		PitchMin = 1,
+		PitchMax = 1,
+		MaxDistance = 0,
+		Duck = false,
+		Lane = "AmbienceTrial",
+	},
+	AMB_Trial_Tunnel_Loop = {
+		File = "tunnel_rush.mp3",
+		Id = "119313644191369",
+		Looped = true,
+		Volume = 0.28,
+		PitchMin = 1,
+		PitchMax = 1,
+		MaxDistance = 0,
+		Duck = false,
+		Lane = "AmbienceTrial",
 	},
 } :: { [string]: Cue }
 

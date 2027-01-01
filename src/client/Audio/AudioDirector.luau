@@ -3,23 +3,28 @@
 	AudioDirector.luau
 	The one place every sound call in the game goes through.
 
-	- play: one 2D cue.
-	- play3D: one cue on a part, with 3D roll-off.
-	- fadeIn / fadeOut: a loop that fades in over a given time and out again.
-	- Duck: a cue with Duck = true in AudioData ducks the Music channel while it
-	  plays.
-	- Missing id: the call is skipped quietly and logged once per cue, so the
-	  game runs silent with no errors until Dwij's PC chat pastes the ids in
-	  src/shared/AudioData.luau.
+	Round 124 AUD-01:
+	- One AudioMixer instance owns all channel volumes, ducking and layer choice.
+	- Channels: Music, Sfx, SfxClose (bright), SfxFar (dull), Voice and the
+	  three ambience lanes (AmbienceMenu, AmbienceCutscene, AmbienceTrial).
+	- Settings.MusicVolume drives Music. Settings.SfxVolume drives Sfx, both
+	  layer groups, Voice and every ambience lane.
+	- play / play3D / fadeIn / fadeOut work as before.
+	- playLayered picks the close/far mix for a layer set and distance at the
+	  current Effects Quality tier (LOW loads one layer, MEDIUM/HIGH blend).
+	- A cue with Duck = true or DuckKind ("voice", "announcement", "narration")
+	  starts a mixer duck on music and ambience; the duck releases when that
+	  Sound ends (with a safety timer), so the beds come back after the line.
 
-	Channels: Music (MUS_ and CUT_Music_ cues) and Sfx (everything else, including
-	voice lines until a Voice slider exists). The settings menu drives both.
+	Missing id: the call is skipped quietly and logged once per cue, so the
+	game runs silent with no errors until an id is pasted in AudioData.
 --]]
 
 local SoundService = game:GetService("SoundService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local AudioData = require(Shared:WaitForChild("AudioData"))
+local AudioMixer = require(Shared:WaitForChild("AudioMixer"))
 local Ease = require(Shared:WaitForChild("Ease"))
 
 export type PlayOptions = {
@@ -27,8 +32,6 @@ export type PlayOptions = {
 	Pitch: number?, -- playback speed override (default random in the cue range)
 	MaxDistance: number?, -- 3D roll-off distance override in studs
 }
-
-type Channel = "Music" | "Sfx"
 
 type LoopHandle = {
 	sound: Sound,
@@ -39,44 +42,76 @@ type LoopHandle = {
 local AudioDirector = {}
 
 local ASSET_PREFIX = "rbxassetid://"
-local DUCK_DB = -6
-local DUCK_SECONDS = 1.5
 
+local mixer = AudioMixer.new()
 local groups: { [string]: SoundGroup } = {}
 local loops: { [string]: LoopHandle } = {}
 local oneShots: { [Sound]: boolean } = {}
 local logged: { [string]: boolean } = {}
-local musicVolume = 1
-local duckFactor = 1
-local duckToken = 0
 
-local function groupFor(kind: Channel): SoundGroup
+local function addGroupFx(group: SoundGroup, channel: string)
+	if channel == "SfxFar" and group:FindFirstChild("DullCut") == nil then
+		local eq = Instance.new("EqualizerSoundEffect")
+		eq.Name = "DullCut"
+		eq.LowGain = 1
+		eq.MidGain = -7
+		eq.HighGain = -24
+		eq.Parent = group
+	elseif channel == "SfxClose" and group:FindFirstChild("BrightLift") == nil then
+		local eq = Instance.new("EqualizerSoundEffect")
+		eq.Name = "BrightLift"
+		eq.LowGain = -1
+		eq.MidGain = 0
+		eq.HighGain = 4
+		eq.Parent = group
+	end
+end
+
+local function groupFor(kind: string): SoundGroup
 	local existing = groups[kind]
 	if existing and existing.Parent then
+		addGroupFx(existing, kind)
 		return existing
 	end
 	local found = SoundService:FindFirstChild(kind)
 	if found and found:IsA("SoundGroup") then
 		groups[kind] = found
+		addGroupFx(found, kind)
 		return found
 	end
 	local created = Instance.new("SoundGroup")
 	created.Name = kind
 	created.Volume = 1
+	addGroupFx(created, kind)
 	created.Parent = SoundService
 	groups[kind] = created
 	return created
 end
 
-local function channelFor(name: string): Channel
+-- The mixer is the only place channel gains are computed. The group volume is
+-- the Settings base volume times the active duck gain (music and ambience only).
+local function applyVolumes()
+	for _, channel in AudioMixer.Channels do
+		groupFor(channel).Volume = mixer:channelVolume(channel)
+	end
+end
+
+local function channelFor(name: string, cue: AudioData.Cue?): string
+	if cue ~= nil and cue.Lane ~= nil then
+		return cue.Lane
+	end
+	if string.sub(name, 1, 7) == "CUT_VO_" then
+		return "Voice"
+	end
+	if cue ~= nil and cue.Layer == "far" then
+		return "SfxFar"
+	elseif cue ~= nil and cue.Layer == "close" then
+		return "SfxClose"
+	end
 	if string.sub(name, 1, 9) == "CUT_Music" or string.sub(name, 1, 4) == "MUS_" then
 		return "Music"
 	end
 	return "Sfx"
-end
-
-local function applyMusicVolume()
-	groupFor("Music").Volume = math.clamp(musicVolume * duckFactor, 0, 1)
 end
 
 local function cueUrl(rawId: string): string
@@ -138,41 +173,90 @@ local function trackOneShot(sound: Sound)
 	task.delay(math.max(10, sound.TimeLength + 2), clean)
 end
 
--- Duck the Music channel. Called by AudioDirector when a Duck cue plays; can
--- also be called directly.
-function AudioDirector.duck(seconds: number?, dB: number?): ()
-	duckToken += 1
-	local mine = duckToken
-	duckFactor = 10 ^ ((dB or DUCK_DB) / 20)
-	applyMusicVolume()
-	task.delay(seconds or DUCK_SECONDS, function()
-		if mine ~= duckToken then
+-- Start a mixer duck for a speech cue. Music and every ambience lane drop by
+-- AudioMixer.DuckDb. The duck releases when this line ends, or after the
+-- safety timer when a failed upload never fires Ended.
+local function triggerDuck(cue: AudioData.Cue, sound: Sound)
+	local kind = cue.DuckKind
+	if kind == nil and cue.Duck then
+		kind = "default"
+	end
+	if kind == nil then
+		return
+	end
+	local id = mixer:duck(kind)
+	applyVolumes()
+	local released = false
+	local function release()
+		if released then
 			return
 		end
-		duckFactor = 1
-		applyMusicVolume()
+		released = true
+		mixer:release(id)
+		applyVolumes()
+	end
+	local hold = math.max(0.1, cue.DuckSeconds or AudioMixer.DuckSeconds)
+	if cue.DuckKind == nil then
+		-- Legacy Duck = true cue (gold window hit): fixed duck window, not held
+		-- for the whole 7 s clip.
+		task.delay(hold, release)
+		return
+	end
+	-- Speech holds until the line ends; the poll is only the failed-upload net.
+	sound.Ended:Once(release)
+	task.delay(hold, function()
+		if released then
+			return
+		end
+		if not sound.Parent or not sound.IsPlaying then
+			release()
+			return
+		end
+		local endedCheck: (() -> ())? = nil
+		endedCheck = function()
+			if released then
+				return
+			end
+			if not sound.Parent or not sound.IsPlaying then
+				release()
+				return
+			end
+			task.delay(0.5, endedCheck :: any)
+		end
+		task.delay(0.5, endedCheck :: any)
 	end)
 end
 
-function AudioDirector.setVolume(kind: Channel, volume: number): ()
-	local clamped = math.clamp(volume, 0, 1)
-	if kind == "Music" then
-		musicVolume = clamped
-		applyMusicVolume()
-	else
-		groupFor("Sfx").Volume = clamped
-	end
+-- Duck the Music and ambience lanes. Called by AudioDirector when a Duck or
+-- DuckKind cue plays; can also be called directly for a generic duck.
+function AudioDirector.duck(seconds: number?, dB: number?): ()
+	local id = mixer:duck("manual", dB or AudioMixer.DuckDb)
+	applyVolumes()
+	task.delay(seconds or AudioMixer.DuckSeconds, function()
+		mixer:release(id)
+		applyVolumes()
+	end)
+end
+
+function AudioDirector.setVolume(kind: "Music" | "Sfx", volume: number): ()
+	mixer:setBase(kind, volume)
+	applyVolumes()
+end
+
+function AudioDirector.setQuality(level: string): ()
+	mixer:setQuality(level)
 end
 
 function AudioDirector.syncVolumesFrom(settings: { [string]: number | boolean | string }): ()
 	local music = settings.MusicVolume
 	local sfx = settings.SfxVolume
 	if typeof(music) == "number" then
-		AudioDirector.setVolume("Music", music)
+		mixer:setBase("Music", music)
 	end
 	if typeof(sfx) == "number" then
-		AudioDirector.setVolume("Sfx", sfx)
+		mixer:setBase("Sfx", sfx)
 	end
+	applyVolumes()
 end
 
 -- Play a 2D cue once. Returns true when it started, false when the id is empty.
@@ -181,21 +265,19 @@ function AudioDirector.play(name: string, options: PlayOptions?): boolean
 	if cue == nil then
 		return false
 	end
-	if cue.Duck then
-		AudioDirector.duck()
-	end
 	local sound = Instance.new("Sound")
 	sound.Name = name
 	sound.SoundId = url
 	sound.Looped = false
 	sound.Volume = math.clamp(cue.Volume * (if options and options.Volume then options.Volume else 1), 0, 10)
 	sound.PlaybackSpeed = pickPitch(cue, options)
-	sound.SoundGroup = groupFor(channelFor(name))
+	sound.SoundGroup = groupFor(channelFor(name, cue))
 	sound.Parent = SoundService
 	trackOneShot(sound)
 	pcall(function()
 		sound:Play()
 	end)
+	triggerDuck(cue, sound)
 	return true
 end
 
@@ -207,9 +289,6 @@ function AudioDirector.play3D(name: string, part: BasePart?, options: PlayOption
 	local cue, url = resolve(name)
 	if cue == nil then
 		return false
-	end
-	if cue.Duck then
-		AudioDirector.duck()
 	end
 	local maxDistance = if options and options.MaxDistance
 		then options.MaxDistance
@@ -224,13 +303,34 @@ function AudioDirector.play3D(name: string, part: BasePart?, options: PlayOption
 	sound.RollOffMode = Enum.RollOffMode.InverseTapered
 	sound.RollOffMinDistance = 6
 	sound.RollOffMaxDistance = maxDistance
-	sound.SoundGroup = groupFor(channelFor(name))
+	sound.SoundGroup = groupFor(channelFor(name, cue))
 	sound.Parent = part
 	trackOneShot(sound)
 	pcall(function()
 		sound:Play()
 	end)
+	triggerDuck(cue, sound)
 	return true
+end
+
+-- Round 124 AUD-01: play one layer set for a distance. AudioMixer chooses the
+-- cue mix at the current Effects Quality tier: LOW plays the one dominant
+-- layer, MEDIUM/HIGH blend close and far while between the thresholds.
+-- Near hits and tells use the bright close cue, far ones the quiet dull far cue.
+function AudioDirector.playLayered(setName: string, distance: number, options: PlayOptions?): boolean
+	local entries = AudioMixer.chooseLayers(setName, distance, mixer:qualityNow())
+	local played = false
+	for _, entry in entries do
+		local layerOptions: PlayOptions = {
+			Volume = (if options and options.Volume then options.Volume else 1) * entry.gain,
+			Pitch = if options then options.Pitch else nil,
+			MaxDistance = if options then options.MaxDistance else nil,
+		}
+		if AudioDirector.play(entry.cue, layerOptions) then
+			played = true
+		end
+	end
+	return played
 end
 
 -- Round 107: set a running loop's volume at once, for distance-driven beds.
@@ -277,7 +377,7 @@ function AudioDirector.fadeIn(name: string, seconds: number?, options: PlayOptio
 	sound.Looped = cue.Looped
 	sound.Volume = if fade <= 0 then target else 0
 	sound.PlaybackSpeed = pickPitch(cue, options)
-	sound.SoundGroup = groupFor(channelFor(name))
+	sound.SoundGroup = groupFor(channelFor(name, cue))
 	sound.Parent = SoundService
 	local handle: LoopHandle = { sound = sound, tween = nil, token = 0 }
 	loops[name] = handle
@@ -337,7 +437,7 @@ end
 
 function AudioDirector.hasCue(name: string): boolean
 	local cue: AudioData.Cue? = AudioData.Cues[name]
-	return cue ~= nil and string.gsub(cue.Id, "%s", "") ~= ""
+	return cue ~= nil and string.gsub(AudioData.effectiveId(cue), "%s", "") ~= ""
 end
 
 -- Round 45: fade every loop bed out together for screen handoffs, instead of
@@ -379,9 +479,8 @@ function AudioDirector.stopAll(): ()
 		end
 		oneShots[sound] = nil
 	end
-	duckToken += 1
-	duckFactor = 1
-	applyMusicVolume()
+	mixer:release(nil)
+	applyVolumes()
 end
 
 return AudioDirector

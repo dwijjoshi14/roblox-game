@@ -263,7 +263,7 @@ function SignalCard.new(parent: Instance, options: { zIndex: number? }?): Card
 			rule.Size = UDim2.new(1, -24, 0, 1.5)
 		end
 
-		SoundHooks.play("SFX_Sys_MessageAppear_01", 0.6)
+		SoundHooks.play("SFX_Sys_Announcement_01", 0.6)
 
 		disconnectInput()
 		inputConn = UserInputService.InputBegan:Connect(function()

@@ -14,6 +14,7 @@ local HapticService = game:GetService("HapticService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local AudioData = require(Shared:WaitForChild("AudioData"))
+local AudioMixer = require(Shared:WaitForChild("AudioMixer"))
 local GiftData = require(Shared:WaitForChild("GiftData"))
 local InputGlyphs = require(Shared:WaitForChild("InputGlyphs"))
 local InputMap = require(Shared:WaitForChild("InputMap"))
@@ -140,6 +141,7 @@ local effectsQuality = Settings.resolveEffectsQuality(Settings.Defaults.EffectsQ
 local function applyEffectsQuality(raw: any)
 	effectsQuality = Settings.resolveEffectsQuality(raw, touchMode)
 	Players.LocalPlayer:SetAttribute("EffectsQuality", effectsQuality)
+	AudioDirector.setQuality(effectsQuality)
 	if fx then
 		fx:setQuality(effectsQuality)
 	end
@@ -165,6 +167,22 @@ local dismissed = false
 
 local LOW_HEALTH = 35
 local FLARE_BLAST_DELAY = 0.4
+
+-- Round 124 AUD-01: flat distance from the local Bearer to an event point, in
+-- studs, without a Vector3 allocation. Missing server coordinates fall back to
+-- the Bearer position so the close layer still plays.
+local function eventDistance(data: any): number
+	local character = Players.LocalPlayer.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	local px, pz = 0, 0
+	if root ~= nil and root:IsA("BasePart") then
+		px, pz = root.Position.X, root.Position.Z
+	end
+	local ex = if typeof(data.hitX) == "number" then data.hitX else px
+	local ez = if typeof(data.hitZ) == "number" then data.hitZ else pz
+	local dx, dz = ex - px, ez - pz
+	return math.sqrt(dx * dx + dz * dz)
+end
 
 local EVENT_SOUNDS: { [string]: string } = {
 	[TrialData.Events.Start] = TrialData.Sounds.RunStart,
@@ -490,16 +508,18 @@ end
 
 -- Tunnel and carriage beds run under the whole Trial One ride.
 local function setTunnelBeds(on: boolean)
+	-- Round 124 AUD-01: the trial ride uses its own AmbienceTrial cue rows, so
+	-- the cutscene lane and the trial lane never share a bed.
 	if on and not tunnelOn then
 		tunnelOn = true
-		AudioDirector.fadeIn("CUT_SFX_Tunnel_Rush", 0.5)
-		AudioDirector.fadeIn("CUT_Amb_Train_Loop", 0.5)
-		AudioDirector.fadeIn("CUT_Amb_Rain_Loop", 0.5)
+		AudioDirector.fadeIn("AMB_Trial_Tunnel_Loop", 0.5)
+		AudioDirector.fadeIn("AMB_Trial_Train_Loop", 0.5)
+		AudioDirector.fadeIn("AMB_Trial_Rain_Loop", 0.5)
 	elseif not on and tunnelOn then
 		tunnelOn = false
-		AudioDirector.fadeOut("CUT_SFX_Tunnel_Rush", 0.3)
-		AudioDirector.fadeOut("CUT_Amb_Train_Loop", 0.3)
-		AudioDirector.fadeOut("CUT_Amb_Rain_Loop", 0.3)
+		AudioDirector.fadeOut("AMB_Trial_Tunnel_Loop", 0.3)
+		AudioDirector.fadeOut("AMB_Trial_Train_Loop", 0.3)
+		AudioDirector.fadeOut("AMB_Trial_Rain_Loop", 0.3)
 	end
 end
 
@@ -572,18 +592,25 @@ end
 -- air whoosh (SFX_Swing_01), one dry crack (CUT_SFX_Crack) and one tearing fall
 -- (CUT_SFX_Panel_Tear), all existing uploaded ids. The roar reuses the uploaded
 -- street fire id until AudioData.Trial_Fire_Roar.RoarId is filled later.
-local FIRE_ROAR_GAP_NEAR = 3
-local FIRE_ROAR_GAP_FAR = 33
 local FIRE_ROAR_MIN_VOLUME = 0.08
 local FIRE_ROAR_MAX_VOLUME = 0.30
 local FIRE_CRACKLE_MIN_VOLUME = 0.035
 local FIRE_CRACKLE_MAX_VOLUME = 0.11
+-- Round 124 AUD-01: far dull bed level and layer state. LOW loads only the
+-- close roar; MEDIUM adds the far bed; HIGH adds the crackle detail layer.
+local FIRE_FAR_MIN_VOLUME = 0.025
+local FIRE_FAR_MAX_VOLUME = 0.12
+local fireFarOn = false
+local fireCrackleOn = false
 
 local function stopFireRoar()
 	if fireRoarOn then
 		fireRoarOn = false
+		fireFarOn = false
+		fireCrackleOn = false
 		AudioDirector.fadeOut("Trial_Fire_Roar", 0.35)
 		AudioDirector.fadeOut("Trial_Fire_Crackle", 0.35)
+		AudioDirector.fadeOut("Trial_Fire_Far", 0.35)
 	end
 end
 
@@ -626,7 +653,13 @@ local function stepFireAudio()
 		if not fireRoarOn then
 			fireRoarOn = AudioDirector.fadeIn("Trial_Fire_Roar", 0.5)
 			if fireRoarOn then
-				AudioDirector.fadeIn("Trial_Fire_Crackle", 0.6)
+				local farOnNow, crackleOnNow = AudioMixer.fireWallMix(0, effectsQuality)
+				if farOnNow then
+					fireFarOn = AudioDirector.fadeIn("Trial_Fire_Far", 0.6)
+				end
+				if crackleOnNow then
+					fireCrackleOn = AudioDirector.fadeIn("Trial_Fire_Crackle", 0.6)
+				end
 				local cue: AudioData.Cue? = AudioData.Cues["Trial_Fire_Roar"]
 				local dedicated = cue ~= nil and cue.RoarId ~= nil and string.gsub(cue.RoarId, "%s", "") ~= ""
 				print(
@@ -641,42 +674,63 @@ local function stepFireAudio()
 		local gap = 0
 		if root ~= nil and root:IsA("BasePart") then
 			gap = math.max(0, root.Position.X - frontX)
-			if fireRoarOn then
-				local closeness = 1
-					- math.clamp((gap - FIRE_ROAR_GAP_NEAR) / (FIRE_ROAR_GAP_FAR - FIRE_ROAR_GAP_NEAR), 0, 1)
-				local volume = FIRE_ROAR_MIN_VOLUME + (FIRE_ROAR_MAX_VOLUME - FIRE_ROAR_MIN_VOLUME) * closeness ^ 1.3
-				AudioDirector.setLoopVolume("Trial_Fire_Roar", volume)
+		end
+		if fireRoarOn then
+			local farOn, crackleOn, closeGain, farGain = AudioMixer.fireWallMix(gap, effectsQuality)
+			if farOn and not fireFarOn then
+				fireFarOn = AudioDirector.fadeIn("Trial_Fire_Far", 0.6)
+			elseif not farOn and fireFarOn then
+				fireFarOn = false
+				AudioDirector.fadeOut("Trial_Fire_Far", 0.35)
+			end
+			if crackleOn and not fireCrackleOn then
+				fireCrackleOn = AudioDirector.fadeIn("Trial_Fire_Crackle", 0.6)
+			elseif not crackleOn and fireCrackleOn then
+				fireCrackleOn = false
+				AudioDirector.fadeOut("Trial_Fire_Crackle", 0.35)
+			end
+			local volume = FIRE_ROAR_MIN_VOLUME + (FIRE_ROAR_MAX_VOLUME - FIRE_ROAR_MIN_VOLUME) * closeGain ^ 1.3
+			AudioDirector.setLoopVolume("Trial_Fire_Roar", volume)
+			if farOn then
+				local farVolume = FIRE_FAR_MIN_VOLUME + (FIRE_FAR_MAX_VOLUME - FIRE_FAR_MIN_VOLUME) * farGain
+				AudioDirector.setLoopVolume("Trial_Fire_Far", farVolume)
+			end
+			if crackleOn then
 				local crackle = FIRE_CRACKLE_MIN_VOLUME
-					+ (FIRE_CRACKLE_MAX_VOLUME - FIRE_CRACKLE_MIN_VOLUME) * closeness ^ 1.2
+					+ (FIRE_CRACKLE_MAX_VOLUME - FIRE_CRACKLE_MIN_VOLUME) * closeGain ^ 1.2
 				AudioDirector.setLoopVolume("Trial_Fire_Crackle", crackle)
 			end
 		end
-		-- Round 120 TRL-02: warm heat grade at the screen edges while the front
-		-- is close. LOW Effects Quality keeps it off; tells stay readable.
-		local heat = 0
-		if root ~= nil and root:IsA("BasePart") and effectsQuality ~= "low" then
-			local span = math.max(1, TrialTwoRunRules.FIRE_HEAT_FAR - TrialTwoRunRules.FIRE_HEAT_NEAR)
-			local closeness = 1 - math.clamp((gap - TrialTwoRunRules.FIRE_HEAT_NEAR) / span, 0, 1)
-			if closeness > 0 then
-				heat = closeness ^ 1.15 * (0.92 + 0.08 * math.sin(os.clock() * 7.3))
+		if root ~= nil and root:IsA("BasePart") then
+			-- Round 120 TRL-02: warm heat grade at the screen edges while the front
+			-- is close. LOW Effects Quality keeps it off; tells stay readable.
+			local heat = 0
+			if root ~= nil and root:IsA("BasePart") and effectsQuality ~= "low" then
+				local span = math.max(1, TrialTwoRunRules.FIRE_HEAT_FAR - TrialTwoRunRules.FIRE_HEAT_NEAR)
+				local closeness = 1 - math.clamp((gap - TrialTwoRunRules.FIRE_HEAT_NEAR) / span, 0, 1)
+				if closeness > 0 then
+					heat = closeness ^ 1.15 * (0.92 + 0.08 * math.sin(os.clock() * 7.3))
+				end
 			end
+			TrialGrade.setHeat(heat)
 		end
-		TrialGrade.setHeat(heat)
-	end
-	for i = 1, 8 do
-		local panel = runFolder:FindFirstChild(`RunPanel{i}`)
-		if
-			panel ~= nil
-			and panel:IsA("BasePart")
-			and panel:GetAttribute("Dropped") == true
-			and not firePanelsSeen[panel]
-		then
-			firePanelsSeen[panel] = true
-			if fxOn then
-				AudioDirector.play("SFX_Swing_01", { Volume = 1.35, Pitch = 0.68 })
-				AudioDirector.play("CUT_SFX_Crack", { Volume = 1.25, Pitch = 0.92 })
-				AudioDirector.play("CUT_SFX_Panel_Tear", { Volume = 1.05, Pitch = 0.70 })
-				print(`[TrialTwoAudio] panel {i} drop whoosh=SFX_Swing_01 crack=CUT_SFX_Crack fall=CUT_SFX_Panel_Tear`)
+		for i = 1, 8 do
+			local panel = runFolder:FindFirstChild(`RunPanel{i}`)
+			if
+				panel ~= nil
+				and panel:IsA("BasePart")
+				and panel:GetAttribute("Dropped") == true
+				and not firePanelsSeen[panel]
+			then
+				firePanelsSeen[panel] = true
+				if fxOn then
+					AudioDirector.play("SFX_Swing_01", { Volume = 1.35, Pitch = 0.68 })
+					AudioDirector.play("CUT_SFX_Crack", { Volume = 1.25, Pitch = 0.92 })
+					AudioDirector.play("CUT_SFX_Panel_Tear", { Volume = 1.05, Pitch = 0.70 })
+					print(
+						`[TrialTwoAudio] panel {i} drop whoosh=SFX_Swing_01 crack=CUT_SFX_Crack fall=CUT_SFX_Panel_Tear`
+					)
+				end
 			end
 		end
 	end
@@ -802,7 +856,20 @@ function TrialController.start()
 			hands = TrialHands.new()
 		end
 		if enemyAnim == nil then
-			enemyAnim = TrialEnemyAnim.new()
+			-- Round 124 AUD-01: windup tells use the close/far tell layers.
+			enemyAnim = TrialEnemyAnim.new({
+				onTell = function(_kind: string, pos: Vector3)
+					local character = Players.LocalPlayer.Character
+					local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+					local distance = 0
+					if root ~= nil and root:IsA("BasePart") then
+						local dx = pos.X - root.Position.X
+						local dz = pos.Z - root.Position.Z
+						distance = math.sqrt(dx * dx + dz * dz)
+					end
+					AudioDirector.playLayered("EnemyTell", distance)
+				end,
+			})
 		end
 		local effects = fx :: TrialEffects.Effects
 		effects:setCameraKick(cameraKickOn and not reduceMotionOn)
@@ -1012,6 +1079,14 @@ function TrialController.start()
 				local castId = tostring(data.castGiftId or data.giftId or "")
 				local castGift = GiftData.find(castId)
 				AudioDirector.play(if castGift ~= nil then castGift.soundCue else "CUT_SFX_PA_Chime")
+			elseif data.event == TrialData.Events.Hit or data.event == TrialData.Events.Kill then
+				-- Round 124 AUD-01: layered combat hit. Close is bright, far is
+				-- quieter and duller; LOW Effects Quality loads one layer.
+				local swingIndex = if typeof(data.swing) == "number" then data.swing else 1
+				local setName = if data.event == TrialData.Events.Kill or swingIndex >= 3
+					then "CombatHeavy"
+					else "CombatHit"
+				AudioDirector.playLayered(setName, eventDistance(data))
 			elseif soundName then
 				AudioDirector.play(soundName)
 			end
