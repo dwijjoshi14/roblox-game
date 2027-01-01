@@ -15,6 +15,7 @@
 --]]
 
 local fs = require("@lune/fs")
+local SourceFiles = require("./source_files")
 
 local MoveRule = require("../src/shared/MoveRule")
 
@@ -157,7 +158,7 @@ check("touch and keyboard share one camera relative move", has(trialController, 
 
 -- ------------------------------------------------------------ touch stick
 
-local hud = read("src/client/Trial/TrialHud.luau")
+local hud = SourceFiles.hud()
 check(
 	"touch stick has a forgiving hit zone",
 	has(hud, "local MOVE_PAD_SLOP = 28") and has(hud, "padRect.x - slop") and has(hud, "padRect.x + padRect.w + slop")

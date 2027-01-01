@@ -15,6 +15,7 @@
 --]]
 
 local fs = require("@lune/fs")
+local SourceFiles = require("./source_files")
 
 local Anim = require("../src/shared/Anim")
 local Ease = require("../src/shared/Ease")
@@ -112,7 +113,9 @@ for _, path in
 		"src/client/Menu/MenuController.luau",
 		"src/client/Menu/MenuButtons.luau",
 		"src/client/Controllers/FlowController.luau",
-		"src/client/Trial/TrialHud.luau",
+		"src/client/Trial/Hud/Modals.luau",
+		"src/client/Trial/Hud/Pack.luau",
+		"src/client/Trial/Hud/Refresh.luau",
 	}
 do
 	check(`{path} uses Ease.tween`, (tweenUsers[path] or 0) > 0)
@@ -401,7 +404,7 @@ check(
 	"cutscene train settles on its weight after the stop",
 	has(cutsceneScene, "local weight = math.sin(settle * math.pi) * (1 - settle)")
 )
-local hudSource = read("src/client/Trial/TrialHud.luau")
+local hudSource = SourceFiles.hud()
 check(
 	"pack and kiosk panels ease with a small overshoot and no snap",
 	has(hudSource, "modalClosing")

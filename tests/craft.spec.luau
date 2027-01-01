@@ -13,6 +13,7 @@
 --]]
 
 local fs = require("@lune/fs")
+local SourceFiles = require("./source_files")
 
 local TrialData = require("../src/shared/TrialData")
 local Progress = require("../src/shared/Progress")
@@ -64,10 +65,10 @@ check(
 check("I key calls toggleInventory", string.find(controllerSource, "view:toggleInventory()", 1, true) ~= nil)
 
 -- 3. Pack (inventory) and key hints.
-local hudSource = read("src/client/Trial/TrialHud.luau")
+local hudSource = SourceFiles.hud()
 for _, needle in
 	{
-		'glassFrame(root, "InventoryPanel"',
+		'glassFrame(V.root, "InventoryPanel"',
 		'"KeyHints"',
 		'"PackButton"',
 		'"InventoryUse"',
@@ -275,11 +276,11 @@ check(
 )
 check(
 	"trial hud guards pack and kiosk by phase",
-	string.find(read("src/client/Trial/TrialHud.luau"), 'phaseNow ~= "Active" or controlsBlocked', 1, true) ~= nil
+	string.find(SourceFiles.hud(), 'V.phaseNow ~= "Active" or V.controlsBlocked', 1, true) ~= nil
 )
 check(
 	"trial hud skips banner lines in the toast",
-	string.find(read("src/client/Trial/TrialHud.luau"), "isBannerLine(nextSnapshot.line)", 1, true) ~= nil
+	string.find(SourceFiles.hud(), "V.isBannerLine(nextSnapshot.line)", 1, true) ~= nil
 )
 check(
 	"trial controller drops late snapshots after dismiss",
@@ -290,10 +291,7 @@ check(
 		true
 	) ~= nil
 )
-check(
-	"trial key hints sit above the button row",
-	string.find(read("src/client/Trial/TrialHud.luau"), "y = H - 88", 1, true) ~= nil
-)
+check("trial key hints sit above the button row", string.find(SourceFiles.hud(), "y = H - 88", 1, true) ~= nil)
 
 -- Round 6: trial camera offsets go through one rig and never stick.
 do

@@ -188,7 +188,7 @@ check("accept card fits with longest Patron", #fill(TrialData.PatronCall.AcceptC
 
 -- ------------------------------------------------------------ call sites wired
 
-local hudSource = fs.readFile("src/client/Trial/TrialHud.luau")
+local hudSource = SourceFiles.hud()
 local serviceSource = SourceFiles.server()
 local uiSource = fs.readFile("src/client/Controllers/UIController.luau")
 local menuUiSource = fs.readFile("src/client/Menu/MenuUI.luau")

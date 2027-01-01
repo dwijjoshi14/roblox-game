@@ -261,7 +261,7 @@ check("decline beat names 20 Marks", string.find(TextData.TrialTwo.PatronCall.De
 
 -- 6. Source wiring: server sends the stage, client draws the card, hub reads the row.
 local trialService = SourceFiles.server()
-local trialHud = fs.readFile("src/client/Trial/TrialHud.luau")
+local trialHud = SourceFiles.hud()
 local netSource = fs.readFile("src/shared/Net.luau")
 local hubSource = fs.readFile("src/shared/HubLogic.luau")
 check(
@@ -284,7 +284,8 @@ check(
 )
 check(
 	"client handles the fourth clear card",
-	string.find(trialHud, "openStageBeat(stage, snapshot.aftermathGain or 0, snapshot.aftermathPlain)", 1, true) ~= nil
+	string.find(trialHud, "V.openStageBeat(stage, V.snapshot.aftermathGain or 0, V.snapshot.aftermathPlain)", 1, true)
+		~= nil
 )
 check(
 	"client reads the carry and ledger copy",
@@ -335,7 +336,7 @@ check(
 	string.find(trialHud, "openFavorBeat(gain)", 1, true) ~= nil
 		and string.find(
 				trialHud,
-				"openStageBeat(stage, snapshot.aftermathGain or 0, snapshot.aftermathPlain)",
+				"V.openStageBeat(stage, V.snapshot.aftermathGain or 0, V.snapshot.aftermathPlain)",
 				1,
 				true
 			)
@@ -343,7 +344,7 @@ check(
 )
 check(
 	"client opens the Trial Two outcome beat",
-	string.find(trialHud, 'openOutcomeBeat(snapshot.patronChosen or "none")', 1, true) ~= nil
+	string.find(trialHud, 'V.openOutcomeBeat(V.snapshot.patronChosen or "none")', 1, true) ~= nil
 )
 check("client opens the Brass Flare card", string.find(trialHud, "openBrassBeat()", 1, true) ~= nil)
 -- Round 28: the kiosk card has the Keeper's voice and a gold note, and the hub
@@ -387,12 +388,7 @@ check(
 )
 check(
 	"clear card footer is a gold line",
-	string.find(
-		fs.readFile("src/client/Trial/TrialHud.luau"),
-		"modalText(def.Clear.NextSealed, 0, 14, GOLD, 9)",
-		1,
-		true
-	) ~= nil
+	string.find(SourceFiles.hud(), "V.modalText(V.def.Clear.NextSealed, 0, 14, GOLD, 9)", 1, true) ~= nil
 )
 check(
 	"Trial Two Patron Call carries the beat lines",
@@ -404,8 +400,8 @@ check(
 )
 check(
 	"touch pack buttons are 44 px high",
-	string.find(trialHud, "setRect(invUse, { x = invW - 104, y = invH - 50, w = 96, h = 44 })", 1, true) ~= nil
-		and string.find(trialHud, "setRect(invClose, { x = 8, y = invH - 50, w = 88, h = 44 })", 1, true) ~= nil
+	string.find(trialHud, "setRect(V.invUse, { x = invW - 104, y = invH - 50, w = 96, h = 44 })", 1, true) ~= nil
+		and string.find(trialHud, "setRect(V.invClose, { x = 8, y = invH - 50, w = 88, h = 44 })", 1, true) ~= nil
 )
 check(
 	"Trial Two wave 4 is the close call",

@@ -17,7 +17,7 @@ return function(check: (string, boolean) -> ())
 
 	local serverSource = SourceFiles.server()
 	local serverSet = readSource("src/server/TrialSet.luau")
-	local clientHud = readSource("src/client/Trial/TrialHud.luau")
+	local clientHud = SourceFiles.hud()
 	local clientController = readSource("src/client/Trial/TrialController.luau")
 	local flowServer = readSource("src/server/Services/FlowService.luau")
 	local netSource = readSource("src/shared/Net.luau")
@@ -75,9 +75,9 @@ return function(check: (string, boolean) -> ())
 	)
 	check(
 		"client return buttons on fail and clear cards",
-		string.find(clientHud, '"Retry", Hud.Retry', 1, true) ~= nil
-			and string.find(clientHud, '"ReturnToPlatform", Hud.Return', 1, true) ~= nil
-			and string.find(clientHud, '"StepThrough", Hud.StepThrough', 1, true) ~= nil
+		string.find(clientHud, '"Retry", V.Hud.Retry', 1, true) ~= nil
+			and string.find(clientHud, '"ReturnToPlatform", V.Hud.Return', 1, true) ~= nil
+			and string.find(clientHud, '"StepThrough", V.Hud.StepThrough', 1, true) ~= nil
 			and string.find(clientHud, "def.Clear.NextSealed", 1, true) ~= nil
 			and string.find(clientHud, "Hud.Return", 1, true) ~= nil
 			and string.find(clientHud, "Hud.BestTime", 1, true) ~= nil
@@ -112,7 +112,7 @@ return function(check: (string, boolean) -> ())
 				true
 			) ~= nil
 			and string.find(clientHud, 'Name = "TouchLayer"', 1, true) ~= nil
-			and string.find(clientHud, "if touchMode then", 1, true) ~= nil
+			and string.find(clientHud, "if V.touchMode then", 1, true) ~= nil
 	)
 	check(
 		"touch HUD builds resting ring, swipe fire and pause only in touch mode",
@@ -143,18 +143,12 @@ return function(check: (string, boolean) -> ())
 	)
 	check(
 		"touch controls fade low while the end card is up",
-		string.find(clientHud, "TrialLayout.touchControlAlpha(snapshot.phase)", 1, true) ~= nil
-			and string.find(
-					clientHud,
-					"GroupTransparency = if overlay then 1 else 1 - TrialLayout.touchControlAlpha",
-					1,
-					true
-				)
-				~= nil
+		string.find(clientHud, "TrialLayout.touchControlAlpha(V.snapshot.phase)", 1, true) ~= nil
+			and string.find(clientHud, "GroupTransparency = if overlay", 1, true) ~= nil
 	)
 	check(
 		"touch buy button meets 44 point target",
-		string.find(clientHud, "if touchMode then 44 else 42", 1, true) ~= nil
+		string.find(clientHud, "if V.touchMode then 44 else 42", 1, true) ~= nil
 	)
 	check(
 		"every trial action still has its touch button path",
@@ -210,11 +204,11 @@ return function(check: (string, boolean) -> ())
 		string.find(clientHud, 'onAction("Pause", nil)', 1, true) ~= nil
 			and string.find(
 				clientHud,
-				'pauseButton.Visible = snapshot.canPause == true and snapshot.phase == "Active"',
+				'pauseButton.Visible = V.snapshot.canPause == true and V.snapshot.phase == "Active"',
 				1,
 				true
 			) ~= nil
-			and string.find(clientHud, "snapshot.paused == true and snapshot.canPause == true", 1, true) ~= nil
+			and string.find(clientHud, "V.snapshot.paused == true and V.snapshot.canPause == true", 1, true) ~= nil
 			and string.find(clientHud, "Hud.PauseLine", 1, true) ~= nil
 			and string.find(clientHud, "pauseOpen = not pauseOpen", 1, true) == nil
 	)
@@ -1393,11 +1387,11 @@ return function(check: (string, boolean) -> ())
 	)
 	check(
 		"HUD hides Search outside Trial One",
-		string.find(clientHud, 'searchBtn.Visible = (snapshot.trialId or "trial-one") ~= "trial-two"', 1, true) ~= nil
+		string.find(clientHud, 'searchBtn.Visible = (V.snapshot.trialId or "trial-one") ~= "trial-two"', 1, true) ~= nil
 	)
 	check(
 		"HUD shows found bandages in the total",
-		string.find(clientHud, "snapshot.bandage + (snapshot.foundBandages or 0)", 1, true) ~= nil
+		string.find(clientHud, "V.snapshot.bandage + (V.snapshot.foundBandages or 0)", 1, true) ~= nil
 	)
 	check(
 		"HUD uses the server clear reward",

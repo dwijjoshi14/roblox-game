@@ -980,7 +980,7 @@ check(
 	) ~= nil
 )
 local netSource = fs.readFile("src/shared/Net.luau")
-local hudSource = fs.readFile("src/client/Trial/TrialHud.luau")
+local hudSource = SourceFiles.hud()
 local controllerSource = fs.readFile("src/client/Trial/TrialController.luau")
 check(
 	"r52 snapshot type and clients carry the span state and the fare line",
@@ -989,8 +989,8 @@ check(
 		and string.find(netSource, "spanState: string?,", 1, true) ~= nil
 		and string.find(netSource, "tollDue: boolean?,", 1, true) ~= nil
 		and string.find(netSource, "toll: number?,", 1, true) ~= nil
-		and string.find(hudSource, "elseif toll > 0 and Hud.ClearGainToll ~= nil then", 1, true) ~= nil
-		and string.find(hudSource, "gainText = fill(Hud.ClearGainToll, { gain = gain, toll = toll })", 1, true) ~= nil
+		and string.find(hudSource, "elseif toll > 0 and V.Hud.ClearGainToll ~= nil then", 1, true) ~= nil
+		and string.find(hudSource, "gainText = fill(V.Hud.ClearGainToll, { gain = gain, toll = toll })", 1, true) ~= nil
 		and TrialData.Events.Span == "Span"
 		and string.find(controllerSource, "[TrialData.Events.Span] = TrialData.Sounds.Message", 1, true) ~= nil
 )
@@ -1214,15 +1214,15 @@ check(
 )
 check(
 	"r53 HUD clear card shows the honest late note and no Patron grid",
-	string.find(hudSource, 'elseif snapshot.patronChosen == "" then', 1, true) ~= nil
-		and string.find(hudSource, "modalText(def.PatronCall.LateLine, 80, 26, SOFT)", 1, true) ~= nil
-		and string.find(hudSource, 'and (snapshot.patronChosen or "") ~= ""', 1, true) ~= nil
+	string.find(hudSource, 'elseif V.snapshot.patronChosen == "" then', 1, true) ~= nil
+		and string.find(hudSource, "V.modalText(V.def.PatronCall.LateLine, 80, 26, SOFT)", 1, true) ~= nil
+		and string.find(hudSource, 'and (V.snapshot.patronChosen or "") ~= ""', 1, true) ~= nil
 )
 check(
 	"r53 HUD lets the Wave 3 line show as the toast under the hidden banner",
 	string.find(
 		hudSource,
-		"if isBannerLine(nextSnapshot.line) and nextSnapshot.event ~= TrialData.Events.Hidden then",
+		"if V.isBannerLine(nextSnapshot.line) and nextSnapshot.event ~= TrialData.Events.Hidden then",
 		1,
 		true
 	) ~= nil
@@ -1257,9 +1257,9 @@ check(
 		and string.find(serverSource, "function TrialService._devWarden", 1, true) ~= nil
 )
 check(
-	"r79 build stamp single source BuildInfo (Number 108, MenuUI uses BuildInfo.Stamp)",
+	"r79 build stamp single source BuildInfo (Number 109, MenuUI uses BuildInfo.Stamp)",
 	string.find(fs.readFile("src/client/Menu/MenuUI.luau"), "buildStamp.Text = BuildInfo.Stamp", 1, true) ~= nil
-		and string.find(fs.readFile("src/shared/BuildInfo.luau"), "Number = 108", 1, true) ~= nil
+		and string.find(fs.readFile("src/shared/BuildInfo.luau"), "Number = 109", 1, true) ~= nil
 )
 
 -- Round 55: effects pass. Visual only: no balance, cap, hitstop or copy change.

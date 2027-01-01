@@ -1,6 +1,7 @@
 --!strict
 -- Trial One core checks, loaded by tests/trial.spec.luau.
 local fs = require("@lune/fs")
+local SourceFiles = require("../source_files")
 
 local TrialData = require("../../src/shared/TrialData")
 local AudioData = require("../../src/shared/AudioData")
@@ -1241,11 +1242,8 @@ return function(check: (string, boolean) -> ())
 	-- A HUD is built per trial session. The trial definition and the HUD text
 	-- used to be module level, so a new HUD for a Trial One replay after a Trial
 	-- Two card kept the Trial Two texts and its beat flags.
-	local hudSource = fs.readFile("src/client/Trial/TrialHud.luau")
-	check(
-		"trial def is not module level",
-		string.find(hudSource, "\nlocal def: any = TrialData.TrialOne\n", 1, true) == nil
-	)
+	local hudSource = SourceFiles.hud()
+	check("trial def is not module level", string.find(hudSource, "\nV.def = TrialData.TrialOne\n", 1, true) == nil)
 	check(
 		"HUD text is not module level",
 		string.find(hudSource, "\nlocal Hud: any = TextData.Trial.Hud\n", 1, true) == nil
@@ -1253,11 +1251,11 @@ return function(check: (string, boolean) -> ())
 	check(
 		"trial def is per HUD instance",
 		string.find(hudSource, "TrialHud.new(", 1, true) ~= nil
-			and string.find(hudSource, "\n\tlocal def: any = TrialData.TrialOne\n", 1, true) ~= nil
+			and string.find(hudSource, "\n\tV.def = TrialData.TrialOne\n", 1, true) ~= nil
 	)
 	check(
 		"the trial id decides the def",
-		string.find(hudSource, "local switched = trialId ~= trialNow", 1, true) ~= nil
+		string.find(hudSource, "local switched = trialId ~= V.trialNow", 1, true) ~= nil
 	)
 	check(
 		"a trial switch resets the beats",

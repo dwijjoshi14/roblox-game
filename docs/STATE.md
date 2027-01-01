@@ -1,12 +1,12 @@
 # MERIDIAN state (single source of truth)
 
-Last updated: round 108, 2027-01-01.
+Last updated: round 109, 2027-01-01.
 
 ## Build
 
-- Repo BUILD: **108** (`src/shared/BuildInfo.luau`, `Number = 108`).
+- Repo BUILD: **109** (`src/shared/BuildInfo.luau`, `Number = 109`).
 - Last live BUILD verified on a real join: **108**. Place `72188282576032`, universe `10795591317`, `persistedToCloud` true. Live stamp read BUILD 108 at 1280x901 and 1920x1080 (`~/Pictures/v108_stamp_both_sizes.png`).
-- Previous live build: BUILD 107, commit `24f51fd`.
+- Previous live build: BUILD 108, commit `04261e3`.
 
 ## Config flags (current state)
 
@@ -65,8 +65,7 @@ Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01, NET-
 - **Stray places to delete**: the Studio Publish Experience list for MERIDIAN still shows extra places (`redzsz_14's Place: 12312026_1` and two `Untitled Experience` entries). Delete them from the Creator Dashboard.
 - **Real phone run**: phone p95 is measured only in the Studio device emulator (Small phone 568x320). Last valid A/B, round 107 at 568 wide: fire ON mean p95 18.02 ms, fire OFF 18.18 ms, worst frame 19.65 ms ON. Run the live game on a real phone.
 - **Public release**: the game is private and unrated. Public release needs Dwij's go and his audience and rating answers.
-- **Roadmap text**: the approved roadmap is not stored in this repo. Paste it into the repo, or name the next task, so the line below can carry its task id.
 
 ## Next roadmap task
 
-Next roadmap task: ARC-01, split `TrialService` and `TrialHud` (round 109). Then ARC-02, per-room sets.
+Next roadmap task: ARC-02, per-room sets (round 110). ARC-01 is done (round 109).
