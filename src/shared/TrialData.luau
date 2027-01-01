@@ -103,7 +103,11 @@ TrialData.Silt = {
 -- They dart out of the vents, gaps and the luggage rack, with glowing pale eyes
 -- that turn gold before a strike.
 TrialData.Moth = {
-	Health = 20, -- 2 baton hits, 2 hook hits or 2 iron hits
+	-- Round 114 (BAL-01): 20 -> 30 health. With the dodge model in place the
+	-- solo first-timer clear rate was 73.1% at 20 health; at 30 health (3 hook
+	-- hits, 3 baton swings, still 2 iron hits) it is 51.1%. Silt 30 and Loam 40
+	-- are unchanged.
+	Health = 30,
 	-- Round 45: 7 -> 8 damage, 1.7 -> 1.6 s cooldown. The Moth only flies in
 	-- Trial One, so this hardens that trial without touching Trial Two.
 	Damage = 8,

@@ -201,9 +201,10 @@ return function(check: (string, boolean) -> ())
 		TrialLogic.inSwingReach(7.0, 3) and not TrialLogic.inSwingReach(7.0, 1)
 	)
 	check(
-		"a full chain still drops a Silt (30) and a Moth (20) in two hits",
-		TrialLogic.swingDamage(10, 1) + TrialLogic.swingDamage(10, 2) + TrialLogic.swingDamage(10, 3) >= 30
-			and TrialLogic.swingDamage(10, 1) + TrialLogic.swingDamage(10, 2) >= 20
+		"a full chain drops a Silt (30) and a Moth (30); two plain hits no longer drop the Moth",
+		TrialLogic.swingDamage(10, 1) + TrialLogic.swingDamage(10, 2) + TrialLogic.swingDamage(10, 3)
+				>= TrialData.Moth.Health
+			and TrialLogic.swingDamage(10, 1) + TrialLogic.swingDamage(10, 2) < TrialData.Moth.Health
 	)
 	check("swing reach 6 studs", TrialLogic.inReach(6) and not TrialLogic.inReach(6.01) and TrialLogic.inReach(0))
 	check("Silt hit does 9", TrialData.Silt.Damage == 9)
@@ -232,8 +233,8 @@ return function(check: (string, boolean) -> ())
 
 	local Moth = TrialData.Moth
 	check(
-		"Moth numbers: 20 health, 8 damage, 0.5 s windup, 1.6 s cooldown",
-		Moth.Health == 20
+		"Moth numbers: 30 health, 8 damage, 0.5 s windup, 1.6 s cooldown",
+		Moth.Health == 30
 			and Moth.Damage == 8
 			and Moth.Windup == 0.5
 			and Moth.Cooldown == 1.6
@@ -243,7 +244,7 @@ return function(check: (string, boolean) -> ())
 		"Moth is faster than Silt, slower than a Bearer",
 		Moth.Speed == 11 and Moth.Speed > TrialData.Silt.Speed and Moth.Speed < 16
 	)
-	check("2 baton hits drop one Moth", TrialLogic.hitsToKill(Moth.Health, false) == 2)
+	check("3 baton hits drop one Moth", TrialLogic.hitsToKill(Moth.Health, false) == 3)
 	check("2 iron hits drop one Moth", TrialLogic.hitsToKill(Moth.Health, true) == 2)
 	check("Moth is 11 parts", TrialData.MothLook.PartCount == 11 and TrialData.Budget.MothParts == 11)
 	check(
@@ -264,7 +265,7 @@ return function(check: (string, boolean) -> ())
 		"Iron Baton still beats the Hook",
 		TrialLogic.weaponDamage(true, true) == 15 and TrialLogic.weaponDamage(true, false) == 15
 	)
-	check("2 hook hits drop one Moth", TrialLogic.hitsToKill(Moth.Health, false) == 2)
+	check("3 hook hits drop one Moth", math.ceil(Moth.Health / TrialData.Tool.HookDamage) == 3)
 	check("3 hook hits drop one Silt", math.ceil(TrialData.Silt.Health / TrialData.Tool.HookDamage) == 3)
 	check("4 hook hits drop one Loam", math.ceil(TrialData.Loam.Health / TrialData.Tool.HookDamage) == 4)
 

@@ -8,16 +8,19 @@
 	TrialService: 0.1 s ticks, waves queued and spawned under the alive cap,
 	nearest-Bearer targeting, stun, windup, strike, cooldown and walk.
 
-	Player model: walks to search spots in the calm 0-20 s window, holds about
-	5 studs from the nearest enemy (inside the 6 stud swing reach, outside the
-	3.0-3.4 stud attack range), swings the three-hit chain as soon as it opens
-	while an enemy is in reach (0.6 / 0.6 / 1.2 s spacing, swing 3 double damage),
-	misses some swings, flees when an enemy gets too close, uses flares when
-	it gets rough and bandages when hurt. Four player profiles cover a solo
-	first-timer, a careless solo player, and weak and good four-player rooms.
+	Player model: walks to search spots in the calm window, holds about 5 studs
+	from the nearest enemy (inside the 6 stud swing reach, outside the 3.0-3.4
+	stud attack range), swings the three-hit chain as soon as it opens while an
+	enemy is in reach (TrialData.Baton timings, swing 3 double damage), misses
+	some swings, flees when an enemy gets too close, dodges incoming strikes
+	with TrialData.Dodge travel, i-frames, recovery and cooldown, uses flares
+	when it gets rough and bandages when hurt. Profiles cover cautious, average
+	(first-timer) and bold solo players, a careless solo player, and weak and
+	good four-player rooms.
 
 	Not modeled: client latency, camera, animation locks, pause, kiosk UI time,
-	and other players' bodies. Every random draw is seeded, so runs repeat.
+	knockback travel, and other players' bodies. Every random draw is seeded,
+	so runs repeat.
 --]]
 
 local TrialData = require("../../src/shared/TrialData")
@@ -36,6 +39,8 @@ export type Profile = {
 	searchStart: number,
 	searchPause: number,
 	whiff: number, -- chance a swing at an enemy in reach misses
+	dodge: number, -- chance to try a dodge when an enemy strike is about to land
+	dodgeLead: number, -- seconds of windup left when the player reacts
 	reaction: number, -- seconds between movement decisions
 	speed: number, -- studs per second while fighting and searching
 	keepAway: number, -- flee when the nearest enemy is closer than this
@@ -58,6 +63,8 @@ export type RunResult = {
 	swings: number,
 	hitsLanded: number,
 	kills: number,
+	dodges: number,
+	grazes: number,
 }
 
 export type RoomResult = {
@@ -103,6 +110,29 @@ local SPOT_XZ: { [string]: { x: number, z: number } } = {
 }
 
 Balance.Profiles = {
+	-- Cautious first timer: keeps more space, heals earlier, dodges almost every
+	-- strike it can see.
+	Cautious = {
+		name = "solo cautious",
+		hasIron = false,
+		kioskBandage = true,
+		search = "all",
+		searchStart = 1.2,
+		searchPause = 0.5,
+		whiff = 0.12,
+		dodge = 0.95,
+		dodgeLead = 0.2,
+		reaction = 0.3,
+		speed = 15.5,
+		keepAway = 4.6,
+		attackDist = 5.2,
+		bandageAt = 70,
+		flarePolicy = "smart",
+		strafe = true,
+	},
+	-- Average first timer: the canonical solo profile for the balance band.
+	-- It reacts in the last 0.2 s of a windup and tries a dodge on 10% of
+	-- visible strike tells.
 	FirstTimer = {
 		name = "solo first-timer",
 		hasIron = false,
@@ -111,11 +141,33 @@ Balance.Profiles = {
 		searchStart = 1.2,
 		searchPause = 0.5,
 		whiff = 0.16,
+		dodge = 0.10,
+		dodgeLead = 0.2,
 		reaction = 0.35,
 		speed = 15.5,
 		keepAway = 4.1,
 		attackDist = 5.2,
 		bandageAt = 55,
+		flarePolicy = "smart",
+		strafe = false,
+	},
+	-- Bold first timer: stands closer, heals late and only dodges at the last
+	-- tick before a strike lands, on 5% of tells.
+	Bold = {
+		name = "solo bold",
+		hasIron = false,
+		kioskBandage = true,
+		search = "all",
+		searchStart = 1.2,
+		searchPause = 0.5,
+		whiff = 0.12,
+		dodge = 0.05,
+		dodgeLead = 0.1,
+		reaction = 0.35,
+		speed = 15.5,
+		keepAway = 3.2,
+		attackDist = 5.2,
+		bandageAt = 45,
 		flarePolicy = "smart",
 		strafe = false,
 	},
@@ -127,6 +179,8 @@ Balance.Profiles = {
 		searchStart = 0,
 		searchPause = 0,
 		whiff = 0.26,
+		dodge = 0.10,
+		dodgeLead = 0.1,
 		reaction = 0.5,
 		speed = 14,
 		keepAway = 3.2,
@@ -143,6 +197,8 @@ Balance.Profiles = {
 		searchStart = 2.5,
 		searchPause = 0.8,
 		whiff = 0.24,
+		dodge = 0.2,
+		dodgeLead = 0.1,
 		reaction = 0.5,
 		speed = 13,
 		keepAway = 3.4,
@@ -159,6 +215,8 @@ Balance.Profiles = {
 		searchStart = 0.3,
 		searchPause = 0.2,
 		whiff = 0.03,
+		dodge = 0.5,
+		dodgeLead = 0.2,
 		reaction = 0.1,
 		speed = 16,
 		keepAway = 4.9,
@@ -251,12 +309,21 @@ type Player = {
 	whiff: number,
 	-- Round 48: hurt recovery end time; hits inside it are absorbed.
 	hurtUntil: number,
+	-- Round 114: TrialData.Dodge travel and timing state.
+	dodgeStart: number,
+	dodgeFromX: number,
+	dodgeFromZ: number,
+	dodgeToX: number,
+	dodgeToZ: number,
+	dodging: boolean,
 	hitsTaken: number,
 	swings: number,
 	hitsLanded: number,
 	kills: number,
 	flaresUsed: number,
 	bandagesUsed: number,
+	dodges: number,
+	grazes: number,
 	searches: number,
 	deathTime: number?,
 	deathWave: number?,
@@ -273,6 +340,8 @@ type Enemy = {
 	stunLeft: number,
 	cooldown: number,
 	wave: number,
+	-- Round 114: one dodge roll per windup so a strike is not re-rolled each tick.
+	dodgeChecked: boolean,
 }
 
 local function newPlayer(slot: number, profile: Profile, seed: number): Player
@@ -308,12 +377,20 @@ local function newPlayer(slot: number, profile: Profile, seed: number): Player
 		attackMul = metaRandom(rng, 0.95, 1.05),
 		whiff = clamp(profile.whiff * metaRandom(rng, 0.75, 1.25), 0, 0.7),
 		hurtUntil = -10,
+		dodgeStart = -10,
+		dodgeFromX = 0,
+		dodgeFromZ = 0,
+		dodgeToX = 0,
+		dodgeToZ = 0,
+		dodging = false,
 		hitsTaken = 0,
 		swings = 0,
 		hitsLanded = 0,
 		kills = 0,
 		flaresUsed = 0,
 		bandagesUsed = 0,
+		dodges = 0,
+		grazes = 0,
 		searches = 0,
 		deathTime = nil,
 		deathWave = nil,
@@ -408,6 +485,66 @@ local function steer(player: Player, enemies: { Enemy }, profile: Profile): (num
 	return 0, 0
 end
 
+-- Round 114: dodge using the real TrialData.Dodge shape. Pick the open lane
+-- that ends farthest from the closest enemy; use TrialLogic.boundsRoom and
+-- TrialLogic.dodgeTravel so a tight space fails cleanly like the server.
+local DODGE_BOUNDS: TrialLogic.Bounds =
+	{ minX = PLAYER_MIN_X, maxX = PLAYER_MAX_X, minZ = PLAYER_MIN_Z, maxZ = PLAYER_MAX_Z }
+
+local function tryDodge(player: Player, profile: Profile, enemies: { Enemy }, elapsed: number)
+	if profile.dodge <= 0 or not TrialLogic.canDodge(player.dodgeStart, elapsed) then
+		return
+	end
+	local threat: Enemy? = nil
+	for _, enemy in enemies do
+		if enemy.state == "Windup" and not enemy.dodgeChecked then
+			local def: any = TrialData.TrialOne.Enemies[enemy.kind]
+			local d = flat(player.x, player.z, enemy.x, enemy.z)
+			if enemy.windupLeft <= profile.dodgeLead + 0.0001 and d <= def.AttackRange * 1.5 + 0.01 then
+				threat = enemy
+				break
+			end
+		end
+	end
+	if threat == nil then
+		return
+	end
+	threat.dodgeChecked = true
+	if nextRandom(player.rng) >= profile.dodge then
+		return
+	end
+	local bestX, bestZ, bestScore = 0, 0, -1
+	for step = 0, 7 do
+		local angle = step * math.pi / 4
+		local dirX, dirZ = math.cos(angle), math.sin(angle)
+		local free = TrialLogic.boundsRoom(player.x, player.z, dirX, dirZ, DODGE_BOUNDS, TrialData.Dodge.EdgeMargin)
+		local travel = TrialLogic.dodgeTravel(free)
+		if travel > 0 then
+			local nx = player.x + dirX * travel
+			local nz = player.z + dirZ * travel
+			local minDist = math.huge
+			for _, enemy in enemies do
+				local d = flat(nx, nz, enemy.x, enemy.z)
+				if d < minDist then
+					minDist = d
+				end
+			end
+			if minDist > bestScore then
+				bestScore = minDist
+				bestX, bestZ = nx, nz
+			end
+		end
+	end
+	if bestScore < 0 then
+		return
+	end
+	player.dodgeStart = elapsed
+	player.dodgeFromX, player.dodgeFromZ = player.x, player.z
+	player.dodgeToX, player.dodgeToZ = bestX, bestZ
+	player.dodging = true
+	player.dodges += 1
+end
+
 local function tickPlayer(
 	player: Player,
 	profile: Profile,
@@ -423,6 +560,15 @@ local function tickPlayer(
 	end
 	player.swingTimer = math.max(0, player.swingTimer - dt)
 	player.flareLock = math.max(0, player.flareLock - dt)
+	-- Advance an active dodge along the real 0.24 s travel.
+	if player.dodging then
+		local t = clamp((elapsed - player.dodgeStart) / math.max(0.001, TrialData.Dodge.Duration), 0, 1)
+		player.x = player.dodgeFromX + (player.dodgeToX - player.dodgeFromX) * t
+		player.z = player.dodgeFromZ + (player.dodgeToZ - player.dodgeFromZ) * t
+		if t >= 1 then
+			player.dodging = false
+		end
+	end
 
 	-- Calm window: search spots at a sensible pace.
 	if calm and player.searchMode ~= "none" and not player.searchDone then
@@ -510,7 +656,9 @@ local function tickPlayer(
 			end
 		end
 		local use = false
-		if profile.flarePolicy == "smart" then
+		if profile.flarePolicy == "never" then
+			use = false
+		elseif profile.flarePolicy == "smart" then
 			use = withinNear >= 2
 				or (player.health <= 60 and withinRadius >= 1)
 				or (player.health <= 50 and withinNear >= 1)
@@ -532,21 +680,29 @@ local function tickPlayer(
 		end
 	end
 
-	-- Movement decision with a reaction delay.
-	player.reactTimer -= dt
-	if player.reactTimer <= 0 then
-		player.reactTimer = math.max(0.05, profile.reaction * player.reactMul)
-		player.dirX, player.dirZ = steer(player, enemies, profile)
-	end
-	if player.dirX ~= 0 or player.dirZ ~= 0 then
-		local step = profile.speed * player.speedMul * dt
-		player.x = clamp(player.x + player.dirX * step, PLAYER_MIN_X, PLAYER_MAX_X)
-		player.z = clamp(player.z + player.dirZ * step, PLAYER_MIN_Z, PLAYER_MAX_Z)
+	-- Round 114: react to a windup that is about to land. The dodge itself uses
+	-- the real travel, i-frame and cooldown helpers.
+	tryDodge(player, profile, enemies, elapsed)
+
+	-- Movement decision with a reaction delay. Normal walking is paused during
+	-- the 0.24 s dodge travel (the server owns that path).
+	if not player.dodging then
+		player.reactTimer -= dt
+		if player.reactTimer <= 0 then
+			player.reactTimer = math.max(0.05, profile.reaction * player.reactMul)
+			player.dirX, player.dirZ = steer(player, enemies, profile)
+		end
+		if player.dirX ~= 0 or player.dirZ ~= 0 then
+			local step = profile.speed * player.speedMul * dt
+			player.x = clamp(player.x + player.dirX * step, PLAYER_MIN_X, PLAYER_MAX_X)
+			player.z = clamp(player.z + player.dirZ * step, PLAYER_MIN_Z, PLAYER_MAX_Z)
+		end
 	end
 
 	-- Round 47: three-hit chain, swung as soon as the next swing opens while an
 	-- enemy is in that swing's reach. Some swings miss. A late press resets to 1.
-	if player.swingTimer <= 0 then
+	-- Round 114: no swing while the dodge travel or recovery is running.
+	if player.swingTimer <= 0 and not TrialLogic.dodgeBusy(player.dodgeStart, elapsed) then
 		local _, swingIndex = TrialLogic.swingStep(player.swingAt, player.swingIndex, elapsed)
 		local bestIndex = 0
 		local bestDist = math.huge
@@ -591,6 +747,8 @@ local function buildResult(player: Player, cleared: boolean): RunResult
 		swings = player.swings,
 		hitsLanded = player.hitsLanded,
 		kills = player.kills,
+		dodges = player.dodges,
+		grazes = player.grazes,
 	}
 end
 
@@ -668,6 +826,7 @@ function Balance.run(profile: Profile, members: number, seed: number): RoomResul
 							stunLeft = 0,
 							cooldown = 0,
 							wave = waveIndex,
+							dodgeChecked = false,
 						})
 					end
 				end
@@ -708,17 +867,22 @@ function Balance.run(profile: Profile, members: number, seed: number): RoomResul
 				enemy.windupLeft -= dt
 				if enemy.windupLeft <= 0 then
 					local d = flat(enemy.x, enemy.z, target.x, target.z)
-					if d <= def.AttackRange * 1.5 and not TrialLogic.hurtRecovering(target.hurtUntil, elapsed) then
-						target.health = TrialLogic.applyDamage(target.health, def.Damage)
-						target.hitsTaken += 1
-						target.hurtUntil = elapsed + TrialData.Knockback.HurtRecovery
-						if TrialLogic.isFallen(target.health) then
-							target.alive = false
-							target.deathTime = elapsed
-							target.deathWave = TrialLogic.wavePhase(elapsed)
-							target.killedBy = enemy.kind
-							if activeCount() == 0 then
-								allFellTime = elapsed
+					if d <= def.AttackRange * 1.5 then
+						if TrialLogic.dodgeInvulnerable(target.dodgeStart, elapsed) then
+							-- Round 114: the dodge window took the hit, like Combat/EnemyBrain.
+							target.grazes += 1
+						elseif not TrialLogic.hurtRecovering(target.hurtUntil, elapsed) then
+							target.health = TrialLogic.applyDamage(target.health, def.Damage)
+							target.hitsTaken += 1
+							target.hurtUntil = elapsed + TrialData.Knockback.HurtRecovery
+							if TrialLogic.isFallen(target.health) then
+								target.alive = false
+								target.deathTime = elapsed
+								target.deathWave = TrialLogic.wavePhase(elapsed)
+								target.killedBy = enemy.kind
+								if activeCount() == 0 then
+									allFellTime = elapsed
+								end
 							end
 						end
 					end
@@ -740,6 +904,7 @@ function Balance.run(profile: Profile, members: number, seed: number): RoomResul
 				if enemy.cooldown <= 0 and after <= def.AttackRange then
 					enemy.state = "Windup"
 					enemy.windupLeft = def.Windup
+					enemy.dodgeChecked = false
 				end
 			end
 		end

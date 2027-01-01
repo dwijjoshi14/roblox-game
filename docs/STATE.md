@@ -1,12 +1,12 @@
 # MERIDIAN state (single source of truth)
 
-Last updated: round 113, 2027-01-01.
+Last updated: round 114, 2027-01-01.
 
 ## Build
 
-- Repo BUILD: **113** (`src/shared/BuildInfo.luau`, `Number = 113`).
-- Last live BUILD verified on a real join: **113**. Place `72188282576032`, universe `10795591317`, `persistedToCloud` true. Live stamp read BUILD 113 at 1280x901 and 1920x1080 (`~/Pictures/v113_stamp_both_sizes.png`).
-- Previous live build: BUILD 112, commit `e5632cd`.
+- Repo BUILD: **114** (`src/shared/BuildInfo.luau`, `Number = 114`).
+- Last live BUILD verified on a real join: **114**. Place `72188282576032`, universe `10795591317`, `persistedToCloud` true. Live stamp read BUILD 114 at 1280x901 and 1920x1080 (`~/Pictures/v114_stamp_both_sizes.png`).
+- Previous live build: BUILD 113, commit `61551aa`.
 
 ## Config flags (current state)
 
@@ -31,7 +31,7 @@ Player settings defaults (`src/shared/Settings.luau`, not build flags): MusicVol
 
 ## Locked timings and numbers
 
-- **Trial One: Next Stop**: 1:30 clock (90 s), warning 20 s; purse 120 + 25 team bonus; starting purse 40; 3 flares (stun 3 s); Tin Bandage 20 Marks (heals 30); Iron Baton 60 Marks (15 damage); Silt hit 9; 3 Patrons.
+- **Trial One: Next Stop**: 1:30 clock (90 s), warning 20 s; purse 120 + 25 team bonus; starting purse 40; 3 flares (stun 3 s); Tin Bandage 20 Marks (heals 30); Iron Baton 60 Marks (15 damage); Silt hit 9; Moth health 30 (round 114; 3 plain baton/hook hits, 2 Iron Baton hits); 3 Patrons.
 - **Trial Two: The Long Platform (legacy)**: 4:30 clock (270 s), warning 30 s; waves at 20, 85, 150 and 215 s; Even Span opens at 85 s, deck breaks at 150 s, toll 20 Marks; purse 200 + 40 team bonus; starting purse 60; alive cap 8; 9 Silt and 6 Loam solo.
 - **Trial Two rework (flag off)**: fire speed 5.5 studs/s, grace 1.5 s, panel lead 1.5 s, 8 panels x 7 studs, run 54 studs (x -26 to 28), fire start x -31, catch margin 0.8, alive cap 6, health 100, purse 200 + 40, 8 Silt + 4 Loam in 4 groups, up to 4 Bearers. Fire look: light range 18, brightness 2.4, RGB 255,124,42; smoke rate 14; ember rate 16; melt strip 0.55 x 0.08 at 0.9 ahead.
 - **Trial Three: The Lamp Floor (flag off)**: 5:00 clock (300 s); waves at 20, 95, 170 and 235 s; Night Bell at 170 s; final warning and spawn stop at 270 s; clear at 300 s; purse 280 + 50 team bonus; alive cap 6; 21 solo enemies (9 Silt, 6 Soot, 6 Loam); Cold grace 3 s, then 4 health/s; Hearth 8x8 (radius 4) shrinks to 4x4 (radius 2); Wick Ring radius 1.7; lit post pool radius 7.
@@ -48,7 +48,7 @@ The five approved roadmap documents live unchanged in `docs/roadmap/`:
 - `docs/roadmap/VFX_AND_ANIMATION_BLUEPRINT.md`
 - `docs/roadmap/UI_UX_DESIGN.md`
 
-Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01 (done), NET-01 (done), BAL-01, CMB-01, CMB-02, INP-01, UI-01, VFX-01, TRL-02, ST-01, GFT-01, AUD-01, WLD-01, BOS-01, QA-01.
+Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01 (done), NET-01 (done), BAL-01 (done), CMB-01, CMB-02, INP-01, UI-01, VFX-01, TRL-02, ST-01, GFT-01, AUD-01, WLD-01, BOS-01, QA-01.
 
 ## Room placement (ARC-02, round 110)
 
@@ -107,3 +107,14 @@ Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01 (done
 - Studio proof: Trial One waves 1 and 3 observed walking Silt (travel 39.14 studs, leg 0.1732, arm 0.2610, bob 0.3650), Moth in air (body Y 1.760-2.286, wing flutter 0.0002-0.0005 local), Loam heavy step (travel 11.86, leg 0.1450, arm 0.3058, bob 0.6317). Trial Two wave 3 Warden showed 1.15x body size (2.64 x 1.32 x 1.90), rose and walked about 5.6 studs with leg 0.1485 / arm 0.3134. Normal Swing remote hits and kills still landed through `Combat`; the Warden core cut fired, the 0.34 s stagger and scatter played, and the flare grant rose 3 -> 4.
 - Published BUILD 113 to place `72188282576032` with `persistedToCloud: true`; live join stamp read BUILD 113 at 1280x901 and 1920x1080 (`~/Pictures/v113_stamp_both_sizes.png`).
 - Weakest thing a player would notice: on a bad connection a windup tell can arrive up to one 0.1 s send late and blends over 0.14 s, so a strike can look slightly quicker than in round 112.
+
+## Balance model (BAL-01, round 114)
+
+- `tests/trial/balance_model.luau` is the deterministic seeded Trial One model (0.1 s ticks, 1,000 solo runs per profile, 400 four-Bearer runs per room profile). It reads real inputs from `TrialData`/`TrialLogic` and now runs the real dodge rules (`TrialLogic.canDodge`, `dodgeBusy`, `dodgeInvulnerable`, `dodgeTravel`, `boundsRoom`): one dodge attempt per windup, best open lane, 0.24 s travel, i-frames 0.03-0.20 s, 0.18 s recovery, 0.90 s cooldown, 8 stud step, 1.2 stud edge margin. It also counts dodges and grazes. Solo profiles are Cautious, Average (FirstTimer) and Bold; Careless, Weak and Good remain.
+- One game knob changed: `TrialData.Moth.Health` 20 -> 30 (Moth damage 8, windup 0.5 s, cooldown 1.6 s, speed 11 and range 3.0 unchanged). Moth now takes 3 plain baton hits (10 / 10 / 20), 3 Hook hits and 2 Iron Baton hits. Trial One stays at 90 s, clear payout stays 120 + 25 team bonus; Trial Two, Trial Three, save fields and room logic unchanged.
+- Model numbers: old repo model (no dodge) 59.3% -> extended model at Moth 20 73.1% (cautious 99.7%, bold 71.8%) -> final at Moth 30 **51.1%** average, cautious 98.1%, bold 43.7%, careless 1.3%. Four weak 100% room clear / 97.0% all standing / health 55.7; four good 100% / 100% / hits 1.02 / health 90.1. First-timer: health on clear 29.8, 15.45 hits, 3.59 dodges, 0.75 grazes, 489 fails (453 in wave 4; Loam 247, Moth 76, Silt 166).
+- `tests/balance.spec.luau` prints `SOLO_FIRST_TIMER_CLEAR_RATE 0.511 (51.1%)`, the cautious/average/bold spread and the model-inputs line, and asserts 45-55% (fails outside), plus the wave/clock/dodge/wave-list/search-spot checks and existing bands. `tests/trial/one_core.luau` pins Moth 30 health and 3 baton / 3 hook / 2 Iron hits; `tests/trial.spec.luau` pins BUILD 114. `scripts/check.sh` exit 0.
+- Assumption warning: an average first-timer who never dodges drops to 35.7%, never flares 25.5%, never bandages 5.3%, never dodges or flares 15.2%. Profile skill values (whiff 16%, dodge 10% of visible tells at 0.2 s lead, heal at 55) are model estimates.
+- Studio proof: bot played Trial One on `build/Place_r114.rbxlx` with the plain baton and reached TRIAL FAILED at 67.7 s (44 swings, 17 dodges, 3 flares, 10 bandage requests, 19 hits, hp 1), with zero `[MoveCheck]` warnings. Running place read `BUILD 114 MothHealth 30 ... Clock 90 Purse 120 TeamBonus 25`.
+- Published BUILD 114 to place `72188282576032` with `persistedToCloud: true`; live join stamp read BUILD 114 at 1280x901 and 1920x1080 (`~/Pictures/v114_stamp_both_sizes.png`). Changelog: `docs/design/bugfix-log-round114.md`.
+- Weakest thing a player would notice: without the Hook or Iron Baton, a Moth takes a third baton swing, so it feels tankier during early fights.

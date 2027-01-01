@@ -5,14 +5,15 @@
 		lune run tests/balance.spec.luau
 
 	It drives the real numbers in TrialData/TrialLogic through the headless model
-	in tests/trial/balance_model.luau and prints the spread for a solo
-	first-timer, a careless solo player, and four weak and four good Bearers.
-	The spec fails when the solo clear rate leaves its band, when a careless run
-	always survives, or when a four player room is hopeless or has no pressure.
+	in tests/trial/balance_model.luau and prints the clear rate spread for
+	cautious, average (first-timer) and bold solo players, a careless solo
+	player, and four weak and four good Bearers. The spec fails when the solo
+	first-timer clear rate leaves the 45-55% band, when a careless run always
+	survives, or when a four player room is hopeless or has no pressure.
 
-	Bands (round 7: same 1:30 clock and 8 alive cap, waves start earlier and
-	bring more Silt and Loam, +2 enemies per extra Bearer):
-	  solo first-timer  clear 48-68%, mean health left on clears 20-45
+	Round 114 BAL-01 bands:
+	  solo first-timer  clear 45-55% (enforced), mean health left on clears 20-45
+	  solo cautious/average/bold printed as the skill spread
 	  solo careless     clear 1-30% (must lose almost every run; not impossible)
 	  four weak         room clear >= 90%, all four standing >= 75%, health >= 25
 	  four good         room clear >= 95%, all standing >= 85%, and real pressure:
@@ -50,6 +51,8 @@ type Summary = {
 	avgHitsCleared: number,
 	avgFlares: number,
 	avgBandages: number,
+	avgDodges: number,
+	avgGrazes: number,
 	avgSearches: number,
 	fails: number,
 	avgFailTime: number,
@@ -76,6 +79,8 @@ local function summarize(results: { any }): Summary
 	local clearedHitsSum = 0
 	local flaresSum = 0
 	local bandagesSum = 0
+	local dodgesSum = 0
+	local grazesSum = 0
 	local searchesSum = 0
 	local fails = 0
 	local failTimeSum = 0
@@ -94,6 +99,8 @@ local function summarize(results: { any }): Summary
 			hitsSum += bearer.hitsTaken
 			flaresSum += bearer.flaresUsed
 			bandagesSum += bearer.bandagesUsed
+			dodgesSum += bearer.dodges
+			grazesSum += bearer.grazes
 			searchesSum += bearer.searches
 			if bearer.cleared then
 				clearedBearers += 1
@@ -126,6 +133,8 @@ local function summarize(results: { any }): Summary
 		avgHitsCleared = if clearedBearers > 0 then clearedHitsSum / clearedBearers else 0,
 		avgFlares = if bearers > 0 then flaresSum / bearers else 0,
 		avgBandages = if bearers > 0 then bandagesSum / bearers else 0,
+		avgDodges = if bearers > 0 then dodgesSum / bearers else 0,
+		avgGrazes = if bearers > 0 then grazesSum / bearers else 0,
 		avgSearches = if bearers > 0 then searchesSum / bearers else 0,
 		fails = fails,
 		avgFailTime = if fails > 0 then failTimeSum / fails else 0,
@@ -147,7 +156,7 @@ local function printSummary(label: string, s: Summary)
 	print(
 		string.format(
 			"%-16s runs=%d roomClear=%s allStanding=%s healthOnClear=%.1f (p10 %.0f p50 %.0f p90 %.0f) "
-				.. "hits=%.2f (cleared %.2f) flares=%.2f bandages=%.2f searches=%.2f",
+				.. "hits=%.2f (cleared %.2f) flares=%.2f bandages=%.2f dodges=%.2f grazes=%.2f searches=%.2f",
 			label,
 			s.runs,
 			pct(s.clearRate),
@@ -160,6 +169,8 @@ local function printSummary(label: string, s: Summary)
 			s.avgHitsCleared,
 			s.avgFlares,
 			s.avgBandages,
+			s.avgDodges,
+			s.avgGrazes,
 			s.avgSearches
 		)
 	)
@@ -181,13 +192,17 @@ end
 
 local profiles = Balance.Profiles
 
+local soloCautious: { any } = {}
 local soloFirst: { any } = {}
+local soloBold: { any } = {}
 local soloCareless: { any } = {}
 local roomWeak: { any } = {}
 local roomGood: { any } = {}
 
 for seed = 1, SOLO_RUNS do
+	table.insert(soloCautious, Balance.run(profiles.Cautious, 1, seed))
 	table.insert(soloFirst, Balance.run(profiles.FirstTimer, 1, seed))
+	table.insert(soloBold, Balance.run(profiles.Bold, 1, seed))
 	table.insert(soloCareless, Balance.run(profiles.Careless, 1, seed))
 end
 for seed = 1, ROOM_RUNS do
@@ -198,14 +213,27 @@ end
 print(
 	`Trial One balance simulation (${TrialData.Clock.Seconds} s clock, cap ${TrialData.Silt.Cap} alive, +${TrialData.ExtraPerBearer} per extra Bearer)`
 )
+local cautiousSummary = summarize(soloCautious)
 local firstSummary = summarize(soloFirst)
+local boldSummary = summarize(soloBold)
 local carelessSummary = summarize(soloCareless)
 local weakSummary = summarize(roomWeak)
 local goodSummary = summarize(roomGood)
+printSummary("solo cautious", cautiousSummary)
 printSummary("solo first-timer", firstSummary)
+printSummary("solo bold", boldSummary)
 printSummary("solo careless", carelessSummary)
 printSummary("four weak", weakSummary)
 printSummary("four good", goodSummary)
+print(string.format("SOLO_FIRST_TIMER_CLEAR_RATE %.3f (%s)", firstSummary.clearRate, pct(firstSummary.clearRate)))
+print(
+	string.format(
+		"solo skill spread: cautious %s, average %s, bold %s",
+		pct(cautiousSummary.clearRate),
+		pct(firstSummary.clearRate),
+		pct(boldSummary.clearRate)
+	)
+)
 
 -- Search moments: when a solo first-timer reaches each spot.
 local searchTotals: { [string]: number } = {}
@@ -244,12 +272,64 @@ for members = 1, TrialData.MaxPlayers do
 		end
 	end
 end
+-- Real inputs used by the model, printed so the changelog can name each source.
+local soloSizes = {}
+local waveStarts = {}
+local waveGaps = {}
+for waveIndex, wave in TrialData.Waves do
+	table.insert(soloSizes, tostring(#Balance.waveList(waveIndex, 1)))
+	table.insert(waveStarts, tostring(wave.at))
+	local prev = if waveIndex > 1 then TrialData.Waves[waveIndex - 1].at else 0
+	table.insert(waveGaps, tostring(wave.at - prev))
+end
+print(
+	string.format(
+		"model inputs: clock=%ds waves=[%s] at=[%s] gaps=[%s] enemyHP=Silt %d/Loam %d/Moth %d dodge=window %.2fs (%.2f-%.2f)/cooldown %.2fs/step %.1f baton=%d chain=%.1f/%.1f/%.1f flares=%d+bag %d bandages=kiosk %d+seats %d (heal %d)",
+		TrialData.Clock.Seconds,
+		table.concat(soloSizes, "/"),
+		table.concat(waveStarts, "/"),
+		table.concat(waveGaps, "/"),
+		TrialData.Silt.Health,
+		TrialData.TrialOne.Loam.Health,
+		TrialData.Moth.Health,
+		TrialData.Dodge.IFrameEnd - TrialData.Dodge.IFrameStart,
+		TrialData.Dodge.IFrameStart,
+		TrialData.Dodge.IFrameEnd,
+		TrialData.Dodge.Cooldown,
+		TrialData.Dodge.Distance,
+		TrialData.Baton.Damage,
+		TrialData.Baton.Swings[1].Cooldown,
+		TrialData.Baton.Swings[2].Cooldown,
+		TrialData.Baton.Swings[3].Cooldown,
+		TrialData.Flare.Count,
+		TrialData.Search.Spots[4].amount,
+		TrialData.Bandage.Max,
+		TrialData.Search.Spots[2].amount,
+		TrialData.Bandage.Heal
+	)
+)
+
 check("model wave lists match TrialLogic.waveCount", waveListsMatch)
 check("solo room sends 25 enemies and a four Bearer room sends 49", waveTotal(1) == 25 and waveTotal(4) == 49)
+check(
+	"solo wave sizes are 4/6/7/8 and spawn gaps are 12/17/17/24 in 1:30",
+	table.concat(soloSizes, "/") == "4/6/7/8"
+		and table.concat(waveStarts, "/") == "12/29/46/70"
+		and table.concat(waveGaps, "/") == "12/17/17/24"
+		and TrialData.Clock.Seconds == 90
+)
 check("first-timer finds all four spots in the calm window", spotsAllFound)
+check(
+	"dodge window and cooldown are modeled from TrialData.Dodge",
+	firstSummary.avgDodges > 0 and firstSummary.avgGrazes > 0
+)
 
--- Balance bands (see the header). These fail when the game drifts.
-check("solo first-timer clears about half the time", firstSummary.clearRate >= 0.48 and firstSummary.clearRate <= 0.68)
+-- Round 114 BAL-01: the accepted band is 45 to 55 percent solo first-timer clear rate.
+check(
+	"solo first-timer clear rate is inside the 45-55% band",
+	firstSummary.clearRate >= 0.45 and firstSummary.clearRate <= 0.55
+)
+check("cautious player clears at least as often as bold player", cautiousSummary.clearRate >= boldSummary.clearRate)
 check("solo first-timer keeps a little health", firstSummary.avgHealthLeft >= 20 and firstSummary.avgHealthLeft <= 45)
 check(
 	"careless solo player loses most runs but is not hopeless",
