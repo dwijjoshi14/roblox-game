@@ -118,6 +118,10 @@ local clockOn = false
 local tunnelOn = false
 local sealOn = false
 local mothOn = false
+-- Round 107: Trial Two fire roar and panel drop sounds. The roar is one loop
+-- whose volume follows the gap between the local Bearer and the fire front.
+local fireRoarOn = false
+local firePanelsSeen: { [Instance]: boolean } = {}
 local cameraKickOn = true
 local touchMode = TrialLayout.isTouch(UserInputService.TouchEnabled, UserInputService.KeyboardEnabled)
 local touchMove = Vector2.zero
@@ -450,6 +454,75 @@ local function ensureView(): TrialHud.View
 	return view :: TrialHud.View
 end
 
+-- Round 107: fire audio for the burning-platform run. One roar loop follows the
+-- local Bearer: quiet far behind the front, loud near it. Each dropped panel
+-- plays one air whoosh (SFX_Swing_01) and one dry crack (CUT_SFX_Crack). Both
+-- are existing uploaded ids; the roar reuses the uploaded street fire id.
+local FIRE_ROAR_GAP_NEAR = 3
+local FIRE_ROAR_GAP_FAR = 33
+local FIRE_ROAR_MIN_VOLUME = 0.08
+local FIRE_ROAR_MAX_VOLUME = 0.30
+
+local function stopFireRoar()
+	if fireRoarOn then
+		fireRoarOn = false
+		AudioDirector.fadeOut("Trial_Fire_Roar", 0.35)
+	end
+end
+
+local function stepFireAudio()
+	if not sessionActive or currentTrialId ~= "trial-two" then
+		stopFireRoar()
+		return
+	end
+	local set = workspace:FindFirstChild("TrialTwoSet")
+	local runFolder = if set then set:FindFirstChild("TrialTwoRunSet") else nil
+	local firePart = if runFolder then runFolder:FindFirstChild("FireWallLow") else nil
+	if runFolder == nil or firePart == nil or not firePart:IsA("BasePart") then
+		stopFireRoar()
+		return
+	end
+	local fxOn = runFolder:GetAttribute("FxEnabled") ~= false
+	if not fxOn then
+		if fireRoarOn then
+			stopFireRoar()
+			print("[TrialTwoAudio] roar off fx=off")
+		end
+	else
+		if not fireRoarOn then
+			fireRoarOn = AudioDirector.fadeIn("Trial_Fire_Roar", 0.5)
+			if fireRoarOn then
+				print(`[TrialTwoAudio] roar on cue=Trial_Fire_Roar frontX={string.format("%.1f", firePart.Position.X)}`)
+			end
+		end
+		local character = Players.LocalPlayer.Character
+		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+		if fireRoarOn and root ~= nil and root:IsA("BasePart") then
+			local gap = math.max(0, root.Position.X - firePart.Position.X)
+			local closeness = 1
+				- math.clamp((gap - FIRE_ROAR_GAP_NEAR) / (FIRE_ROAR_GAP_FAR - FIRE_ROAR_GAP_NEAR), 0, 1)
+			local volume = FIRE_ROAR_MIN_VOLUME + (FIRE_ROAR_MAX_VOLUME - FIRE_ROAR_MIN_VOLUME) * closeness ^ 1.3
+			AudioDirector.setLoopVolume("Trial_Fire_Roar", volume)
+		end
+	end
+	for i = 1, 8 do
+		local panel = runFolder:FindFirstChild(`RunPanel{i}`)
+		if
+			panel ~= nil
+			and panel:IsA("BasePart")
+			and panel:GetAttribute("Dropped") == true
+			and not firePanelsSeen[panel]
+		then
+			firePanelsSeen[panel] = true
+			if fxOn then
+				AudioDirector.play("SFX_Swing_01", { Volume = 1.35, Pitch = 0.68 })
+				AudioDirector.play("CUT_SFX_Crack", { Volume = 1.25, Pitch = 0.92 })
+				print(`[TrialTwoAudio] panel {i} drop whoosh=SFX_Swing_01 crack=CUT_SFX_Crack`)
+			end
+		end
+	end
+end
+
 -- Tear the trial session down: hide the HUD, stop effects, restore the grade and
 -- stop every trial sound. A later trial can start again on the same objects.
 local function stopSession()
@@ -498,6 +571,8 @@ local function stopSession()
 	tunnelOn = false
 	sealOn = false
 	mothOn = false
+	fireRoarOn = false
+	table.clear(firePanelsSeen)
 	-- Round 45: beds fade into the menu instead of cutting to silence.
 	AudioDirector.fadeOutAll(0.4)
 	lastEventId = 0
@@ -822,8 +897,10 @@ function TrialController.start()
 	-- attacker and the enemies hold their pose. The camera kick keeps running.
 	RunService.RenderStepped:Connect(function(dt: number)
 		if not sessionActive then
+			stopFireRoar()
 			return
 		end
+		stepFireAudio()
 		if hitstopState.hitstop > 0 or hitstopHeld then
 			local sample = TrialFeedback.step(hitstopState, dt, false)
 			setHeld(sample.hitstop > 0)

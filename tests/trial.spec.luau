@@ -1256,9 +1256,9 @@ check(
 		and string.find(serverSource, "function TrialService._devWarden", 1, true) ~= nil
 )
 check(
-	"r79 build stamp single source BuildInfo (Number 106, MenuUI uses BuildInfo.Stamp)",
+	"r79 build stamp single source BuildInfo (Number 107, MenuUI uses BuildInfo.Stamp)",
 	string.find(fs.readFile("src/client/Menu/MenuUI.luau"), "buildStamp.Text = BuildInfo.Stamp", 1, true) ~= nil
-		and string.find(fs.readFile("src/shared/BuildInfo.luau"), "Number = 106", 1, true) ~= nil
+		and string.find(fs.readFile("src/shared/BuildInfo.luau"), "Number = 107", 1, true) ~= nil
 )
 
 -- Round 55: effects pass. Visual only: no balance, cap, hitstop or copy change.
@@ -1596,11 +1596,11 @@ check(
 		and TrialLogic.clearReward("trial-two", true) == 240
 )
 check(
-	"r106 budget: 50 base + 11 run parts, 6 Loam worst wave = 157 <= 194",
-	TrialTwoRunRules.PANEL_COUNT + 3 == 11
-		and T2.Budget.ArenaParts + 11 == 61
-		and T2.Budget.ArenaParts + 11 + TrialTwoRunRules.ALIVE_CAP * T2.Budget.LoamParts == 157
-		and 157 <= T2.Budget.FullWaveParts
+	"r107 budget: 50 base + 13 run parts, 6 Loam worst wave = 159 <= 194",
+	TrialTwoRunRules.PANEL_COUNT + 3 + TrialTwoRunRules.FIRE_FX_PARTS == 13
+		and T2.Budget.ArenaParts + 13 == 63
+		and T2.Budget.ArenaParts + 13 + TrialTwoRunRules.ALIVE_CAP * T2.Budget.LoamParts == 159
+		and 159 <= T2.Budget.FullWaveParts
 		and T2.Budget.ArenaLights <= 12
 		and T2.Budget.ArenaEmitters <= 3
 )
@@ -1632,6 +1632,57 @@ check(
 		and TextData.TrialTwo.Lines.Fire ~= nil
 		and string.find(t2RunSource, "Texture", 1, true) == nil
 		and string.find(fs.readFile("src/server/TrialSet.luau"), "RunA = Vector3.new", 1, true) ~= nil
+)
+
+-- ------------------------------------------------------------ Round 107: fire look, sound, melt line
+check(
+	"r107 fire look constants are named and pinned",
+	TrialTwoRunRules.FIRE_FX_PARTS == 2
+		and TrialTwoRunRules.FIRE_LIGHT_RANGE == 18
+		and TrialTwoRunRules.FIRE_LIGHT_BRIGHTNESS == 2.4
+		and #TrialTwoRunRules.FIRE_LIGHT_RGB == 3
+		and TrialTwoRunRules.SMOKE_RATE == 14
+		and TrialTwoRunRules.EMBER_RATE == 16
+		and TrialTwoRunRules.EMBER_BURST == 26
+		and TrialTwoRunRules.DUST_BURST == 14
+		and TrialTwoRunRules.MELT_AHEAD == 0.9
+		and TrialTwoRunRules.MELT_WIDTH == 0.55
+)
+check(
+	"r107 fire reuses RimLight, ash emitter, mist emitter and adds no texture",
+	string.find(t2RunSource, "FireMeltLine", 1, true) ~= nil
+		and string.find(t2RunSource, "FireFxAnchor", 1, true) ~= nil
+		and string.find(t2RunSource, "set.rimLight", 1, true) ~= nil
+		and string.find(t2RunSource, "set.ashEmitter", 1, true) ~= nil
+		and string.find(t2RunSource, "set.mistEmitter", 1, true) ~= nil
+		and string.find(t2RunSource, "setFxEnabled", 1, true) ~= nil
+		and string.find(t2RunSource, "isFxOn", 1, true) ~= nil
+		and string.find(t2RunSource, "configureSmoke", 1, true) ~= nil
+		and string.find(t2RunSource, "configureEmbers", 1, true) ~= nil
+		and string.find(t2RunSource, "configureDust", 1, true) ~= nil
+		and string.find(t2RunSource, "Ember", 1, true) ~= nil
+		and string.find(t2RunSource, "ParticleEmitter", 1, true) ~= nil
+		and string.find(t2RunSource, 'Instance.new("ParticleEmitter")', 1, true) == nil
+		and string.find(t2RunSource, 'Instance.new("PointLight")', 1, true) == nil
+		and string.find(t2RunSource, "Texture", 1, true) == nil
+		and string.find(fs.readFile("src/server/TrialSet.luau"), "rimLight: PointLight", 1, true) ~= nil
+)
+local audioSource107 = fs.readFile("src/shared/AudioData.luau")
+local controllerSource107 = fs.readFile("src/client/Trial/TrialController.luau")
+local directorSource107 = fs.readFile("src/client/Audio/AudioDirector.luau")
+check(
+	"r107 fire roar follows the player and drop has whoosh and crack on existing ids",
+	string.find(audioSource107, "Trial_Fire_Roar = {", 1, true) ~= nil
+		and string.find(audioSource107, 'Id = "139487082562952"', 1, true) ~= nil
+		and string.find(controllerSource107, 'AudioDirector.fadeIn("Trial_Fire_Roar"', 1, true) ~= nil
+		and string.find(controllerSource107, 'AudioDirector.setLoopVolume("Trial_Fire_Roar"', 1, true) ~= nil
+		and string.find(controllerSource107, 'AudioDirector.play("SFX_Swing_01"', 1, true) ~= nil
+		and string.find(controllerSource107, 'AudioDirector.play("CUT_SFX_Crack"', 1, true) ~= nil
+		and string.find(controllerSource107, "[TrialTwoAudio] panel", 1, true) ~= nil
+		and string.find(directorSource107, "function AudioDirector.setLoopVolume", 1, true) ~= nil
+		and string.find(serverSource, "TrialTwoRun.setFxEnabled", 1, true) ~= nil
+		and string.find(serverSource, 'DevHook.register("t2fx"', 1, true) ~= nil
+		and string.find(t2RunSource, 'panel:SetAttribute("Dropped", true)', 1, true) ~= nil
 )
 
 if failures > 0 then

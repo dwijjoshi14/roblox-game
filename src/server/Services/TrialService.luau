@@ -3837,10 +3837,10 @@ function TrialService._devRun(player: Player): (boolean, string)
 		end
 	end
 	local panel2 = if room.panelDropped[2] then "dropped" elseif room.panelWarned[2] then "warned" else "safe"
-	local runParts, runLights = TrialTwoRun.counts()
+	local runParts, runLights, runEmitters = TrialTwoRun.counts()
 	return true,
 		string.format(
-			"hp=%.1f elapsed=%.1f x=%.1f y=%.1f fireX=%.1f doorX=%.1f warned=%d dropped=%d panel2=%s alive=%d spawned=%d groups=%d swing=%d hitId=%d phase=%s rework=%s runParts=%d runLights=%d",
+			"hp=%.1f elapsed=%.1f x=%.1f y=%.1f fireX=%.1f doorX=%.1f warned=%d dropped=%d panel2=%s alive=%d spawned=%d groups=%d swing=%d hitId=%d phase=%s rework=%s runParts=%d runLights=%d runEmitters=%d fireFx=%s",
 			trial.health,
 			room.elapsed,
 			x,
@@ -3858,8 +3858,26 @@ function TrialService._devRun(player: Player): (boolean, string)
 			trial.phase,
 			tostring(room.twoRework),
 			runParts,
-			runLights
+			runLights,
+			runEmitters,
+			if TrialTwoRun.isFxOn() then "on" else "off"
 		)
+end
+
+-- Studio only (round 107): turn the fire look off and on for the phone A/B
+-- frame test. Off hides the warm light, smoke, embers, melt line and roar;
+-- panels and the fire wall keep moving.
+function TrialService._devFireFx(player: Player, arg: any): (boolean, string)
+	if not DevHook.enabled() then
+		return false, "dev hook is off"
+	end
+	local trial = trials[player]
+	if trial == nil or trial.room == nil or not trial.room.twoRework then
+		return false, "no trial two rework room"
+	end
+	local on = not (arg == "off" or arg == false)
+	local ok = TrialTwoRun.setFxEnabled(platformSet(), on)
+	return ok, `trial two fire fx {if on then "on" else "off"}`
 end
 
 -- Studio only (round 106): start a fresh Trial Two rework room for proofs.
@@ -3987,6 +4005,9 @@ DevHook.register("rerun2", function(player: Player, _arg: any): (boolean, string
 end)
 DevHook.register("run", function(player: Player, _arg: any): (boolean, string)
 	return TrialService._devRun(player)
+end)
+DevHook.register("t2fx", function(player: Player, arg: any): (boolean, string)
+	return TrialService._devFireFx(player, arg)
 end)
 DevHook.register("warden", function(player: Player, _arg: any): (boolean, string)
 	return TrialService._devWarden(player)

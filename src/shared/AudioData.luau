@@ -689,6 +689,21 @@ AudioData.Cues = {
 		MaxDistance = 0,
 		Duck = false,
 	},
+	-- Round 107: Trial Two fire roar. It follows the player and gets louder as
+	-- the front gets closer. It reuses the uploaded street_fire.mp3 id
+	-- (CUT_SFX_Street_Fire) as a loop while no dedicated loop exists.
+	-- NEW ID OPTIONAL: upload assets/audio/trial_fire_roar_loop.ogg and set
+	-- its asset id on Id below to drop the loop seam; no code change needed.
+	Trial_Fire_Roar = {
+		File = "street_fire.mp3",
+		Id = "139487082562952",
+		Looped = true,
+		Volume = 0.26,
+		PitchMin = 0.72,
+		PitchMax = 0.78,
+		MaxDistance = 0,
+		Duck = false,
+	},
 	SFX_Moth_Wings = {
 		File = "moth_wings.mp3",
 		Id = "107846615294313",

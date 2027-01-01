@@ -83,6 +83,9 @@ export type Handles = {
 	flareCore: BasePart,
 	flareLight: PointLight,
 	flareSmoke: ParticleEmitter,
+	-- Round 107: existing warm rim light, reparented to the fire front while the
+	-- Trial Two rework runs, then put back on RimStrip by TrialTwoRun.deactivate.
+	rimLight: PointLight,
 	-- Round 55: gold light over the far deck. Pulses on the Warden spawn and
 	-- settles warm after the 150 s break. Driven by TrialEffects, no extra part.
 	deckLight: PointLight,
@@ -734,6 +737,7 @@ function TrialSet.build(): Handles
 		flareCore = flareCore,
 		flareLight = flareLight,
 		flareSmoke = flareSmoke,
+		rimLight = folder:FindFirstChild("RimLight", true) :: PointLight,
 		deckLight = deckLight,
 		parts = parts,
 		lights = lights,
