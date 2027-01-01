@@ -1,12 +1,12 @@
 # MERIDIAN state (single source of truth)
 
-Last updated: round 118, 2027-01-01.
+Last updated: round 119, 2027-01-01.
 
 ## Build
 
-- Repo BUILD: **118** (`src/shared/BuildInfo.luau`, `Number = 118`).
-- Last live BUILD verified on a real join: **118**. Place `72188282576032`, universe `10795591317`, `persistedToCloud` true. Live stamp read BUILD 118 at 1280x901 and 1920x1080 (`~/Pictures/v118_stamp_both_sizes.png`).
-- Previous live build: BUILD 117, commit `ddafc67`.
+- Repo BUILD: **119** (`src/shared/BuildInfo.luau`, `Number = 119`).
+- Last live BUILD verified on a real join: **119**. Place `72188282576032`, universe `10795591317`, `persistedToCloud` true. Live stamp read BUILD 119 at 1280x901 and 1920x1080 (`~/Pictures/v119_stamp_both_sizes.png`).
+- Previous live build: BUILD 118, commit `f47ec62`.
 
 ## Config flags (current state)
 
@@ -48,7 +48,7 @@ The five approved roadmap documents live unchanged in `docs/roadmap/`:
 - `docs/roadmap/VFX_AND_ANIMATION_BLUEPRINT.md`
 - `docs/roadmap/UI_UX_DESIGN.md`
 
-Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01 (done), NET-01 (done), BAL-01 (done), CMB-01 (done), CMB-02 (done), INP-01 (done), UI-01, VFX-01, TRL-02, ST-01, GFT-01, AUD-01, WLD-01, BOS-01, QA-01.
+Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01 (done), NET-01 (done), BAL-01 (done), CMB-01 (done), CMB-02 (done), INP-01 (done), UI-01 (done), VFX-01 (done), TRL-02, ST-01, GFT-01, AUD-01, WLD-01, BOS-01, QA-01.
 
 ## Room placement (ARC-02, round 110)
 
@@ -75,7 +75,7 @@ Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01 (done
 
 ## Next roadmap task
 
-Next: VFX-01.
+Next: TRL-02.
 
 ## Save schema v5 (DAT-01, round 111)
 
@@ -185,3 +185,17 @@ Next: VFX-01.
 - Studio proof on `build/Place_r118.rbxlx`: HD 1080 (1919 x 1079) card, HUD with badge 100 + pip row + clock 1:30 + Marks 540, desktop settings default high, live low wiring 0.45, played to Fail from HUD clicks (36 swings, HudState Fail, 38.6 s); Small phone 568x320 (viewport 568x378, touch mode) card, HUD with all six round arc buttons inside the screen, low health at hp 7 in red, played to Fail from HUD taps (69 swings, HudState Fail, 38.8 s), phone default medium 0.72. Proof images: `~/Pictures/v118_hd_card.png`, `v118_hd_hud.png`, `v118_hd_settings.png`, `v118_hd_gamepad_hint.png`, `v118_phone_card.png`, `v118_phone_hud.png`, `v118_phone_low.png`, `v118_phone_fail.png`, live stamps `~/Pictures/v118_stamp_both_sizes.png`.
 - Published BUILD 118 to place `72188282576032` with `persistedToCloud: true`; live join read BUILD 118 at 1280x901 and 1920x1080 and menu read `SAVE: 275 marks, cleared 0 // DataStore`. Changelog: `docs/design/bugfix-log-round118.md`.
 - Weakest thing a player would notice: on the 568 x 320 phone the announcement card spans almost the full width for its 2.2 s life and covers the top of the right thumb arc (Dodge and part of Flare) until it settles or the player taps.
+
+## Data-driven pooled FX kit (VFX-01, round 119)
+
+- One shared data sheet `src/shared/FxData.luau` and one pooled client runner `src/client/Fx/FxKit.luau`. `FxData.Recipes` holds Baton1, Baton2, Baton3, Hit, HeavyHit, Kill, Dodge, Counter, Hurt, Flare, FlareCaught, ColdArc, OrangeBurst, Gift, CoreCut, WardenSpawn and Tell as stages with start time, duration, draw kind (part/emitter/highlight/overlay), shape, colour token, size/alpha curve, per-tier count, sound cue, camera kick and hitstop. No new asset ids; sound entries are cue names already in `AudioData`.
+- Palette tokens: locked Gold `FFC857`, Cold `7FB8FF`, Night `05080F`, Enamel `0F384C`, Danger `FF3B4E`; effect tokens White `FFF4D6`, Warm `FFB347`, Orange `FF8A3D`, DustGold `D8B36A`, Mist `9CC8FF`, Smoke `6F7F94`. Tell and Hurt are fixed recipes, identical on every tier; `TrialEnemyAnim` is untouched.
+- Pool: one `workspace.TrialFxPool` folder with attributes `FxQuality` and `FxMaxParts`; pooled parts `FxPoolPart<N>` and child emitters. Never grows past the tier cap; overflow is counted as dropped. Active entries release on their own deadline every `update(dt)` and on a `task.wait(0.5)` safety timer; `clear()` runs on that timer and `CharacterAdded`; `stop()` removes the folder so no FX parts stay in workspace. Rings are drawn from eight pooled neon dashes so they read hollow.
+- Budgets (fixed): **LOW 40 parts / 4 bursts per second / shake 0.45**, **MEDIUM 52 / 6 / 0.72**, **HIGH 60 / 8 / 1.00**. LOW is the phone floor under the brief ceiling of 60 parts and 4 bursts/s. No leak across 10 trial restarts in `tests/round119.spec.luau`.
+- Look: Baton 1/2 thin gold arc with white core and tip spark, 0.12 s; Baton 3 0.18 s wind-up, wide overhead arc and gold floor dust; Hit 6 sparks on high, 2-frame gold body highlight, 50 ms client hitstop (`TrialData.Feedback.HitstopHit = 0.05`), small camera shake with heavier kick on third swing and counter; Kill keeps body scatter and adds cold inward mist for 0.5 s; Dodge gold trail plus dust; Counter gold ring snap with 80 ms hold; Hurt red bearing edge 0.40 s; Flare small gold core, cold blue arc ring, sparks, smoke and orange ground dust. Named ColdArc and OrangeBurst variants exist in FxData for flare and heavy hits. Tier changes drop counts only (white core slices, sparks, trail/dust pieces, floor dust ring, orange burst rings, kill mist and emitter, Flare smoke/orange dust, counter sparks); timings and recipe structure stay fixed.
+- Routing in `src/client/Trial/TrialEffects.luau`: hit, heavy hit, kill, dodge, counter, hurt, flare and flare-caught play through FxKit; old arc/spark/orb pools removed; dust pool stays for Loam footfall, Warden and break puffs. Camera shake offset is multiplied by `fxKit:getShakeScale()`; heavier kicks use `TrialFeedback.requestKick`. Effects stay cosmetic; server still sends event and position; damage/rewards/tells unchanged.
+- Announcement fix: `SignalRules.AnnouncementCard` / `announcementCardRect(W, H)` puts the card at x 6, y 42, w clamp(floor(W*0.44),200,250), h 68 on landscape phones under 700 wide. At 568 x 320 the card is x 6..256, y 42..110, clear of Dodge (x 373..465, y 118..182) and Flare (x 486..546, y 153..213) for the full 2.2 s.
+- Specs: `tests/round119.spec.luau` covers budget caps, ledger overflow drops, 10-restart leak simulation, LOW vs HIGH part counts, identical timings across tiers, Tell identical on every tier and enemy anim untouched, Effects Quality reaching the kit and shake scale, look sheet, AudioData cues, no asset ids, announcement clear at 568x320 and 568x276. `bash scripts/check.sh` exit 0, ALL CHECKS PASSED; `tests/trial.spec.luau` pins BUILD 119.
+- Studio proof on `build/Place_r119.rbxlx`: HD 1080 (1919 x 1079) card, high tier (`FxQuality = high`, `FxMaxParts = 60`), bot run `Hit 14`, `Kill 12`, `Counter 1`, `PoiseBreak 7`, `Dodge 3`, `Flare 4`, `Hurt 3`, pool peak 52, camera shake deltas up to 1.90; a full HD bot run reached the clear card (145 Marks). Small phone 568x320 (viewport 568 x 378, touch mode, default medium `FxQuality = medium`, `FxMaxParts = 52`, pool peak 27) card captured with Dodge/Flare arc free; bot cleared Trial One (145 Marks, 86 swings, 46 dodges, 33 hits, 3 flares on session counters); 28.5 s 60 fps phone video frames show gold arcs, ring snaps, sparks, red hurt edge, burst and flare, camera deltas up to 2.49. After the visual pass the ring was changed to hollow dashes and the Flare core shrunk (1.4-5.5 -> 0.8-2.4, lower alpha); the rebuilt final build was replayed at HD with events `Counter 6`, `Kill 11`, `Hit 11`, `Hurt 12`, `Flare 5`, `Dodge 4`, pool capped at 60, no Fx errors; final-build stills of the ring and Flare core were not re-captured. Proof images: `~/Pictures/v119_hd_card.png`, `v119_hd_fight.png`, `v119_phone_card_568.png`, `v119_phone_video_frames.png`, `v119_phone_flare_prepolish.png`, `v119_pub_done.png`. Full detail: `docs/design/bugfix-log-round119.md`.
+- Published BUILD 119 to place `72188282576032` (`universeId 10795591317`, `persistedToCloud: true`); live join read BUILD 119 at 1280x901 and 1920x1080 (`~/Pictures/v119_stamp_both_sizes.png`).
+- Weakest thing a player would notice: on a connecting third swing the spark burst and damage number land at swing start while Baton3's wide overhead arc and gold floor dust ring wait out the 0.18 s wind-up, so the heavy arc finishes after the hit registers.

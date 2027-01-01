@@ -103,6 +103,16 @@ function TrialFeedback.requestHitstop(state: State, kind: string): ()
 	state.hitstop = math.min(math.max(state.hitstop, seconds), FB.HitstopMax)
 end
 
+-- Round 119 VFX-01: heavier hit or counter kick from FxData, never weaker
+-- than the current kick, with the refresh time reset.
+function TrialFeedback.requestKick(state: State, strength: number, seconds: number): ()
+	if strength >= state.kickStrength then
+		state.kickStrength = strength
+		state.kickSeconds = seconds
+	end
+	state.kickTime = 0
+end
+
 function TrialFeedback.onMiss(state: State): ()
 	state.kind = "miss"
 	state.kickTime = 0

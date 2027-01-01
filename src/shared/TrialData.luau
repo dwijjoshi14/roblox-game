@@ -190,10 +190,10 @@ TrialData.Feedback = {
 	HurtKickSeconds = 0.24,
 	FlareKickSeconds = 0.32,
 	HitFreezeSeconds = 1 / 60,
-	-- Round 47: hitstop held on the client only. Light hit 0.06 s, swing 3
-	-- 0.10 s, a kill 0.14 s. The cap is the kill value, so hits in the same
-	-- frame merge and never add up into a long freeze.
-	HitstopHit = 0.06,
+	-- Round 47: hitstop held on the client only. Round 119 VFX-01 sets the light
+	-- hit to 0.05 s (50 ms); swing 3 0.10 s, a kill 0.14 s. The cap is the kill
+	-- value, so hits in the same frame merge and never add up into a long freeze.
+	HitstopHit = 0.05,
 	HitstopHeavy = 0.10,
 	HitstopKill = 0.14,
 	HitstopMax = 0.14,

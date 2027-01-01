@@ -31,6 +31,8 @@ local TrialLayout = require(Shared:WaitForChild("TrialLayout"))
 local TrialLogic = require(Shared:WaitForChild("TrialLogic"))
 local TrialRoomSites = require(Shared:WaitForChild("TrialRoomSites"))
 local Ease = require(Shared:WaitForChild("Ease"))
+local FxData = require(Shared:WaitForChild("FxData"))
+local FxKit = require(script.Parent.Parent:WaitForChild("Fx"):WaitForChild("FxKit"))
 local TrialCamera = require(script.Parent:WaitForChild("TrialCamera"))
 
 local FB = TrialData.Feedback
@@ -40,25 +42,6 @@ local LOW_HEALTH_RATIO = 0.3
 local DUST_POOL_SIZE = 6
 local DUST_STEP_STUDS = 2.2
 local DUST_LIFE = 0.6
-local ARC_POOL_SIZE = 3
-local SPARK_POOL_SIZE = 8
-local ORB_POOL_SIZE = 2
--- Round 55: fixed spark directions, so bursts look the same on every device
--- and never call the random generator during a hit.
-local SPARK_DIRS = {
-	Vector3.new(0.8, 0.7, 0.4),
-	Vector3.new(-0.7, 0.8, 0.5),
-	Vector3.new(0.3, 0.9, -0.8),
-	Vector3.new(-0.4, 0.6, -0.9),
-	Vector3.new(0.9, 0.4, -0.3),
-	Vector3.new(-0.9, 0.3, 0.2),
-	Vector3.new(0.2, 1.0, 0.2),
-	Vector3.new(-0.2, 0.5, 0.9),
-	Vector3.new(0.6, 0.3, 0.9),
-	Vector3.new(-0.6, 0.9, -0.2),
-	Vector3.new(0.1, 0.8, 0.6),
-	Vector3.new(0.5, 0.5, -0.7),
-}
 local DAMAGE_POOL_SIZE = 8
 local DAMAGE_LIFE = 0.8
 local BANNER_SECONDS = 3.5
@@ -182,24 +165,6 @@ type LampState = { part: BasePart, light: PointLight, baseBrightness: number, ba
 type WarmLamp = { part: BasePart, light: PointLight, baseBrightness: number, baseTransparency: number }
 type StunRing = { model: Model, highlight: Highlight, remaining: number }
 type DustPuff = { part: Part, pos: Vector3, age: number, life: number, grow: number, active: boolean }
-type ArcBlade = {
-	part: Part,
-	active: boolean,
-	age: number,
-	seconds: number,
-	order: number,
-}
-type Spark = { part: Part, active: boolean, age: number, life: number, pos: Vector3, vel: Vector3, size: number }
-type Orb = {
-	part: Part,
-	active: boolean,
-	age: number,
-	life: number,
-	from: Vector3,
-	to: Vector3,
-	size0: number,
-	size1: number,
-}
 type DamageNumber = { label: TextLabel, world: Vector3, age: number, active: boolean }
 type LoamStep = { anchor: Vector3, side: number }
 
@@ -265,92 +230,6 @@ function TrialEffects.new(): Effects
 			dustPool,
 			{ part = puff, pos = Vector3.new(0, 0, 0), age = 0, life = DUST_LIFE, grow = 1, active = false }
 		)
-	end
-
-	-- Round 55: pooled combat FX: three gold arc blades, eight gold sparks and
-	-- two white-gold flash orbs, all client-only parts in one folder. They sit
-	-- far below the deck at Transparency 1 until an event wakes them, and each
-	-- one only writes properties while its own short life runs (0.13 to 0.55 s).
-	-- No new light, emitter, sound or ScreenGui. They live beside the dust pool,
-	-- outside the trial set, so the set counts stay at 47 static parts.
-	local fxFolder = Instance.new("Folder")
-	fxFolder.Name = "TrialFxPool"
-	fxFolder.Parent = workspace
-	local arcPool: { ArcBlade } = {}
-	for index = 1, ARC_POOL_SIZE do
-		local blade = Instance.new("Part")
-		blade.Name = `ArcBlade{index}`
-		blade.Anchored = true
-		blade.CanCollide = false
-		blade.CanQuery = false
-		blade.CanTouch = false
-		blade.CastShadow = false
-		blade.Material = Enum.Material.Neon
-		blade.Color = Color3.fromRGB(255, 214, 130)
-		blade.Size = Vector3.new(0.2, 0.08, 1.9)
-		blade.Transparency = 1
-		blade.CFrame = CFrame.new(0, -30, 0)
-		blade.Parent = fxFolder
-		table.insert(arcPool, {
-			part = blade,
-			active = false,
-			age = 0,
-			seconds = 0.15,
-			order = 1,
-		})
-	end
-	local sparkPool: { Spark } = {}
-	for index = 1, SPARK_POOL_SIZE do
-		local spark = Instance.new("Part")
-		spark.Name = `Spark{index}`
-		spark.Anchored = true
-		spark.CanCollide = false
-		spark.CanQuery = false
-		spark.CanTouch = false
-		spark.CastShadow = false
-		spark.Shape = Enum.PartType.Ball
-		spark.Material = Enum.Material.Neon
-		spark.Color = Color3.fromRGB(255, 232, 170)
-		spark.Size = Vector3.new(0.12, 0.12, 0.12)
-		spark.Transparency = 1
-		spark.CFrame = CFrame.new(0, -30, 0)
-		spark.Parent = fxFolder
-		table.insert(sparkPool, {
-			part = spark,
-			active = false,
-			age = 0,
-			life = FX.Hit.SparkLife,
-			pos = Vector3.new(0, 0, 0),
-			vel = Vector3.new(0, 0, 0),
-			size = 0.12,
-		})
-	end
-	local orbPool: { Orb } = {}
-	for index = 1, ORB_POOL_SIZE do
-		local orbPart = Instance.new("Part")
-		orbPart.Name = `FlashOrb{index}`
-		orbPart.Anchored = true
-		orbPart.CanCollide = false
-		orbPart.CanQuery = false
-		orbPart.CanTouch = false
-		orbPart.CastShadow = false
-		orbPart.Shape = Enum.PartType.Ball
-		orbPart.Material = Enum.Material.Neon
-		orbPart.Color = Color3.fromRGB(255, 236, 190)
-		orbPart.Size = Vector3.new(0.3, 0.3, 0.3)
-		orbPart.Transparency = 1
-		orbPart.CFrame = CFrame.new(0, -30, 0)
-		orbPart.Parent = fxFolder
-		table.insert(orbPool, {
-			part = orbPart,
-			active = false,
-			age = 0,
-			life = 0.13,
-			from = Vector3.new(0, 0, 0),
-			to = Vector3.new(0, 0, 0),
-			size0 = 0.3,
-			size1 = 1.5,
-		})
 	end
 
 	local edges: { Frame } = {
@@ -489,7 +368,7 @@ function TrialEffects.new(): Effects
 	hurtTick.Name = "HurtBearing"
 	hurtTick.AnchorPoint = Vector2.new(0.5, 0.5)
 	hurtTick.Size = UDim2.fromOffset(72, 6)
-	hurtTick.BackgroundColor3 = Color3.fromRGB(255, 200, 87)
+	hurtTick.BackgroundColor3 = Color3.fromRGB(255, 59, 78)
 	hurtTick.BorderSizePixel = 0
 	hurtTick.Visible = false
 	hurtTick.ZIndex = 6
@@ -498,12 +377,12 @@ function TrialEffects.new(): Effects
 	hurtTickCorner.CornerRadius = UDim.new(1, 0)
 	hurtTickCorner.Parent = hurtTick
 	local hurtTickStroke = Instance.new("UIStroke")
-	hurtTickStroke.Color = Color3.fromRGB(255, 240, 200)
+	hurtTickStroke.Color = Color3.fromRGB(255, 130, 130)
 	hurtTickStroke.Thickness = 1
 	hurtTickStroke.Transparency = 0.4
 	hurtTickStroke.Parent = hurtTick
 	local hurtTickUntil = 0
-	local HURT_TICK_SECONDS = 0.55
+	local hurtTickSeconds = 0.4
 
 	local flash = Instance.new("Highlight")
 	flash.Name = "TrialHitFlash"
@@ -547,18 +426,13 @@ function TrialEffects.new(): Effects
 	-- GetChildren + name match over the whole set every frame.
 	local loamModels: { Model } = {}
 	local loamScanAt = 0
-	-- Round 55: pooled combat FX cursors, the deck light timers and the Warden
-	-- auras. Nothing here ticks while its effect is idle.
-	local arcIndex = 0
-	-- Round 56: baton tip trail for the swing arc. Newest sample first; ages grow
-	-- with distance behind the tip. The blades sample the real HandBaton or
-	-- HandHookShaft tip from workspace.TrialHandRig every frame, so the arc rides
-	-- the weapon through the whole swing instead of floating beside it.
-	local arcTrailPos: { Vector3 } = {}
-	local arcTrailAge: { number } = {}
-	local arcTipLast = Vector3.new(0, 0, 0)
-	local sparkIndex = 0
-	local orbIndex = 0
+	-- Round 119 VFX-01: FxKit owns all pooled combat FX parts and emitters.
+	-- The deck light timers and Warden auras stay local to this module.
+	local fxKit: FxKit.Kit
+	local highlightUntil = 0
+	local counterMarkUntil = -1
+	local counterMarkSpan = 0.25
+	local counterHold = 0.08
 	local deckLight: PointLight? = nil
 	local deckPulseStart = -1
 	local breakStart = -1
@@ -568,8 +442,6 @@ function TrialEffects.new(): Effects
 	local wardenAuras: { Highlight } = {}
 	local giftLeft = 0
 	local giftSpan = 0.5
-	local giftBurstAt = -1
-	local giftBurstPos = Vector3.new(0, 0, 0)
 	local zoneOpen = -1
 	local dustIndex = 0
 	local damageIndex = 0
@@ -704,29 +576,10 @@ function TrialEffects.new(): Effects
 	end
 
 	local function stopCombatFx()
-		for _, blade in arcPool do
-			if blade.active then
-				blade.active = false
-				blade.part.Transparency = 1
-				blade.part.CFrame = CFrame.new(0, -30, 0)
-			end
-		end
-		for _, spark in sparkPool do
-			if spark.active then
-				spark.active = false
-				spark.part.Transparency = 1
-				spark.part.CFrame = CFrame.new(0, -30, 0)
-			end
-		end
-		for _, orb in orbPool do
-			if orb.active then
-				orb.active = false
-				orb.part.Transparency = 1
-				orb.part.CFrame = CFrame.new(0, -30, 0)
-			end
+		if fxKit ~= nil then
+			fxKit:clear()
 		end
 		giftLeft = 0
-		giftBurstAt = -1
 	end
 
 	local function findDeckLight(roomId: number?): PointLight?
@@ -864,12 +717,11 @@ function TrialEffects.new(): Effects
 	-- Round 48: the hurt bearing tick. The server sends the flat unit vector from
 	-- the Bearer toward the attacker; it is turned into a screen angle against
 	-- the camera look and pinned near the viewport edge.
-	local function showHurtBearing(data: Net.TrialSnapshot)
-		local hx = if typeof(data.hurtX) == "number" then data.hurtX else nil
-		local hz = if typeof(data.hurtZ) == "number" then data.hurtZ else nil
+	local function showHurtBearing(hx: number?, hz: number?, seconds: number?)
 		if hx == nil or hz == nil or (hx == 0 and hz == 0) then
 			return
 		end
+		hurtTickSeconds = seconds or 0.4
 		local camera = workspace.CurrentCamera
 		local look = if camera then camera.CFrame.LookVector else Vector3.new(0, 0, -1)
 		local fx, fz = look.X, look.Z
@@ -894,18 +746,53 @@ function TrialEffects.new(): Effects
 		hurtTick.Rotation = math.deg(angle)
 		hurtTick.BackgroundTransparency = 0.1
 		hurtTick.Visible = true
-		hurtTickUntil = os.clock() + HURT_TICK_SECONDS
+		hurtTickUntil = os.clock() + hurtTickSeconds
+	end
+
+	-- Round 119 VFX-01: one pooled kit owns hit, kill, dodge, counter, hurt
+	-- bearing and flare bursts. The overlay hooks keep the existing HUD marks
+	-- driven by FxData timings (2-frame hit highlight, 80 ms counter hold).
+	fxKit = FxKit.new({
+		onHighlight = function(target: Model, seconds: number, color: Color3)
+			flash.Adornee = target
+			flash.Enabled = true
+			flash.FillColor = color
+			flash.OutlineColor = color
+			flash.FillTransparency = 0
+			flash.OutlineTransparency = 1
+			highlightUntil = elapsedFx + seconds
+		end,
+		onOverlay = function(role: string, stage: FxData.ResolvedStage, context: FxKit.TriggerContext)
+			if role == "hurtBearing" then
+				showHurtBearing(context.hurtX, context.hurtZ, stage.duration)
+			elseif role == "counterMark" then
+				counterMarkUntil = elapsedFx + stage.duration
+				counterMarkSpan = stage.duration
+				counterHold = stage.hold or 0.08
+			end
+		end,
+		onClear = function()
+			highlightUntil = 0
+			flash.Enabled = false
+			flash.Adornee = nil
+			counterMarkUntil = -1
+			counterMark.Visible = false
+			hurtTick.Visible = false
+			hurtTickUntil = 0
+		end,
+	})
+	fxKit:setQuality(qualityLevel)
+	fxKit:start()
+	local fxFolder = fxKit:getFolder()
+	if fxFolder ~= nil then
+		fxFolder.Name = "TrialFxPool"
 	end
 
 	-- Round 48 frame budget: overlay writes are guarded by their last value, so
 	-- an idle frame touches no overlay property while nothing is fading.
 	local cVig = -1
 	local cDesat = -1
-	local cFlash = -1
-	local cFrozen = false
-	local cFlashOn = false
 	local cGold = -1
-	local cCounter = -1
 
 	local function updateOverlay(sample: TrialFeedback.Sample)
 		local vignetteNow = sample.vignette * qualityScale
@@ -935,19 +822,11 @@ function TrialEffects.new(): Effects
 			desat.Saturation = -FB.HurtDesatAmount * desatNow
 		end
 
-		local flashOn = sample.flash > 0.01 and flash.Adornee ~= nil
-		if sample.flash ~= cFlash or sample.frozen ~= cFrozen or flashOn ~= cFlashOn then
-			cFlash = sample.flash
-			cFrozen = sample.frozen
-			cFlashOn = flashOn
-			if flashOn then
-				flash.Enabled = true
-				flash.FillTransparency = if sample.frozen then 0 else 1 - 0.92 * sample.flash
-				flash.OutlineTransparency = 1
-			else
-				flash.Enabled = false
-				flash.FillTransparency = 1
-			end
+		-- Round 119 VFX-01: hit highlight lives exactly 2 frames from FxData.
+		if flash.Enabled and elapsedFx >= highlightUntil then
+			flash.Enabled = false
+			flash.Adornee = nil
+			flash.FillTransparency = 1
 		end
 
 		if sample.goldFlash ~= cGold then
@@ -959,19 +838,25 @@ function TrialEffects.new(): Effects
 			goldFlash.BackgroundTransparency = 1 - 0.24 * sample.goldFlash * qualityScale
 		end
 
-		-- Round 116 CMB-02: a small ring shrinks in on a counter hit, then fades.
-		if sample.counterFlash ~= cCounter then
-			cCounter = sample.counterFlash
-			local show = sample.counterFlash > 0.01
-			if counterMark.Visible ~= show then
-				counterMark.Visible = show
-			end
-			if show then
-				local size = math.floor(64 + 28 * (1 - sample.counterFlash) + 0.5)
-				counterMark.Size = UDim2.fromOffset(size, size)
-				counterStroke.Transparency = 1 - 0.85 * sample.counterFlash
-				counterDot.BackgroundTransparency = 1 - sample.counterFlash
-			end
+		-- Round 119 VFX-01: counter ring snap with an 80 ms hold, from FxData.
+		-- sample.counterFlash stays in TrialFeedback for older callers; the HUD
+		-- mark here follows the FxKit overlay timer instead.
+		local counterOn = counterMarkUntil > elapsedFx
+		if counterMark.Visible ~= counterOn then
+			counterMark.Visible = counterOn
+		end
+		if counterOn then
+			local age = math.max(0, counterMarkSpan - (counterMarkUntil - elapsedFx))
+			local snap = 0.08
+			local grow = math.clamp(age / snap, 0, 1)
+			local size = math.floor(92 - 28 * grow + 0.5)
+			counterMark.Size = UDim2.fromOffset(size, size)
+			local fadeStart = snap + counterHold
+			local fade = if age <= fadeStart
+				then 1
+				else math.clamp((counterMarkSpan - age) / math.max(0.01, counterMarkSpan - fadeStart), 0, 1)
+			counterStroke.Transparency = 1 - 0.85 * fade
+			counterDot.BackgroundTransparency = 1 - fade
 		end
 
 		if hurtTick.Visible then
@@ -979,7 +864,7 @@ function TrialEffects.new(): Effects
 			if left <= 0 then
 				hurtTick.Visible = false
 			else
-				hurtTick.BackgroundTransparency = 1 - 0.9 * math.clamp(left / HURT_TICK_SECONDS, 0, 1)
+				hurtTick.BackgroundTransparency = 1 - 0.9 * math.clamp(left / hurtTickSeconds, 0, 1)
 			end
 		end
 
@@ -1177,51 +1062,6 @@ function TrialEffects.new(): Effects
 		spawnPuff(pos, DUST_LIFE, 1, Color3.fromRGB(150, 156, 168))
 	end
 
-	-- Kill burst: three warm puffs kicked up around the hit point, using the same
-	-- pool as the Loam footfall dust so the frame cost stays flat.
-	local function spawnBurst(x: number, y: number, z: number)
-		for index, offset in { Vector3.new(0, 0, 0), Vector3.new(0.6, 0.2, 0.35), Vector3.new(-0.5, 0.2, -0.4) } do
-			spawnPuff(
-				Vector3.new(x, math.max(0.1, y), z) + offset,
-				DUST_LIFE,
-				1.25 - index * 0.12,
-				if index == 1 then Color3.fromRGB(255, 214, 140) else Color3.fromRGB(220, 200, 166)
-			)
-		end
-	end
-
-	-- Round 55: gold spark and flash orb spawns (pooled, client only).
-	local function spawnSpark(pos: Vector3, dir: Vector3, speed: number, size: number)
-		sparkIndex = sparkIndex % SPARK_POOL_SIZE + 1
-		local spark = sparkPool[sparkIndex]
-		local unit = if dir.Magnitude > 0.01 then dir.Unit else Vector3.new(0, 1, 0)
-		spark.active = true
-		spark.age = 0
-		spark.life = FX.Hit.SparkLife
-		spark.pos = pos
-		spark.vel = unit * speed
-		spark.size = size
-		spark.part.Size = Vector3.new(size, size, size)
-		spark.part.CFrame = CFrame.new(pos)
-		spark.part.Transparency = 0.05
-	end
-
-	local function spawnOrb(from: Vector3, to: Vector3, life: number, size0: number, size1: number, tint: Color3)
-		orbIndex = orbIndex % ORB_POOL_SIZE + 1
-		local orb = orbPool[orbIndex]
-		orb.active = true
-		orb.age = 0
-		orb.life = life
-		orb.from = from
-		orb.to = to
-		orb.size0 = size0
-		orb.size1 = size1
-		orb.part.Color = tint
-		orb.part.Size = Vector3.new(size0, size0, size0)
-		orb.part.CFrame = CFrame.new(from)
-		orb.part.Transparency = 0.05
-	end
-
 	local function bearerRoot(): BasePart?
 		local character = Players.LocalPlayer.Character
 		if character == nil then
@@ -1256,29 +1096,8 @@ function TrialEffects.new(): Effects
 		return root.Position + Vector3.new(fwd.X * 2.2, 0.75, fwd.Z * 2.2)
 	end
 
-	local function arcTrailPoint(atAge: number): Vector3
-		local n = #arcTrailPos
-		if n == 0 then
-			return arcTipLast
-		end
-		if atAge <= arcTrailAge[1] then
-			return arcTrailPos[1]
-		end
-		for i = 1, n - 1 do
-			local a0 = arcTrailAge[i]
-			local a1 = arcTrailAge[i + 1]
-			if atAge <= a1 and a0 > a1 then
-				local f = math.clamp((atAge - a0) / (a1 - a0), 0, 1)
-				return arcTrailPos[i]:Lerp(arcTrailPos[i + 1], f)
-			end
-		end
-		return arcTrailPos[n]
-	end
-
-	-- Round 55/56: gold arc for each baton swing, now a trail of the baton tip.
-	-- Blade 1 hugs the tip now, blade 2 trails 0.04 s behind, blade 3 another
-	-- 0.04 s behind that, so the three blades read as one crescent drawn by the
-	-- weapon itself (swing 1 forehand, swing 2 backhand, swing 3 overhead).
+	-- Round 119 VFX-01: baton arcs now come from FxData via FxKit. Baton 3
+	-- waits out its 0.18 s wind-up inside the recipe before the wide arc lands.
 	local function startArc(swingIndex: number)
 		if not cameraKickEnabled then
 			return
@@ -1288,59 +1107,52 @@ function TrialEffects.new(): Effects
 			return
 		end
 		local idx = math.clamp(math.floor(swingIndex), 1, 3)
-		local seconds = FX.Hit.ArcSeconds[idx]
-		table.clear(arcTrailPos)
-		table.clear(arcTrailAge)
-		arcTipLast = batonTip(root)
-		table.insert(arcTrailPos, 1, arcTipLast)
-		table.insert(arcTrailAge, 1, 0)
-		for order = 1, ARC_POOL_SIZE do
-			arcIndex = arcIndex % ARC_POOL_SIZE + 1
-			local blade = arcPool[arcIndex]
-			blade.active = true
-			blade.age = 0
-			blade.seconds = seconds + order * 0.06
-			blade.order = order
-			blade.part.Size = Vector3.new(FX.Hit.ArcBladeWidth, FX.Hit.ArcBladeThick, 0.3)
-			blade.part.Color = if order == 1
-				then Color3.fromRGB(255, 244, 214)
-				elseif order == 2 then Color3.fromRGB(255, 214, 130)
-				else Color3.fromRGB(255, 190, 100)
-			blade.part.Transparency = 0.05
-			-- Round 57: seat the blade on the tip the moment it goes active. Before
-			-- this it kept its parked CFrame at world (0, -30, 0) for one frame,
-			-- which read 33 to 35 studs from the tip in the round 56 sampler.
-			blade.part.Size = Vector3.new(FX.Hit.ArcBladeWidth, FX.Hit.ArcBladeThick, 0.24)
-			blade.part.CFrame = CFrame.new(arcTipLast)
-		end
+		local name = if idx >= 3 then "Baton3" elseif idx == 2 then "Baton2" else "Baton1"
+		local tipRoot = root
+		fxKit:play(name, {
+			position = root.Position,
+			origin = root.Position,
+			tip = function(): Vector3
+				return batonTip(tipRoot)
+			end,
+		})
 	end
 
-	-- Round 55: impact flash and sparks. The spark count and flash size climb
-	-- with the swing: swing 1 two sparks, swing 2 three, swing 3 six, kill eight.
-	-- Reduce Motion (cameraKickEnabled false) drops the orb and halves the sparks.
-	local function impactFx(x: number, y: number, z: number, swingIndex: number, kill: boolean)
+	-- Round 119 VFX-01: hit, heavy hit or kill recipe plus optional counter ring.
+	-- Round 119 VFX-01: kill burst (body scatter stays in TrialEnemyAnim, cold
+	-- inward mist and the orange ground burst are the FxData Kill recipe).
+	local function spawnBurst(point: Vector3, target: Model?)
+		fxKit:play("Kill", {
+			position = point,
+			origin = point,
+			target = target,
+		})
+	end
+
+	local function impactFx(
+		x: number,
+		y: number,
+		z: number,
+		swingIndex: number,
+		kill: boolean,
+		counter: boolean,
+		target: Model?
+	)
 		local idx = math.clamp(math.floor(swingIndex), 1, 3)
 		local point = Vector3.new(x, y + 0.35, z)
-		local scale = if kill then FX.Hit.KillOrbScale else FX.Hit.OrbScale[idx]
-		local count = if kill then FX.Hit.KillSparks else FX.Hit.Sparks[idx]
-		if qualityScale < 0.99 then
-			count = math.max(1, math.floor(count * (0.35 + 0.65 * qualityScale) + 0.5))
-		end
-		if cameraKickEnabled then
-			spawnOrb(
-				point,
-				point,
-				FX.Hit.OrbLife,
-				0.3 * scale,
-				1.5 * scale,
-				if kill then Color3.fromRGB(255, 244, 214) else Color3.fromRGB(255, 226, 160)
-			)
+		local name = if idx >= 3 then "HeavyHit" else "Hit"
+		if kill then
+			spawnBurst(point, target)
 		else
-			count = math.max(1, math.floor(count * 0.5))
+			fxKit:play(name, {
+				position = point,
+				origin = point,
+				target = target,
+				direction = if target ~= nil then target:GetPivot().LookVector else nil,
+			})
 		end
-		for i = 1, count do
-			local dir = SPARK_DIRS[(i + idx * 3) % #SPARK_DIRS + 1]
-			spawnSpark(point, dir, FX.Hit.SparkSpeed * (0.75 + 0.07 * (i % 4)), 0.13 + 0.02 * (i % 3))
+		if counter then
+			fxKit:play("Counter", { position = point })
 		end
 	end
 
@@ -1353,9 +1165,11 @@ function TrialEffects.new(): Effects
 			return
 		end
 		local chest = root.Position + Vector3.new(0, 0.4, 0)
-		spawnOrb(chest + Vector3.new(0, 2.6, 0), chest, FX.Warden.GiftSeconds, 0.55, 0.3, Color3.fromRGB(255, 226, 160))
-		giftBurstAt = elapsedFx + FX.Warden.GiftSeconds
-		giftBurstPos = chest
+		fxKit:play("Gift", {
+			position = chest,
+			from = chest + Vector3.new(0, 2.6, 0),
+			to = chest,
+		})
 		if cameraKickEnabled then
 			giftLeft = FX.Warden.GiftSeconds
 			giftSpan = FX.Warden.GiftSeconds
@@ -1366,11 +1180,7 @@ function TrialEffects.new(): Effects
 	-- puffs off the deck, the low gold screen pulse and the gift landing.
 	local function coreCutFx(x: number, y: number, z: number)
 		local point = Vector3.new(x, y + 0.4, z)
-		spawnOrb(point, point, 0.32, 0.6, FX.Warden.CoreOrbScale, Color3.fromRGB(255, 244, 214))
-		for i = 1, FX.Warden.CoreSparks do
-			local dir = SPARK_DIRS[(i * 5) % #SPARK_DIRS + 1]
-			spawnSpark(point, dir, FX.Hit.SparkSpeed * (0.9 + 0.05 * (i % 3)), 0.15 + 0.02 * (i % 2))
-		end
+		fxKit:play("CoreCut", { position = point })
 		spawnPuff(Vector3.new(x, 0.25, z), 0.9, 1.7, Color3.fromRGB(196, 180, 152))
 		spawnPuff(Vector3.new(x + 0.7, 0.25, z - 0.4), 0.9, 1.4, Color3.fromRGB(196, 180, 152))
 		if cameraKickEnabled then
@@ -1409,12 +1219,8 @@ function TrialEffects.new(): Effects
 			)
 		end
 		local chest = pos + Vector3.new(0, 1.5, 0)
-		for i = 1, FX.Warden.SpawnSparks do
-			local dir = SPARK_DIRS[(i * 5) % #SPARK_DIRS + 1] + Vector3.new(0, 0.45, 0)
-			spawnSpark(chest, dir, FX.Hit.SparkSpeed * 0.9, 0.15)
-		end
 		if cameraKickEnabled then
-			spawnOrb(chest, chest, 0.3, 0.5, 2.1, Color3.fromRGB(255, 190, 100))
+			fxKit:play("WardenSpawn", { position = chest })
 		end
 		deckPulseStart = elapsedFx
 	end
@@ -1526,6 +1332,7 @@ function TrialEffects.new(): Effects
 	-- (break settle and Warden pulse) and the delayed gift sparks. Every loop
 	-- skips inactive entries with one boolean test and writes nothing.
 	local function updateFx(dt: number)
+		fxKit:update(dt)
 		-- Round 57: pre-warm the flare light and core for the first 0.15 s of a
 		-- trial, so the renderer builds the flare light path during the fade-in
 		-- instead of 1.0 s after the first flare fires (the 33 ms+ early frame
@@ -1548,102 +1355,6 @@ function TrialEffects.new(): Effects
 					flareCore.Transparency = 1
 				end
 				prewarmUntil = -1
-			end
-		end
-		-- Round 56: sample the baton tip first, then place each blade on its own
-		-- slice of the trail (newest at the tip, older slices fade out behind).
-		local anyArc = false
-		for _, blade in arcPool do
-			if blade.active then
-				anyArc = true
-				break
-			end
-		end
-		if anyArc then
-			local root = bearerRoot()
-			if root ~= nil then
-				arcTipLast = batonTip(root)
-			end
-			table.insert(arcTrailPos, 1, arcTipLast)
-			table.insert(arcTrailAge, 1, 0)
-			for i = 2, #arcTrailAge do
-				arcTrailAge[i] += dt
-			end
-			while #arcTrailAge > 2 and arcTrailAge[#arcTrailAge] > 0.6 do
-				table.remove(arcTrailAge)
-				table.remove(arcTrailPos)
-			end
-		end
-		for _, blade in arcPool do
-			if blade.active then
-				blade.age += dt
-				local t = blade.age / blade.seconds
-				if t >= 1 then
-					blade.active = false
-					blade.part.Transparency = 1
-					blade.part.CFrame = CFrame.new(0, -30, 0)
-				else
-					local trail = math.max(0, t - (blade.order - 1) * 0.14)
-					local step = 1 - (1 - trail) * (1 - trail)
-					local lag = (blade.order - 1) * FX.Hit.ArcLag
-					local span = FX.Hit.ArcTrailSpan * (0.75 + 0.35 * step)
-					local tip = arcTrailPoint(lag)
-					local tail = arcTrailPoint(lag + span)
-					local diff = tip - tail
-					local len = diff.Magnitude
-					if len >= 0.04 then
-						local mid = (tip + tail) * 0.5
-						blade.part.Size =
-							Vector3.new(FX.Hit.ArcBladeWidth, FX.Hit.ArcBladeThick, math.max(0.24, len + 0.06))
-						blade.part.CFrame = CFrame.lookAt(mid, mid + diff)
-					end
-					local fade = math.clamp((t - 0.55) / 0.45, 0, 1)
-					blade.part.Transparency = 1 - (1 - fade) * (1.05 - blade.order * 0.2)
-				end
-			end
-		end
-		for _, spark in sparkPool do
-			if spark.active then
-				spark.age += dt
-				local t = spark.age / spark.life
-				if t >= 1 then
-					spark.active = false
-					spark.part.Transparency = 1
-					spark.part.CFrame = CFrame.new(0, -30, 0)
-				else
-					spark.vel += Vector3.new(0, -16 * dt, 0)
-					spark.pos += spark.vel * dt
-					local s = spark.size * (1 - 0.7 * t)
-					spark.part.Size = Vector3.new(s, s, s)
-					spark.part.CFrame = CFrame.new(spark.pos)
-					spark.part.Transparency = t * t
-				end
-			end
-		end
-		for _, orb in orbPool do
-			if orb.active then
-				orb.age += dt
-				local t = orb.age / orb.life
-				if t >= 1 then
-					orb.active = false
-					orb.part.Transparency = 1
-					orb.part.CFrame = CFrame.new(0, -30, 0)
-				else
-					local ease = 1 - (1 - t) * (1 - t)
-					local size = orb.size0 + (orb.size1 - orb.size0) * ease
-					orb.part.Size = Vector3.new(size, size, size)
-					orb.part.CFrame = CFrame.new(orb.from + (orb.to - orb.from) * ease)
-					orb.part.Transparency = if t < 0.35
-						then 0.05 + 0.25 * (t / 0.35)
-						else 0.3 + 0.7 * ((t - 0.35) / 0.65)
-				end
-			end
-		end
-		if giftBurstAt >= 0 and elapsedFx >= giftBurstAt then
-			giftBurstAt = -1
-			for i = 1, FX.Warden.GiftSparks do
-				local dir = SPARK_DIRS[(i * 2 + 1) % #SPARK_DIRS + 1]
-				spawnSpark(giftBurstPos, dir, FX.Hit.SparkSpeed * 0.7, 0.13)
 			end
 		end
 		if giftLeft > 0 then
@@ -1848,11 +1559,12 @@ function TrialEffects.new(): Effects
 			waveBanner.Visible = false
 		end
 		local sample = TrialFeedback.step(state, dt, cameraKickEnabled)
+		local shake = fxKit:getShakeScale()
 		local offset = if cameraKickEnabled
-			then CFrame.new(sample.kickX, sample.kickY, 0) * CFrame.Angles(
-				sample.kickPitch,
-				sample.kickYaw,
-				sample.kickRoll
+			then CFrame.new(sample.kickX * shake, sample.kickY * shake, 0) * CFrame.Angles(
+				sample.kickPitch * shake,
+				sample.kickYaw * shake,
+				sample.kickRoll * shake
 			)
 			else CFrame.identity
 		updateOverlay(sample)
@@ -1883,42 +1595,66 @@ function TrialEffects.new(): Effects
 			local hy = if typeof(data.hitY) == "number" then data.hitY else 1
 			local hz = if typeof(data.hitZ) == "number" then data.hitZ else 0
 			TrialFeedback.onHit(state, kill)
+			local hitRecipe = if kill then "Kill" elseif swingIndex >= 3 then "HeavyHit" else "Hit"
+			local hitKick = fxKit:kickFor(hitRecipe)
+			if hitKick ~= nil then
+				TrialFeedback.requestKick(state, hitKick.strength, hitKick.seconds)
+			end
 			if counter then
 				TrialFeedback.onCounter(state)
+				local counterKick = fxKit:kickFor("Counter")
+				if counterKick ~= nil then
+					TrialFeedback.requestKick(state, counterKick.strength, counterKick.seconds)
+				end
 			end
-			-- Round 55: gold swing arc on every connect, then the impact flash
-			-- and sparks scaled to the swing. Hitstop timing is not touched.
+			-- Round 119 VFX-01: arc, highlight, sparks, orb, heavy burst and
+			-- counter ring are all FxData recipes run by FxKit.
 			startArc(swingIndex)
 			local hitModel: Model? = nil
 			local id = data.hitId
 			if typeof(id) == "number" then
-				local model = findSiltModel(id, activeRoomId)
-				if model then
-					hitModel = model
-					flash.Adornee = model
-					flash.Enabled = true
-					flash.FillTransparency = 0
-				end
+				hitModel = findSiltModel(id, activeRoomId)
 			end
 			spawnDamage(data, kill, counter)
-			impactFx(hx, hy, hz, swingIndex, kill)
-			if kill then
-				spawnBurst(hx, hy, hz)
+			impactFx(hx, hy, hz, swingIndex, kill, counter, hitModel)
+			if kill and hitModel ~= nil and hitModel:GetAttribute("Warden") == true then
 				-- Round 55: cutting the Warden's core: big burst and the gift.
-				if hitModel ~= nil and hitModel:GetAttribute("Warden") == true then
-					coreCutFx(hx, hy, hz)
-				end
+				coreCutFx(hx, hy, hz)
 			end
 		elseif eventName == TrialData.Events.Swing then
 			-- Round 55: the same gold arc plays on a miss.
 			startArc(if typeof(data.swing) == "number" then data.swing else 1)
 			TrialFeedback.onMiss(state)
+		elseif eventName == TrialData.Events.Dodge then
+			-- Round 119 VFX-01: short gold trail and dust for the dodge length.
+			local root = bearerRoot()
+			if root ~= nil then
+				local dx = if typeof(data.dodgeX) == "number" then data.dodgeX else 0
+				local dz = if typeof(data.dodgeZ) == "number" then data.dodgeZ else 1
+				local dir = Vector3.new(dx, 0, dz)
+				if dir.Magnitude < 0.01 then
+					dir = Vector3.new(0, 0, 1)
+				end
+				fxKit:play("Dodge", {
+					origin = root.Position,
+					position = root.Position,
+					direction = dir,
+					distance = TrialData.Dodge.Distance,
+				})
+			end
 		elseif eventName == TrialData.Events.CloseCall or eventName == TrialData.Events.Graze then
 			-- A close call or a graze gives a small kick and no flash, like a near miss.
 			TrialFeedback.onMiss(state)
 		elseif eventName == TrialData.Events.Hurt then
 			TrialFeedback.onHurt(state)
-			showHurtBearing(data)
+			local hurtKick = fxKit:kickFor("Hurt")
+			if hurtKick ~= nil then
+				TrialFeedback.requestKick(state, hurtKick.strength, hurtKick.seconds)
+			end
+			fxKit:play("Hurt", {
+				hurtX = if typeof(data.hurtX) == "number" then data.hurtX else nil,
+				hurtZ = if typeof(data.hurtZ) == "number" then data.hurtZ else nil,
+			})
 		elseif eventName == TrialData.Events.Fail then
 			TrialFeedback.onHurt(state)
 		elseif eventName == TrialData.Events.CoreCut then
@@ -1948,19 +1684,24 @@ function TrialEffects.new(): Effects
 		local rid = if typeof(data.roomId) == "number" then data.roomId else activeRoomId
 		setActiveTrial(data.trialId, rid)
 		TrialFeedback.onFlare(state)
+		local flareKick = fxKit:kickFor("Flare")
+		if flareKick ~= nil then
+			TrialFeedback.requestKick(state, flareKick.strength, flareKick.seconds)
+		end
 		refreshFlareParts()
 		zoneOpen = -1
 		flash.Adornee = nil
-		-- Gold stun rings on every enemy inside the flare radius.
+		-- Round 119 VFX-01: flare burst, cold arc ring, sparks, smoke and dust
+		-- run through FxKit; stun highlights stay local to each caught enemy.
 		local fxX = data.fxX
 		local fxZ = data.fxZ
 		if typeof(fxX) == "number" and typeof(fxZ) == "number" then
+			local radius = if activeTrialId == "trial-two"
+				then TrialData.TrialTwo.Flare.Radius
+				else TrialData.Flare.Radius
+			fxKit:play("Flare", { position = Vector3.new(fxX, 0.4, fxZ), radius = radius })
 			local set = setFolder(activeRoomId)
 			if set ~= nil then
-				local radius = if activeTrialId == "trial-two"
-					then TrialData.TrialTwo.Flare.Radius
-					else TrialData.Flare.Radius
-				local caught = 0
 				for _, child in set:GetChildren() do
 					if child:IsA("Model") and isEnemyName(child.Name) then
 						local pos = (child :: Model):GetPivot().Position
@@ -1968,13 +1709,7 @@ function TrialEffects.new(): Effects
 						local dz = pos.Z - fxZ
 						if math.sqrt(dx * dx + dz * dz) <= radius then
 							addStunRing(child :: Model)
-							-- Round 55: two gold sparks fly off each caught enemy as
-							-- the stun locks on.
-							for s = 1, FX.Flare.CaughtSparks do
-								local dir = SPARK_DIRS[(caught * 3 + s * 5) % #SPARK_DIRS + 1]
-								spawnSpark(pos + Vector3.new(0, 1.2, 0), dir, FX.Hit.SparkSpeed * 0.75, 0.14)
-							end
-							caught += 1
+							fxKit:play("FlareCaught", { position = pos + Vector3.new(0, 1.2, 0) })
 						end
 					end
 				end
@@ -1990,11 +1725,12 @@ function TrialEffects.new(): Effects
 			active = true
 			gui.Enabled = true
 			damageGui.Enabled = true
+			fxKit:start()
+			hurtTickUntil = 0
+			counterMarkUntil = -1
+			counterMark.Visible = false
 			cVig = -1
 			cDesat = -1
-			cFlash = -1
-			cFrozen = false
-			cFlashOn = false
 			cGold = -1
 			cLow = 0
 			hurtTick.Visible = false
@@ -2079,6 +1815,9 @@ function TrialEffects.new(): Effects
 			end
 			clearWardenAuras()
 			stopCombatFx()
+			if fxKit ~= nil then
+				fxKit:stop()
+			end
 			prewarmUntil = -1
 			giftPlate.Visible = false
 			giftPlate.BackgroundTransparency = 1
@@ -2120,6 +1859,7 @@ function TrialEffects.new(): Effects
 				qualityLevel = "high"
 				qualityScale = 1
 			end
+			fxKit:setQuality(qualityLevel)
 			gui:SetAttribute("EffectsQuality", qualityLevel)
 			gui:SetAttribute("EffectsQualityScale", qualityScale)
 		end,
@@ -2155,7 +1895,7 @@ function TrialEffects.new(): Effects
 			gui:Destroy()
 			damageGui:Destroy()
 			dustFolder:Destroy()
-			fxFolder:Destroy()
+			fxKit:destroy()
 			flash:Destroy()
 			desat:Destroy()
 		end,

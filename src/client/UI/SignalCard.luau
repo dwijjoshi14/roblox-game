@@ -204,16 +204,17 @@ function SignalCard.new(parent: Instance, options: { zIndex: number? }?): Card
 		root.Visible = true
 		card.Visible = true
 
-		local rootWidth = parent:IsA("GuiObject") and parent.AbsoluteSize.X or 1280
-		local compact = rootWidth > 0 and rootWidth < 700
-		local cardH = if compact then 68 else 118
-		card.Size = UDim2.new(0.9, 0, 0, cardH)
-		card.Position = UDim2.new(0.5, 0, 0, if compact then 112 else 56)
+		local rootSize = if parent:IsA("GuiObject") then parent.AbsoluteSize else Vector2.new(1280, 720)
+		local rect = SignalRules.announcementCardRect(rootSize.X, rootSize.Y)
+		local compact = rect.compact
+		local cardH = rect.h
+		card.Size = UDim2.fromOffset(rect.w, cardH)
+		card.Position = UDim2.fromOffset(rect.x + math.floor(rect.w / 2), rect.y)
 		rule.Position = UDim2.fromOffset(12, cardH - 9)
 
 		title.Text = info.title
 		title.TextSize = if compact
-			then math.clamp(math.floor((math.max(240, rootWidth * 0.9) - 24) / math.max(1, #info.title * 0.72)), 11, 16)
+			then math.clamp(math.floor((rect.w - 24) / math.max(1, #info.title * 0.72)), 11, 16)
 			else 22
 		title.Position = UDim2.fromOffset(12, if compact then 21 else 30)
 		title.Size = UDim2.new(1, -24, 0, if compact then 17 else 26)

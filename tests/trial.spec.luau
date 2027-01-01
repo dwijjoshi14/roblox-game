@@ -1255,11 +1255,12 @@ check(
 check(
 	"r79 build stamp single source BuildInfo (Number 113, MenuUI uses BuildInfo.Stamp)",
 	string.find(fs.readFile("src/client/Menu/MenuUI.luau"), "buildStamp.Text = BuildInfo.Stamp", 1, true) ~= nil
-		and string.find(fs.readFile("src/shared/BuildInfo.luau"), "Number = 118", 1, true) ~= nil
+		and string.find(fs.readFile("src/shared/BuildInfo.luau"), "Number = 119", 1, true) ~= nil
 )
 
 -- Round 55: effects pass. Visual only: no balance, cap, hitstop or copy change.
 local effectsFile = fs.readFile("src/client/Trial/TrialEffects.luau")
+local fxKitFile = fs.readFile("src/client/Fx/FxKit.luau")
 local setFile = fs.readFile("src/server/TrialSet.luau")
 local trainFile = fs.readFile("src/server/TrialTrain.luau")
 local fx = TrialData.Fx
@@ -1281,7 +1282,7 @@ check(
 )
 check(
 	"r55 round 47 combat feel values are unchanged",
-	TrialData.Feedback.HitstopHit == 0.06
+	TrialData.Feedback.HitstopHit == 0.05
 		and TrialData.Feedback.HitstopHeavy == 0.10
 		and TrialData.Feedback.HitstopKill == 0.14
 		and TrialData.Feedback.HitstopMax == 0.14
@@ -1352,7 +1353,8 @@ check(
 		and fx.Hit.ArcTrailSpan > 0
 		and string.find(effectsFile, "local function batonTip", 1, true) ~= nil
 		and string.find(effectsFile, 'FindFirstChild("HandBaton")', 1, true) ~= nil
-		and string.find(effectsFile, "arcTrailPoint", 1, true) ~= nil
+		and string.find(fxKitFile, "arcTrailPoint", 1, true) ~= nil
+		and string.find(fxKitFile, "local function sampleTrail", 1, true) ~= nil
 )
 check(
 	"r56 Warden rise and stagger stay visual and no new scene part is added",
@@ -1365,7 +1367,8 @@ check(
 -- Round 57: arc blade seating, flare pre-warm, touch move smoothing.
 check(
 	"r57 arc blades are seated on the tip when they go active",
-	string.find(effectsFile, "blade.part.CFrame = CFrame.new(arcTipLast)", 1, true) ~= nil
+	string.find(fxKitFile, "part.CFrame = CFrame.new(initial)", 1, true) ~= nil
+		and string.find(fxKitFile, "part.CFrame = CFrame.lookAt(mid, mid + diff)", 1, true) ~= nil
 )
 check(
 	"r57 flare light is pre-warmed for the first 0.15 s of a trial",

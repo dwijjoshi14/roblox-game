@@ -689,12 +689,12 @@ return function(check: (string, boolean) -> ())
 
 	-- Round 47: hitstop lengths, stack guard and the camera staying free.
 	check(
-		"hitstop lengths are 0.06 light, 0.10 swing 3, 0.14 kill",
-		FB.HitstopHit == 0.06
+		"round 119 hitstop lengths are 0.05 light, 0.10 swing 3, 0.14 kill",
+		FB.HitstopHit == 0.05
 			and FB.HitstopHeavy == 0.1
 			and FB.HitstopKill == 0.14
 			and FB.HitstopMax == 0.14
-			and TrialFeedback.hitstopSeconds("hit") == 0.06
+			and TrialFeedback.hitstopSeconds("hit") == 0.05
 			and TrialFeedback.hitstopSeconds("heavy") == 0.1
 			and TrialFeedback.hitstopSeconds("kill") == 0.14
 	)
@@ -703,7 +703,7 @@ return function(check: (string, boolean) -> ())
 		TrialFeedback.requestHitstop(stackState, "hit")
 	end
 	check(
-		"five light hits in one frame give one 0.06 s freeze, not five",
+		"five light hits in one frame give one 0.05 s freeze, not five",
 		math.abs(stackState.hitstop - FB.HitstopHit) < 0.0001
 	)
 	TrialFeedback.requestHitstop(stackState, "kill")
@@ -716,12 +716,12 @@ return function(check: (string, boolean) -> ())
 	local hsSeconds = 0
 	for _ = 1, 30 do
 		local sample = TrialFeedback.step(hsState, 1 / 60, true)
-		if sample.hitstop > 0 then
+		if sample.hitstop > 1e-6 then
 			hsFrames += 1
 			hsSeconds += 1 / 60
 		end
 	end
-	check("light hitstop holds four 60 Hz frames (0.067 s)", hsFrames == 4 and hsSeconds < 0.07)
+	check("light hitstop holds three 60 Hz frames (0.050 s)", hsFrames == 3 and hsSeconds < 0.06)
 	check(
 		"hitstop ends and does not stick",
 		hsState.hitstop == 0 and TrialFeedback.step(hsState, 1 / 60, true).hitstop == 0

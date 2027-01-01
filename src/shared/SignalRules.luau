@@ -45,6 +45,44 @@ SignalRules.Announcement = table.freeze({
 	TotalSeconds = 2.2,
 })
 
+-- Round 119 VFX-01: announcement card rectangle in screen pixels. On a
+-- landscape phone the card moves under the top bar at the left (250 px wide
+-- at 568), clear of the DODGE and FLARE buttons in the right thumb arc.
+SignalRules.AnnouncementCard = table.freeze({
+	CompactHeight = 68,
+	WideHeight = 118,
+	PhoneX = 6,
+	PhoneY = 42,
+	PhoneMinW = 200,
+	PhoneMaxW = 250,
+	WideMaxW = 560,
+})
+
+export type CardRect = { x: number, y: number, w: number, h: number, compact: boolean, phone: boolean }
+
+function SignalRules.announcementCardRect(width: number, height: number): CardRect
+	local w = math.max(320, math.floor(width))
+	local h = math.max(240, math.floor(height))
+	local c = SignalRules.AnnouncementCard
+	if w < 700 and w > h then
+		local cw = math.clamp(math.floor(w * 0.44), c.PhoneMinW, c.PhoneMaxW)
+		return { x = c.PhoneX, y = c.PhoneY, w = cw, h = c.CompactHeight, compact = true, phone = true }
+	end
+	if w < 700 then
+		local cw = math.max(c.PhoneMinW, math.floor(w * 0.9))
+		return {
+			x = math.floor((w - cw) / 2),
+			y = 112,
+			w = cw,
+			h = c.CompactHeight,
+			compact = true,
+			phone = false,
+		}
+	end
+	local cw = math.min(c.WideMaxW, math.floor(w * 0.9))
+	return { x = math.floor((w - cw) / 2), y = 56, w = cw, h = c.WideHeight, compact = false, phone = false }
+end
+
 function SignalRules.healthRatio(health: number, maxHealth: number): number
 	local maxValue = math.max(1, maxHealth)
 	return math.clamp(health / maxValue, 0, 1)
