@@ -1,12 +1,12 @@
 # MERIDIAN state (single source of truth)
 
-Last updated: round 115, 2027-01-01.
+Last updated: round 116, 2027-01-01.
 
 ## Build
 
-- Repo BUILD: **115** (`src/shared/BuildInfo.luau`, `Number = 115`).
-- Last live BUILD verified on a real join: **115**. Place `72188282576032`, universe `10795591317`, `persistedToCloud` true. Live stamp read BUILD 115 at 1280x901 and 1920x1080 (`~/Pictures/v115_stamp_both_sizes.png`).
-- Previous live build: BUILD 114, commit `f17dd4a`.
+- Repo BUILD: **116** (`src/shared/BuildInfo.luau`, `Number = 116`).
+- Last live BUILD verified on a real join: **116**. Place `72188282576032`, universe `10795591317`, `persistedToCloud` true. Live stamp read BUILD 116 at 1280x901 and 1920x1080 (`~/Pictures/v116_stamp_both_sizes.png`).
+- Previous live build: BUILD 115, commit `fe88c46`.
 
 ## Config flags (current state)
 
@@ -48,7 +48,7 @@ The five approved roadmap documents live unchanged in `docs/roadmap/`:
 - `docs/roadmap/VFX_AND_ANIMATION_BLUEPRINT.md`
 - `docs/roadmap/UI_UX_DESIGN.md`
 
-Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01 (done), NET-01 (done), BAL-01 (done), CMB-01 (done), CMB-02, INP-01, UI-01, VFX-01, TRL-02, ST-01, GFT-01, AUD-01, WLD-01, BOS-01, QA-01.
+Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01 (done), NET-01 (done), BAL-01 (done), CMB-01 (done), CMB-02 (done), INP-01, UI-01, VFX-01, TRL-02, ST-01, GFT-01, AUD-01, WLD-01, BOS-01, QA-01.
 
 ## Room placement (ARC-02, round 110)
 
@@ -131,3 +131,14 @@ Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01 (done
 - Studio proof on `build/Place_r115.rbxlx`: Trial One swing lined up 130.0° at 4.03 studs landed `Hit(1)` and server root yaw turned behind the shoulder through intermediate values -64.1° → -167.2° → -172.0° → -177.0° → -179.4°; 47 mashed `Swing` actions in 2.75 s produced 4 swing starts at 0.048, 0.648, 1.265, 2.415 s (intervals 0.600, 0.617, 1.150 s, all ≥ 0.6/0.6/1.1); recovery dodge at +0.250 s after a hit was accepted and moved the root 8.5 studs, active-frame dodge at +0.06 s was rejected (no `Dodge` event, 0.18 studs drift) while the hit landed. Zero `[MoveCheck]` warnings.
 - Published BUILD 115 to place `72188282576032` with `persistedToCloud: true`; live join stamp read BUILD 115 at 1280x901 and 1920x1080 (`~/Pictures/v115_stamp_both_sizes.png`). Changelog: `docs/design/bugfix-log-round115.md`.
 - Weakest thing a player would notice: a dodge pressed during the 0.15–0.30 s active hit frames does nothing and gives no refused feedback.
+
+## Counter and enemy poise (CMB-02, round 116)
+
+- `TrialData.Counter`: `Window = 0.2`, `Slack = 0.1` (server accepts 0 to 0.3 s after the target's own Windup start, `enemy.attackStartedAt`, and only while the target is in Windup), `DamageMultiplier = 1.02` (baton 10 -> 10.2, swing 3 20 -> 20.4, Hook 13 -> 13.3, one decimal). 1.02 is deliberate: higher values cross the Hook + Loam 40-health two-hit breakpoint and push the first-timer model above 55%. Counter hits send `Counter`; the client shows the gold `CounterMark` ring through `TrialEffects` and a gold `10.2!` damage number, separate from a normal hit.
+- `TrialData.Baton.PoiseDamage = 2`. Poise table (value / recovery / baton hits to break): **Moth 3 / 0.20 s / 2**, **Silt 4 / 0.25 s / 2**, **Loam 6 / 0.30 s / 3**, **Warden 8 / 0.40 s / 4**. Strict ordering Moth < Silt < Loam < Warden; Silt and Moth are easy, Loam heavy, Warden hardest. Break enters server `Stagger`, cancels the current Windup (`windupLeft = 0`, `attackStartedAt = -10`), and refills poise when the recovery ends. A future `bossPhase` refuses a stagger; flare stun clears any poise stagger and refills poise so the timers never double up; the Warden kill reel keeps `staggerT` and poise uses a separate `poiseStaggerMix`, cleared on Kill.
+- Client `EnemyNet.STATE_STAGGER = 3` is carried in the 10 Hz rows; `TrialEnemyAnim` applies a short body dip (about 0.28 studs, Loam 0.38), slight forward lean, walk/stride pause and suppressed strike lunge from the server Stagger row, then fades back to walking.
+- Feedback uses existing uploaded ids only: `Counter = "CUT_SFX_Crack"` (**123733201769741**) and `PoiseBreak = "CUT_SFX_Power_Down"` (**82378711064466**). Snapshot flags `counter` and `poiseBroken`; hit event priority Kill (with flags) > Counter > PoiseBreak > Hit; both cues layer if both flags are present.
+- Specs: `tests/round116.spec.luau` wired into `scripts/check.sh` (0.1 s counters, 0.45 s does not, one-decimal counter damage, poise drains/breaks at 2/2/3/4 hits per type, attack in progress cancelled, poise refill after recovery, flare and poise stagger do not double up, boss-phase guard, Warden kill reel separation, cue and wiring checks). `lune run tests/balance.spec.luau` prints `SOLO_FIRST_TIMER_CLEAR_RATE 0.546 (54.6%)` (cautious 98.3%, bold 52.1%, careless 2.6%; four weak 100% / 97.8% / health 57.3; four good 100% / 100% / hits 1.02 / health 90.1). `scripts/check.sh` exit 0.
+- Studio proof on `build/Place_r116.rbxlx`: Trial One counter hit on Moth id 0 (Windup at 739.57, swing at 739.67, server `Counter` hitId 0 swing 1 health 100 at 739.73); client `CounterMark` visible from 739.74 for about 0.2 s and gold damage label `10.2!`; poise break on Moth id 8 changed server state 2 Windup -> 3 Stagger -> 1 Walk (1292.66 -> 1292.74 -> 1292.88, counter+poise flags) and cancelled that swing; separate Moth id 0 `PoiseBreak` showed Body Y dip 2.09 -> 1.86 -> recovery 2.18 and fixed row x/z through the stagger. Zero `[MoveCheck]` warnings. Note: Studio viewport camera was reset to Custom in-session because the earlier menu/cutscene left it Scriptable; no source change.
+- Published BUILD 116 to place `72188282576032` with `persistedToCloud: true` (`universeId 10795591317`); live join stamp read BUILD 116 at 1280x901 and 1920x1080 (`~/Pictures/v116_stamp_both_sizes.png`). Changelog: `docs/design/bugfix-log-round116.md`.
+- Weakest thing a player would notice: when a counter hit also breaks poise, the heavy counter hitstop holds the enemy pose through most of the short Moth stagger, so the body dip is partly hidden; the swing is still cancelled and the PoiseBreak cue still plays.

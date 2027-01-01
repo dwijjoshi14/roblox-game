@@ -451,6 +451,37 @@ function TrialEffects.new(): Effects
 	giftPlate.ZIndex = 1
 	giftPlate.Parent = gui
 
+	-- Round 116 CMB-02: small gold counter ring in the existing ScreenGui. It
+	-- reads apart from the full-screen flare flash and needs no new asset.
+	local counterMark = Instance.new("Frame")
+	counterMark.Name = "CounterMark"
+	counterMark.AnchorPoint = Vector2.new(0.5, 0.5)
+	counterMark.Position = UDim2.fromScale(0.5, 0.5)
+	counterMark.Size = UDim2.fromOffset(76, 76)
+	counterMark.BackgroundTransparency = 1
+	counterMark.Visible = false
+	counterMark.ZIndex = 6
+	counterMark.Parent = gui
+	local counterCorner = Instance.new("UICorner")
+	counterCorner.CornerRadius = UDim.new(1, 0)
+	counterCorner.Parent = counterMark
+	local counterStroke = Instance.new("UIStroke")
+	counterStroke.Color = Color3.fromRGB(255, 224, 132)
+	counterStroke.Thickness = 3
+	counterStroke.Transparency = 0.2
+	counterStroke.Parent = counterMark
+	local counterDot = Instance.new("Frame")
+	counterDot.Name = "Dot"
+	counterDot.AnchorPoint = Vector2.new(0.5, 0.5)
+	counterDot.Position = UDim2.fromScale(0.5, 0.5)
+	counterDot.Size = UDim2.fromOffset(10, 10)
+	counterDot.BackgroundColor3 = Color3.fromRGB(255, 238, 180)
+	counterDot.BorderSizePixel = 0
+	counterDot.Parent = counterMark
+	local counterDotCorner = Instance.new("UICorner")
+	counterDotCorner.CornerRadius = UDim.new(1, 0)
+	counterDotCorner.Parent = counterDot
+
 	-- Round 48: hurt bearing. A gold tick sits near the screen edge on the side
 	-- the hit came from for 0.55 s, so the camera shake has a direction.
 	local hurtTick = Instance.new("Frame")
@@ -869,6 +900,7 @@ function TrialEffects.new(): Effects
 	local cFrozen = false
 	local cFlashOn = false
 	local cGold = -1
+	local cCounter = -1
 
 	local function updateOverlay(sample: TrialFeedback.Sample)
 		if sample.vignette ~= cVig then
@@ -918,6 +950,21 @@ function TrialEffects.new(): Effects
 				goldFlash.Visible = show
 			end
 			goldFlash.BackgroundTransparency = 1 - 0.24 * sample.goldFlash
+		end
+
+		-- Round 116 CMB-02: a small ring shrinks in on a counter hit, then fades.
+		if sample.counterFlash ~= cCounter then
+			cCounter = sample.counterFlash
+			local show = sample.counterFlash > 0.01
+			if counterMark.Visible ~= show then
+				counterMark.Visible = show
+			end
+			if show then
+				local size = math.floor(64 + 28 * (1 - sample.counterFlash) + 0.5)
+				counterMark.Size = UDim2.fromOffset(size, size)
+				counterStroke.Transparency = 1 - 0.85 * sample.counterFlash
+				counterDot.BackgroundTransparency = 1 - sample.counterFlash
+			end
 		end
 
 		if hurtTick.Visible then
@@ -1638,12 +1685,15 @@ function TrialEffects.new(): Effects
 		end
 	end
 
-	local function spawnDamage(data: Net.TrialSnapshot, kill: boolean)
+	local function spawnDamage(data: Net.TrialSnapshot, kill: boolean, counter: boolean)
 		-- Same server rule: Iron Baton 15, Coupling Hook 13, plain baton 10, and
-		-- round 47 swing 3 deals double. The snapshot carries the swing index.
+		-- round 47 swing 3 deals double. Round 116: a counter hit applies the
+		-- server's counter multiplier and reads as a gold numbered mark.
 		local base = TrialLogic.weaponDamage(data.ironBaton == true, data.hasHook == true)
 		local swingIndex = if typeof(data.swing) == "number" then data.swing else 1
-		local amount = TrialLogic.swingDamage(base, swingIndex)
+		local amount = if counter
+			then TrialLogic.counterDamage(base, swingIndex)
+			else TrialLogic.swingDamage(base, swingIndex)
 		local wx = if typeof(data.hitX) == "number" then data.hitX else 0
 		local wy = if typeof(data.hitY) == "number" then data.hitY else 1
 		local wz = if typeof(data.hitZ) == "number" then data.hitZ else 0
@@ -1652,8 +1702,17 @@ function TrialEffects.new(): Effects
 		entry.world = Vector3.new(wx, wy + 1.3, wz)
 		entry.age = 0
 		entry.active = true
-		entry.label.Text = tostring(amount)
-		entry.label.TextColor3 = if kill then Color3.fromRGB(255, 200, 87) else Color3.fromRGB(244, 246, 250)
+		local function formulaText(value: number): string
+			if math.abs(value - math.floor(value + 0.5)) < 0.0001 then
+				return tostring(math.floor(value + 0.5))
+			end
+			return string.format("%.1f", value)
+		end
+		entry.label.Text = if counter then formulaText(amount) .. "!" else tostring(amount)
+		entry.label.TextColor3 = if counter
+			then Color3.fromRGB(255, 232, 150)
+			elseif kill then Color3.fromRGB(255, 200, 87)
+			else Color3.fromRGB(244, 246, 250)
 		entry.label.TextTransparency = 0
 		entry.label.Position = UDim2.fromOffset(-200, -200)
 		entry.label.Visible = false
@@ -1805,13 +1864,17 @@ function TrialEffects.new(): Effects
 		if #lampStates == 0 and activeTrialId == "trial-two" then
 			refreshLampStates()
 		end
-		if eventName == TrialData.Events.Hit or eventName == TrialData.Events.Kill then
+		if TrialLogic.isHitEvent(eventName) then
 			local kill = eventName == TrialData.Events.Kill
+			local counter = eventName == TrialData.Events.Counter or data.counter == true
 			local swingIndex = if typeof(data.swing) == "number" then data.swing else 1
 			local hx = if typeof(data.hitX) == "number" then data.hitX else 0
 			local hy = if typeof(data.hitY) == "number" then data.hitY else 1
 			local hz = if typeof(data.hitZ) == "number" then data.hitZ else 0
 			TrialFeedback.onHit(state, kill)
+			if counter then
+				TrialFeedback.onCounter(state)
+			end
 			-- Round 55: gold swing arc on every connect, then the impact flash
 			-- and sparks scaled to the swing. Hitstop timing is not touched.
 			startArc(swingIndex)
@@ -1826,7 +1889,7 @@ function TrialEffects.new(): Effects
 					flash.FillTransparency = 0
 				end
 			end
-			spawnDamage(data, kill)
+			spawnDamage(data, kill, counter)
 			impactFx(hx, hy, hz, swingIndex, kill)
 			if kill then
 				spawnBurst(hx, hy, hz)

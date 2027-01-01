@@ -525,6 +525,8 @@ function TrialHands.new(): Hands
 				eventName == TrialData.Events.Swing
 				or eventName == TrialData.Events.Hit
 				or eventName == TrialData.Events.Kill
+				or eventName == TrialData.Events.Counter
+				or eventName == TrialData.Events.PoiseBreak
 			then
 				useKind = "Swing"
 				useT = 0

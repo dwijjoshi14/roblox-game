@@ -168,6 +168,10 @@ export type TrialSnapshot = {
 	hitZ: number?,
 	-- Round 47: swing index (1..3) of the Swing, Hit or Kill event.
 	swing: number?,
+	-- Round 116 CMB-02: true when the current hit event is a counter or broke
+	-- the target's poise. Server-set flags for the feedback cues.
+	counter: boolean?,
+	poiseBroken: boolean?,
 	-- Round 48: flat unit direction of the last dodge, and the flat unit bearing
 	-- of the last enemy hit (from the Bearer toward the attacker).
 	dodgeX: number?,

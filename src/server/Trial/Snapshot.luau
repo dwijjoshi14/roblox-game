@@ -261,6 +261,9 @@ local function send(player: Player, trial: Trial, force: boolean)
 		hitY = trial.hitY,
 		hitZ = trial.hitZ,
 		swing = trial.swing,
+		-- Round 116 CMB-02: server hit flags for counter and poise break cues.
+		counter = trial.counterHit,
+		poiseBroken = trial.poiseBreak,
 		dodgeX = trial.dodgeX,
 		dodgeZ = trial.dodgeZ,
 		hurtX = trial.hurtX,

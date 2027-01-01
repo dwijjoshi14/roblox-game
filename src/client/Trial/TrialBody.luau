@@ -504,6 +504,8 @@ function TrialBody.new(): Body
 				eventName == TrialData.Events.Swing
 				or eventName == TrialData.Events.Hit
 				or eventName == TrialData.Events.Kill
+				or eventName == TrialData.Events.Counter
+				or eventName == TrialData.Events.PoiseBreak
 			then
 				swingT = 0
 				swingStep = 0

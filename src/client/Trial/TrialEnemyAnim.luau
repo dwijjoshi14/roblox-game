@@ -26,6 +26,7 @@ local Anim = require(Shared:WaitForChild("Anim"))
 local Ease = require(Shared:WaitForChild("Ease"))
 local EnemyNet = require(Shared:WaitForChild("EnemyNet"))
 local TrialData = require(Shared:WaitForChild("TrialData"))
+local TrialLogic = require(Shared:WaitForChild("TrialLogic"))
 local TrialRoomSites = require(Shared:WaitForChild("TrialRoomSites"))
 
 export type EnemyAnim = {
@@ -72,6 +73,9 @@ type Track = {
 	chargeVisual: number,
 	strikeT: number,
 	hitT: number,
+	-- Round 116 CMB-02: client poise stagger dip blend (server Stagger state).
+	poiseStaggerMix: number,
+	poiseRecovery: number,
 	parts: { [string]: BasePart? },
 	highlight: Highlight?,
 	-- Round 47: floor telegraph marker (ember disc, cyan blade, violet square).
@@ -117,6 +121,18 @@ end
 
 local function colorOf(c: { number }): Color3
 	return Color3.new(c[1], c[2], c[3])
+end
+
+-- Round 116 CMB-02: stagger time from the data table; the Warden has its own.
+local function poiseRecoveryFor(kind: string, isWarden: boolean): number
+	if isWarden then
+		return TrialData.TrialTwo.Warden.PoiseRecovery
+	elseif kind == "Moth" then
+		return TrialData.Moth.PoiseRecovery
+	elseif kind == "Loam" then
+		return TrialData.Loam.PoiseRecovery
+	end
+	return TrialData.Silt.PoiseRecovery
 end
 
 -- Round 113: client-side copy of the Warden look scale. Server parts are scaled
@@ -336,6 +352,8 @@ function TrialEnemyAnim.new(): EnemyAnim
 			chargeVisual = 0,
 			strikeT = -1,
 			hitT = 0,
+			poiseStaggerMix = 0,
+			poiseRecovery = poiseRecoveryFor(kind, isWarden),
 			parts = parts,
 			highlight = nil,
 			marker = newMarker(kind),
@@ -790,11 +808,29 @@ function TrialEnemyAnim.new(): EnemyAnim
 				* CFrame.new(0.12 * reel, -0.12 * reel, 0.3 * reel)
 				* CFrame.Angles(-0.42 * reel, 0, 0.1 * reel)
 		end
+		-- Round 116 CMB-02: a short body dip from the server Stagger row. The
+		-- Warden kill reel owns staggerT, so the two never play together.
+		local poiseStaggered = seeded and motion.state == EnemyNet.STATE_STAGGER and track.staggerT < 0
+		track.poiseStaggerMix = EnemyNet.approach(track.poiseStaggerMix, if poiseStaggered then 1 else 0, dt, 0.06)
+		if track.poiseStaggerMix > 0.001 and track.staggerT < 0 then
+			local phase = if seeded
+				then math.clamp(motion.stateClock / math.max(0.01, track.poiseRecovery), 0, 1)
+				else 0
+			local dip = math.sin(phase * math.pi) * track.poiseStaggerMix
+			local depth = if track.kind == "Loam" then 0.38 else 0.28
+			clean = clean * CFrame.new(0, -depth * dip, 0) * CFrame.Angles(0.24 * dip, 0, 0)
+		end
 		track.lastBase = clean
 
 		local charging = isCharging(track)
 		if not charging and track.charging then
-			track.strikeT = 0
+			if not poiseStaggered then
+				track.strikeT = 0
+			end
+		end
+		-- A broken attack is cancelled, not drawn as a strike lunge.
+		if poiseStaggered then
+			track.strikeT = -1
 		end
 		track.charging = charging
 		track.chargeT = if seeded then motion.stateClock else 0
@@ -817,7 +853,9 @@ function TrialEnemyAnim.new(): EnemyAnim
 			speed = math.sqrt(dx * dx + dz * dz) / math.max(0.0001, dt)
 		end
 		track.lastPos = pos
-		track.moving = speed > 0.6
+		-- Round 116 CMB-02: pause the walk during the server Stagger state.
+		local poiseHold = track.poiseStaggerMix
+		track.moving = speed > 0.6 and poiseHold < 0.5
 		track.moveSpeed = Ease.damp(track.moveSpeed, if track.moving then math.clamp(speed, 0, 16) else 0, 12, dt)
 		local baseRate = if track.kind == "Loam" then 2.4 elseif track.kind == "Moth" then 9 else 3.5
 		-- Round 113: bob and step phase run on the server walk clock, so two
@@ -831,7 +869,7 @@ function TrialEnemyAnim.new(): EnemyAnim
 						track.moveSpeed / 4,
 						0,
 						1.4
-					)
+					) * (1 - poiseHold)
 				end
 			end
 			track.lastClock = motion.clock
@@ -1138,13 +1176,15 @@ function TrialEnemyAnim.new(): EnemyAnim
 			if not active or typeof(data) ~= "table" then
 				return
 			end
-			if eventName == TrialData.Events.Hit or eventName == TrialData.Events.Kill then
+			if TrialLogic.isHitEvent(eventName) then
 				local model = findModel(data.hitId)
 				if model ~= nil then
 					local track = tracks[model]
 					if track ~= nil then
 						track.hitT = track.def.Hit
 						if eventName == TrialData.Events.Kill then
+							-- The Warden kill reel is separate from the poise dip.
+							track.poiseStaggerMix = 0
 							if track.isWarden and not track.staggered then
 								-- Round 56: the Warden reels for 0.34 s when the core is cut,
 								-- then animate() hands it to scatter().

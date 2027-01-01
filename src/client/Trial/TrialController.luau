@@ -149,6 +149,9 @@ local EVENT_SOUNDS: { [string]: string } = {
 	[TrialData.Events.Hurt] = TrialData.Sounds.GuideAlert,
 	[TrialData.Events.Flare] = TrialData.Sounds.Warning,
 	[TrialData.Events.Stun] = TrialData.Sounds.Message,
+	-- Round 116 CMB-02: distinct counter and poise break cues (existing ids).
+	[TrialData.Events.Counter] = TrialData.Sounds.Counter,
+	[TrialData.Events.PoiseBreak] = TrialData.Sounds.PoiseBreak,
 	-- Round 52: Even Span and Toll toasts play the soft message cue.
 	[TrialData.Events.Span] = TrialData.Sounds.Message,
 	-- Round 53: the hidden trial banner plays the wave warning; the Warden core
@@ -852,10 +855,16 @@ function TrialController.start()
 			if soundName then
 				AudioDirector.play(soundName)
 			end
+			-- Round 116 CMB-02: layer both cues when a counter hit also breaks
+			-- poise or kills, or when a kill is also a counter.
+			if data.counter == true and data.event ~= TrialData.Events.Counter then
+				AudioDirector.play(TrialData.Sounds.Counter, { Volume = 0.9, Pitch = 1.1 })
+			end
+			if data.poiseBroken == true and data.event ~= TrialData.Events.PoiseBreak then
+				AudioDirector.play(TrialData.Sounds.PoiseBreak, { Volume = 0.85, Pitch = 0.95 })
+			end
 			effects:onEvent(data.event, data)
-			local isSwingEcho = data.event == TrialData.Events.Swing
-				or data.event == TrialData.Events.Hit
-				or data.event == TrialData.Events.Kill
+			local isSwingEcho = data.event == TrialData.Events.Swing or TrialLogic.isHitEvent(data.event)
 			local isDodgeEcho = data.event == TrialData.Events.Dodge
 			local dodgeEcho = isDodgeEcho and os.clock() - predictedDodgeAt < 0.35
 			if isDodgeEcho and not dodgeEcho then
@@ -884,11 +893,12 @@ function TrialController.start()
 			local dodgeEvent = isDodgeEcho or data.event == TrialData.Events.Graze
 			-- Round 47: hitstop on a connect. Light 0.06 s, swing 3 0.10 s, kill
 			-- 0.14 s. requestHitstop merges same-frame hits and never stacks.
-			if data.event == TrialData.Events.Hit or data.event == TrialData.Events.Kill then
+			if TrialLogic.isHitEvent(data.event) then
 				local swingIndex = if typeof(data.swing) == "number" then data.swing else 1
+				local counter = data.event == TrialData.Events.Counter or data.counter == true
 				local kind = if data.event == TrialData.Events.Kill
 					then "kill"
-					elseif swingIndex >= 3 then "heavy"
+					elseif counter or swingIndex >= 3 then "heavy"
 					else "hit"
 				TrialFeedback.requestHitstop(hitstopState, kind)
 			end
@@ -909,6 +919,10 @@ function TrialController.start()
 				hapticPulse(0.7, 0.12)
 			elseif data.event == TrialData.Events.Kill then
 				hapticPulse(0.45, 0.08)
+			elseif data.event == TrialData.Events.Counter then
+				hapticPulse(0.4, 0.06)
+			elseif data.event == TrialData.Events.PoiseBreak then
+				hapticPulse(0.35, 0.07)
 			elseif data.event == TrialData.Events.Flare then
 				hapticPulse(0.55, 0.15)
 			end

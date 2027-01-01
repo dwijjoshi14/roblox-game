@@ -6,7 +6,7 @@
 ]]
 local RateLimiter = require(script.Parent.Parent:WaitForChild("RateLimiter"))
 
-export type EnemyState = "Walk" | "Windup"
+export type EnemyState = "Walk" | "Windup" | "Stagger"
 
 export type Enemy = {
 	id: number,
@@ -23,7 +23,16 @@ export type Enemy = {
 	faceX: number,
 	faceZ: number,
 	windupLeft: number,
+	-- Round 116 CMB-02: server clock time when the current Windup began. Counter
+	-- timing reads this value only; the client never sends it.
+	attackStartedAt: number,
 	stunLeft: number,
+	-- Round 116 CMB-02: server-owned poise pool, maximum, stagger time left and
+	-- the data-table recovery time. staggerLeft > 0 means the Stagger state.
+	poise: number,
+	poiseMax: number,
+	poiseRecovery: number,
+	staggerLeft: number,
 	attackCooldown: number,
 	bob: number,
 	hurtLeft: number,
@@ -81,6 +90,10 @@ export type Trial = {
 	swingTurnToZ: number,
 	swingBuffered: boolean,
 	swingBufferedAt: number,
+	-- Round 116 CMB-02: feedback flags for the current hit event (counter mark
+	-- and whether the hit broke poise). The server owns both.
+	counterHit: boolean,
+	poiseBreak: boolean,
 	line: string,
 	eventId: number,
 	event: string,
@@ -212,6 +225,9 @@ export type Room = {
 	wickLit: { boolean },
 	-- Round 105: true after the Night Bell halves the Hearth to 4 x 4.
 	hearthHalf: boolean,
+	-- Round 116 CMB-02: future boss phase hook. When true, poise break never
+	-- starts a stagger. Always false on current rooms.
+	bossPhase: boolean,
 	-- Round 106: Trial Two burning-platform run state.
 	twoRework: boolean,
 	runFireX: number,

@@ -24,6 +24,8 @@ export type State = {
 	vignette: number,
 	desat: number,
 	goldFlash: number,
+	-- Round 116 CMB-02: small counter mark pulse, separate from the flare flash.
+	counterFlash: number,
 	flareElapsed: number,
 	flareActive: boolean,
 }
@@ -43,6 +45,7 @@ export type Sample = {
 	vignette: number,
 	desat: number,
 	goldFlash: number,
+	counterFlash: number,
 	flareActive: boolean,
 	flareElapsed: number,
 	flareCore: number,
@@ -65,6 +68,7 @@ function TrialFeedback.new(): State
 		vignette = 0,
 		desat = 0,
 		goldFlash = 0,
+		counterFlash = 0,
 		flareElapsed = 0,
 		flareActive = false,
 	}
@@ -78,6 +82,11 @@ function TrialFeedback.onHit(state: State, kill: boolean?): ()
 	state.freeze = FB.HitFreezeSeconds
 	state.flash = 1
 	state.motes = if kill then FB.KillMotes else FB.HitMotes
+end
+
+-- Round 116 CMB-02: counter hit adds a small gold ring pulse on the screen.
+function TrialFeedback.onCounter(state: State): ()
+	state.counterFlash = 1
 end
 
 -- Round 47: hitstop length for a kind ("hit", "heavy" or "kill"), capped.
@@ -142,6 +151,7 @@ function TrialFeedback.step(state: State, dt: number, cameraKickEnabled: boolean
 	state.vignette = math.max(0, state.vignette - delta / FB.HurtVignetteSeconds)
 	state.desat = math.max(0, state.desat - delta / FB.HurtDesatSeconds)
 	state.goldFlash = math.max(0, state.goldFlash - delta / FB.FlareGoldFlashSeconds)
+	state.counterFlash = math.max(0, state.counterFlash - delta / FB.CounterFlashSeconds)
 	local motes = state.motes
 	state.motes = 0
 
@@ -182,6 +192,7 @@ function TrialFeedback.step(state: State, dt: number, cameraKickEnabled: boolean
 		vignette = state.vignette,
 		desat = state.desat,
 		goldFlash = state.goldFlash,
+		counterFlash = state.counterFlash,
 		flareActive = state.flareActive,
 		flareElapsed = flareElapsed,
 		flareCore = flareCore,

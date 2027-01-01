@@ -352,6 +352,95 @@ function TrialLogic.turnFacing(fromX: number, fromZ: number, toX: number, toZ: n
 	return math.cos(angle), math.sin(angle)
 end
 
+-- ------------------------------------------------------------------ round 116: CMB-02
+
+-- A swing counters when it starts inside the 0.2 s window after the target's
+-- attack began. The extra 0.1 s slack covers normal connection delay; negative
+-- time (a swing before the attack began) never counters.
+function TrialLogic.inCounterWindow(sinceAttack: number): boolean
+	local limit = TrialData.Counter.Window + TrialData.Counter.Slack
+	return sinceAttack >= -CMB_EPS and sinceAttack <= limit + CMB_EPS
+end
+
+-- Counter hit damage: normal chain damage times the counter multiplier, kept
+-- to one decimal (10 -> 10.2, swing 3 20 -> 20.4, Hook 13 -> 13.3).
+function TrialLogic.counterDamage(baseDamage: number, swingIndex: number): number
+	local normal = TrialLogic.swingDamage(baseDamage, swingIndex)
+	return math.floor(normal * TrialData.Counter.DamageMultiplier * 10 + 0.5) / 10
+end
+
+-- Every landed baton or hook hit removes the weapon's poise damage.
+function TrialLogic.weaponPoiseDamage(): number
+	return TrialData.Baton.PoiseDamage
+end
+
+-- Enemy poise pool and stagger time come from the enemy data table. The Warden
+-- is a Loam with its own override in TrialData.TrialTwo.Warden.
+function TrialLogic.enemyPoise(edef: any, warden: boolean?): number
+	if warden == true then
+		return TrialData.TrialTwo.Warden.Poise
+	end
+	return edef.Poise or 0
+end
+
+function TrialLogic.enemyPoiseRecovery(edef: any, warden: boolean?): number
+	if warden == true then
+		return TrialData.TrialTwo.Warden.PoiseRecovery
+	end
+	return edef.PoiseRecovery or 0
+end
+
+-- Remove poise and report whether the pool reached zero.
+function TrialLogic.applyPoise(current: number, maxPoise: number, damage: number): (number, boolean)
+	if maxPoise <= 0 then
+		return 0, false
+	end
+	local next = math.max(0, current - math.max(0, damage))
+	return next, next <= CMB_EPS
+end
+
+-- Decide what a poise break does. A future boss phase suppresses it, an
+-- existing flare stun takes priority (no double stagger), and an existing
+-- poise stagger keeps its timer instead of restarting.
+function TrialLogic.poiseBreakAction(poise: number, stunLeft: number, staggerLeft: number, bossPhase: boolean?): string
+	if poise > CMB_EPS then
+		return "none"
+	end
+	if bossPhase == true then
+		return "none"
+	end
+	if stunLeft > CMB_EPS then
+		return "flare"
+	end
+	if staggerLeft > CMB_EPS then
+		return "already"
+	end
+	return "stagger"
+end
+
+-- Full hit result: new poise, whether it broke, and the action to apply.
+function TrialLogic.applyPoiseHit(
+	current: number,
+	maxPoise: number,
+	damage: number,
+	stunLeft: number,
+	staggerLeft: number,
+	bossPhase: boolean?
+): (number, boolean, string)
+	local next, broke = TrialLogic.applyPoise(current, maxPoise, damage)
+	local action = if broke then TrialLogic.poiseBreakAction(next, stunLeft, staggerLeft, bossPhase) else "none"
+	return next, broke, action
+end
+
+-- Round 116: one predicate for events that are a landed hit on an enemy.
+function TrialLogic.isHitEvent(eventName: string): boolean
+	local events = TrialData.Events
+	return eventName == events.Hit
+		or eventName == events.Kill
+		or eventName == events.Counter
+		or eventName == events.PoiseBreak
+end
+
 function TrialLogic.inReach(distance: number): boolean
 	return distance >= 0 and distance <= TrialData.Baton.Reach
 end

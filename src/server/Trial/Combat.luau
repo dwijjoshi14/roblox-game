@@ -457,12 +457,17 @@ local function handleSwing(player: Player, trial: Trial, fromBuffer: boolean?)
 	if bestIndex == 0 then
 		trial.swingTurnActive = false
 		trial.hitId = 0
+		trial.counterHit = false
+		trial.poiseBreak = false
 		setEvent(trial, TrialData.Events.Swing)
 		return
 	end
 	local record = DataService.get(player)
 	local progress = if record then Progress.sanitize(record.data.progress) else Progress.empty()
 	local enemy = room.enemies[bestIndex]
+	-- Round 116 CMB-02: the server measures the counter against the target's
+	-- own attack start time. Only a target still in Windup can be countered.
+	local counter = enemy.state == "Windup" and TrialLogic.inCounterWindow(now - enemy.attackStartedAt)
 	-- Fix the facing target at swing start; turn smoothly over the windup and
 	-- never switch to another target or turn past this one.
 	local toX, toZ = enemy.pos.X - origin.X, enemy.pos.Z - origin.Z
@@ -481,18 +486,23 @@ local function handleSwing(player: Player, trial: Trial, fromBuffer: boolean?)
 		trial.swingTurnToZ = faceZ
 	end
 	local base = TrialLogic.weaponDamage(progress.kiosk.ironBaton, trial.hasHook)
-	local damage = TrialLogic.swingDamage(base, swingIndex)
+	local damage = if counter
+		then TrialLogic.counterDamage(base, swingIndex)
+		else TrialLogic.swingDamage(base, swingIndex)
 	local hitPos = Vector3.new(enemy.pos.X, 0.8, enemy.pos.Z)
 	trial.hitId = enemy.id
 	trial.hitX = hitPos.X
 	trial.hitY = hitPos.Y
 	trial.hitZ = hitPos.Z
+	trial.counterHit = counter
+	trial.poiseBreak = false
 	enemy.hurtLeft = if enemy.kind == "Loam"
 		then TrialData.LoamLook.HurtTime
 		elseif enemy.kind == "Moth" then TrialData.MothLook.HurtTime
 		else TrialData.SiltLook.HurtTime
-	enemy.hp = TrialLogic.applyDamage(enemy.hp, damage)
-	if TrialLogic.isFallen(enemy.hp) then
+	local hpAfter = TrialLogic.applyDamage(enemy.hp, damage)
+	if TrialLogic.isFallen(hpAfter) then
+		enemy.hp = 0
 		local warden = enemy.warden == true
 		removeEnemyAt(room, bestIndex, true)
 		setEvent(trial, TrialData.Events.Kill)
@@ -501,8 +511,46 @@ local function handleSwing(player: Player, trial: Trial, fromBuffer: boolean?)
 			coreCut(room, trial)
 		end
 	else
+		enemy.hp = hpAfter
+		-- Round 116 CMB-02: drain poise by the weapon's poise damage. A break
+		-- cancels the current attack (Windup) and starts a short Stagger; the
+		-- flare stun and a future boss phase take priority, so timers never add.
+		local poiseAfter, broke, action = TrialLogic.applyPoiseHit(
+			enemy.poise,
+			enemy.poiseMax,
+			TrialLogic.weaponPoiseDamage(),
+			enemy.stunLeft,
+			enemy.staggerLeft,
+			room.bossPhase == true
+		)
+		enemy.poise = poiseAfter
+		local poiseBroken = false
+		if action == "stagger" then
+			enemy.poise = 0
+			enemy.staggerLeft = enemy.poiseRecovery
+			enemy.windupLeft = 0
+			enemy.attackStartedAt = -10
+			enemy.state = "Stagger"
+			enemy.stateClock = 0
+			room.enemyDirty = true
+			poiseBroken = true
+		elseif action == "flare" then
+			-- The flare stun already controls the enemy; no second stagger.
+			enemy.poise = enemy.poiseMax
+		elseif broke then
+			-- Suppressed by a boss phase, or already staggered: no extra timer.
+			enemy.poise = if action == "already" then 0 else enemy.poiseMax
+		end
+		trial.poiseBreak = poiseBroken
 		emitMotes(setFor(room), hitPos, TrialData.Feedback.HitMotes)
-		setEvent(trial, TrialData.Events.Hit)
+		if poiseBroken and broadcastEnemies ~= nil then
+			broadcastEnemies(room, true)
+		end
+		local hitEvent = if counter
+			then TrialData.Events.Counter
+			elseif poiseBroken then TrialData.Events.PoiseBreak
+			else TrialData.Events.Hit
+		setEvent(trial, hitEvent)
 	end
 end
 
@@ -555,12 +603,19 @@ fireFlare = function(trial: Trial, origin: Vector3): number
 	for _, enemy in room.enemies do
 		if TrialLogic.inFlareRadius(flatDistance(enemy.pos, origin)) then
 			enemy.stunLeft = math.max(enemy.stunLeft, def.Flare.StunSeconds)
+			-- Round 116: flare stun and poise stagger never run together. The
+			-- flare takes over, ends any poise stagger and refills that pool.
+			if enemy.staggerLeft > 0 or enemy.state == "Stagger" then
+				enemy.poise = enemy.poiseMax
+			end
+			enemy.staggerLeft = 0
 			if enemy.state ~= "Walk" then
 				enemy.state = "Walk"
 				enemy.stateClock = 0
 				room.enemyDirty = true
 			end
 			enemy.windupLeft = 0
+			enemy.attackStartedAt = -10
 			stunned += 1
 		end
 	end

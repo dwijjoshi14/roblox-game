@@ -9,7 +9,7 @@
 		[1] id
 		[2] x  [3] y  [4] z
 		[5] facing X  [6] facing Z (flat unit vector)
-		[7] state code (1 Walk, 2 Windup)
+		[7] state code (1 Walk, 2 Windup, 3 Stagger)
 		[8] animation clock (enemy.bob, radians)
 		[9] state clock (seconds in the current state)
 
@@ -83,15 +83,20 @@ EnemyNet.MAX_SPEED = 12
 
 EnemyNet.STATE_WALK = 1
 EnemyNet.STATE_WINDUP = 2
+-- Round 116 CMB-02: server poise stagger state. The client draws the dip and
+-- pauses the walk from this state row.
+EnemyNet.STATE_STAGGER = 3
 
 EnemyNet.STATE_CODES = {
 	Walk = EnemyNet.STATE_WALK,
 	Windup = EnemyNet.STATE_WINDUP,
+	Stagger = EnemyNet.STATE_STAGGER,
 }
 
 EnemyNet.STATE_NAMES = {
 	[EnemyNet.STATE_WALK] = "Walk",
 	[EnemyNet.STATE_WINDUP] = "Windup",
+	[EnemyNet.STATE_STAGGER] = "Stagger",
 }
 
 function EnemyNet.stateCode(name: string): number?

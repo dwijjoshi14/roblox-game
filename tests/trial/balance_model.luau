@@ -18,6 +18,11 @@
 	(first-timer) and bold solo players, a careless solo player, and weak and
 	good four-player rooms.
 
+	Round 116 CMB-02: swings that start inside the server counter window after
+	the target's attack began deal counter damage, and hits drain server poise;
+	a break cancels the windup and holds the enemy in Stagger for its recovery
+	time (no stagger during a boss phase).
+
 	Not modeled: client latency, camera, animation locks, pause, kiosk UI time,
 	knockback travel, and other players' bodies. Every random draw is seeded,
 	so runs repeat.
@@ -337,7 +342,14 @@ type Enemy = {
 	z: number,
 	state: string,
 	windupLeft: number,
+	-- Round 116 CMB-02: server attack start time for the counter window.
+	attackStartedAt: number,
 	stunLeft: number,
+	-- Round 116 CMB-02: poise pool, recovery time and stagger time left.
+	poise: number,
+	poiseMax: number,
+	poiseRecovery: number,
+	staggerLeft: number,
 	cooldown: number,
 	wave: number,
 	-- Round 114: one dodge roll per windup so a strike is not re-rolled each tick.
@@ -673,8 +685,14 @@ local function tickPlayer(
 			for _, enemy in enemies do
 				if TrialLogic.inFlareRadius(flat(player.x, player.z, enemy.x, enemy.z)) then
 					enemy.stunLeft = math.max(enemy.stunLeft, TrialData.TrialOne.Flare.StunSeconds)
+					-- Round 116: flare stun takes over from any poise stagger.
+					if enemy.staggerLeft > 0 or enemy.state == "Stagger" then
+						enemy.poise = enemy.poiseMax
+					end
+					enemy.staggerLeft = 0
 					enemy.state = "Walk"
 					enemy.windupLeft = 0
+					enemy.attackStartedAt = -10
 				end
 			end
 		end
@@ -721,12 +739,39 @@ local function tickPlayer(
 			if nextRandom(player.rng) >= player.whiff then
 				local enemy = enemies[bestIndex]
 				local base = TrialLogic.weaponDamage(player.hasIron, player.hasHook)
-				local damage = TrialLogic.swingDamage(base, swingIndex)
+				-- Round 116 CMB-02: counter if this swing starts inside the window
+				-- after the target's attack began.
+				local counter = enemy.state == "Windup" and TrialLogic.inCounterWindow(elapsed - enemy.attackStartedAt)
+				local damage = if counter
+					then TrialLogic.counterDamage(base, swingIndex)
+					else TrialLogic.swingDamage(base, swingIndex)
 				enemy.health = TrialLogic.applyDamage(enemy.health, damage)
 				player.hitsLanded += 1
 				if enemy.health <= 0 then
 					table.remove(enemies, bestIndex)
 					player.kills += 1
+				else
+					-- Round 116 CMB-02: drain poise and stagger on a break.
+					local poiseAfter, broke, action = TrialLogic.applyPoiseHit(
+						enemy.poise,
+						enemy.poiseMax,
+						TrialLogic.weaponPoiseDamage(),
+						enemy.stunLeft,
+						enemy.staggerLeft,
+						false
+					)
+					enemy.poise = poiseAfter
+					if action == "stagger" then
+						enemy.poise = 0
+						enemy.staggerLeft = enemy.poiseRecovery
+						enemy.windupLeft = 0
+						enemy.attackStartedAt = -10
+						enemy.state = "Stagger"
+					elseif action == "flare" then
+						enemy.poise = enemy.poiseMax
+					elseif broke then
+						enemy.poise = if action == "already" then 0 else enemy.poiseMax
+					end
 				end
 			end
 		end
@@ -823,7 +868,12 @@ function Balance.run(profile: Profile, members: number, seed: number): RoomResul
 							z = point.z,
 							state = "Walk",
 							windupLeft = 0,
+							attackStartedAt = -10,
 							stunLeft = 0,
+							poise = TrialLogic.enemyPoise(def, false),
+							poiseMax = TrialLogic.enemyPoise(def, false),
+							poiseRecovery = TrialLogic.enemyPoiseRecovery(def, false),
+							staggerLeft = 0,
 							cooldown = 0,
 							wave = waveIndex,
 							dodgeChecked = false,
@@ -861,8 +911,30 @@ function Balance.run(profile: Profile, members: number, seed: number): RoomResul
 			end
 			if enemy.stunLeft > 0 then
 				enemy.stunLeft -= dt
+				if enemy.stunLeft <= 0 then
+					enemy.stunLeft = 0
+					if enemy.poise <= 0 then
+						enemy.poise = enemy.poiseMax
+					end
+				end
+				if enemy.staggerLeft > 0 then
+					enemy.staggerLeft = 0
+					enemy.poise = enemy.poiseMax
+				end
 				enemy.state = "Walk"
 				enemy.windupLeft = 0
+				enemy.attackStartedAt = -10
+			elseif enemy.staggerLeft > 0 then
+				enemy.staggerLeft -= dt
+				enemy.windupLeft = 0
+				enemy.attackStartedAt = -10
+				if enemy.staggerLeft <= 0 then
+					enemy.staggerLeft = 0
+					enemy.poise = enemy.poiseMax
+					enemy.state = "Walk"
+				else
+					enemy.state = "Stagger"
+				end
 			elseif enemy.state == "Windup" then
 				enemy.windupLeft -= dt
 				if enemy.windupLeft <= 0 then
@@ -887,6 +959,7 @@ function Balance.run(profile: Profile, members: number, seed: number): RoomResul
 						end
 					end
 					enemy.state = "Walk"
+					enemy.attackStartedAt = -10
 					enemy.cooldown = def.Cooldown
 				end
 			else
@@ -905,6 +978,7 @@ function Balance.run(profile: Profile, members: number, seed: number): RoomResul
 					enemy.state = "Windup"
 					enemy.windupLeft = def.Windup
 					enemy.dodgeChecked = false
+					enemy.attackStartedAt = elapsed
 				end
 			end
 		end

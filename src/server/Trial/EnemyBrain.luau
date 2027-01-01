@@ -139,7 +139,12 @@ local function spawnEnemy(room: Room, wave: number, kind: string, pointName: str
 		faceX = faceX,
 		faceZ = faceZ,
 		windupLeft = 0,
+		attackStartedAt = -10,
 		stunLeft = 0,
+		poise = TrialLogic.enemyPoise(edef, warden == true),
+		poiseMax = TrialLogic.enemyPoise(edef, warden == true),
+		poiseRecovery = TrialLogic.enemyPoiseRecovery(edef, warden == true),
+		staggerLeft = 0,
 		attackCooldown = 0,
 		bob = id * 0.7,
 		hurtLeft = 0,
@@ -292,7 +297,7 @@ end
 
 -- Every state transition resets the server state clock; clients blend to the
 -- new state and use this clock for windup tells.
-local function setEnemyState(enemy: Enemy, state: "Walk" | "Windup"): boolean
+local function setEnemyState(enemy: Enemy, state: "Walk" | "Windup" | "Stagger"): boolean
 	if enemy.state == state then
 		return false
 	end
@@ -405,6 +410,7 @@ local function updateEnemies(room: Room, dt: number)
 			room.trialId == "trial-three"
 			and enemy.kind == "Soot"
 			and enemy.stunLeft <= 0
+			and enemy.staggerLeft <= 0
 			and enemy.state ~= "Windup"
 			and (enemy.snuffLock == nil or enemy.snuffLock <= 0)
 		then
@@ -432,10 +438,38 @@ local function updateEnemies(room: Room, dt: number)
 		end
 		if enemy.stunLeft > 0 then
 			enemy.stunLeft -= dt
+			if enemy.stunLeft <= 0 then
+				enemy.stunLeft = 0
+				if enemy.poise <= 0 then
+					enemy.poise = enemy.poiseMax
+				end
+			end
+			-- Round 116: a flare stun owns the stagger. It clears any poise
+			-- stagger instead of running two stagger timers together.
+			if enemy.staggerLeft > 0 then
+				enemy.staggerLeft = 0
+				enemy.poise = enemy.poiseMax
+			end
 			if setEnemyState(enemy, "Walk") then
 				room.enemyDirty = true
 			end
 			enemy.windupLeft = 0
+			enemy.attackStartedAt = -10
+		elseif enemy.staggerLeft > 0 then
+			-- Round 116 CMB-02: broken poise. No walk and no attack; when the
+			-- short recovery ends the pool refills and the enemy walks again.
+			enemy.staggerLeft -= dt
+			enemy.windupLeft = 0
+			enemy.attackStartedAt = -10
+			if enemy.staggerLeft <= 0 then
+				enemy.staggerLeft = 0
+				enemy.poise = enemy.poiseMax
+				if setEnemyState(enemy, "Walk") then
+					room.enemyDirty = true
+				end
+			elseif setEnemyState(enemy, "Stagger") then
+				room.enemyDirty = true
+			end
 		elseif enemy.state == "Windup" then
 			enemy.windupLeft -= dt
 			if enemy.windupLeft <= 0 then
@@ -461,6 +495,7 @@ local function updateEnemies(room: Room, dt: number)
 				if setEnemyState(enemy, "Walk") then
 					room.enemyDirty = true
 				end
+				enemy.attackStartedAt = -10
 				enemy.attackCooldown = edef.Cooldown
 				if room.enemies[i] ~= enemy then
 					continue
@@ -482,6 +517,9 @@ local function updateEnemies(room: Room, dt: number)
 					room.enemyDirty = true
 				end
 				enemy.windupLeft = edef.Windup
+				-- Round 116 CMB-02: the attack start time the server measures
+				-- counters against. The client never sees or sends this time.
+				enemy.attackStartedAt = os.clock()
 			end
 		end
 		faceEnemy(enemy, targetPos)

@@ -74,6 +74,9 @@ TrialData.Baton = {
 	IronDamage = 15, -- 10 + 5 from the Iron Baton
 	Cooldown = 0.6,
 	Reach = 6,
+	-- Round 116 CMB-02: every landed baton hit takes this much poise from the
+	-- target. One value for all baton and hook hits; enemy tables hold the pool.
+	PoiseDamage = 2,
 	-- Round 47: three-hit chain. Swings 1 and 2 keep the 0.6 s spacing and the
 	-- base damage. Swing 3 is the heavy overhead: 2x damage, 7.5 reach, 1.1 s
 	-- recovery. One full chain is 4 base hits in 2.3 s (old single swing: 4 hits
@@ -96,6 +99,19 @@ TrialData.Baton = {
 	BufferWindow = 0.15,
 }
 
+-- Round 116 CMB-02: counter window. A swing that starts 0 to 0.2 s after the
+-- target's own attack begins counters; 0.1 s of clock slack lets a normal
+-- connection still earn it (so the server accepts up to 0.3 s).
+-- DamageMultiplier 1.02: a counter hit does more damage (10 -> 10.2, swing 3
+-- 20 -> 20.4, Hook 13 -> 13.3) and reads through its own cue and mark. It stays
+-- modest on purpose: higher multipliers cross the Hook + Loam 40-health two-hit
+-- breakpoint and push the solo first-timer clear rate above the 45-55% band.
+TrialData.Counter = {
+	Window = 0.2,
+	Slack = 0.1,
+	DamageMultiplier = 1.02,
+}
+
 TrialData.Silt = {
 	Health = 30,
 	Damage = 9, -- wave 2 no longer kills a standing Bearer who brought one bandage
@@ -105,6 +121,10 @@ TrialData.Silt = {
 	AttackRange = 3.2,
 	Cap = 8, -- alive cap: 8 Loam = 64 parts, plus 56 static parts, is the 120 part cap
 	TickSeconds = 0.1,
+	-- Round 116 CMB-02: poise pool and stagger time after a break. Silt is easy
+	-- to break: two baton hits at 2 poise damage each.
+	Poise = 4,
+	PoiseRecovery = 0.25,
 }
 
 -- Moth: the Gilded Moth's brood. Tunnel insects drawn to the warm carriage lamps.
@@ -123,6 +143,10 @@ TrialData.Moth = {
 	Cooldown = 1.6,
 	Speed = 11, -- faster than Silt, still slower than a walking Bearer (16)
 	AttackRange = 3.0,
+	-- Round 116 CMB-02: the light enemy has the smallest pool (3 poise) and
+	-- breaks on the second baton hit, before its 30 health runs out.
+	Poise = 3,
+	PoiseRecovery = 0.2,
 }
 
 TrialData.Flare = {
@@ -180,6 +204,8 @@ TrialData.Feedback = {
 	HurtDesatSeconds = 0.45,
 	HurtDesatAmount = 0.65,
 	FlareGoldFlashSeconds = 0.25,
+	-- Round 116: small gold counter mark on the screen; separate from the flare.
+	CounterFlashSeconds = 0.2,
 	HitFlashColor = { 1, 0.95, 0.82 },
 	VignetteColor = { 0.82, 0.08, 0.10 },
 }
@@ -560,6 +586,11 @@ TrialData.Sounds = {
 	-- Round 48: dodge whoosh hook. The cue has an empty id slot until an
 	-- uploaded file lands on it, so the call is skipped quietly for now.
 	Dodge = "SFX_Dodge_01",
+	-- Round 116 CMB-02: counter hit and poise break cues. Both use ids that
+	-- were already uploaded (CUT_SFX_Crack 123733201769741, CUT_SFX_Power_Down
+	-- 82378711064466); no new asset is added this round.
+	Counter = "CUT_SFX_Crack",
+	PoiseBreak = "CUT_SFX_Power_Down",
 } :: { [string]: string }
 
 -- One-shot events the server sends in the state snapshot. The client maps each to a sound and a flash.
@@ -577,6 +608,9 @@ TrialData.Events = {
 	Hurt = "Hurt",
 	Flare = "Flare",
 	Stun = "Stun",
+	-- Round 116 CMB-02: counter hit and poise break feedback.
+	Counter = "Counter",
+	PoiseBreak = "PoiseBreak",
 	-- Round 52: Even Span and Toll toast line.
 	Span = "Span",
 	-- Round 53: the hidden trial banner and the Warden core cut toast.
@@ -663,6 +697,9 @@ local Loam = {
 	AttackRange = 3.4,
 	Cap = 10,
 	TickSeconds = 0.1,
+	-- Round 116 CMB-02: the heavy enemy takes three baton hits to break (6 poise).
+	Poise = 6,
+	PoiseRecovery = 0.3,
 }
 
 local LoamLook = {
@@ -876,7 +913,10 @@ TrialData.TrialTwo = {
 	-- boss bar. Cutting it pays CoreFlares (1) to each standing Bearer once per
 	-- run. No Marks, no clear change. Counts stay 9 Silt and 6 Loam.
 	Break = { BiteDamage = 15 },
-	Warden = { Scale = 1.15, CoreFlares = 1 },
+	-- Round 116 CMB-02: the Warden is the hardest to stagger: 8 poise (four
+	-- baton hits) and the longest recovery (0.4 s). A later boss phase can set
+	-- room.bossPhase = true to suppress all poise stagger.
+	Warden = { Scale = 1.15, CoreFlares = 1, Poise = 8, PoiseRecovery = 0.4 },
 	-- Round 52: Even Span rule, 85 to 150 s only. A standing Bearer is on the
 	-- span when the root is in x 9..13, z -7..19 at deck height. An odd count
 	-- spends a flare at Center (span center 11, 0, 6) from the lowest-slot
