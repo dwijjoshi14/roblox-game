@@ -9,6 +9,8 @@
 
 local UserInputService = game:GetService("UserInputService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local GiftData = require(Shared:WaitForChild("GiftData"))
+local InputMap = require(Shared:WaitForChild("InputMap"))
 local MenuData = require(Shared:WaitForChild("MenuData"))
 local Net = require(Shared:WaitForChild("Net"))
 local Palette = require(Shared:WaitForChild("Palette"))
@@ -351,6 +353,31 @@ local function new(options: Options): Panels
 			pushSetting("ShowHud", value)
 		end,
 	})
+	-- Round 122 GFT-01: controls list in Settings, including Gift: R / R3.
+	local controlsTitle = panelLabel(
+		settingsBody,
+		TextData.Ui.SectionControls,
+		UDim2.fromOffset(0, 0),
+		UDim2.new(1, 0, 0, 14),
+		Theme.Font.Holo,
+		10,
+		CYAN,
+		32
+	)
+	controlsTitle.LayoutOrder = 7
+	local controlsList = panelLabel(
+		settingsBody,
+		InputMap.Text.keyboard .. "\n" .. InputMap.Text.gamepad,
+		UDim2.fromOffset(0, 0),
+		UDim2.new(1, 0, 0, 44),
+		Theme.Font.Mono,
+		8,
+		GOLD,
+		32
+	)
+	controlsList.LayoutOrder = 8
+	controlsList.TextWrapped = true
+	controlsList.Name = "ControlsList"
 
 	local function loadSettings()
 		task.spawn(function()
@@ -445,6 +472,78 @@ local function new(options: Options): Panels
 	statsHint.Name = "StatsHint"
 	statsHint.TextXAlignment = Enum.TextXAlignment.Right
 
+	-- Round 122 GFT-01: Signal panel Patron picker and one gift slot. Free pick,
+	-- hub only; the server owns the save and the active gift in trial.
+	local GiftCopy = TextData.Gift
+	local choosePatron: (string) -> () = function(_pick: string) end
+	local pickTitle = panelLabel(
+		statsPanel,
+		GiftCopy.PickLabel,
+		UDim2.fromOffset(300, 30),
+		UDim2.fromOffset(248, 10),
+		Theme.Font.Holo,
+		9,
+		GOLD,
+		32
+	)
+	pickTitle.Name = "PatronPickTitle"
+	local pickRow = Instance.new("Frame")
+	pickRow.Name = "PatronPicker"
+	pickRow.BackgroundTransparency = 1
+	pickRow.BorderSizePixel = 0
+	pickRow.Position = UDim2.fromOffset(300, 42)
+	pickRow.Size = UDim2.fromOffset(248, 44)
+	pickRow.ZIndex = 32
+	pickRow.Parent = statsPanel
+	local pickWidths: { [string]: number } = { none = 50, lamplighter = 68, tallyman = 62, moth = 50 }
+	local pickButtons: { [string]: TextButton } = {}
+	local pickCursor = 0
+	for _, pickId in Progress.PatronPickIds do
+		local pickName = if pickId == "none"
+			then GiftCopy.ButtonNone
+			else string.upper(GiftData.PatronNames[pickId] or pickId)
+		local width = pickWidths[pickId] or 54
+		local pickIdRef = pickId
+		local pickButton = UIKit.button({
+			parent = pickRow,
+			name = "PickPatron_" .. pickId,
+			text = pickName,
+			variant = "secondary",
+			font = Theme.Font.Mono,
+			textSize = 7,
+			size = UDim2.fromOffset(width, 44),
+			position = UDim2.fromOffset(pickCursor, 0),
+			tone = CYAN,
+			zIndex = 34,
+			onActivated = function()
+				choosePatron(pickIdRef)
+			end,
+		})
+		pickButtons[pickId] = pickButton
+		pickCursor += width + 4
+	end
+	local giftSlotTitle = panelLabel(
+		statsPanel,
+		GiftCopy.SlotLabel,
+		UDim2.fromOffset(300, 88),
+		UDim2.fromOffset(248, 12),
+		Theme.Font.Holo,
+		9,
+		GOLD,
+		32
+	)
+	giftSlotTitle.Name = "GiftSlotTitle"
+	local giftSlotName =
+		panelLabel(statsPanel, "", UDim2.fromOffset(300, 141), UDim2.fromOffset(176, 13), Theme.Font.Mono, 8, GOLD, 32)
+	giftSlotName.Name = "GiftSlotName"
+	local giftSlotSummary =
+		panelLabel(statsPanel, "", UDim2.fromOffset(300, 153), UDim2.fromOffset(176, 17), Theme.Font.Mono, 7, CYAN, 32)
+	giftSlotSummary.Name = "GiftSlotSummary"
+	giftSlotSummary.TextWrapped = true
+	local giftSlotCost =
+		panelLabel(statsPanel, "", UDim2.fromOffset(300, 169), UDim2.fromOffset(176, 10), Theme.Font.Mono, 7, GOLD, 32)
+	giftSlotCost.Name = "GiftSlotCost"
+
 	type StatRow = {
 		frame: Frame,
 		stroke: UIStroke,
@@ -508,8 +607,15 @@ local function new(options: Options): Panels
 	end
 
 	local function layoutStats()
-		local rect = Stats.panelRect(gui.AbsoluteSize.X, gui.AbsoluteSize.Y)
-		statsPanel.Position = UDim2.fromOffset(rect.x, rect.y)
+		-- DeviceSafeInsets can place the ScreenGui origin above the visible
+		-- phone screen (Studio Small phone reports gui at y -58, size 378). Lay
+		-- out in visible screen space: subtract the origin offset and pass the
+		-- visible height (320) so the 190 px sheet starts at screen y 8, fully
+		-- on screen and clear of the 120 px thumb arcs.
+		local guiPos = gui.AbsolutePosition
+		local visibleH = gui.AbsoluteSize.Y + math.min(0, guiPos.Y)
+		local rect = Stats.panelRect(gui.AbsoluteSize.X, visibleH)
+		statsPanel.Position = UDim2.fromOffset(rect.x - guiPos.X, rect.y - guiPos.Y)
 		statsPanel.Size = UDim2.fromOffset(rect.w, rect.h)
 		local rowH = 44
 		local top = 32
@@ -518,6 +624,103 @@ local function new(options: Options): Panels
 			if row then
 				row.frame.Position = UDim2.fromOffset(4, top + (index - 1) * (rowH + 2))
 				row.frame.Size = UDim2.new(1, -8, 0, rowH)
+			end
+		end
+		-- Round 122 GFT-01: two columns when the panel is at least 500 px wide;
+		-- stacked under the three stat rows on portrait phones. The 552 x 190
+		-- landscape phone sheet keeps the stat rows in the left column and fits
+		-- a 2 x 2 Patron picker plus the gift slot in the right 176 px column.
+		local wide = rect.w >= 500
+		local contentW = rect.w - 8
+		if wide then
+			local rightW = 176
+			local leftW = contentW - 4 - 6 - rightW - 4
+			for index, line in Stats.Lines do
+				local row = statRows[line]
+				if row then
+					row.frame.Position = UDim2.fromOffset(4, top + (index - 1) * (rowH + 2))
+					row.frame.Size = UDim2.fromOffset(leftW, rowH)
+				end
+			end
+			local rightX = 4 + leftW + 6
+			pickTitle.Position = UDim2.fromOffset(rightX, 28)
+			pickTitle.Size = UDim2.fromOffset(rightW, 10)
+			pickRow.Position = UDim2.fromOffset(rightX, 39)
+			pickRow.Size = UDim2.fromOffset(rightW, 90)
+			local bw = math.floor((rightW - 4) / 2)
+			for index, pickId in Progress.PatronPickIds do
+				local pickButton = pickButtons[pickId]
+				if pickButton then
+					local col = (index - 1) % 2
+					local row = math.floor((index - 1) / 2)
+					pickButton.Position = UDim2.fromOffset(col * (bw + 4), row * 46)
+					pickButton.Size = UDim2.fromOffset(bw, 44)
+				end
+			end
+			giftSlotTitle.Position = UDim2.fromOffset(rightX, 130)
+			giftSlotTitle.Size = UDim2.fromOffset(rightW, 10)
+			giftSlotName.Position = UDim2.fromOffset(rightX, 141)
+			giftSlotName.Size = UDim2.fromOffset(rightW, 13)
+			giftSlotSummary.Position = UDim2.fromOffset(rightX, 153)
+			giftSlotSummary.Size = UDim2.fromOffset(rightW, 17)
+			giftSlotCost.Position = UDim2.fromOffset(rightX, 169)
+			giftSlotCost.Size = UDim2.fromOffset(rightW, 10)
+			statsMessage.Position = UDim2.new(0, 4, 1, -14)
+			statsMessage.Size = UDim2.fromOffset(leftW - 8, 12)
+			statsHint.Position = UDim2.new(0, leftW - 136, 1, -14)
+			statsHint.Size = UDim2.fromOffset(132, 12)
+		else
+			local rightX = 4
+			local rightW = contentW - 8
+			local rightY = 174
+			pickTitle.Position = UDim2.fromOffset(rightX, rightY)
+			pickTitle.Size = UDim2.fromOffset(rightW, 10)
+			pickRow.Position = UDim2.fromOffset(rightX, rightY + 12)
+			pickRow.Size = UDim2.fromOffset(rightW, 44)
+			local bw = math.floor((rightW - 12) / 4)
+			for index, pickId in Progress.PatronPickIds do
+				local pickButton = pickButtons[pickId]
+				if pickButton then
+					pickButton.Position = UDim2.fromOffset((index - 1) * (bw + 4), 0)
+					pickButton.Size = UDim2.fromOffset(bw, 44)
+				end
+			end
+			giftSlotTitle.Position = UDim2.fromOffset(rightX, rightY + 58)
+			giftSlotTitle.Size = UDim2.fromOffset(rightW, 12)
+			giftSlotName.Position = UDim2.fromOffset(rightX, rightY + 72)
+			giftSlotName.Size = UDim2.fromOffset(rightW, 14)
+			giftSlotSummary.Position = UDim2.fromOffset(rightX, rightY + 85)
+			giftSlotSummary.Size = UDim2.fromOffset(rightW, 24)
+			giftSlotCost.Position = UDim2.fromOffset(rightX, rightY + 110)
+			giftSlotCost.Size = UDim2.fromOffset(rightW, 12)
+			statsMessage.Position = UDim2.new(0, 8, 1, -14)
+			statsMessage.Size = UDim2.new(1, -16, 0, 12)
+			statsHint.Position = UDim2.new(0, 130, 1, -14)
+			statsHint.Size = UDim2.new(1, -196, 0, 12)
+		end
+	end
+
+	local function refreshGiftSlot()
+		local active = GiftData.activeFor(statsState.patronPick)
+		if active ~= nil then
+			giftSlotName.Text = active.name .. "  //  " .. (GiftData.PatronNames[active.patron] or active.patron)
+			giftSlotSummary.Text = active.summary
+			local costLine = string.gsub(GiftCopy.CostLine, "{cost}", tostring(active.cost))
+			giftSlotCost.Text = string.gsub(costLine, "{cooldown}", tostring(active.cooldown))
+		else
+			giftSlotName.Text = GiftCopy.SlotLabel .. "  //  " .. GiftCopy.ButtonNone
+			giftSlotSummary.Text = GiftCopy.PickNone
+			giftSlotCost.Text = ""
+		end
+		for id, pickButton in pickButtons do
+			local selected = id == statsState.patronPick
+			pickButton.BackgroundColor3 = if selected then GOLD else Palette.Enamel
+			pickButton.BackgroundTransparency = if selected then 0 else 0.08
+			pickButton.TextColor3 = if selected then Palette.Night else CYAN
+			local outline = pickButton:FindFirstChildOfClass("UIStroke")
+			if outline then
+				outline.Color = if selected then GOLD else CYAN
+				outline.Transparency = if selected then 0 else 0.45
 			end
 		end
 	end
@@ -590,6 +793,48 @@ local function new(options: Options): Panels
 			end
 		end
 		statsHint.Text = if armedLine ~= nil then "Tap again to confirm" else ""
+		refreshGiftSlot()
+	end
+
+	choosePatron = function(pick: string)
+		if statBusy then
+			return
+		end
+		statBusy = true
+		statsMessage.Text = ""
+		task.spawn(function()
+			local ok, result = pcall(function()
+				return Net.PickPatron:InvokeServer(pick)
+			end)
+			statBusy = false
+			if ok and typeof(result) == "table" then
+				local data = result :: any
+				if data.ok == true then
+					if typeof(data.patronPick) == "string" then
+						statsState.patronPick = data.patronPick
+					end
+					statsState.marks = if typeof(data.marks) == "number" then data.marks else statsState.marks
+					if statsState.patronPick == "none" then
+						statsMessage.Text = GiftCopy.PickCleared
+					else
+						local picked = GiftData.PatronNames[statsState.patronPick] or statsState.patronPick
+						statsMessage.Text = string.gsub(GiftCopy.PickSaved, "{name}", picked)
+					end
+					refreshStats()
+					options.onRefresh()
+					return
+				end
+				if data.reason == "trial" then
+					statsMessage.Text = GiftCopy.PickTrial
+				else
+					statsMessage.Text = GiftCopy.PickFailed
+				end
+				refreshStats()
+			else
+				statsMessage.Text = GiftCopy.PickFailed
+				refreshStats()
+			end
+		end)
 	end
 
 	local function buyStat(line: string)

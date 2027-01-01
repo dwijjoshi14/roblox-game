@@ -76,7 +76,7 @@ do
 	check("r121 health step 1 succeeds", bought ~= nil and reason == "")
 	if bought then
 		check("r121 health step 1 costs 40", bought.marks == 360 and bought.stats.health == 1)
-		check("r121 save version is 6 after buy", bought.version == 6 and Progress.sanitize(bought).version == 6)
+		check("r121 save version is 7 after buy", bought.version == 7 and Progress.sanitize(bought).version == 7)
 		check("r121 unknown line leaves save alone", select(1, Progress.buyStat(bought, "strength", 1000)) == nil)
 		check("r121 unknown line reason is line", select(2, Progress.buyStat(bought, "strength", 1000)) == "line")
 	end
@@ -201,7 +201,7 @@ local v5Shape = {
 	futureProfileField = "keep-me",
 }
 local migrated = Migrations.migrateProfile(v5Shape, 1700000001)
-check("r121 v5 profile migrates to v6", migrated.version == 6 and migrated.progress.version == 6)
+check("r121 v5 profile migrates to v7", migrated.version == 7 and migrated.progress.version == 7)
 check(
 	"r121 v5 migration sets stats to zero",
 	migrated.progress.stats.health == 0 and migrated.progress.stats.speed == 0 and migrated.progress.stats.recovery == 0
@@ -225,7 +225,7 @@ check(
 local v5Raw = Progress.sanitize(v5Shape.progress)
 check(
 	"r121 raw v5 save loads with same Marks, clears and zero stats",
-	v5Raw.version == 6
+	v5Raw.version == 7
 		and v5Raw.marks == 250
 		and v5Raw.clearCount == 4
 		and v5Raw.stats.health == 0
@@ -239,7 +239,7 @@ local statsExtra = Progress.sanitize({
 })
 check(
 	"r121 v6 stats survive sanitize and keep unknown stat keys",
-	statsExtra.version == 6
+	statsExtra.version == 7
 		and statsExtra.stats.health == 2
 		and statsExtra.stats.speed == 1
 		and statsExtra.stats.recovery == 4
@@ -247,11 +247,12 @@ check(
 )
 local configSource = read("src/shared/Config.luau")
 check(
-	"r121 DataStore version is 6",
-	Migrations.VERSION == 6
-		and has(configSource, "DataStoreVersion = 6")
+	"r121 DataStore version is 7",
+	Migrations.VERSION == 7
+		and has(configSource, "DataStoreVersion = 7")
 		and has(configSource, "Stats = Enum.KeyCode.K")
 		and has(configSource, 'BuyStat = "BuyStat"')
+		and has(configSource, 'PickPatron = "PickPatron"')
 )
 
 -- ------------------------------------------------------------ 5. bought Speed step raises server trial walk speed
@@ -419,7 +420,7 @@ end
 
 -- ------------------------------------------------------------ 8. build and flags
 
-check("r121 BUILD pin is 121", BuildInfo.Number == 121 and BuildInfo.Stamp == "BUILD 121")
+check("r121 BUILD carries forward to 122", BuildInfo.Number == 122 and BuildInfo.Stamp == "BUILD 122")
 check("r121 Trial Two rework flag stays off", has(read("src/shared/Config.luau"), "BuildTrialTwoRework = false"))
 check("r121 spec is in check.sh", has(read("scripts/check.sh"), "lune run tests/round121.spec.luau"))
 

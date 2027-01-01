@@ -4,6 +4,7 @@
 	Moved from Services/TrialService.luau. Same functions, same order.
 ]]
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local GiftData = require(Shared:WaitForChild("GiftData"))
 local Net = require(Shared:WaitForChild("Net"))
 local Progress = require(Shared:WaitForChild("Progress"))
 local TrialData = require(Shared:WaitForChild("TrialData"))
@@ -161,6 +162,11 @@ local function resumeTrial(trial: Trial)
 	local now = os.clock()
 	if trial.pausedAt > 0 then
 		trial.lastSwing += now - trial.pausedAt
+		-- Round 122 GFT-01: held time does not eat gift cooldown or ring life.
+		trial.giftCooldownUntil += now - trial.pausedAt
+		if trial.giftRingUntil > trial.pausedAt then
+			trial.giftRingUntil += now - trial.pausedAt
+		end
 	end
 	local heldFor = if room.pausedAt > 0 then now - room.pausedAt else 0
 	room.paused = false
@@ -203,6 +209,12 @@ local function send(player: Player, trial: Trial, force: boolean)
 			mothsAlive += 1
 		end
 	end
+	-- Round 122 GFT-01: Charge, active gift and Lantern Ring, all server-owned.
+	local clockNow = os.clock()
+	local serverNow = workspace:GetServerTimeNow()
+	local gift = GiftData.activeFor(trial.patronPick)
+	local cooldownLeft = math.max(0, trial.giftCooldownUntil - clockNow)
+	local ringLeft = math.max(0, trial.giftRingUntil - clockNow)
 	local snapshot: Net.TrialSnapshot = {
 		active = trial.phase == "Active",
 		trialId = trial.trialId,
@@ -276,6 +288,19 @@ local function send(player: Player, trial: Trial, force: boolean)
 		fxX = trial.fxX,
 		fxY = trial.fxY,
 		fxZ = trial.fxZ,
+		-- Round 122 GFT-01: Charge, Patron pick, gift button numbers and ring zone.
+		charge = trial.charge,
+		patronPick = trial.patronPick,
+		giftId = if gift ~= nil then gift.id else "",
+		giftCost = if gift ~= nil then gift.cost else 0,
+		giftCooldown = if gift ~= nil then gift.cooldown else 0,
+		giftCooldownUntil = if cooldownLeft > 0 then serverNow + cooldownLeft else 0,
+		ringId = trial.giftRingId,
+		ringX = trial.giftRingX,
+		ringY = trial.giftRingY,
+		ringZ = trial.giftRingZ,
+		ringRadius = trial.giftRingRadius,
+		ringEndsAt = if ringLeft > 0 then serverNow + ringLeft else 0,
 	}
 	Net.TrialState:FireClient(player, snapshot)
 end

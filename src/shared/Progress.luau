@@ -4,10 +4,10 @@
 	The saved checkpoint of one player. Plain data and pure functions, so Lune can
 	test every rule without Roblox.
 
-	Schema version 6 is the one save shape:
+	Schema version 7 is the one save shape:
 	  version, marks, clear count, trials keyed by trial id, gifts, records, pages,
-	  stats = { health, speed, recovery } levels 0..5, plus the flat fields the
-	  game still reads.
+	  stats = { health, speed, recovery } levels 0..5, patronPick ("none",
+	  "lamplighter", "tallyman" or "moth"), plus the flat fields the game still reads.
 	Each trial entry is { clears, best, patron }.
 	Unknown fields are copied through sanitize and migration so a future build can
 	add data without an older build dropping it.
@@ -59,7 +59,7 @@ export type RecordsData = {
 }
 
 export type SaveData = {
-	-- Schema version of this save, always 6 after sanitize.
+	-- Schema version of this save, always 7 after sanitize.
 	version: number,
 	-- Story chapter the player is on (1 or 2).
 	chapter: number,
@@ -115,6 +115,9 @@ export type SaveData = {
 	pages: { [string]: boolean },
 	-- Round 121 ST-01: hub stat levels 0..5.
 	stats: StatsData,
+	-- Round 122 GFT-01: hub Patron pick ("none" or a Patron id). Free to change
+	-- in the hub, never inside a trial.
+	patronPick: string,
 }
 
 export type BeatDef = {
@@ -126,8 +129,9 @@ export type BeatDef = {
 
 local Progress = {}
 
-Progress.Version = 6
+Progress.Version = 7
 Progress.TrialIds = { "trial-one", "trial-two", "trial-three" }
+Progress.PatronPickIds = { "none", "lamplighter", "tallyman", "moth" }
 Progress.MaxChapter = 2
 -- Cap stays 999: the HUD, hub board and old saves are built around three digits.
 Progress.MaxMarks = 999
@@ -170,6 +174,7 @@ local KNOWN_SAVE_KEYS: { [string]: boolean } = {
 	records = true,
 	pages = true,
 	stats = true,
+	patronPick = true,
 	-- Legacy alias keys accepted from old saves and the old dev readout.
 	trialOne = true,
 	t2clears = true,
@@ -266,6 +271,7 @@ function Progress.empty(): SaveData
 		records = { patronCarried = 0, lastResult = "" },
 		pages = {},
 		stats = Stats.empty(),
+		patronPick = "none",
 	}
 end
 
@@ -316,6 +322,18 @@ local function cleanPatron(value: unknown): string
 		end
 	end
 	return ""
+end
+
+-- Hub Patron pick: always one of the approved ids, "none" by default.
+local function cleanPatronPick(value: unknown): string
+	if typeof(value) == "string" then
+		for _, id in Progress.PatronPickIds do
+			if value == id then
+				return id
+			end
+		end
+	end
+	return "none"
 end
 
 local function mergeBest(a: number, b: number): number
@@ -548,6 +566,9 @@ function Progress.sanitize(input: unknown): SaveData
 	-- Hub stat levels 0..5 (v6). Unknown keys inside stats ride along too.
 	out.stats = Stats.sanitize(source.stats)
 
+	-- Hub Patron pick (v7). Missing or unknown values fall back to "none".
+	out.patronPick = cleanPatronPick(source.patronPick)
+
 	-- Unknown top-level fields ride along unchanged.
 	local outAny = out :: { [any]: any }
 	copyUnknown(source, outAny, KNOWN_SAVE_KEYS)
@@ -575,6 +596,29 @@ function Progress.buyStat(save: SaveData, line: unknown, now: number): (SaveData
 	end
 	out.marks = out.marks - cost
 	out.stats[name] = level + 1
+	out.savedAt = math.max(0, math.floor(now))
+	return syncDerived(out), ""
+end
+
+-- Round 122 GFT-01: choose or clear the hub Patron pick. Free: Marks, clears,
+-- stats and unknown fields stay as they are. Only approved Patron ids are
+-- accepted, plus "none" for no pick.
+function Progress.choosePatron(save: SaveData, pick: unknown, now: number): (SaveData?, string)
+	local out = Progress.sanitize(save)
+	if typeof(pick) ~= "string" then
+		return nil, "patron"
+	end
+	local valid = false
+	for _, id in Progress.PatronPickIds do
+		if pick == id then
+			valid = true
+			break
+		end
+	end
+	if not valid then
+		return nil, "patron"
+	end
+	out.patronPick = pick
 	out.savedAt = math.max(0, math.floor(now))
 	return syncDerived(out), ""
 end

@@ -1,12 +1,12 @@
 # MERIDIAN state (single source of truth)
 
-Last updated: round 121, 2027-01-01.
+Last updated: round 122, 2027-01-01.
 
 ## Build
 
-- Repo BUILD: **121** (`src/shared/BuildInfo.luau`, `Number = 121`).
-- Last live BUILD verified on a real join: **121**. Place `72188282576032`, universe `10795591317`, `persistedToCloud` true. Live stamp read BUILD 121 at 1280x901 and 1920x1080 (`~/Pictures/v121_stamp_both_sizes.png`).
-- Previous live build: BUILD 120, commit `98f8f3d`.
+- Repo BUILD: **122** (`src/shared/BuildInfo.luau`, `Number = 122`).
+- Last live BUILD verified on a real join: **122**. Place `72188282576032`, universe `10795591317`, `persistedToCloud` true. Live stamp read BUILD 122 at 1280x901 and 1920x1080 (`~/Pictures/v122_stamp_both_sizes.png`).
+- Previous live build: BUILD 121, commit `9ea6f7d`.
 
 ## Config flags (current state)
 
@@ -35,7 +35,7 @@ Player settings defaults (`src/shared/Settings.luau`, not build flags): MusicVol
 - **Trial Two: The Long Platform (legacy)**: 4:30 clock (270 s), warning 30 s; waves at 20, 85, 150 and 215 s; Even Span opens at 85 s, deck breaks at 150 s, toll 20 Marks; purse 200 + 40 team bonus; starting purse 60; alive cap 8; 9 Silt and 6 Loam solo.
 - **Trial Two rework (flag off)**: fire speed 5.5 studs/s, grace 1.5 s, panel lead 1.5 s, 8 panels x 7 studs, run 54 studs (x -26 to 28), fire start x -31, catch margin 0.8, alive cap 6, health 100, purse 200 + 40, 8 Silt + 4 Loam in 4 groups, up to 4 Bearers. Fire look (r120): FireWall loop in FxData/FxKit, three layers FireDeep `A8240A` (1.90/2.3/jitter .26), FireOrange `FF7A1F` (2.20/3.2/.34), FireGold `FFD15C` (2.50/4.3/.44), 10 wide, 3/4/6 segments, 12 pooled parts on medium; embers FireEmbers rate 4/10/16, smoke FireSmoke rate 0/9/14 on FireSmokeAnchor y 5.0; one light RimLight on FireFxAnchor range 18, brightness 2.4, RGB 255,124,42; melt strip 0.55 x 0.08 at 0.9 ahead; panel shudder last 0.35 s (amp 0.09, tilt 0.02); heat edge 4..26 studs, off on LOW; roar fallback `139487082562952` with guarded `RoarId`, crackle layer reuses `123733201769741`.
 - **Trial Three: The Lamp Floor (flag off)**: 5:00 clock (300 s); waves at 20, 95, 170 and 235 s; Night Bell at 170 s; final warning and spawn stop at 270 s; clear at 300 s; purse 280 + 50 team bonus; alive cap 6; 21 solo enemies (9 Silt, 6 Soot, 6 Loam); Cold grace 3 s, then 4 health/s; Hearth 8x8 (radius 4) shrinks to 4x4 (radius 2); Wick Ring radius 1.7; lit post pool radius 7.
-- **Loading and save**: MinLoadingSeconds 1.2 s; loading line typing 0.045 s per character, line gap 0.25 s, third line gap 1.0 s; autosave 120 s; hub autosave 60 s; session lock 180 s; DataStore version 6 (schema v6, adds `stats = {health, speed, recovery}` levels 0..5; v5 shape kept: `trials[id] = {clears,best,patron}`, `gifts`, `records`, `pages`).
+- **Loading and save**: MinLoadingSeconds 1.2 s; loading line typing 0.045 s per character, line gap 0.25 s, third line gap 1.0 s; autosave 120 s; hub autosave 60 s; session lock 180 s; DataStore version 7 (schema v7, adds `patronPick` default `"none"`, values none / lamplighter / tallyman / moth; v6 shape kept with `stats = {health, speed, recovery}` levels 0..5, `trials[id] = {clears,best,patron}`, `gifts`, `records`, `pages`).
 - **Stamp**: `BuildInfo.Stamp = "BUILD {Number}"`; the menu reads it from `BuildInfo` only.
 
 ## Approved roadmap
@@ -48,7 +48,7 @@ The five approved roadmap documents live unchanged in `docs/roadmap/`:
 - `docs/roadmap/VFX_AND_ANIMATION_BLUEPRINT.md`
 - `docs/roadmap/UI_UX_DESIGN.md`
 
-Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01 (done), NET-01 (done), BAL-01 (done), CMB-01 (done), CMB-02 (done), INP-01 (done), UI-01 (done), VFX-01 (done), TRL-02, ST-01, GFT-01, AUD-01, WLD-01, BOS-01, QA-01.
+Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01 (done), NET-01 (done), BAL-01 (done), CMB-01 (done), CMB-02 (done), INP-01 (done), UI-01 (done), VFX-01 (done), TRL-02, ST-01 (done), GFT-01 (done), AUD-01, WLD-01, BOS-01, QA-01.
 
 ## Room placement (ARC-02, round 110)
 
@@ -75,7 +75,7 @@ Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01 (done
 
 ## Next roadmap task
 
-Next: GFT-01.
+Next: AUD-01.
 
 ## Save schema v5 (DAT-01, round 111)
 
@@ -222,3 +222,18 @@ Next: GFT-01.
 - Studio proof on `build/Place_r121.rbxlx` (cloud-linked DataStore, Small phone 568x320 landscape, viewport 568x378, live save `marks=999`): base Trial One `HudMaxHealth=100.00 HudWalkSpeed=24.00 HudDodgeCooldown=0.900 HudBandageTime=1.000`, client/server humanoid `MaxHealth=100.0 WalkSpeed=16.00`. Kiosk opened panel (552x190, `MARKS 999`, rows `MAX HP 100 -> 110`, `WALK 24.00 -> 25.44`, `DODGE 0.90 -> 0.86s  BANDAGE 1.00 -> 0.95s`, 5 empty square pips, `BUY 40` 104x44, close 44x44); close then key `K` reopened it. One confirm tap per line: Health -> level 1, pip 1 filled, `PipPulse` seen, badge UIScale 1.07 mid-pulse, Marks 959, next `MAX HP 110 -> 120`; Speed and Recovery -> level 1 each, Marks 879, next `WALK 25.44 -> 26.88`, `DODGE 0.86 -> 0.83s  BANDAGE 0.95 -> 0.90s`. Upgraded Trial One: attributes `HP=110.00 WALK=25.44 DODGE=0.864 BAND=0.950`, client humanoid `MaxHealth=110.0 Health=110.0 WalkSpeed=16.96`, server humanoid `MaxHealth=110.0`, HUD `StatsLine=[HP 110/110  WALK 25.44  DODGE 0.86s  BAND 0.95s]`, `HealthMax=[MAX 110]` (`~/Pictures/v121_panel_kiosk.png`, `v121_after_health.png`, `v121_trial_upgraded.png`). Stop/start Play (rejoin): load line `[Save] source=DataStore marks=879 cleared=6 ... error=none`; Stats panel data showed levels `1 / 1 / 1`, `MARKS 879`, filled pips 1 each, next `BUY 80` previews. A live v5 DataStore row was not driven; v5 migration is covered by specs.
 - Published BUILD 121 to place `72188282576032` (`universeId 10795591317`, `persistedToCloud: true`); live join read **BUILD 121** at 1280x901 and 1920x1080 (`~/Pictures/v121_stamp_both_sizes.png`). Changelog: `docs/design/bugfix-log-round121.md`.
 - Weakest thing a player would notice: on the 568 wide phone the trial HUD stats line is 8 px mono under the top bar, so the exact numbers are easy to miss during a fight; the big visible cues are the diamond badge max and faster walk/cooldown rings. Buying takes two taps with a 4 s confirm window that resets on hesitation.
+
+## Charge, Patron pick and Lantern Ring (GFT-01, round 122)
+
+- `src/shared/GiftData.luau` (new) holds all 9 gifts as data: 3 Patrons (Lamplighter, Tallyman, Moth), each with one active, passive and ultimate; fields `id, name, patron, type, cost, cooldown, effect, fx, soundId, soundCue, summary, fromTable`. The 7 roadmap-table rows plus 2 ultimate slot fillers marked `fromTable = false` (`Closing Account` Tallyman, `Bright Hour` Moth). Helpers `normalizePick`, `hasPatron`, `activeFor`, `passiveFor`, `ultimateFor`, `find`, `addCharge`, `spendCharge`, `canCast`, `speedScale`. Lantern Ring data: cost 40, cooldown 14 s, duration 4 s, radius 4 studs, slow 0.25, damage 0; FxKit loop `LanternRing` 8/12/16 flat Neon gold parts; cast `CUT_SFX_PA_Chime` (107552034194845), hum `CUT_SFX_Gold_Window_Hum` (104807740138600).
+- **Charge:** server-owned `trial.charge` 0..100, starts 0 each trial, in the snapshot (`charge`). Gains only on landed baton events: +6 hit, +10 kill, +25 counter (kill and counter do not also add +6); no passive drain. A cast spends cost. Client draws only: thin gold bar 44 x 4 inside `HealthBadge` under the diamond (x 74, y 49 at 568 x 320), clear of the thumb arcs; proof attributes `HudCharge`, `HudGiftId`, `HudGiftCooldown`, `HudPatronPick`.
+- **Patrons:** pick at the hub kiosk Signal panel through `Net.PickPatron`, free; the server validates the id and refuses inside a trial (`reason = "trial"`); saved as `patronPick` default `"none"`; no pick = no active gift, normal play; trial member locks pick and equipped gift. Save v7: `Config.DataStoreVersion = 7`, `Progress.Version = 7`, `Migrations.VERSION = 7`; `v6ToV7` sets `patronPick = "none"` and keeps Marks, clears, stats, gifts, records, pages and unknown fields. `Config.BuildTrialTwoRework` stays `false`.
+- **Input:** Gift is keyboard **R** and gamepad **ButtonR3** (right stick click), glyphs `R` / `R3` / touch `GIFT`; `InputMap` now has 12 actions; controls list and hint lines include `R Gift` / `R3 Gift`.
+- **TrialAction Gift:** the client sends intent only; server `handleGift` checks phase, Patron, equipped gift, cooldown and Charge through `GiftData.canCast`, plants the ring at the server's own root (ground = root.Y - 3.0), and never reads target, position or damage. Refusal log `[Gift] refused ... reason=<state|patron|gift|cooldown|charge> pick=... charge=... cooldownLeft=...`; cast log `[Gift] cast ... chargeBefore/After cost=40 cooldown=14 ringLife=4 slow=0.25 radius=4 ringId=1`.
+- **Signal panel:** Kiosk or K opens `StatsPanel`; wide panels (>=500) use two columns (left 354 px stat rows, right 176 px 2 x 2 Patron picker 86 x 44 plus gift slot), portrait stacked. `layoutStats` lays out in visible screen space (subtracts the DeviceSafeInsets origin offset and uses visible height) so `Stats.panelRect(568, 320)` = `{ x = 8, y = 8, w = 552, h = 184 }` lands on screen at 8, 8, bottom 192, clear of the 120 px thumb arcs starting at 200. Gift slot shows gift name, Patron, one summary and `40 Charge // 14s cooldown`.
+- **Lantern Ring end to end:** low kneel 0.5 s in `TrialHands`, camera dip 0.22 studs over 0.45 s, chime and hum loop, no damage, 25% slow to enemies inside (`speedScale 0.75`, no stack; `EnemyBrain` logs each inside/outside transition with `speedBase`, `speedNow`, `slow=0.25`). Ring loop lives through `FxKit` (`FxData.LanternRing`); no new assets.
+- **Strain is NOT shipped:** placeholder `GiftData.Strain = { Enabled = false, PerActiveCast = 1, Threshold = 4, EnemyLifeSeconds = 20 }`; hook comment in `Combat.handleGift` immediately after a successful cast, ready for the next round.
+- **Tests:** new `tests/round122.spec.luau` plus updates to `round117`, `round120`, `round121`, `progress`, `profile`, `trial` (BUILD 122 pinned) and `scripts/check.sh`. `bash scripts/check.sh` exit 0, ALL CHECKS PASSED; `build/Place_r122.rbxlx` built from final source.
+- **Studio proof on `build/Place_r122.rbxlx`** (Small phone 568 x 320 landscape, visible 568 x 320, dev flag true): Signal panel absolute 8, 8, 552 x 184, `onScreen=true`, `clearRows=true`, `clearPanel=true`; picked Lamplighter (`Patron saved: Lamplighter.`, slot `Lantern Ring // Lamplighter`, `40 Charge // 14s cooldown`). Trial HUD: `HudCharge=0`, `HudGiftId=lantern_ring`, `HudPatronPick=lamplighter`, `GiftButton` 48 x 48 at 320, 209 caption `40 14s`, `GiftChargeBar` 44 x 4 at 74, 49. Short cast at Charge 0: log `reason=charge pick=lamplighter charge=0 cooldownLeft=0.00`, toast `Lantern Ring needs 40 Charge.`. Fight to Charge 47; cast: log `chargeBefore=47 chargeAfter=7 cost=40 cooldown=14 ringLife=4 slow=0.25 radius=4 ringId=1`; HUD Charge 7, cooldown 13.77, toast `Lantern Ring planted. 40 Charge spent. Ring holds 4 s.`; second cast refused at `cooldownLeft=13.40 reason=cooldown`, toast `Lantern Ring is cooling down.`. Ring `FxFireParts=16` at t=0.15 s (cooldown 13.98) through t=3.86 s (10.28), first zero t=4.11 s (10.06): wall span 3.96 s, cooldown-derived 3.92 s. Slow inside: Silt 8.00 -> 6.00, Moth 11.00 -> 8.25 (`slow=0.25`); after expiry outside: 8.00 and 11.00; 7 enemies in and out, Charge unchanged 7, no damage. Local unpublished file used memory fallback save (no place ID); no script errors. Details `docs/design/bugfix-log-round122.md`.
+- **Publish and live stamp:** published BUILD 122 to place `72188282576032` (`universeId 10795591317`, `persistedToCloud: true`); live join read **BUILD 122** at 1280x901 and 1920x1080 (`~/Pictures/v122_stamp_both_sizes.png`).
+- Weakest thing a player would notice: picking Tallyman or Moth shows a live gift button with that Patron's cost and cooldown, but the active gift behaviour is not wired yet, so pressing Gift with enough Charge refuses as not wired yet; only Lamplighter's Lantern Ring casts this round.

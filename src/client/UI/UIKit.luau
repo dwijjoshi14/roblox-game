@@ -714,6 +714,10 @@ function UIKit.icon(parent: Instance, name: string, iconName: string, size: numb
 	elseif iconName == "bandage" then
 		bar("CrossH", math.floor(s * 0.56), math.max(2, math.floor(s * 0.16)), c, c, 0, true)
 		bar("CrossV", math.max(2, math.floor(s * 0.16)), math.floor(s * 0.56), c, c, 0, true)
+	elseif iconName == "lantern" or iconName == "gift" then
+		bar("LanternBody", math.floor(s * 0.34), math.floor(s * 0.36), c, c + s * 0.06, 0, true)
+		bar("LanternCap", math.floor(s * 0.48), math.max(2, math.floor(s * 0.12)), c, c - s * 0.18, 0, true)
+		bar("LanternLoop", math.floor(s * 0.22), math.max(2, math.floor(s * 0.1)), c, c - s * 0.3, 0, true, true)
 	elseif iconName == "pause" then
 		bar("PauseL", math.max(2, math.floor(s * 0.16)), math.floor(s * 0.52), c - s * 0.16, c, 0, true)
 		bar("PauseR", math.max(2, math.floor(s * 0.16)), math.floor(s * 0.52), c + s * 0.16, c, 0, true)

@@ -40,6 +40,8 @@ export type Enemy = {
 	snuffLock: number?,
 	-- Round 53: true on the wave 3 Trial Two Loam at SpanEdge (the Warden).
 	warden: boolean,
+	-- Round 122 GFT-01: true while inside a Lantern Ring (logs speed changes).
+	giftSlowed: boolean?,
 }
 
 export type DyingEnemy = {
@@ -167,6 +169,18 @@ export type Trial = {
 	moveBlockedUntil: number,
 	moveLastDistance: number,
 	moveLastState: string,
+	-- Round 122 GFT-01: server-owned Charge, Patron pick and Lantern Ring.
+	charge: number,
+	patronPick: string,
+	equippedGift: string,
+	giftCooldownUntil: number,
+	giftRingUntil: number,
+	giftRingX: number,
+	giftRingY: number,
+	giftRingZ: number,
+	giftRingRadius: number,
+	giftRingSlow: number,
+	giftRingId: number,
 }
 
 export type Room = {

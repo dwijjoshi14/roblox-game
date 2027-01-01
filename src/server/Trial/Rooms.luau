@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local GiftData = require(Shared:WaitForChild("GiftData"))
 local Net = require(Shared:WaitForChild("Net"))
 local Progress = require(Shared:WaitForChild("Progress"))
 local Stats = require(Shared:WaitForChild("Stats"))
@@ -395,6 +396,9 @@ local function makeMember(player: Player, room: Room, trialId: string, def: any,
 	-- Round 121 ST-01: the server derives all four trial numbers from the save's
 	-- bought stat levels once, at join. Nothing here reads the client.
 	local statValues = Stats.trialValues(def, progress.stats)
+	-- Round 122 GFT-01: the saved hub Patron pick chooses the active gift.
+	local patronPick = GiftData.normalizePick(progress.patronPick)
+	local activeGift = GiftData.activeFor(patronPick)
 	local trial: Trial = {
 		player = player,
 		room = room,
@@ -475,6 +479,18 @@ local function makeMember(player: Player, room: Room, trialId: string, def: any,
 		moveBlockedUntil = 0,
 		moveLastDistance = 0,
 		moveLastState = "walk",
+		-- Round 122 GFT-01: Charge starts at 0, no cooldown or ring active.
+		charge = 0,
+		patronPick = patronPick,
+		equippedGift = if activeGift ~= nil then activeGift.id else "",
+		giftCooldownUntil = -10,
+		giftRingUntil = 0,
+		giftRingX = 0,
+		giftRingY = 0,
+		giftRingZ = 0,
+		giftRingRadius = 0,
+		giftRingSlow = 0,
+		giftRingId = 0,
 	}
 	return trial
 end

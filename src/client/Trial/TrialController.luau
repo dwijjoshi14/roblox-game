@@ -196,6 +196,8 @@ local EVENT_SOUNDS: { [string]: string } = {
 	[TrialData.Events.Decline] = TrialData.Sounds.Reward,
 	[TrialData.Events.AcceptPatron] = TrialData.Sounds.Confirm,
 	[TrialData.Events.Retry] = TrialData.Sounds.Interact,
+	-- Round 122 GFT-01: Lantern Ring chime on cast (hum is looped by TrialEffects).
+	[TrialData.Events.Gift] = "CUT_SFX_PA_Chime",
 }
 
 local function localPart(): BasePart?
@@ -1336,6 +1338,8 @@ function TrialController.start()
 				sendAction("Search", nil)
 			elseif InputMap.matchesGamepad("Bandage", keyName) then
 				sendAction("Bandage", nil)
+			elseif InputMap.matchesGamepad("Gift", keyName) then
+				sendAction("Gift", nil)
 			elseif InputMap.matchesGamepad("Kiosk", keyName) then
 				if view then
 					view:toggleKiosk()
@@ -1366,6 +1370,8 @@ function TrialController.start()
 			sendAction("Flare", nil)
 		elseif InputMap.matchesKey("Bandage", keyName) then
 			sendAction("Bandage", nil)
+		elseif InputMap.matchesKey("Gift", keyName) then
+			sendAction("Gift", nil)
 		elseif InputMap.matchesKey("Search", keyName) then
 			sendAction("Search", nil)
 		elseif InputMap.matchesKey("Kiosk", keyName) then

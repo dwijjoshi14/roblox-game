@@ -52,8 +52,23 @@ for _, action in InputMap.Actions do
 		keyboardBindings[key] = action.id
 	end
 end
-check("mapping table has eleven actions", actionCount == 11)
-for _, id in { "Move", "Look", "Swing", "Dodge", "Flare", "Pack", "Search", "Bandage", "Kiosk", "Talk", "Menu" } do
+check("mapping table has twelve actions", actionCount == 12)
+for _, id in
+	{
+		"Move",
+		"Look",
+		"Swing",
+		"Dodge",
+		"Flare",
+		"Pack",
+		"Search",
+		"Bandage",
+		"Gift",
+		"Kiosk",
+		"Talk",
+		"Menu",
+	}
+do
 	check(`action {id} exists`, InputMap.ByAction[id] ~= nil)
 	check(`{id} has a glyph for every device`, InputMap.glyph(id, "keyboard") ~= "" or id == "Menu")
 end
@@ -73,6 +88,14 @@ check(
 	InputMap.matchesGamepad("Kiosk", "ButtonL2")
 		and InputMap.matchesGamepad("Talk", "ButtonR2")
 		and InputMap.matchesGamepad("Menu", "ButtonStart")
+)
+check(
+	"round 122 Gift is R and R3",
+	InputMap.matchesKey("Gift", "R")
+		and InputMap.matchesGamepad("Gift", "ButtonR3")
+		and InputMap.glyph("Gift", "keyboard") == "R"
+		and InputMap.glyph("Gift", "gamepad") == "R3"
+		and InputMap.glyph("Gift", "touch") == "GIFT"
 )
 check(
 	"left stick moves and right stick looks",
@@ -103,7 +126,7 @@ check(
 	"TrialData key hints use the shared keyboard glyph line",
 	string.find(
 		read("src/shared/TextData.luau"),
-		'KeyHints = "LMB/F Swing Q Dodge G Flare B Bandage E Search C Pack K Kiosk T Terms"',
+		'KeyHints = "LMB/F Swing Q Dodge G Flare B Heal E Search C Pack R Gift K Kiosk T Talk"',
 		1,
 		true
 	) ~= nil

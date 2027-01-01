@@ -33,6 +33,7 @@ local TrialRoomSites = require(Shared:WaitForChild("TrialRoomSites"))
 local Ease = require(Shared:WaitForChild("Ease"))
 local FxData = require(Shared:WaitForChild("FxData"))
 local FxKit = require(script.Parent.Parent:WaitForChild("Fx"):WaitForChild("FxKit"))
+local AudioDirector = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("AudioDirector"))
 local TrialCamera = require(script.Parent:WaitForChild("TrialCamera"))
 
 local FB = TrialData.Feedback
@@ -446,6 +447,10 @@ function TrialEffects.new(): Effects
 	local dustIndex = 0
 	local damageIndex = 0
 	local elapsedFx = 0
+	-- Round 122 GFT-01: Lantern Ring loop and the low kneel camera dip.
+	local lanternOn = false
+	local lanternEndsAt = 0
+	local kneelUntil = -1
 	-- Round 57: flare light pre-warm window (first 0.15 s of a trial).
 	local prewarmUntil = -1
 	local clockSeconds = TrialData.TrialTwo.Clock.Seconds
@@ -685,6 +690,11 @@ function TrialEffects.new(): Effects
 				fillPart = nil
 			end
 			gutterActive = false
+			lanternOn = false
+			lanternEndsAt = 0
+			kneelUntil = -1
+			fxKit:setLoop("LanternRing", false)
+			AudioDirector.fadeOut("CUT_SFX_Gold_Window_Hum", 0.2)
 			clearStunRings()
 			clearWardenAuras()
 			stopCombatFx()
@@ -1384,8 +1394,20 @@ function TrialEffects.new(): Effects
 	-- Round 55: advance the pooled combat FX, the gift pulse, the deck light
 	-- (break settle and Warden pulse) and the delayed gift sparks. Every loop
 	-- skips inactive entries with one boolean test and writes nothing.
+	local function updateLanternRing()
+		if not lanternOn then
+			return
+		end
+		if elapsedFx >= lanternEndsAt then
+			lanternOn = false
+			fxKit:setLoop("LanternRing", false)
+			AudioDirector.fadeOut("CUT_SFX_Gold_Window_Hum", 0.35)
+		end
+	end
+
 	local function updateFx(dt: number)
 		updateFireWall()
+		updateLanternRing()
 		fxKit:update(dt)
 		-- Round 57: pre-warm the flare light and core for the first 0.15 s of a
 		-- trial, so the renderer builds the flare light path during the fade-in
@@ -1621,6 +1643,12 @@ function TrialEffects.new(): Effects
 				sample.kickRoll * shake
 			)
 			else CFrame.identity
+		-- Round 122 GFT-01: a short low kneel dip (0.45 s) when a Gift is cast.
+		local kneelLeft = kneelUntil - elapsedFx
+		if kneelLeft > 0 then
+			local t = 1 - math.clamp(kneelLeft / 0.45, 0, 1)
+			offset = offset * CFrame.new(0, -0.22 * math.sin(t * math.pi), 0)
+		end
 		updateOverlay(sample)
 		updateLamps()
 		updateWarmLamps()
@@ -1714,6 +1742,23 @@ function TrialEffects.new(): Effects
 		elseif eventName == TrialData.Events.CoreCut then
 			-- Round 55: a teammate cut the core: the one flare gift lands here.
 			flareGiftFx()
+		elseif eventName == TrialData.Events.Gift then
+			-- Round 122 GFT-01: Lantern Ring plant. The server sends the ring
+			-- centre and end time; FxKit draws the flat gold ring loop, the hum
+			-- loops for the same life, and the camera dips with the kneel.
+			local rx = if typeof(data.ringX) == "number" then data.ringX else 0
+			local ry = if typeof(data.ringY) == "number" then data.ringY else 0
+			local rz = if typeof(data.ringZ) == "number" then data.ringZ else 0
+			local life = 4
+			if typeof(data.ringEndsAt) == "number" and data.ringEndsAt > 0 then
+				life = math.clamp(data.ringEndsAt - workspace:GetServerTimeNow(), 0.05, 10)
+			end
+			fxKit:setLoop("LanternRing", true, Vector3.new(rx, ry, rz))
+			lanternOn = true
+			lanternEndsAt = elapsedFx + life
+			AudioDirector.fadeIn("CUT_SFX_Gold_Window_Hum", 0.25, { Volume = 0.7 })
+			TrialFeedback.requestKick(state, 0.09, 0.28)
+			kneelUntil = elapsedFx + 0.45
 		end
 		if
 			eventName == TrialData.Events.Wave
@@ -1853,6 +1898,11 @@ function TrialEffects.new(): Effects
 				fillPart = nil
 			end
 			gutterActive = false
+			lanternOn = false
+			lanternEndsAt = 0
+			kneelUntil = -1
+			fxKit:setLoop("LanternRing", false)
+			AudioDirector.fadeOut("CUT_SFX_Gold_Window_Hum", 0.2)
 			clearStunRings()
 			loamSteps = {}
 			lowHealth = false

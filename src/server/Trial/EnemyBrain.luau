@@ -12,6 +12,7 @@
 local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local EnemyNet = require(Shared:WaitForChild("EnemyNet"))
+local GiftData = require(Shared:WaitForChild("GiftData"))
 local Net = require(Shared:WaitForChild("Net"))
 local TrialData = require(Shared:WaitForChild("TrialData"))
 local TrialLogic = require(Shared:WaitForChild("TrialLogic"))
@@ -149,6 +150,7 @@ local function spawnEnemy(room: Room, wave: number, kind: string, pointName: str
 		bob = id * 0.7,
 		hurtLeft = 0,
 		warden = warden == true,
+		giftSlowed = false,
 	}
 	-- Round 55: replicated flag so the client can give the Warden a presence
 	-- read on spawn and a core cut read when it falls. No extra part or light.
@@ -384,6 +386,21 @@ local function updateDying(room: Room, dt: number)
 end
 
 local function updateEnemies(room: Room, dt: number)
+	-- Round 122 GFT-01: active Lantern Rings in this room. Any enemy inside is
+	-- slowed 25% while it stays in the ring; no stack, server owns the number.
+	local nowClock = os.clock()
+	local rings: { GiftData.Ring } = {}
+	for _, member in room.members do
+		if member.giftRingUntil > nowClock and member.giftRingRadius > 0 then
+			table.insert(rings, {
+				x = member.giftRingX,
+				z = member.giftRingZ,
+				radius = member.giftRingRadius,
+				slow = member.giftRingSlow,
+				untilAt = member.giftRingUntil,
+			})
+		end
+	end
 	for i = #room.enemies, 1, -1 do
 		local enemy = room.enemies[i]
 		if enemy == nil then
@@ -404,6 +421,17 @@ local function updateEnemies(room: Room, dt: number)
 		if target == nil or targetPos == nil then
 			continue
 		end
+		local speedScale = GiftData.speedScale(rings, enemy.pos.X, enemy.pos.Z, nowClock)
+		local slowedNow = speedScale < 0.999
+		if slowedNow ~= (enemy.giftSlowed == true) then
+			enemy.giftSlowed = slowedNow
+			print(
+				`[Gift] enemy={enemy.id} kind={enemy.kind} insideRing={tostring(slowedNow)} speedBase={string.format(
+					"%.2f",
+					edef.Speed
+				)} speedNow={string.format("%.2f", edef.Speed * speedScale)} slow=0.25`
+			)
+		end
 		-- Round 105: Soot hunts the nearest lit Wick Post and snuffs it. With
 		-- no lit post it falls through to the normal Silt chase.
 		if
@@ -417,7 +445,7 @@ local function updateEnemies(room: Room, dt: number)
 			local postIndex, postPos = nearestLitPost(room, enemy.pos)
 			if postIndex ~= nil and postPos ~= nil then
 				enemy.attackCooldown = 0
-				moveEnemy(room, enemy, Vector3.new(postPos.X, 0, postPos.Z), dt, edef.Speed)
+				moveEnemy(room, enemy, Vector3.new(postPos.X, 0, postPos.Z), dt, edef.Speed * speedScale)
 				faceEnemy(enemy, postPos)
 				if flatDistance(enemy.pos, postPos) <= 1.3 then
 					room.wickLit[postIndex] = false
@@ -506,7 +534,7 @@ local function updateEnemies(room: Room, dt: number)
 				enemy.attackCooldown -= dt
 			end
 			local aim = aimPoint(room, enemy, targetPos)
-			moveEnemy(room, enemy, aim, dt, edef.Speed)
+			moveEnemy(room, enemy, aim, dt, edef.Speed * speedScale)
 			local sameZone = if room.trialId == "trial-one"
 					or room.trialId == "trial-three"
 					or room.twoRework

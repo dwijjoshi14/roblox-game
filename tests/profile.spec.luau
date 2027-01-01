@@ -650,7 +650,7 @@ do
 	local record = h.dataService.get(player)
 	check(
 		"corrupt payload progress defaults",
-		record ~= nil and record.data.progress.version == 6 and record.data.hasSave == false
+		record ~= nil and record.data.progress.version == 7 and record.data.hasSave == false
 	)
 	check("corrupt raw payload kept under backup key", h.saved["User_404_backup"] == "not a table")
 	local backupSeen = false
@@ -685,7 +685,7 @@ do
 	check(
 		"partial payload loads defaults",
 		partialRecord ~= nil
-			and partialRecord.data.progress.version == 6
+			and partialRecord.data.progress.version == 7
 			and partialRecord.data.progress.checkpoint == ""
 	)
 	check("partial raw payload kept under backup key", h2.saved["User_405_backup"].progress == "broken")
@@ -741,7 +741,7 @@ do
 	check("old v4 save is not treated as corrupt", h.saved["User_406_backup"] == nil)
 	check(
 		"old v4 save migrates to version 6",
-		record ~= nil and record.data.version == 6 and record.data.progress.version == 6
+		record ~= nil and record.data.version == 7 and record.data.progress.version == 7
 	)
 	if record then
 		local p = record.data.progress
@@ -772,8 +772,8 @@ do
 	check(
 		"re-saved profile stays v6 and keeps unknown fields",
 		stored ~= nil
-			and stored.version == 6
-			and stored.progress.version == 6
+			and stored.version == 7
+			and stored.progress.version == 7
 			and stored.unknownProfile == "keep-profile"
 			and stored.progress.customProgress == "keep-progress"
 			and stored.progress.trials["trial-one"].clears == 2
@@ -839,7 +839,7 @@ do
 	)
 	check(
 		"recovery saved v6 with local progress",
-		h.saved["User_407"].progress.version == 6 and h.saved["User_407"].progress.marks == 777
+		h.saved["User_407"].progress.version == 7 and h.saved["User_407"].progress.marks == 777
 	)
 	check(
 		"recovered lock is owned, not tombstone",

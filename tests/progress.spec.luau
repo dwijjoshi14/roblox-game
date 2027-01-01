@@ -190,7 +190,7 @@ local v4ReadoutShape = {
 	},
 }
 local v1Migrated = Migrations.migrateProfile(v1Shape, 1700000000)
-check("v1 migrates to profile v6", v1Migrated.version == 6 and v1Migrated.progress.version == 6)
+check("v1 migrates to profile v6", v1Migrated.version == 7 and v1Migrated.progress.version == 7)
 check(
 	"v1 keeps settings, joins, times",
 	v1Migrated.settings.ReduceMotion == true
@@ -208,7 +208,7 @@ check(
 local v2Migrated = Migrations.migrateProfile(v2Shape, 1700000000)
 check(
 	"v2 keeps cutsceneSeen and stays empty progress",
-	v2Migrated.version == 6
+	v2Migrated.version == 7
 		and v2Migrated.cutsceneSeen == true
 		and v2Migrated.hasSave == false
 		and v2Migrated.progress.checkpoint == ""
@@ -216,7 +216,7 @@ check(
 local v3EarlyMigrated = Migrations.migrateProfile(v3EarlyShape, 1700000000)
 check(
 	"v3 early progress keeps marks, checkpoint and gifts",
-	v3EarlyMigrated.version == 6
+	v3EarlyMigrated.version == 7
 		and v3EarlyMigrated.progress.marks == 120
 		and v3EarlyMigrated.progress.checkpoint == "chapter1.wave2"
 		and v3EarlyMigrated.progress.gifts[1] == "Gift of the Lamp"
@@ -246,7 +246,7 @@ check(
 local v4Migrated = Migrations.migrateProfile(v4Shape, 1700000000)
 check(
 	"v4 keeps trial three fields, flat mirrors and unknown fields",
-	v4Migrated.version == 6
+	v4Migrated.version == 7
 		and v4Migrated.futureProfileField == "keep-me"
 		and v4Migrated.progress.futureProgressField.nested == true
 		and v4Migrated.progress.trialThreeBestSeconds == 0
@@ -268,7 +268,7 @@ check(
 		and readoutMigrated.progress.trialThreeClearCount == 0
 		and readoutMigrated.progress.trialThreeBestSeconds == 0
 )
-check("fresh nil profile migrates to v6", Migrations.migrateProfile(nil, 1700000000).progress.version == 6)
+check("fresh nil profile migrates to v6", Migrations.migrateProfile(nil, 1700000000).progress.version == 7)
 local corruptOk, corruptReason = Migrations.inspect({ version = 5, progress = "broken" })
 check("corrupt payload is rejected with a reason", corruptOk == false and corruptReason == "progress is not a table")
 local badStringOk, badStringReason = Migrations.inspect("corrupt")
@@ -278,12 +278,12 @@ check(
 )
 check(
 	"corrupt payload sanitizes to defaults",
-	Progress.sanitize("corrupt").version == 6 and Progress.sanitize("corrupt").checkpoint == ""
+	Progress.sanitize("corrupt").version == 7 and Progress.sanitize("corrupt").checkpoint == ""
 )
 local v6 = Progress.sanitize(v4Migrated.progress)
 check(
 	"v6 trials, records, pages and zero stats survive a sanitize round trip",
-	v6.version == 6
+	v6.version == 7
 		and v6.stats.health == 0
 		and v6.stats.speed == 0
 		and v6.stats.recovery == 0

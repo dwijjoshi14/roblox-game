@@ -34,6 +34,8 @@ export type Layout = {
 	bandageBtn: Rect,
 	-- Round 48: phone dodge button in the free slot above PACK. Zero on desktop.
 	dodgeBtn: Rect,
+	-- Round 122 GFT-01: Gift button, round in the thumb arc, text on desktop.
+	giftBtn: Rect,
 	window: Rect,
 	movePad: Rect,
 	moveKnob: Rect,
@@ -311,6 +313,15 @@ local function computeDesktop(width: number, height: number, panelOpen: boolean,
 	local kioskBtn = rect(INSET, btnY, kioskW, BTN_H)
 	local searchBtn = rect(kioskBtn.x + kioskW + GDIM, btnY, searchW, BTN_H)
 	local strikeBtn = rect(clusterX, btnY, strikeW, BTN_H)
+	-- Round 122 GFT-01: Gift sits after SEARCH when the bottom row fits; on a
+	-- narrow desktop window it lifts one row above the right end of the row.
+	local giftBtn
+	local giftInlineX = searchBtn.x + searchW + GDIM
+	if giftInlineX + 76 + GDIM <= clusterX then
+		giftBtn = rect(giftInlineX, btnY, 76, BTN_H)
+	else
+		giftBtn = rect(width - INSET - 76, btnY - BTN_H - GDIM, 76, BTN_H)
+	end
 	local flareBtn = rect(clusterX + strikeW + GDIM, btnY, flareW, BTN_H)
 	local bandageBtn = rect(clusterX + strikeW + GDIM + flareW + GDIM, btnY, bandageW, BTN_H)
 
@@ -334,6 +345,7 @@ local function computeDesktop(width: number, height: number, panelOpen: boolean,
 		flareBtn = flareBtn,
 		bandageBtn = bandageBtn,
 		dodgeBtn = zero(),
+		giftBtn = giftBtn,
 		window = modalRect(width, height),
 		movePad = zero(),
 		moveKnob = zero(),
@@ -437,6 +449,16 @@ local function computeTouch(width: number, height: number, panelOpen: boolean, c
 	local dodgeH = math.clamp(dodgeGap, TOUCH_MIN, 64)
 	local dodgeY = rowBottom + math.max(0, math.min(GDIM, dodgeGap - dodgeH))
 	local dodgeBtn = rect(packBtn.x, dodgeY, 92, dodgeH)
+	-- Round 122 GFT-01: Gift button joins the thumb arc. Landscape puts it left
+	-- of PACK, directly above SEARCH; portrait puts it directly above PACK. Both
+	-- clear DODGE, PACK, SEARCH and the move pad at 568 x 320 and 568 x 276.
+	local giftSize = 48
+	local giftBtn
+	if landscape then
+		giftBtn = rect(searchBtn.x, searchBtn.y - GDIM - giftSize, giftSize, giftSize)
+	else
+		giftBtn = rect(packBtn.x, packBtn.y - GDIM - giftSize, giftSize, giftSize)
+	end
 
 	return {
 		touch = true,
@@ -455,6 +477,7 @@ local function computeTouch(width: number, height: number, panelOpen: boolean, c
 		flareBtn = flareBtn,
 		bandageBtn = bandageBtn,
 		dodgeBtn = dodgeBtn,
+		giftBtn = giftBtn,
 		window = modalRect(width, height),
 		movePad = movePad,
 		moveKnob = moveKnob,
@@ -500,12 +523,13 @@ function TrialLayout.validate(layout: Layout, W: number, H: number): { string }
 		strikeBtn = layout.strikeBtn,
 		flareBtn = layout.flareBtn,
 		bandageBtn = layout.bandageBtn,
+		giftBtn = layout.giftBtn,
 	}
 	if layout.touch then
 		interactive.packBtn = layout.packBtn
 		interactive.dodgeBtn = layout.dodgeBtn
 	end
-	local buttonNames = { "readBtn", "kioskBtn", "searchBtn", "strikeBtn", "flareBtn", "bandageBtn" }
+	local buttonNames = { "readBtn", "kioskBtn", "searchBtn", "strikeBtn", "flareBtn", "bandageBtn", "giftBtn" }
 	local all: { [string]: Rect } = {
 		bar = layout.bar,
 		timer = layout.timer,
@@ -520,6 +544,7 @@ function TrialLayout.validate(layout: Layout, W: number, H: number): { string }
 		strikeBtn = layout.strikeBtn,
 		flareBtn = layout.flareBtn,
 		bandageBtn = layout.bandageBtn,
+		giftBtn = layout.giftBtn,
 	}
 	local names = {
 		"bar",
@@ -535,8 +560,10 @@ function TrialLayout.validate(layout: Layout, W: number, H: number): { string }
 		"strikeBtn",
 		"flareBtn",
 		"bandageBtn",
+		"giftBtn",
 	}
-	local boxes = { "bar", "readBtn", "panel", "kioskBtn", "searchBtn", "strikeBtn", "flareBtn", "bandageBtn" }
+	local boxes =
+		{ "bar", "readBtn", "panel", "kioskBtn", "searchBtn", "strikeBtn", "flareBtn", "bandageBtn", "giftBtn" }
 	if layout.touch then
 		all.movePad = layout.movePad
 		all.moveKnob = layout.moveKnob
@@ -587,6 +614,7 @@ function TrialLayout.validate(layout: Layout, W: number, H: number): { string }
 				"packBtn",
 				"pauseBtn",
 				"dodgeBtn",
+				"giftBtn",
 			}
 		do
 			if layout[name].w < TOUCH_MIN or layout[name].h < TOUCH_MIN then
@@ -603,6 +631,7 @@ function TrialLayout.validate(layout: Layout, W: number, H: number): { string }
 				"bandageBtn",
 				"packBtn",
 				"dodgeBtn",
+				"giftBtn",
 				"movePad",
 				"pauseBtn",
 			}

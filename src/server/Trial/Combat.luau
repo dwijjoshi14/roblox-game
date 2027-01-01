@@ -5,7 +5,9 @@
 ]]
 local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local GiftData = require(Shared:WaitForChild("GiftData"))
 local Progress = require(Shared:WaitForChild("Progress"))
+local TextData = require(Shared:WaitForChild("TextData"))
 local TrialData = require(Shared:WaitForChild("TrialData"))
 local TrialLogic = require(Shared:WaitForChild("TrialLogic"))
 local TrialCold = require(Shared:WaitForChild("TrialCold"))
@@ -383,6 +385,16 @@ local function coreCut(room: Room, killer: Trial)
 	end
 end
 
+-- Round 122 GFT-01: Charge only goes up from landed baton events; the cap
+-- (100) and every gain (6 / 10 / 25) live in GiftData. No drain over time.
+local function addCharge(trial: Trial, reason: string): ()
+	local before = trial.charge
+	trial.charge = GiftData.addCharge(trial.charge, reason)
+	if trial.charge ~= before then
+		trial.dirty = true
+	end
+end
+
 local function handleSwing(player: Player, trial: Trial, fromBuffer: boolean?)
 	if trial.phase ~= "Active" then
 		return
@@ -506,6 +518,8 @@ local function handleSwing(player: Player, trial: Trial, fromBuffer: boolean?)
 		enemy.hp = 0
 		local warden = enemy.warden == true
 		removeEnemyAt(room, bestIndex, true)
+		-- Round 122 GFT-01: a kill adds 10 Charge (cap 100).
+		addCharge(trial, "kill")
 		setEvent(trial, TrialData.Events.Kill)
 		-- Round 53: cutting the Warden's core pays the room, once per run.
 		if warden then
@@ -542,6 +556,8 @@ local function handleSwing(player: Player, trial: Trial, fromBuffer: boolean?)
 			-- Suppressed by a boss phase, or already staggered: no extra timer.
 			enemy.poise = if action == "already" then 0 else enemy.poiseMax
 		end
+		-- Round 122 GFT-01: counter hit adds 25 Charge, a plain landed hit 6.
+		addCharge(trial, if counter then "counter" else "hit")
 		trial.poiseBreak = poiseBroken
 		emitMotes(setFor(room), hitPos, TrialData.Feedback.HitMotes)
 		if poiseBroken and broadcastEnemies ~= nil then
@@ -834,7 +850,87 @@ end
 
 local Combat = {}
 
+-- Round 122 GFT-01: cast the equipped active gift. The client sends only the
+-- Gift action; the server checks Patron, equipped gift, trial state, cooldown
+-- and Charge, then plants the Lantern Ring at the server's own feet position.
+local function handleGift(player: Player, trial: Trial): ()
+	if trial.phase ~= "Active" then
+		return
+	end
+	local now = os.clock()
+	local gift = GiftData.activeFor(trial.patronPick)
+	local cooldownLeft = math.max(0, trial.giftCooldownUntil - now)
+	local ok, reason = GiftData.canCast({
+		phase = trial.phase,
+		patronPick = trial.patronPick,
+		equippedGift = trial.equippedGift,
+		charge = trial.charge,
+		cooldownLeft = cooldownLeft,
+	})
+	if not ok then
+		local line = TextData.Gift.RefuseState
+		if reason == "patron" then
+			line = TextData.Gift.RefusePatron
+		elseif reason == "gift" then
+			line = if gift ~= nil and trial.equippedGift ~= ""
+				then string.gsub(TextData.Gift.NotReady, "{name}", gift.name)
+				else TextData.Gift.RefuseGift
+		elseif reason == "cooldown" and gift ~= nil then
+			line = string.gsub(TextData.Gift.RefuseCooldown, "{name}", gift.name)
+		elseif reason == "charge" and gift ~= nil then
+			line = string.gsub(TextData.Gift.RefuseCharge, "{name}", gift.name)
+			line = string.gsub(line, "{cost}", tostring(gift.cost))
+		end
+		print(
+			`[Gift] refused player={player.Name} reason={reason} pick={trial.patronPick} charge={trial.charge} cooldownLeft={string.format(
+				"%.2f",
+				cooldownLeft
+			)}`
+		)
+		say(trial, line)
+		setEvent(trial, TrialData.Events.Error)
+		return
+	end
+	if gift == nil then
+		return
+	end
+	if gift.id ~= "lantern_ring" then
+		-- Data for the other gifts ships in GiftData now; behaviour comes later.
+		print(`[Gift] refused player={player.Name} reason=not_ready gift={gift.id}`)
+		say(trial, string.gsub(TextData.Gift.NotReady, "{name}", gift.name))
+		setEvent(trial, TrialData.Events.Error)
+		return
+	end
+	local root = rootOf(player)
+	if root == nil then
+		return
+	end
+	local effect: any = gift.effect
+	local chargeBefore = trial.charge
+	trial.charge = GiftData.spendCharge(trial.charge, gift.cost)
+	trial.giftCooldownUntil = now + gift.cooldown
+	-- Lantern Ring: plant at the server's own feet, lives 4 s, radius 4, slow 25%.
+	trial.giftRingUntil = now + effect.duration
+	trial.giftRingX = root.Position.X
+	trial.giftRingY = root.Position.Y - 3.0
+	trial.giftRingZ = root.Position.Z
+	trial.giftRingRadius = effect.radius
+	trial.giftRingSlow = effect.slow
+	trial.giftRingId += 1
+	trial.dirty = true
+	-- Strain hook (next round): after a successful active cast, add
+	-- GiftData.Strain.PerActiveCast here and run the Threshold 4 Watcher check.
+	local castLine = string.gsub(TextData.Gift.CastLine, "{cost}", tostring(gift.cost))
+	castLine = string.gsub(castLine, "{duration}", tostring(effect.duration))
+	say(trial, castLine)
+	setEvent(trial, TrialData.Events.Gift)
+	print(
+		`[Gift] cast player={player.Name} gift={gift.id} chargeBefore={chargeBefore} chargeAfter={trial.charge} cost={gift.cost} cooldown={gift.cooldown} ringLife={effect.duration} slow={effect.slow} radius={effect.radius} ringId={trial.giftRingId}`
+	)
+end
+
 function Combat.install(S: any)
+	S.handleGift = handleGift
 	S.failMember = failMember
 	S.clearRun = clearRun
 	S.placeFlat = placeFlat

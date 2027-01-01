@@ -24,8 +24,9 @@ SignalRules.HealthLowRatio = 0.3
 SignalRules.HealthArcSegments = 24
 SignalRules.FlarePipMax = 5
 SignalRules.BandagePipMax = 1
--- Visual diameters of the six keeper buttons in the right thumb arc, largest
--- nearest the thumb: baton, dodge, flare, pack, search, bandage.
+-- Visual diameters of the keeper buttons in the right thumb arc, largest
+-- nearest the thumb: baton, dodge, flare, pack, search, bandage. Round 122 adds
+-- the Gift button at 48 px, same ring treatment.
 SignalRules.ArcSizes = table.freeze({
 	swing = 88,
 	dodge = 56,
@@ -33,6 +34,7 @@ SignalRules.ArcSizes = table.freeze({
 	pack = 46,
 	search = 44,
 	bandage = 42,
+	gift = 48,
 })
 
 -- Announcement holds for under 2.5 s in total. 0.3 s in, line draws across,

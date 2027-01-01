@@ -5,6 +5,7 @@
 --]]
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Ease = require(Shared:WaitForChild("Ease"))
+local GiftData = require(Shared:WaitForChild("GiftData"))
 local Palette = require(Shared:WaitForChild("Palette"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local TextData = require(Shared:WaitForChild("TextData"))
@@ -31,6 +32,19 @@ function Refresh.build(V: any)
 	V.updateButtonStates = function(force: boolean)
 		local phaseActive = V.snapshot.phase == "Active" and not V.controlsBlocked
 		local bandageTotal = V.snapshot.bandage + (V.snapshot.foundBandages or 0)
+		-- Round 122 GFT-01: Charge, cost and cooldown come from the server snapshot.
+		local grantCopy = TextData.Gift
+		local giftDef = GiftData.find(tostring(V.snapshot.giftId or ""))
+		local giftOn = giftDef ~= nil and giftDef.type == "active"
+		local giftCost = if typeof(V.snapshot.giftCost) == "number" and V.snapshot.giftCost > 0
+			then V.snapshot.giftCost
+			else (if giftDef ~= nil then giftDef.cost else 0)
+		local giftCd = if typeof(V.snapshot.giftCooldown) == "number" and V.snapshot.giftCooldown > 0
+			then V.snapshot.giftCooldown
+			else (if giftDef ~= nil then giftDef.cooldown else 0)
+		local giftUntil = if typeof(V.snapshot.giftCooldownUntil) == "number" then V.snapshot.giftCooldownUntil else 0
+		local giftLeft = math.max(0, giftUntil - workspace:GetServerTimeNow())
+		local charge = if typeof(V.snapshot.charge) == "number" then V.snapshot.charge else 0
 		local ready = {
 			swing = phaseActive,
 			dodge = phaseActive,
@@ -38,23 +52,51 @@ function Refresh.build(V: any)
 			pack = phaseActive,
 			search = phaseActive and (V.snapshot.trialId or "trial-one") ~= "trial-two",
 			bandage = phaseActive and bandageTotal > 0 and V.snapshot.health < V.snapshot.maxHealth,
+			gift = phaseActive and giftOn and charge >= giftCost,
 		}
 		local anyCooling = false
 		for name, button in V.actionButtons do
-			local remaining, _left = V.cooldownRemaining(name)
-			local cooling = remaining > 0
+			local remaining = 0
+			local cooling = false
+			if name == "gift" then
+				remaining = if giftLeft > 0 and giftCd > 0 then math.clamp(giftLeft / giftCd, 0, 1) else 0
+				cooling = giftLeft > 0
+			else
+				remaining = select(1, V.cooldownRemaining(name))
+				cooling = remaining > 0
+			end
 			if cooling then
 				anyCooling = true
 			end
 			local isReady = ready[name] == true and not cooling
 			local progress = if cooling then 1 - remaining else 0
-			local key = `{name}|{isReady}|{cooling}|{math.floor(progress * 50 + 0.5)}`
+			local meta = ""
+			if name == "gift" and giftOn then
+				if giftLeft > 0 then
+					meta = string.gsub(grantCopy.ButtonCooling, "{cost}", tostring(giftCost))
+					meta = string.gsub(meta, "{left}", tostring(math.ceil(giftLeft)))
+				else
+					meta = string.gsub(grantCopy.ButtonMeta, "{cost}", tostring(giftCost))
+					meta = string.gsub(meta, "{cooldown}", tostring(giftCd))
+				end
+			end
+			local key = `{name}|{isReady}|{cooling}|{math.floor(progress * 50 + 0.5)}|{meta}`
 			if force or key ~= (V.buttonKeys[name] or "") then
 				V.buttonKeys[name] = key
 				Kit.applyButtonState(button, isReady, if cooling then remaining else 0, progress)
+				if name == "gift" then
+					if V.touchMode and V.giftCaption then
+						V.giftCaption.Text = if giftOn then meta else ""
+						V.giftCaption.TextColor3 = if isReady then GOLD else CYAN
+					else
+						V.giftBtn.Text = if giftOn
+							then grantCopy.Button .. "\n" .. meta
+							else grantCopy.Button .. "\n" .. grantCopy.ButtonNone
+					end
+				end
 			end
 		end
-		V.cooldownActiveNow = anyCooling
+		V.cooldownActiveNow = anyCooling or (giftOn and giftLeft > 0)
 	end
 	V.tickButtons = function()
 		if V.cooldownActiveNow then
@@ -125,6 +167,13 @@ function Refresh.build(V: any)
 		local bandageTotal = V.snapshot.bandage + (V.snapshot.foundBandages or 0)
 		-- Charge pips under the health badge: five flare pips then one bandage pip.
 		V.updateChargePips(V.snapshot.flares, bandageTotal)
+		-- Round 122 GFT-01: thin gold Charge bar under the diamond badge.
+		local chargeNow = math.clamp(if typeof(V.snapshot.charge) == "number" then V.snapshot.charge else 0, 0, 100)
+		V.updateChargeBar(chargeNow)
+		V.localPlayer:SetAttribute("HudCharge", math.floor(chargeNow + 0.5))
+		V.localPlayer:SetAttribute("HudChargeRatio", math.floor(chargeNow + 0.5) / 100)
+		V.localPlayer:SetAttribute("HudPatronPick", tostring(V.snapshot.patronPick or "none"))
+		V.localPlayer:SetAttribute("HudGiftId", tostring(V.snapshot.giftId or ""))
 		if not V.touchMode then
 			V.flareBtn.Text = fill(V.Hud.Flares, { flares = V.snapshot.flares })
 			V.flareBtn.TextColor3 = if V.snapshot.flares > 0 then CYAN else SOFT
@@ -140,6 +189,15 @@ function Refresh.build(V: any)
 		end
 		-- Pack (inventory): rows come from the snapshot only.
 		local inTrial = V.snapshot.phase == "Active" or V.snapshot.phase == "Clear" or V.snapshot.phase == "Fail"
+		local giftNow = GiftData.find(tostring(V.snapshot.giftId or ""))
+		V.giftBtn.Visible = inTrial and giftNow ~= nil
+		local giftUntilNow = if typeof(V.snapshot.giftCooldownUntil) == "number"
+			then V.snapshot.giftCooldownUntil
+			else 0
+		V.localPlayer:SetAttribute(
+			"HudGiftCooldown",
+			string.format("%.2f", math.max(0, giftUntilNow - workspace:GetServerTimeNow()))
+		)
 		local invBandages = V.snapshot.bandage + (V.snapshot.foundBandages or 0)
 		-- Round 8 rows: short name, count, one line note, colour chip. The long
 		-- TextData strings stay the source for the name and the note, split on

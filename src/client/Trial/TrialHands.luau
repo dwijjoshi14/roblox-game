@@ -288,6 +288,21 @@ function TrialHands.new(): Hands
 				glow.Enabled = false
 			end
 			return
+		elseif useKind == "Gift" and useT >= 0 then
+			-- Round 122 GFT-01: low kneel. The right hand lowers the baton to the
+			-- floor for 0.5 s while the camera dips a little, then rises.
+			local seconds = 0.5
+			local t = Ease.clamp01(useT / seconds)
+			local down = Ease.outCubic(Ease.clamp01(t / 0.35))
+			local up = Ease.outCubic(Ease.clamp01((t - 0.55) / 0.45))
+			local kneel = down * (1 - up)
+			local cf = grip * CFrame.new(0, -0.38 * kneel, -0.1 * kneel) * CFrame.Angles(math.rad(48) * kneel, 0, 0)
+			place(baton, cf, 0)
+			if useT >= seconds then
+				useKind = ""
+				useT = -1
+			end
+			return
 		end
 
 		-- Swinging the held weapon adds a wrist snap on top of the body swing.
@@ -543,6 +558,10 @@ function TrialHands.new(): Hands
 				useT = 0
 			elseif eventName == TrialData.Events.Flare or eventName == TrialData.Events.Stun then
 				useKind = "Flare"
+				useT = 0
+			elseif eventName == TrialData.Events.Gift then
+				-- Round 122 GFT-01: low kneel while planting the Lantern Ring.
+				useKind = "Gift"
 				useT = 0
 			end
 		end,

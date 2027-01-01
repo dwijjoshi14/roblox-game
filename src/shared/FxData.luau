@@ -38,6 +38,30 @@ export type EmitterSpec = {
 	rate: Count,
 }
 
+export type RingSpec = {
+	radius: number,
+	count: Count,
+	thickness: number,
+	length: number,
+	height: number,
+	color: string,
+	alpha: number,
+	pulse: number,
+	spin: number,
+}
+
+export type ResolvedRing = {
+	radius: number,
+	count: number,
+	thickness: number,
+	length: number,
+	height: number,
+	color: string,
+	alpha: number,
+	pulse: number,
+	spin: number,
+}
+
 export type ResolvedEmitterSpec = {
 	source: string,
 	role: string,
@@ -76,6 +100,7 @@ export type Recipe = {
 	wallWidth: number?,
 	segments: Count?,
 	layers: { FireLayer }?,
+	ring: RingSpec?,
 	emitters: { EmitterSpec }?,
 	stages: { Stage },
 	sound: string?,
@@ -116,6 +141,7 @@ export type ResolvedRecipe = {
 	wallWidth: number?,
 	segments: number?,
 	layers: { FireLayer }?,
+	ring: ResolvedRing?,
 	emitters: { ResolvedEmitterSpec }?,
 	stages: { ResolvedStage },
 	sound: string?,
@@ -684,6 +710,26 @@ local recipes: { [string]: Recipe } = {
 		},
 		stages = {},
 	},
+	-- Round 122 GFT-01: Lantern Ring. A gold ring of flat parts on the floor,
+	-- built as a looping FxKit recipe. LOW keeps 8 dashes, HIGH 16. No new asset.
+	LanternRing = {
+		name = "LanternRing",
+		loop = true,
+		cheap = "8 flat gold dashes in a 4 stud ring, lower alpha pulse",
+		sound = "CUT_SFX_PA_Chime",
+		ring = {
+			radius = 4.0,
+			count = count(8, 12, 16),
+			thickness = 0.16,
+			length = 0.85,
+			height = 0.06,
+			color = "Gold",
+			alpha = 0.9,
+			pulse = 0.14,
+			spin = 0.35,
+		},
+		stages = {},
+	},
 	-- Named reference variants the look sheet asks for.
 	ColdArc = {
 		name = "ColdArc",
@@ -936,6 +982,23 @@ function FxData.resolve(name: string, tier: string?): ResolvedRecipe?
 			then recipe.segments.high
 			else (recipe.segments[t] or recipe.segments.high)
 	end
+	local resolvedRing: ResolvedRing? = nil
+	local recipeRing = recipe.ring
+	if recipeRing ~= nil then
+		resolvedRing = {
+			radius = recipeRing.radius,
+			count = if recipe.fixed == true
+				then recipeRing.count.high
+				else (recipeRing.count[t] or recipeRing.count.high),
+			thickness = recipeRing.thickness,
+			length = recipeRing.length,
+			height = recipeRing.height,
+			color = recipeRing.color,
+			alpha = recipeRing.alpha,
+			pulse = recipeRing.pulse,
+			spin = recipeRing.spin,
+		}
+	end
 	return {
 		name = recipe.name,
 		tier = t,
@@ -943,6 +1006,7 @@ function FxData.resolve(name: string, tier: string?): ResolvedRecipe?
 		wallWidth = recipe.wallWidth,
 		segments = resolvedSegments,
 		layers = resolvedLayers,
+		ring = resolvedRing,
 		emitters = resolvedEmitters,
 		stages = resolvedStages,
 		sound = recipe.sound,
@@ -964,6 +1028,9 @@ function FxData.recipePartCount(name: string, tier: string?): number
 	local total = 0
 	if resolved.loop == true and resolved.layers ~= nil and resolved.segments ~= nil then
 		total += #resolved.layers * resolved.segments
+	end
+	if resolved.loop == true and resolved.ring ~= nil then
+		total += resolved.ring.count
 	end
 	for _, stage in resolved.stages do
 		if stage.draw == "part" then

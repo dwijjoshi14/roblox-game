@@ -629,6 +629,8 @@ TrialData.Events = {
 	Decline = "Decline",
 	AcceptPatron = "AcceptPatron",
 	Retry = "Retry",
+	-- Round 122 GFT-01: Lantern Ring cast and other gift casts.
+	Gift = "Gift",
 }
 
 -- Short lines for the tactical toast strip under the HUD.

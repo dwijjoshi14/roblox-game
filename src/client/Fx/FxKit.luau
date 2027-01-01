@@ -331,13 +331,40 @@ function FxKit.new(hooks: Hooks?): Kit
 
 	local function updateLoopVisuals(loop: LoopState): ()
 		local resolved = loop.resolved
+		local origin = loop.origin
+		local time = loop.age
+		-- Round 122 GFT-01: Lantern Ring recipe: flat gold parts in a circle on
+		-- the floor. The ring spins slowly and pulses alpha; height is flat.
+		local ring = resolved.ring
+		if ring ~= nil then
+			local count = math.max(1, ring.count)
+			local gold = colorFromToken(ring.color)
+			for _, entry in loop.entries do
+				local slot = slots[entry.slot]
+				if slot ~= nil then
+					local part = slot.part
+					local index = (entry.segment - 1) / count
+					local angle = index * math.pi * 2 + time * ring.spin
+					local radius = ring.radius
+					local px = origin.X + math.cos(angle) * radius
+					local pz = origin.Z + math.sin(angle) * radius
+					local py = origin.Y + ring.height * 0.5 + 0.06 + math.sin(time * 2.6 + index * math.pi * 6) * 0.02
+					local tx = -math.sin(angle)
+					local tz = math.cos(angle)
+					part.Size = Vector3.new(ring.thickness, ring.height, ring.length)
+					part.CFrame = CFrame.lookAt(Vector3.new(px, py, pz), Vector3.new(px + tx, py, pz + tz))
+					part.Color = gold
+					local pulse = 0.85 + 0.15 * math.sin(time * 3.2 + index * math.pi * 6)
+					part.Transparency = math.clamp(1 - ring.alpha * pulse, 0, 1)
+				end
+			end
+			return
+		end
 		local layers = resolved.layers
 		local layersCount = if layers ~= nil then #layers else 0
 		local segments = math.max(1, resolved.segments or 1)
 		local wallWidth = resolved.wallWidth or 10.0
 		local segWidth = wallWidth / segments
-		local origin = loop.origin
-		local time = loop.age
 		for _, entry in loop.entries do
 			local layer = if layers ~= nil then layers[entry.layer] else nil
 			if layer ~= nil then
@@ -378,12 +405,14 @@ function FxKit.new(hooks: Hooks?): Kit
 	local function buildLoop(name: string, resolved: FxData.ResolvedRecipe, origin: Vector3): LoopState?
 		local layers = resolved.layers
 		local segments = resolved.segments
-		if layers == nil or segments == nil or segments <= 0 then
+		local ring = resolved.ring
+		if ring == nil and (layers == nil or segments == nil or segments <= 0) then
 			return nil
 		end
 		local loop: LoopState = { resolved = resolved, entries = {}, origin = origin, age = 0, active = true }
-		for layerIndex, layer in layers do
-			for seg = 1, segments do
+		if ring ~= nil then
+			local gold = colorFromToken(ring.color)
+			for seg = 1, ring.count do
 				local slotIndex = acquireSlot(false)
 				if slotIndex == nil then
 					break
@@ -392,8 +421,23 @@ function FxKit.new(hooks: Hooks?): Kit
 				basePart(part)
 				part.Material = Enum.Material.Neon
 				part.Shape = Enum.PartType.Block
-				part.Color = colorFromToken(layer.color)
-				table.insert(loop.entries, { slot = slotIndex, layer = layerIndex, segment = seg })
+				part.Color = gold
+				table.insert(loop.entries, { slot = slotIndex, layer = 0, segment = seg })
+			end
+		else
+			for layerIndex, layer in layers do
+				for seg = 1, segments do
+					local slotIndex = acquireSlot(false)
+					if slotIndex == nil then
+						break
+					end
+					local part = slots[slotIndex].part
+					basePart(part)
+					part.Material = Enum.Material.Neon
+					part.Shape = Enum.PartType.Block
+					part.Color = colorFromToken(layer.color)
+					table.insert(loop.entries, { slot = slotIndex, layer = layerIndex, segment = seg })
+				end
 			end
 		end
 		if #loop.entries == 0 then

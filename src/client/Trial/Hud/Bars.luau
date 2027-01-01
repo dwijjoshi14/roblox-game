@@ -156,6 +156,34 @@ function Bars.build(V: any)
 	V.setChargePips = setPips
 	V.chargePipData = SignalRules.chargePips(TrialData.Flare.Count, 0)
 
+	-- Round 122 GFT-01: thin gold Charge bar under the diamond badge, not a new
+	-- card. It lives inside the badge so it stays clear of the thumb arc.
+	V.giftChargeBack = Instance.new("Frame")
+	V.giftChargeBack.Name = "GiftChargeBar"
+	V.giftChargeBack.BackgroundColor3 = Palette.Night
+	V.giftChargeBack.BackgroundTransparency = 0.35
+	V.giftChargeBack.BorderSizePixel = 0
+	V.giftChargeBack.Position = UDim2.fromOffset(2, 37)
+	V.giftChargeBack.Size = UDim2.fromOffset(44, 4)
+	V.giftChargeBack.ZIndex = 7
+	UIKit.corner(V.giftChargeBack, Theme.Radius.Pill)
+	UIKit.stroke(V.giftChargeBack, 1, Palette.Gold, 0.45)
+	V.giftChargeBack.Parent = V.healthBadge
+	V.giftChargeFill = Instance.new("Frame")
+	V.giftChargeFill.Name = "GiftChargeFill"
+	V.giftChargeFill.BackgroundColor3 = Palette.Gold
+	V.giftChargeFill.BackgroundTransparency = 0
+	V.giftChargeFill.BorderSizePixel = 0
+	V.giftChargeFill.Position = UDim2.fromOffset(0, 0)
+	V.giftChargeFill.Size = UDim2.fromOffset(0, 4)
+	V.giftChargeFill.ZIndex = 8
+	UIKit.corner(V.giftChargeFill, Theme.Radius.Pill)
+	V.giftChargeFill.Parent = V.giftChargeBack
+	V.updateChargeBar = function(charge: number)
+		local ratio = math.clamp(charge / 100, 0, 1)
+		V.giftChargeFill.Size = UDim2.fromOffset(math.floor(44 * ratio + 0.5), 4)
+	end
+
 	V.updateHealthBadge = function(ratio: number, health: number, coldNow: boolean, maxHealth: number?)
 		local low = SignalRules.healthLow(ratio)
 		local mix = SignalRules.healthDangerMix(ratio)
@@ -346,6 +374,15 @@ function Bars.build(V: any)
 		V.pressCooldown("search")
 		V.onAction("Search", nil)
 	end)
+	-- Round 122 GFT-01: Gift button sends intent only. It never starts its own
+	-- cooldown; the server snapshot owns Charge, cooldown and refusals.
+	V.giftBtn = makeButton(V.touchParent, "GiftButton", "GIFT", GOLD, function()
+		if V.controlsBlocked then
+			return
+		end
+		V.onAction("Gift", nil)
+	end)
+	V.giftBtn.Visible = false
 	V.packBtn = makeButton(V.touchParent, "PackButton", V.Hud.Pack, GOLD, function()
 		if V.controlsBlocked then
 			return
@@ -369,11 +406,14 @@ function Bars.build(V: any)
 		end
 	end)
 	V.dodgeBtn.Visible = false
-	for _, b in { V.strikeBtn, V.flareBtn, V.bandageBtn, V.kioskBtn, V.searchBtn, V.readBtn, V.packBtn, V.dodgeBtn } do
+	for _, b in
+		{ V.strikeBtn, V.flareBtn, V.bandageBtn, V.kioskBtn, V.searchBtn, V.readBtn, V.packBtn, V.dodgeBtn, V.giftBtn }
+	do
 		b.ZIndex = 4
 	end
 	V.readBtn.TextSize = 10
 	V.kioskBtn.TextSize = 10
+	V.giftBtn.TextSize = 9
 
 	V.actionButtons = {
 		swing = V.strikeBtn,
@@ -382,6 +422,7 @@ function Bars.build(V: any)
 		pack = V.packBtn,
 		search = V.searchBtn,
 		bandage = V.bandageBtn,
+		gift = V.giftBtn,
 	}
 
 	-- Touch: keeper buttons become round icon-only buttons in the thumb arc,
@@ -395,10 +436,19 @@ function Bars.build(V: any)
 			{ V.packBtn, "pack", sizes.pack },
 			{ V.searchBtn, "search", sizes.search },
 			{ V.bandageBtn, "bandage", sizes.bandage },
+			{ V.giftBtn, "lantern", sizes.gift },
 		}
 		for _, entry in diameters do
 			Kit.decorateRoundButton(entry[1], entry[2], entry[3])
 		end
+		-- Cost and cooldown stay readable on the round Gift button.
+		V.giftCaption = makeLabel(V.giftBtn, "GiftMeta", "", Theme.Font.Mono, 7, GOLD)
+		V.giftCaption.AnchorPoint = Vector2.new(0.5, 1)
+		V.giftCaption.Position = UDim2.new(0.5, 0, 1, -2)
+		V.giftCaption.Size = UDim2.fromOffset(56, 10)
+		V.giftCaption.TextXAlignment = Enum.TextXAlignment.Center
+		V.giftCaption.TextTruncate = Enum.TextTruncate.None
+		V.giftCaption.ZIndex = 9
 	end
 
 	V.hintLabel = makeLabel(V.root, "KeyHints", V.hintLine or V.Hud.KeyHints, Theme.Font.Mono, 10, SOFT)

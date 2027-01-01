@@ -57,6 +57,7 @@ MoveCheck.install(S)
 local trials = Hub.trials
 local limitAction = Hub.limitAction
 local limitBuyStat = RateLimiter.new(6, 1)
+local limitPickPatron = RateLimiter.new(6, 1)
 local send = S.send
 local togglePause = S.togglePause
 local startTrial = S.startTrial
@@ -68,6 +69,7 @@ local handleDodge = S.handleDodge
 local handleFlare = S.handleFlare
 local handleBandage = S.handleBandage
 local handleSearch = S.handleSearch
+local handleGift = S.handleGift
 local handlePatron = S.handlePatron
 local handleAftermath = S.handleAftermath
 local refreshPatronMark = S.refreshPatronMark
@@ -159,6 +161,9 @@ local function onAction(player: Player, action: unknown, value: unknown)
 		handleBandage(player, trial)
 	elseif action == "Search" then
 		handleSearch(player, trial, value)
+	elseif action == "Gift" then
+		-- Round 122 GFT-01: intent only. No target, position or damage is read.
+		handleGift(player, trial)
 	elseif action == "Decline" or action == "AcceptPatron" then
 		handlePatron(player, trial, action, value)
 	elseif action == "AftermathAccept" or action == "AftermathDecline" then
@@ -251,6 +256,45 @@ function TrialService.init()
 		result.cost = Stats.cost(before) or 0
 		result.saved = ok and saved == true
 		result.stats = nextProgress.stats
+		return result
+	end
+	-- Round 122 GFT-01: hub Patron pick. Free, hub only (no active trial), saved
+	-- as v7. The client sends only the Patron id string.
+	Net.PickPatron.OnServerInvoke = function(player: Player, pick: unknown): Net.PatronPickResult
+		local record = DataService.get(player)
+		local current = if record ~= nil then Progress.sanitize(record.data.progress) else Progress.empty()
+		local result: Net.PatronPickResult = {
+			ok = false,
+			reason = "missing",
+			patronPick = current.patronPick,
+			marks = current.marks,
+			saved = false,
+		}
+		if not limitPickPatron.allow(player) or record == nil then
+			return result
+		end
+		if trials[player] ~= nil then
+			result.reason = "trial"
+			return result
+		end
+		local nextProgress, reason = Progress.choosePatron(current, pick, os.time())
+		if nextProgress == nil then
+			result.reason = reason
+			return result
+		end
+		record.data.progress = nextProgress
+		if Progress.isMeaningful(nextProgress) then
+			record.data.hasSave = true
+		end
+		DataService.touch(player)
+		local ok, saved = pcall(function()
+			return DataService.save(player)
+		end)
+		result.ok = true
+		result.reason = ""
+		result.patronPick = nextProgress.patronPick
+		result.marks = nextProgress.marks
+		result.saved = ok and saved == true
 		return result
 	end
 	print("[TrialService] Per-room sets build when a room starts and destroy when it empties")

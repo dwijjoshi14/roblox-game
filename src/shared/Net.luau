@@ -85,6 +85,8 @@ export type SaveProgress = {
 	pages: { [string]: boolean },
 	-- Round 121 ST-01: hub stat levels 0..5.
 	stats: { health: number, speed: number, recovery: number },
+	-- Round 122 GFT-01: hub Patron pick, "none" or lamplighter/tallyman/moth.
+	patronPick: string,
 }
 
 export type StatBuyResult = {
@@ -97,6 +99,15 @@ export type StatBuyResult = {
 	cost: number,
 	saved: boolean,
 	stats: { health: number, speed: number, recovery: number },
+}
+
+export type PatronPickResult = {
+	ok: boolean,
+	-- "" on success, or "patron", "trial", "missing" when refused.
+	reason: string,
+	patronPick: string,
+	marks: number,
+	saved: boolean,
 }
 
 export type ContinuePayload = {
@@ -209,6 +220,21 @@ export type TrialSnapshot = {
 	spanState: string?,
 	tollDue: boolean?,
 	toll: number?,
+	-- Round 122 GFT-01: server-owned Charge, Patron pick and gift state.
+	charge: number?,
+	patronPick: string?,
+	giftId: string?,
+	giftCost: number?,
+	giftCooldown: number?,
+	-- Server clock time when the gift cooldown ends; 0 when ready.
+	giftCooldownUntil: number?,
+	-- Lantern Ring zone, server clock end; 0 when no ring is up.
+	ringId: number?,
+	ringX: number?,
+	ringY: number?,
+	ringZ: number?,
+	ringRadius: number?,
+	ringEndsAt: number?,
 }
 
 local Net = {
@@ -217,6 +243,8 @@ local Net = {
 	SetSetting = getRemote("RemoteFunction", Config.Remotes.SetSetting) :: RemoteFunction,
 	-- Round 121 ST-01: client sends only the stat line name; server validates and spends.
 	BuyStat = getRemote("RemoteFunction", Config.Remotes.BuyStat) :: RemoteFunction,
+	-- Round 122 GFT-01: client sends only the Patron id; server validates and saves.
+	PickPatron = getRemote("RemoteFunction", Config.Remotes.PickPatron) :: RemoteFunction,
 	-- Client -> server notification, no reply
 	Ping = getRemote("RemoteEvent", Config.Remotes.Ping) :: RemoteEvent,
 	-- Server -> client

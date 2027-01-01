@@ -13,8 +13,8 @@ local InputMap = {}
 InputMap.Devices = { "keyboard", "gamepad", "touch" }
 
 InputMap.Text = {
-	keyboard = "LMB/F Swing Q Dodge G Flare B Bandage E Search C Pack K Kiosk T Terms",
-	gamepad = "L Move  R Look  X Swing  B Dodge  Y Flare  A Pack  L1 Search  R1 Bandage  L2 Kiosk  R2 Terms  START Menu",
+	keyboard = "LMB/F Swing Q Dodge G Flare B Bandage E Search C Pack R Gift K Kiosk T Terms",
+	gamepad = "L Move  R Look  X Swing  B Dodge  Y Flare  A Pack  L1 Search  R1 Bandage  R3 Gift  L2 Kiosk  R2 Terms  START Menu",
 	touch = "STICK Move  DRAG Look  TAP Buttons",
 }
 
@@ -80,6 +80,15 @@ InputMap.Actions = {
 		gamepad = { "ButtonR1" },
 		touch = { "BandageButton" },
 		glyph = { keyboard = "B", gamepad = "R1", touch = "BANDAGE" },
+	},
+	{
+		-- Round 122 GFT-01: Gift action. R is free on keyboard and R3 (right stick
+		-- click) is free on gamepad; touch uses the round GiftButton in the arc.
+		id = "Gift",
+		keyboard = { "R" },
+		gamepad = { "ButtonR3" },
+		touch = { "GiftButton" },
+		glyph = { keyboard = "R", gamepad = "R3", touch = "GIFT" },
 	},
 	{
 		id = "Kiosk",

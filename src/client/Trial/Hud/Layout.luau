@@ -91,6 +91,7 @@ function Layout.build(V: any)
 		setRect(V.flareBtn, layout.flareBtn)
 		setRect(V.bandageBtn, layout.bandageBtn)
 		setRect(V.dodgeBtn, layout.dodgeBtn)
+		setRect(V.giftBtn, layout.giftBtn)
 		-- Pack panel: right side, clear of the top bar; USE and CLOSE share its foot.
 		local invW = math.min(300, W - 24)
 		local invH = 158

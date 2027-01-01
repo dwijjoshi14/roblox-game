@@ -11,7 +11,7 @@ local Config = {
 
 	-- DataStore
 	DataStoreName = "PlayerProfile",
-	DataStoreVersion = 6,
+	DataStoreVersion = 7,
 	AutosaveSeconds = 120,
 	-- Studio uses a separate store name, so tests never touch live data.
 	StudioStoreSuffix = "_studio",
@@ -84,6 +84,8 @@ local Config = {
 		SessionNotice = "SessionNotice",
 		-- Round 121 ST-01: hub Stats purchase (RemoteFunction, client sends line only).
 		BuyStat = "BuyStat",
+		-- Round 122 GFT-01: hub Patron pick (RemoteFunction, client sends Patron id only).
+		PickPatron = "PickPatron",
 	},
 } :: any
 

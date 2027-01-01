@@ -360,7 +360,7 @@ TextData.Trial = {
 		InvIronRow = "Iron Baton  -  15 damage",
 		InvSignalRow = "Signal Flare  -  lights the Long Platform",
 		InvMarksRow = "Marks  {marks}  -  spend at the kiosk",
-		KeyHints = "LMB/F Swing Q Dodge G Flare B Bandage E Search C Pack K Kiosk T Terms",
+		KeyHints = "LMB/F Swing Q Dodge G Flare B Heal E Search C Pack R Gift K Kiosk T Talk",
 		Accept = "ACCEPT",
 		Decline = "DECLINE",
 		RideAgain = "RIDE AGAIN",
@@ -559,7 +559,7 @@ TextData.TrialTwo = {
 		InvIronRow = "Iron Baton  -  15 damage",
 		InvSignalRow = "Signal Flare  -  lights the Long Platform",
 		InvMarksRow = "Marks  {marks}  -  spend at the kiosk",
-		KeyHints = "LMB/F Swing Q Dodge G Flare B Bandage E Search C Pack K Kiosk T Terms",
+		KeyHints = "LMB/F Swing Q Dodge G Flare B Heal E Search C Pack R Gift K Kiosk T Talk",
 		KioskTitle = "KIOSK // THE LONG PLATFORM",
 		KioskRow = "{name}  {price} Marks",
 		Buy = "BUY {price}",
@@ -634,7 +634,7 @@ TextData.Hub = {
 -- Round 121 ST-01: hub Stats panel and trial stat readout.
 TextData.Stats = {
 	Title = "STATS",
-	Subtitle = "MARKS BUY UPGRADES",
+	Subtitle = "MARKS BUY UPGRADES  //  PATRON AND GIFT",
 	Health = "HEALTH",
 	Speed = "SPEED",
 	Recovery = "RECOVERY",
@@ -653,6 +653,32 @@ TextData.Stats = {
 	Highest = "Highest step.",
 	Close = "X",
 	HudLine = "HP {hp}/{max}  WALK {walk}  DODGE {dodge}s  BAND {band}s",
+}
+
+-- Round 122 GFT-01: hub Patron picker, gift slot, gift button and refusals.
+TextData.Gift = {
+	PickLabel = "PATRON",
+	SlotLabel = "GIFT SLOT",
+	PickNone = "No Patron picked. No active gift; play normally.",
+	CostLine = "{cost} Charge  //  {cooldown}s cooldown",
+	PassiveCost = "Passive  //  no Charge cost",
+	PickSaved = "Patron saved: {name}.",
+	PickCleared = "Patron pick cleared. No active gift.",
+	PickTrial = "Patron can only change in the hub.",
+	PickFailed = "Could not save that Patron. Try again.",
+	NotReady = "{name} is not wired yet.",
+	RefusePatron = "No Patron picked. Choose one at the hub kiosk.",
+	RefuseGift = "No active gift equipped.",
+	RefuseCooldown = "{name} is cooling down.",
+	RefuseCharge = "{name} needs {cost} Charge.",
+	RefuseState = "Not now.",
+	CastLine = "Lantern Ring planted. {cost} Charge spent. Ring holds {duration} s.",
+	Button = "GIFT",
+	ButtonNone = "NONE",
+	ButtonMeta = "{cost} {cooldown}s",
+	ButtonCooling = "{cost} {left}s",
+	ControlsTitle = "CONTROLS",
+	ControlsLine = "Gift: R / R3",
 }
 
 TextData.Ui = {
@@ -683,6 +709,7 @@ TextData.Ui = {
 	SectionAudio = "AUDIO",
 	SectionDisplay = "DISPLAY",
 	SectionActions = "ACTIONS",
+	SectionControls = "CONTROLS",
 	ResetDefaults = "RESET DEFAULTS",
 	DefaultsRestored = "Defaults restored",
 	Done = "DONE",
