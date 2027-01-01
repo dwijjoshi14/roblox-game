@@ -42,6 +42,7 @@ function View.build(V: any)
 			-- the cutscene (or a retry) is a fade, not a cut.
 			-- Round 16: fixed 0.55 s from a fixed signal (HUD shown, cutscene gone).
 			V.arriveFade()
+			V.refresh()
 		end,
 		hide = function(_self: View)
 			V.gui.Enabled = false
@@ -69,6 +70,14 @@ function View.build(V: any)
 			V.packBtn.Visible = false
 			V.dodgeBtn.Visible = false
 			V.hintLabel.Visible = false
+			if V.stickHint then
+				V.stickHint.Visible = false
+			end
+			V.announcedTrial = ""
+			if V.announceCard then
+				V.announceCard:dismiss()
+				V.announceCard.root.Visible = false
+			end
 			V.controlsBlocked = false
 			V.resetTouchInput()
 			V.modalSignature = ""
@@ -124,6 +133,11 @@ function View.build(V: any)
 				V.beatName.Visible = false
 				V.beatNote.Visible = false
 				V.localPlayer:SetAttribute("AftermathBeatOpen", false)
+				V.announcedTrial = ""
+				if V.announceCard then
+					V.announceCard:dismiss()
+					V.announceCard.root.Visible = false
+				end
 				V.panelTitle.Text = V.def.Window.Title
 				V.panelBody.Text = pageText(V.def, V.page)
 				V.panelPage.Text = pageLabel(V.def, V.page)
@@ -131,8 +145,15 @@ function View.build(V: any)
 				V.readBtn.Text = if V.panelOpen then V.Hud.FoldWindow else V.Hud.ReadWindow
 				V.kioskBtn.Text = V.Hud.Kiosk
 				-- Trial Two has no search spots: keep the label a string, never nil.
-				V.searchBtn.Text = V.Hud.Search or ""
-				V.hintLabel.Text = V.hintLine or V.Hud.KeyHints or ""
+				if not V.touchMode then
+					V.searchBtn.Text = V.Hud.Search or ""
+				end
+				V.hintLine = V.hintLine or V.Hud.KeyHints or ""
+				if V.applyHint then
+					V.applyHint()
+				else
+					V.hintLabel.Text = V.hintLine
+				end
 				if V.pauseButton then
 					V.pauseButton.Text = V.Hud.Pause
 				end
@@ -199,12 +220,19 @@ function View.build(V: any)
 		-- route modal focus and confirm to the same button closures as touch.
 		setGlyphs = function(_self: View, text: string)
 			V.hintLine = text or ""
-			if V.hintLabel then
+			if V.applyHint then
+				V.applyHint()
+			elseif V.hintLabel then
 				V.hintLabel.Text = V.hintLine
 			end
 		end,
 		setInputDevice = function(_self: View, device: string)
 			V.setInputDevice(device)
+			if V.applyHint then
+				V.applyHint()
+			end
+			V.relayout()
+			V.refresh()
 		end,
 		gamepadButton = function(_self: View, keyName: string): boolean
 			return V.gamepadButton(keyName)
@@ -219,6 +247,9 @@ function View.build(V: any)
 		end,
 		destroy = function(_self: View)
 			V.stopPackOpen()
+			if V.announceCard then
+				V.announceCard:destroy()
+			end
 			V.localPlayer:SetAttribute("TrialCardOpen", false)
 			-- Every signal this HUD owns is released, so nothing fires after it is gone.
 			for _, connection in V.connections do
@@ -323,7 +354,19 @@ function View.finish(V: any)
 		)
 	end
 
+	V.applyHint = function()
+		local text = V.hintLine or ""
+		-- The gamepad hint draws the two stick icons and short words first,
+		-- so the text line carries the button glyphs only.
+		if V.inputDevice == "gamepad" and not V.touchMode then
+			text = string.gsub(text, "^L Move  R Look  ", "")
+		end
+		if V.hintLabel then
+			V.hintLabel.Text = text
+		end
+	end
 	V.root:GetPropertyChangedSignal("AbsoluteSize"):Connect(V.relayout)
+	V.applyHint()
 	V.relayout()
 	-- Message sound on first open, like the gold window unfolding.
 	SoundHooks.play(TrialData.Sounds.WindowOpen, 0.6)
@@ -346,10 +389,21 @@ function View.finish(V: any)
 					V.timerLabel.TextColor3 = GOLD
 				end
 			end
-			local ratioNow = math.clamp(V.snapshot.health / math.max(1, V.snapshot.maxHealth), 0, 1)
-			if V.ghostRatio > ratioNow then
-				V.ghostRatio = math.max(ratioNow, V.ghostRatio - 0.0035)
-				V.healthGhost.Size = UDim2.new(V.ghostRatio, -4 * V.ghostRatio, 1, -4)
+			-- Cooldown rings fill back while an action is cooling down.
+			if V.tickButtons then
+				V.tickButtons()
+			end
+			-- Low health pulls the eye to the badge with a soft breath, no full
+			-- screen flash: the rim and glow pulse while the diamond stays put.
+			local pulse = 0.5 + 0.5 * math.sin(os.clock() * 5.5)
+			if V.healthLow then
+				V.healthGlow.BackgroundTransparency = 0.52 + 0.34 * pulse
+				V.healthDiamondStroke.Transparency = 0.05 + 0.26 * pulse
+				V.healthScale.Scale = (V.healthBaseScale or 1) * (1 + 0.045 * pulse)
+			else
+				V.healthGlow.BackgroundTransparency = 0.88
+				V.healthDiamondStroke.Transparency = if V.snapshot.coldDrain == true then 0.05 else 0.12
+				V.healthScale.Scale = V.healthBaseScale or 1
 			end
 			if V.toast.Visible and (os.clock() >= V.toastUntil or V.beatOpen) then
 				V.toast.Visible = false

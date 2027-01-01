@@ -10,7 +10,7 @@ local Ease = require(Shared:WaitForChild("Ease"))
 local Palette = require(Shared:WaitForChild("Palette"))
 local UIKit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("UIKit"))
 
-local GOLD = Palette.StarGold
+local GOLD = Palette.Gold
 local WARM_LIGHT = Color3.fromHex("#FFE2B0")
 
 local MenuFx = {}

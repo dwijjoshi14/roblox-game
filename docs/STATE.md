@@ -1,12 +1,12 @@
 # MERIDIAN state (single source of truth)
 
-Last updated: round 117, 2027-01-01.
+Last updated: round 118, 2027-01-01.
 
 ## Build
 
-- Repo BUILD: **117** (`src/shared/BuildInfo.luau`, `Number = 117`).
-- Last live BUILD verified on a real join: **117**. Place `72188282576032`, universe `10795591317`, `persistedToCloud` true. Live stamp read BUILD 117 at 1280x901 and 1920x1080 (`~/Pictures/v117_stamp_both_sizes.png`).
-- Previous live build: BUILD 116, commit `a1f9dcb`.
+- Repo BUILD: **118** (`src/shared/BuildInfo.luau`, `Number = 118`).
+- Last live BUILD verified on a real join: **118**. Place `72188282576032`, universe `10795591317`, `persistedToCloud` true. Live stamp read BUILD 118 at 1280x901 and 1920x1080 (`~/Pictures/v118_stamp_both_sizes.png`).
+- Previous live build: BUILD 117, commit `ddafc67`.
 
 ## Config flags (current state)
 
@@ -19,7 +19,7 @@ All values live in `src/shared/Config.luau`. Published builds ship with every bu
 | `Config.HoverReadout` | `false` | One `[HOVER]` menu line per second for pointer and button layout checks. |
 | `Config.Cutscene.Enabled` | `true` | The opening cutscene. Mandatory, plays once per player, ever. |
 
-Player settings defaults (`src/shared/Settings.luau`, not build flags): MusicVolume 0.6, SfxVolume 0.8, ReduceMotion false, CameraKick true, ShowHud true. The loadout settings key is `P`; trial keyboard bindings live in `src/shared/InputMap.luau`, not Config.
+Player settings defaults (`src/shared/Settings.luau`, not build flags): MusicVolume 0.6, SfxVolume 0.8, ReduceMotion false, CameraKick true, ShowHud true, EffectsQuality auto (resolves to medium on a phone and high on a computer). The loadout settings key is `P`; trial keyboard bindings live in `src/shared/InputMap.luau`, not Config.
 
 ## Locked names
 
@@ -75,7 +75,7 @@ Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01 (done
 
 ## Next roadmap task
 
-Next: UI-01.
+Next: VFX-01.
 
 ## Save schema v5 (DAT-01, round 111)
 
@@ -172,3 +172,16 @@ Next: UI-01.
 - **Studio proof on `build/Place_r117.rbxlx`:** initial hint keyboard line; gamepad X switched hint live to gamepad line at t=327.33; right stick (Thumbstick2 1.00,0.00) camera `-0.000,-0.259,-0.966 -> 0.896,-0.259,0.362`; left stick moved root `-6010.26,3.22,0.00 -> -6002.19,3.22,3.87`, server room `seats=1 members=1 wave=1`, zero `[MoveCheck]` console lines. Pack A opened/closed inventory (`panel=true btn=CLOSE` -> `panel=false btn=PACK`); B Dodge, Y Flare, L1 Search, R1 Bandage, L2 Kiosk (`Modal:true Focus:true`, B closed), R2 Talk (`READ WINDOW -> FOLD WINDOW`), START pause (`Modal:true Focus:true`) and B resume (`Modal:false Focus:false`). After closing the Controller Emulator widget, Studio keyboard input `C` (`Keyboard C gp=false`) switched hint to keyboard and opened Pack (`panel=true btn=CLOSE`), second C closed it; gamepad X switched hint back to gamepad at t=343.31. Hints log keyboard -> gamepad -> keyboard -> gamepad. Session-only Studio workaround: the viewport camera was left `Scriptable` by the menu/cutscene flow and the MCP runner restores CameraType after each call, so a temporary client loop kept it `Custom` for the right-stick test; no source change.
 - **Publish and live stamp:** published BUILD 117 to place `72188282576032` (`universeId 10795591317`, `persistedToCloud: true`); live join read **BUILD 117** at 1280x901 and 1920x1080 (`~/Pictures/v117_stamp_both_sizes.png`). Changelog: `docs/design/bugfix-log-round117.md`. Physical gamepad hardware was not tested; Studio Controller Emulator (Generic Gamepad) was used.
 - Weakest thing a player would notice: the gamepad hint lists every button but never labels the left and right sticks, so a new controller player has to discover move and look on their own.
+
+## Signal kit and new trial HUD (UI-01, round 118)
+
+- One interface kit `src/client/UI/UIKit.luau` with one set of scales in `src/shared/Theme.luau` and pure rules in `src/shared/SignalRules.luau`: card, panel, bar, pipRow, button, tag, bigNumber, caption, softEdgeFade, ring, icon, segmented, label, chip, toggle, slider, progress. One corner radius scale, one 4 px spacing scale, one 1.5 px stroke width, one shadow helper and one type scale; no asset ids or textures added. Locked palette only: Gold `FFC857`, Cold `7FB8FF`, Night `05080F`, Enamel `0F384C`, Danger `FF3B4E`; `tests/round118.spec.luau` rejects any colour outside it in the kit and HUD.
+- Health: plain bar replaced by a diamond badge with the health number inside, a thin segmented rim that drains cold blue to red, a faint cold glow, and a diamond pip row under it (five flare slots then one bandage slot). Low health turns the diamond/number/rim red and raises the glow without a full-screen flash. Desktop badge is scaled 0.92 with the READ row 8 px lower so the pips read clear of it.
+- Touch: keeper buttons are dark round discs in the lower-right thumb arc, icon only on phone, Gold only when ready, dim with a fill-back cooldown ring while cooling. Disc diameters swing 88, dodge 56, flare 52, pack 46, search 44, bandage 42; hit rects stay at least 44 px and all six sit inside 568 x 320. Portrait SEARCH moved beside FLARE, clear of the move pad. Clock is the largest number outside the health badge; Marks is a quiet line near PACK.
+- Announcement: `src/client/UI/SignalCard.luau` shows trial name, clock and the existing Signal line `The Signal is still listening.` in a compact kit card at y 112 above the arrival wash: 0.30 s card reveal, 0.55 s gold rule draw, 1.15 s hold, 0.20 s settle = 2.2 s; any input dismisses it early; existing message cue only, no new lore.
+- Hub HUD (`src/client/Controllers/UIController.luau`) and outside-trial Settings/Ledger panels (`src/client/Menu/MenuPanels.luau`) restyled through the kit without changing layout logic. Effects Quality (LOW, MEDIUM, HIGH; stored default `auto`) sits beside the existing settings, resolves to medium on a phone and high on a computer, and is wired through Settings/Net/RemoteService/AudioDirector/SoundHooks/TrialEffects/TrialController/UIController/MenuPanels. `TrialEffects` exposes `EffectsQuality` and `EffectsQualityScale` on `TrialFeedbackGui` (low 0.45, medium 0.72, high 1.0); live check: desktop high = 1.0, Settings low = 0.45, phone default medium = 0.72.
+- Round 117 carry-over: `InputMap.GamepadHint` starts `L Move  R Look  `; `InputMap.StickHints` drives two drawn stick icons with MOVE and LOOK, and the button hint line strips the prefix. Runtime: keyboard hint -> Generic Gamepad X -> `X Swing  B Dodge ... START Menu` with `StickHints` visible.
+- Specs: `tests/round118.spec.luau` covers palette lock, arc reachability and size order, badge/pip numbers and low-health state, announcement timings and dismiss-on-any-input, Effects Quality defaults/wiring and stick hints. `bash scripts/check.sh` exit 0, ALL CHECKS PASSED; `tests/trial.spec.luau` pins BUILD 118.
+- Studio proof on `build/Place_r118.rbxlx`: HD 1080 (1919 x 1079) card, HUD with badge 100 + pip row + clock 1:30 + Marks 540, desktop settings default high, live low wiring 0.45, played to Fail from HUD clicks (36 swings, HudState Fail, 38.6 s); Small phone 568x320 (viewport 568x378, touch mode) card, HUD with all six round arc buttons inside the screen, low health at hp 7 in red, played to Fail from HUD taps (69 swings, HudState Fail, 38.8 s), phone default medium 0.72. Proof images: `~/Pictures/v118_hd_card.png`, `v118_hd_hud.png`, `v118_hd_settings.png`, `v118_hd_gamepad_hint.png`, `v118_phone_card.png`, `v118_phone_hud.png`, `v118_phone_low.png`, `v118_phone_fail.png`, live stamps `~/Pictures/v118_stamp_both_sizes.png`.
+- Published BUILD 118 to place `72188282576032` with `persistedToCloud: true`; live join read BUILD 118 at 1280x901 and 1920x1080 and menu read `SAVE: 275 marks, cleared 0 // DataStore`. Changelog: `docs/design/bugfix-log-round118.md`.
+- Weakest thing a player would notice: on the 568 x 320 phone the announcement card spans almost the full width for its 2.2 s life and covers the top of the right thumb arc (Dodge and part of Flare) until it settles or the player taps.

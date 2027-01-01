@@ -19,8 +19,8 @@ local world = CutsceneSet.world
 
 local PLACE = CutsceneData.Place
 local TUNING = CutsceneData.Tuning
-local GOLD = Palette.StarGold
-local CYAN = Palette.CyanHolo
+local GOLD = Palette.Gold
+local CYAN = Palette.Cold
 
 local CutsceneCarriage = {}
 

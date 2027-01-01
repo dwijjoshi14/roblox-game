@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local TrialData = require(Shared:WaitForChild("TrialData"))
 local TextData = require(Shared:WaitForChild("TextData"))
+local Palette = require(Shared:WaitForChild("Palette"))
 
 local Core = {}
 
@@ -78,7 +79,7 @@ function Core.build(V: any)
 	-- Round 9: the last row the player pressed stays selected with a gold edge
 	-- until another row is pressed or the panel closes.
 	V.selectedRow = nil
-	V.HOVER_ROW = Color3.fromRGB(22, 44, 78)
+	V.HOVER_ROW = Palette.Enamel
 	V.toastLine = ""
 	V.toastUntil = 0
 	V.lastTimerSecond = -1

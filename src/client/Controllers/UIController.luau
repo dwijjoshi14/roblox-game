@@ -38,9 +38,13 @@ local SoundHooks = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChi
 local UIController = {}
 
 local screens = ScreenManager.new()
-local settings: { [string]: number | boolean } = table.clone(SettingsSchema.Defaults)
-local setters: { [string]: (number | boolean) -> () } = {}
-local pendingPush: { [string]: number | boolean } = {}
+local settings: { [string]: any } = table.clone(SettingsSchema.Defaults)
+local setters: { [string]: (any) -> () } = {}
+local pendingPush: { [string]: any } = {}
+
+local function deviceIsPhone(): boolean
+	return UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+end
 local pushTokens: { [string]: number } = {}
 local fallbackMode = false
 
@@ -55,7 +59,7 @@ local updatePingExternal: ((number?) -> ())? = nil
 
 -- ------------------------------------------------------------ server sync
 
-local function pushSetting(key: string, value: number | boolean)
+local function pushSetting(key: string, value: any)
 	pendingPush[key] = value
 	local token = (pushTokens[key] or 0) + 1
 	pushTokens[key] = token
@@ -81,7 +85,7 @@ local function pushSetting(key: string, value: number | boolean)
 	end)
 end
 
-local function applySetting(key: string, value: number | boolean, fromServer: boolean)
+local function applySetting(key: string, value: any, fromServer: boolean)
 	local ok, clean = SettingsSchema.sanitizeOne(key, value)
 	if not ok or clean == nil then
 		return
@@ -100,6 +104,12 @@ local function applySetting(key: string, value: number | boolean, fromServer: bo
 	end
 	if key == "ShowHud" and hudRoot then
 		hudRoot.Visible = clean == true
+	end
+	if key == "EffectsQuality" then
+		local player = game:GetService("Players").LocalPlayer
+		if player then
+			player:SetAttribute("EffectsQuality", SettingsSchema.resolveEffectsQuality(clean, deviceIsPhone()))
+		end
 	end
 	if not fromServer then
 		pushSetting(key, clean)
@@ -131,10 +141,10 @@ local function showSessionBanner(text: string)
 		label.AnchorPoint = Vector2.new(0.5, 0)
 		label.Position = UDim2.new(0.5, 0, 0, 8)
 		label.Size = UDim2.new(0.9, 0, 0, 34)
-		label.BackgroundColor3 = Color3.fromRGB(38, 28, 14)
+		label.BackgroundColor3 = Palette.Night
 		label.BackgroundTransparency = 0.08
 		label.BorderSizePixel = 0
-		label.TextColor3 = Palette.Warn
+		label.TextColor3 = Palette.Gold
 		label.Font = Enum.Font.GothamBold
 		label.TextSize = 13
 		label.TextWrapped = true
@@ -142,11 +152,11 @@ local function showSessionBanner(text: string)
 		label.ZIndex = 200
 		label.Parent = gui
 		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0, 4)
+		corner.CornerRadius = UDim.new(0, Theme.Radius.Panel)
 		corner.Parent = label
 		local stroke = Instance.new("UIStroke")
-		stroke.Color = Palette.Warn
-		stroke.Thickness = 1
+		stroke.Color = Palette.Gold
+		stroke.Thickness = Theme.StrokeWidth
 		stroke.Transparency = 0.25
 		stroke.Parent = label
 		sessionBanner = label
@@ -184,9 +194,9 @@ local function requestProfile()
 		end
 		if hudChipPing then
 			if fallbackMode then
-				hudChipPing(Ui.DataMemory, Palette.Warn)
+				hudChipPing(Ui.DataMemory, Palette.Gold)
 			else
-				hudChipPing(Ui.DataSaved, Palette.CyanHolo)
+				hudChipPing(Ui.DataSaved, Palette.Cold)
 			end
 		end
 		if hudGuide then
@@ -229,12 +239,12 @@ local function buildHud(root: CanvasGroup)
 	leftList.VerticalAlignment = Enum.VerticalAlignment.Center
 	leftList.Parent = left
 
-	UIKit.chip({ parent = left, text = fill(Ui.ServerChip, { version = Config.Version }), color = Palette.Paper })
-	local _, setData = UIKit.chip({ parent = left, text = Ui.DataLoading, color = Palette.CyanHolo })
-	local _, setPing = UIKit.chip({ parent = left, text = Ui.PingNone, color = Palette.CyanHolo })
+	UIKit.chip({ parent = left, text = fill(Ui.ServerChip, { version = Config.Version }), color = Palette.Gold })
+	local _, setData = UIKit.chip({ parent = left, text = Ui.DataLoading, color = Palette.Cold })
+	local _, setPing = UIKit.chip({ parent = left, text = Ui.PingNone, color = Palette.Cold })
 	hudChipPing = setData
 	local function updatePing(ms: number?)
-		setPing(if ms then fill(Ui.PingMs, { ms = math.round(ms) }) else Ui.PingNone, Palette.CyanHolo)
+		setPing(if ms then fill(Ui.PingMs, { ms = math.round(ms) }) else Ui.PingNone, Palette.Cold)
 	end
 
 	-- Top-centre: phase strip
@@ -254,7 +264,7 @@ local function buildHud(root: CanvasGroup)
 		text = Ui.PhaseIdle,
 		font = Theme.Font.Display,
 		textSize = Theme.Size.Title,
-		color = Palette.Paper,
+		color = Palette.Gold,
 		size = UDim2.new(1, -92, 0, 30),
 		position = UDim2.fromOffset(14, 4),
 		zIndex = 4,
@@ -267,7 +277,7 @@ local function buildHud(root: CanvasGroup)
 		text = Ui.TimerZero,
 		font = Theme.Font.Mono,
 		textSize = Theme.Size.Title - 4,
-		color = Palette.CyanHolo,
+		color = Palette.Cold,
 		size = UDim2.fromOffset(78, 30),
 		position = UDim2.new(1, -90, 0, 8),
 		alignment = Enum.TextXAlignment.Right,
@@ -281,7 +291,7 @@ local function buildHud(root: CanvasGroup)
 		text = fill(Ui.Round, { round = 0 }),
 		font = Theme.Font.Holo,
 		textSize = Theme.Size.Small,
-		color = Palette.StarGold,
+		color = Palette.Gold,
 		size = UDim2.new(0, 180, 0, 14),
 		position = UDim2.new(0, 14, 1, -17),
 		zIndex = 4,
@@ -293,7 +303,7 @@ local function buildHud(root: CanvasGroup)
 		value = 0,
 		size = UDim2.new(1, -28, 0, 5),
 		position = UDim2.new(0, 14, 1, -7),
-		color = Palette.RedSignal,
+		color = Palette.Cold,
 		zIndex = 4,
 	})
 	hudProgress = setProgress
@@ -329,7 +339,7 @@ local function buildHud(root: CanvasGroup)
 		text = Ui.GuideOnline,
 		font = Theme.Font.Holo,
 		textSize = Theme.Size.Small,
-		color = Palette.CyanHolo,
+		color = Palette.Cold,
 		size = UDim2.new(1, 0, 0, 16),
 		zIndex = 4,
 	})
@@ -339,7 +349,7 @@ local function buildHud(root: CanvasGroup)
 		text = Ui.GuideWarming,
 		font = Theme.Font.Mono,
 		textSize = Theme.Size.Mono,
-		color = Palette.Paper,
+		color = Palette.Gold,
 		size = UDim2.new(1, 0, 1, -20),
 		position = UDim2.fromOffset(0, 20),
 		wrapped = true,
@@ -380,7 +390,7 @@ local function buildSettings(root: CanvasGroup)
 		text = Ui.SettingsTitle,
 		font = Theme.Font.Display,
 		textSize = Theme.Size.Display,
-		color = Palette.Ink,
+		color = Palette.Gold,
 		size = UDim2.new(1, -100, 0, 46),
 		position = UDim2.fromOffset(0, 8),
 		zIndex = 13,
@@ -391,7 +401,7 @@ local function buildSettings(root: CanvasGroup)
 		text = Ui.SettingsSubtitle,
 		font = Theme.Font.Holo,
 		textSize = Theme.Size.Small,
-		color = Palette.Cobalt,
+		color = Palette.Cold,
 		size = UDim2.new(1, -100, 0, 16),
 		position = UDim2.fromOffset(2, 50),
 		zIndex = 13,
@@ -421,7 +431,7 @@ local function buildSettings(root: CanvasGroup)
 	scroller.CanvasSize = UDim2.new(0, 0, 0, 0)
 	scroller.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	scroller.ScrollBarThickness = 4
-	scroller.ScrollBarImageColor3 = Palette.Cobalt
+	scroller.ScrollBarImageColor3 = Palette.Enamel
 	scroller.ZIndex = 13
 	scroller.Parent = panel
 
@@ -440,7 +450,7 @@ local function buildSettings(root: CanvasGroup)
 			text = text,
 			font = Theme.Font.Heading,
 			textSize = Theme.Size.Small,
-			color = Palette.Red,
+			color = Palette.Cold,
 			size = UDim2.new(1, 0, 0, 22),
 			zIndex = 13,
 		})
@@ -475,11 +485,29 @@ local function buildSettings(root: CanvasGroup)
 	end
 
 	section(Ui.SectionDisplay, 4)
+	local _, setEffectsQuality = UIKit.segmented({
+		parent = scroller,
+		label = MenuText.EffectsQuality,
+		options = {
+			{ value = "low", label = MenuText.QualityLow },
+			{ value = "medium", label = MenuText.QualityMedium },
+			{ value = "high", label = MenuText.QualityHigh },
+		},
+		value = SettingsSchema.resolveEffectsQuality(settings.EffectsQuality, deviceIsPhone()),
+		layoutOrder = 5,
+		onChanged = function(value: string)
+			applySetting("EffectsQuality", value, false)
+		end,
+	})
+	setters.EffectsQuality = function(value)
+		setEffectsQuality(SettingsSchema.resolveEffectsQuality(value, deviceIsPhone()))
+	end
+
 	local _, setReduceMotion = UIKit.toggle({
 		parent = scroller,
 		label = MenuText.ReduceMotion,
 		value = settings.ReduceMotion == true,
-		layoutOrder = 5,
+		layoutOrder = 6,
 		onChanged = function(value: boolean)
 			applySetting("ReduceMotion", value, false)
 		end,
@@ -492,7 +520,7 @@ local function buildSettings(root: CanvasGroup)
 		parent = scroller,
 		label = MenuText.CameraKick,
 		value = settings.CameraKick == true,
-		layoutOrder = 6,
+		layoutOrder = 7,
 		onChanged = function(value: boolean)
 			applySetting("CameraKick", value, false)
 		end,
@@ -505,7 +533,7 @@ local function buildSettings(root: CanvasGroup)
 		parent = scroller,
 		label = MenuText.ShowHud,
 		value = settings.ShowHud == true,
-		layoutOrder = 7,
+		layoutOrder = 8,
 		onChanged = function(value: boolean)
 			applySetting("ShowHud", value, false)
 		end,
@@ -514,12 +542,12 @@ local function buildSettings(root: CanvasGroup)
 		setShowHud(value == true)
 	end
 
-	section(Ui.SectionActions, 8)
+	section(Ui.SectionActions, 9)
 	local actions = Instance.new("Frame")
 	actions.Name = "Actions"
 	actions.BackgroundTransparency = 1
 	actions.Size = UDim2.new(1, 0, 0, 48)
-	actions.LayoutOrder = 9
+	actions.LayoutOrder = 10
 	actions.ZIndex = 13
 	actions.Parent = scroller
 
@@ -539,7 +567,7 @@ local function buildSettings(root: CanvasGroup)
 			for key, value in SettingsSchema.Defaults do
 				applySetting(key, value, false)
 			end
-			UIKit.toast(screens.gui, Ui.DefaultsRestored, Palette.Cobalt)
+			UIKit.toast(screens.gui, Ui.DefaultsRestored, Palette.Enamel)
 		end,
 	})
 
@@ -558,10 +586,10 @@ end
 -- ------------------------------------------------------------ HUD update
 
 local PHASE_COLORS: { [string]: Color3 } = {
-	Idle = Palette.Paper,
-	Intermission = Palette.StarGold,
-	Active = Palette.RedSignal,
-	Results = Palette.CyanHolo,
+	Idle = Palette.Gold,
+	Intermission = Palette.Gold,
+	Active = Palette.Danger,
+	Results = Palette.Cold,
 }
 
 local function updateHud(_deltaTime: number)
@@ -572,7 +600,7 @@ local function updateHud(_deltaTime: number)
 	local phaseText = if typeof(phase) == "string" then string.upper(phase) else Ui.PhaseIdle
 	if hudPhaseLabel then
 		hudPhaseLabel.Text = phaseText
-		hudPhaseLabel.TextColor3 = PHASE_COLORS[phaseText] or Palette.Paper
+		hudPhaseLabel.TextColor3 = PHASE_COLORS[phaseText] or Palette.Gold
 	end
 	if hudRoundLabel then
 		hudRoundLabel.Text = fill(Ui.Round, { round = if typeof(round) == "number" then round else 0 })
@@ -695,9 +723,9 @@ function UIController.start()
 		end
 		if hudChipPing then
 			if fallbackMode then
-				hudChipPing(Ui.DataMemory, Palette.Warn)
+				hudChipPing(Ui.DataMemory, Palette.Gold)
 			else
-				hudChipPing(Ui.DataSaved, Palette.CyanHolo)
+				hudChipPing(Ui.DataSaved, Palette.Cold)
 			end
 		end
 		showSessionReason(fallbackMode, if fallbackMode then "memory" else nil)

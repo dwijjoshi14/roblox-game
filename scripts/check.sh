@@ -29,6 +29,7 @@ step "trial one tests (lune)" lune run tests/trial.spec.luau
 step "baton chain combat tests (lune)" lune run tests/combat.spec.luau
 step "counter and poise tests (lune)" lune run tests/round116.spec.luau
 step "gamepad, key and glyph tests (lune)" lune run tests/round117.spec.luau
+step "signal kit and HUD tests (lune)" lune run tests/round118.spec.luau
 step "split module wiring tests (lune)" lune run tests/split.spec.luau
 step "balance simulation (lune)" lune run tests/balance.spec.luau
 step "hub memory tests (lune)" lune run tests/hub.spec.luau

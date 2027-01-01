@@ -66,7 +66,7 @@ function Pack.build(V: any)
 	V.invClosing = false
 	-- Round 45: one close path for CLOSE, P and the touch PACK button, defined
 	-- below with the open beat it has to stop.
-	V.invUse = makeButton(V.invPanel, "InventoryUse", V.Hud.InventoryUse, Palette.Good, function()
+	V.invUse = makeButton(V.invPanel, "InventoryUse", V.Hud.InventoryUse, Palette.Gold, function()
 		if V.controlsBlocked or not V.invOpen then
 			return
 		end
@@ -85,7 +85,7 @@ function Pack.build(V: any)
 	end)
 	V.invUse.ZIndex = 8
 	V.invUse.TextSize = 11
-	V.invClose = makeButton(V.invPanel, "InventoryClose", V.Hud.InventoryClose, Palette.Paper, function()
+	V.invClose = makeButton(V.invPanel, "InventoryClose", V.Hud.InventoryClose, Palette.Gold, function()
 		if V.controlsBlocked or not V.invOpen then
 			return
 		end

@@ -10,6 +10,7 @@ local TrialData = require(Shared:WaitForChild("TrialData"))
 local TrialLayout = require(Shared:WaitForChild("TrialLayout"))
 local TrialLogic = require(Shared:WaitForChild("TrialLogic"))
 local SoundHooks = require(script.Parent.Parent.Parent:WaitForChild("Audio"):WaitForChild("SoundHooks"))
+local UIKit = require(script.Parent.Parent.Parent:WaitForChild("UI"):WaitForChild("UIKit"))
 
 local Kit = require(script.Parent:WaitForChild("Kit"))
 local makeLabel = Kit.makeLabel
@@ -25,7 +26,7 @@ local ClearView = {}
 function ClearView.build(V: any)
 	V.clearView = function()
 		V.modalTitle(V.def.Clear.Title, GOLD)
-		V.modalText(V.def.Clear.Line, 34, 14, Palette.Paper)
+		V.modalText(V.def.Clear.Line, 34, 14, Palette.Gold)
 		-- The server pays the reward: 150 plus 25 only when every Bearer still stands.
 		local full = TrialLogic.clearReward(V.snapshot.trialId, true)
 		local gain = full
@@ -128,6 +129,8 @@ function ClearView.build(V: any)
 				card.Position = UDim2.fromOffset(cell.x - list.card.x, cell.y - list.card.y)
 				card.Size = UDim2.fromOffset(cardW, cardH)
 				card.ZIndex = 8
+				UIKit.corner(card, Theme.Radius.Small)
+				UIKit.stroke(card, Theme.StrokeWidth, Palette.Cold, 0.75)
 				card.Parent = patrons
 				local title = makeLabel(card, "Name", label, Theme.Font.Holo, 10, labelColor)
 				title.Position = UDim2.fromOffset(6, 2)
@@ -174,7 +177,7 @@ function ClearView.build(V: any)
 				"DeclineCard",
 				"Decline",
 				fill(V.Hud.DeclineCardName, declineValues),
-				Palette.Paper,
+				Palette.Gold,
 				fill(V.Hud.DeclineCardLine, declineValues),
 				SOFT,
 				V.Hud.Decline,

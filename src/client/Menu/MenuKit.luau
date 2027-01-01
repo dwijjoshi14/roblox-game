@@ -32,9 +32,9 @@ Kit.COLD_LAMP = Color3.fromHex("#BFD8FF")
 Kit.FOG_COLOR = Color3.fromHex("#2A3858")
 Kit.SEAL = Color3.fromHex("#1C5F82")
 Kit.GLASS_TINT = Color3.fromHex("#DCEBFF")
-Kit.GOLD = Palette.StarGold
-Kit.PAPER = Palette.Paper
-Kit.CYAN = Palette.CyanHolo
+Kit.GOLD = Palette.Gold
+Kit.PAPER = Palette.Gold
+Kit.CYAN = Palette.Cold
 Kit.RUST = Color3.fromHex("#7A4A2A")
 
 -- Tower position, chosen so the dial sits right of the menu column and above the train.

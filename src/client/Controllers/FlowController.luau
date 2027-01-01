@@ -87,7 +87,7 @@ local function ensureQuietLine()
 	label.Size = UDim2.fromOffset(288, 14)
 	label.FontFace = Theme.Font.Mono
 	label.TextSize = QUIET_SIZE
-	label.TextColor3 = Palette.Paper
+	label.TextColor3 = Palette.Gold
 	label.TextTransparency = 1
 	label.TextXAlignment = Enum.TextXAlignment.Center
 	label.TextYAlignment = Enum.TextYAlignment.Center

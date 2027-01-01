@@ -10,8 +10,8 @@ local Palette = require(Shared:WaitForChild("Palette"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local MaterialLibrary = require(Shared:WaitForChild("MaterialLibrary"))
 
-local GOLD = Palette.StarGold
-local PAPER = Palette.Paper
+local GOLD = Palette.Gold
+local PAPER = Palette.Gold
 
 local CutsceneSet = require(script.Parent:WaitForChild("CutsceneHelpers"))
 local M = {}

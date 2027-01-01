@@ -30,8 +30,8 @@ local UIKit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("UIKi
 local LoadingBuild = require(script.Parent:WaitForChild("LoadingBuild"))
 local LoadingTitle = require(script.Parent:WaitForChild("LoadingTitle"))
 local LoadingPlace = require(script.Parent:WaitForChild("LoadingPlace"))
-local GOLD = Palette.StarGold
-local PAPER = Palette.Paper
+local GOLD = Palette.Gold
+local PAPER = Palette.Gold
 local STAR_CYAN = Color3.fromHex("#BFD8FF")
 local FLASH_WHITE = Color3.fromHex("#FFF6DC")
 

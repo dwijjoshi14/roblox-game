@@ -45,7 +45,7 @@ local function getRemote(className: string, name: string): Instance
 end
 
 -- Types shared by both sides
-export type SettingValue = number | boolean
+export type SettingValue = number | boolean | string
 
 export type ProfileSnapshot = {
 	settings: { [string]: SettingValue },

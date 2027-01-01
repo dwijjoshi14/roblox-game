@@ -213,7 +213,7 @@ local function newScreenManager(): ScreenManager
 	local dim = Instance.new("Frame")
 	dim.Name = "Dim"
 	dim.Size = UDim2.fromScale(1, 1)
-	dim.BackgroundColor3 = Palette.Ink
+	dim.BackgroundColor3 = Palette.Night
 	dim.BackgroundTransparency = 1
 	dim.BorderSizePixel = 0
 	dim.Visible = false

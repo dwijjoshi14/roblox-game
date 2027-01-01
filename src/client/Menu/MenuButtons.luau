@@ -22,8 +22,8 @@ local Theme = require(Shared:WaitForChild("Theme"))
 local UIKit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("UIKit"))
 local SoundHooks = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("SoundHooks"))
 
-local GOLD = Palette.StarGold
-local PAPER = Palette.Paper
+local GOLD = Palette.Gold
+local PAPER = Palette.Gold
 local DEEP_PANEL = Color3.fromHex("#061024")
 local DEEP_PANEL_HOT = Color3.fromHex("#1A3C80")
 -- Round 18: the primary bar's hover fill is a warm gold lifted navy, half way

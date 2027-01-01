@@ -17,6 +17,7 @@ local InputGlyphs = require(Shared:WaitForChild("InputGlyphs"))
 local InputMap = require(Shared:WaitForChild("InputMap"))
 local MoveRule = require(Shared:WaitForChild("MoveRule"))
 local Net = require(Shared:WaitForChild("Net"))
+local Settings = require(Shared:WaitForChild("Settings"))
 local TrialData = require(Shared:WaitForChild("TrialData"))
 local TrialFeedback = require(Shared:WaitForChild("TrialFeedback"))
 local TrialLayout = require(Shared:WaitForChild("TrialLayout"))
@@ -129,6 +130,17 @@ local fireRoarOn = false
 local firePanelsSeen: { [Instance]: boolean } = {}
 local cameraKickOn = true
 local touchMode = TrialLayout.isTouch(UserInputService.TouchEnabled, UserInputService.KeyboardEnabled)
+-- Round 118 UI-01: Effects Quality. Default resolves to medium on a phone and
+-- high on a computer. The controller passes the level to TrialEffects.
+local effectsQuality = Settings.resolveEffectsQuality(Settings.Defaults.EffectsQuality, touchMode)
+local function applyEffectsQuality(raw: any)
+	effectsQuality = Settings.resolveEffectsQuality(raw, touchMode)
+	Players.LocalPlayer:SetAttribute("EffectsQuality", effectsQuality)
+	if fx then
+		fx:setQuality(effectsQuality)
+	end
+end
+applyEffectsQuality(Settings.Defaults.EffectsQuality)
 local touchMove = Vector2.zero
 -- Round 117 INP-01: device glyphs follow the last input; the gamepad left
 -- stick shares the camera-relative Humanoid:Move path with touch and keyboard.
@@ -725,6 +737,7 @@ function TrialController.start()
 		if fx == nil then
 			fx = TrialEffects.new()
 		end
+		(fx :: TrialEffects.Effects):setQuality(effectsQuality)
 		if body == nil then
 			body = TrialBody.new()
 		end
@@ -773,6 +786,9 @@ function TrialController.start()
 		if fx then
 			fx:setCameraKick(cameraKickOn and not reduceMotionOn)
 		end
+		if settings.EffectsQuality ~= nil then
+			applyEffectsQuality(settings.EffectsQuality)
+		end
 		if body then
 			(body :: TrialBody.Body):setReduceMotion(reduceMotionOn)
 		end
@@ -794,6 +810,8 @@ function TrialController.start()
 			if fx then
 				fx:setCameraKick(cameraKickOn and not reduceMotionOn)
 			end
+		elseif key == "EffectsQuality" then
+			applyEffectsQuality(value)
 		elseif key == "ReduceMotion" and typeof(value) == "boolean" then
 			reduceMotionOn = value
 			if fx then

@@ -531,7 +531,7 @@ function Scene:_buildPhone()
 	edge.BackgroundTransparency = 1
 	edge.Parent = background
 	local stroke = Instance.new("UIStroke")
-	stroke.Color = Palette.StarGold
+	stroke.Color = Palette.Gold
 	stroke.Thickness = 3
 	stroke.Transparency = 0.35
 	stroke.Parent = edge
@@ -542,7 +542,7 @@ function Scene:_buildPhone()
 	header.BackgroundTransparency = 1
 	header.FontFace = Theme.Font.Holo
 	header.Text = texts.Header
-	header.TextColor3 = Palette.StarGold
+	header.TextColor3 = Palette.Gold
 	header.TextSize = 26
 	header.TextXAlignment = Enum.TextXAlignment.Left
 	header.Parent = background

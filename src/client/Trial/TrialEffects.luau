@@ -73,6 +73,7 @@ export type Effects = {
 	onEvent: (self: Effects, eventName: string, data: Net.TrialSnapshot) -> (),
 	onFlare: (self: Effects, data: Net.TrialSnapshot) -> (),
 	setCameraKick: (self: Effects, enabled: boolean) -> (),
+	setQuality: (self: Effects, level: string) -> (),
 	setHealth: (self: Effects, health: number, maxHealth: number) -> (),
 	setCold: (self: Effects, level: number, draining: boolean) -> (),
 	setClock: (self: Effects, secondsLeft: number, phase: string, trialId: string?, roomId: number?) -> (),
@@ -526,6 +527,10 @@ function TrialEffects.new(): Effects
 	local state = TrialFeedback.new()
 	local active = false
 	local cameraKickEnabled = true
+	-- Round 118 UI-01: Effects Quality read by the effect code. Low 0.45,
+	-- medium 0.72, high 1.0. Intensity scales; nothing is removed yet.
+	local qualityLevel = "high"
+	local qualityScale = 1
 	local activeTrialId = "trial-one"
 	local activeRoomId: number? = nil
 	local flareCore: BasePart? = nil
@@ -903,10 +908,11 @@ function TrialEffects.new(): Effects
 	local cCounter = -1
 
 	local function updateOverlay(sample: TrialFeedback.Sample)
-		if sample.vignette ~= cVig then
-			cVig = sample.vignette
-			if sample.vignette > 0.01 then
-				local alpha = 1 - 0.8 * sample.vignette
+		local vignetteNow = sample.vignette * qualityScale
+		if vignetteNow ~= cVig then
+			cVig = vignetteNow
+			if vignetteNow > 0.01 then
+				local alpha = 1 - 0.8 * vignetteNow
 				for _, edge in edges do
 					edge.Visible = true
 					edge.BackgroundTransparency = alpha
@@ -919,13 +925,14 @@ function TrialEffects.new(): Effects
 			end
 		end
 
-		if sample.desat ~= cDesat then
-			cDesat = sample.desat
-			local on = sample.desat > 0.01
+		local desatNow = sample.desat * qualityScale
+		if desatNow ~= cDesat then
+			cDesat = desatNow
+			local on = desatNow > 0.01
 			if desat.Enabled ~= on then
 				desat.Enabled = on
 			end
-			desat.Saturation = -FB.HurtDesatAmount * sample.desat
+			desat.Saturation = -FB.HurtDesatAmount * desatNow
 		end
 
 		local flashOn = sample.flash > 0.01 and flash.Adornee ~= nil
@@ -949,7 +956,7 @@ function TrialEffects.new(): Effects
 			if goldFlash.Visible ~= show then
 				goldFlash.Visible = show
 			end
-			goldFlash.BackgroundTransparency = 1 - 0.24 * sample.goldFlash
+			goldFlash.BackgroundTransparency = 1 - 0.24 * sample.goldFlash * qualityScale
 		end
 
 		-- Round 116 CMB-02: a small ring shrinks in on a counter hit, then fades.
@@ -983,12 +990,12 @@ function TrialEffects.new(): Effects
 				local grow = FX.Flare.CoreStart + (1 - core) * FX.Flare.CoreGrow
 				flareCore.Size = Vector3.new(grow, grow, grow)
 				flareCore.Transparency = 1 - core
-				flareLight.Brightness = TrialData.Flare.LightKick * sample.flareLight
+				flareLight.Brightness = TrialData.Flare.LightKick * sample.flareLight * qualityScale
 				-- Round 55: real light falloff. The pool is widest at the burst and
 				-- shrinks as the brightness fades, so the carriage or span dims from
 				-- the edges in, not just darker in place.
 				flareLight.Range = FX.Flare.LightRangeIdle
-					+ (FX.Flare.LightRangeKick - FX.Flare.LightRangeIdle) * sample.flareLight
+					+ (FX.Flare.LightRangeKick - FX.Flare.LightRangeIdle) * sample.flareLight * qualityScale
 				-- Round 55: the floor zone opens as a shock ring from the centre out
 				-- to the stun radius, then holds while the stun lasts. Size is only
 				-- written while it expands.
@@ -1006,7 +1013,8 @@ function TrialEffects.new(): Effects
 					flareZone.Size = Vector3.new(0.06, pool, pool)
 				end
 				-- Round 95: the pool fades out within a second like light, not a painted disc.
-				flareZone.Transparency = 1 - 0.5 * sample.flareZone * math.clamp(1 - sample.flareElapsed / 0.9, 0, 1)
+				flareZone.Transparency = 1
+					- 0.5 * qualityScale * sample.flareZone * math.clamp(1 - sample.flareElapsed / 0.9, 0, 1)
 			end
 		else
 			if flareCore and flareCore.Transparency < 1 then
@@ -1034,7 +1042,7 @@ function TrialEffects.new(): Effects
 		local low = 0
 		if lowHealth and clockPhase == "Active" then
 			local depth = math.clamp((LOW_HEALTH_RATIO - healthRatio) / LOW_HEALTH_RATIO, 0, 1)
-			low = 0.3 + 0.35 * depth + 0.09 * math.sin(elapsedFx * 5.2)
+			low = (0.3 + 0.35 * depth + 0.09 * math.sin(elapsedFx * 5.2)) * qualityScale
 		end
 		if low <= 0.01 then
 			if cLow ~= 0 then
@@ -1315,6 +1323,9 @@ function TrialEffects.new(): Effects
 		local point = Vector3.new(x, y + 0.35, z)
 		local scale = if kill then FX.Hit.KillOrbScale else FX.Hit.OrbScale[idx]
 		local count = if kill then FX.Hit.KillSparks else FX.Hit.Sparks[idx]
+		if qualityScale < 0.99 then
+			count = math.max(1, math.floor(count * (0.35 + 0.65 * qualityScale) + 0.5))
+		end
 		if cameraKickEnabled then
 			spawnOrb(
 				point,
@@ -1640,7 +1651,7 @@ function TrialEffects.new(): Effects
 			if giftLeft > 0.01 then
 				local k = giftLeft / giftSpan
 				giftPlate.Visible = true
-				giftPlate.BackgroundTransparency = 1 - FX.Warden.GiftFlash * k * k
+				giftPlate.BackgroundTransparency = 1 - FX.Warden.GiftFlash * k * k * qualityScale
 			else
 				giftLeft = 0
 				giftPlate.Visible = false
@@ -2097,6 +2108,20 @@ function TrialEffects.new(): Effects
 		end,
 		setCameraKick = function(_self: Effects, enabled: boolean)
 			cameraKickEnabled = enabled
+		end,
+		setQuality = function(_self: Effects, level: string)
+			if level == "low" then
+				qualityLevel = "low"
+				qualityScale = 0.45
+			elseif level == "medium" then
+				qualityLevel = "medium"
+				qualityScale = 0.72
+			else
+				qualityLevel = "high"
+				qualityScale = 1
+			end
+			gui:SetAttribute("EffectsQuality", qualityLevel)
+			gui:SetAttribute("EffectsQualityScale", qualityScale)
 		end,
 		setHealth = function(_self: Effects, health: number, maxHealth: number)
 			local maxValue = math.max(1, maxHealth)

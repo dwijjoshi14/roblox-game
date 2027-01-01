@@ -80,6 +80,10 @@ TextData.Menu = {
 		ReduceMotion = "Reduce motion",
 		CameraKick = "Camera kick",
 		ShowHud = "Show HUD",
+		EffectsQuality = "Effects quality",
+		QualityLow = "LOW",
+		QualityMedium = "MEDIUM",
+		QualityHigh = "HIGH",
 		Done = "DONE",
 	},
 	-- Gold bracketed system lines in the menu sky.

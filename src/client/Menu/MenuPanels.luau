@@ -7,6 +7,7 @@
 	close button and the Settings panel saves through Net.SetSetting.
 --]]
 
+local UserInputService = game:GetService("UserInputService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local MenuData = require(Shared:WaitForChild("MenuData"))
 local Net = require(Shared:WaitForChild("Net"))
@@ -18,10 +19,9 @@ local Theme = require(Shared:WaitForChild("Theme"))
 local UIKit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("UIKit"))
 local SoundHooks = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("SoundHooks"))
 
-local GOLD = Palette.StarGold
-local CYAN = Palette.CyanHolo
-local PAPER = Palette.Paper
-local INK = Palette.Ink
+local GOLD = Palette.Gold
+local CYAN = Palette.Cold
+local PAPER = Palette.Gold
 
 export type Options = {
 	gui: ScreenGui,
@@ -73,8 +73,8 @@ local function new(options: Options): Panels
 	ledgerPanel.AnchorPoint = Vector2.new(0.5, 0.5)
 	ledgerPanel.Position = UDim2.fromScale(0.5, 0.5)
 	ledgerPanel.Size = UDim2.fromScale(0.66, 0.84)
-	ledgerPanel.BackgroundColor3 = Color3.fromHex("#050B1A")
-	ledgerPanel.BackgroundTransparency = 0.05
+	ledgerPanel.BackgroundColor3 = Palette.Enamel
+	ledgerPanel.BackgroundTransparency = 0.03
 	ledgerPanel.BorderSizePixel = 0
 	ledgerPanel.Visible = false
 	ledgerPanel.ZIndex = 30
@@ -84,11 +84,11 @@ local function new(options: Options): Panels
 	ledgerSize.MinSize = Vector2.new(280, 300)
 	ledgerSize.Parent = ledgerPanel
 	local ledgerCorner = Instance.new("UICorner")
-	ledgerCorner.CornerRadius = UDim.new(0, 3)
+	ledgerCorner.CornerRadius = UDim.new(0, Theme.Radius.Panel)
 	ledgerCorner.Parent = ledgerPanel
 	local ledgerStroke = Instance.new("UIStroke")
 	ledgerStroke.Color = GOLD
-	ledgerStroke.Thickness = 1
+	ledgerStroke.Thickness = Theme.StrokeWidth
 	ledgerStroke.Transparency = 0.15
 	ledgerStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	ledgerStroke.Parent = ledgerPanel
@@ -100,11 +100,11 @@ local function new(options: Options): Panels
 	ledgerInner.ZIndex = 30
 	ledgerInner.Parent = ledgerPanel
 	local ledgerInnerCorner = Instance.new("UICorner")
-	ledgerInnerCorner.CornerRadius = UDim.new(0, 2)
+	ledgerInnerCorner.CornerRadius = UDim.new(0, Theme.Radius.Small)
 	ledgerInnerCorner.Parent = ledgerInner
 	local ledgerInnerStroke = Instance.new("UIStroke")
 	ledgerInnerStroke.Color = CYAN
-	ledgerInnerStroke.Thickness = 1
+	ledgerInnerStroke.Thickness = Theme.StrokeWidth
 	ledgerInnerStroke.Transparency = 0.65
 	ledgerInnerStroke.Parent = ledgerInner
 
@@ -219,7 +219,7 @@ local function new(options: Options): Panels
 		UDim2.new(1, -80, 0, 34),
 		Theme.Font.Display,
 		30,
-		INK,
+		GOLD,
 		32
 	)
 	panelLabel(
@@ -229,7 +229,7 @@ local function new(options: Options): Panels
 		UDim2.new(1, -80, 0, 14),
 		Theme.Font.Holo,
 		10,
-		Palette.Cobalt,
+		CYAN,
 		32
 	)
 
@@ -249,11 +249,16 @@ local function new(options: Options): Panels
 	})
 	settingsClose.ZIndex = 34
 
-	local settingsBody = Instance.new("Frame")
+	local settingsBody = Instance.new("ScrollingFrame")
 	settingsBody.Name = "Body"
 	settingsBody.BackgroundTransparency = 1
+	settingsBody.BorderSizePixel = 0
 	settingsBody.Position = UDim2.fromOffset(0, 68)
 	settingsBody.Size = UDim2.new(1, 0, 1, -68)
+	settingsBody.CanvasSize = UDim2.new(0, 0, 0, 0)
+	settingsBody.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	settingsBody.ScrollBarThickness = 3
+	settingsBody.ScrollBarImageColor3 = CYAN
 	settingsBody.ZIndex = 32
 	settingsBody.Parent = settingsPanel
 	local settingsLayout = Instance.new("UIListLayout")
@@ -261,9 +266,10 @@ local function new(options: Options): Panels
 	settingsLayout.Padding = UDim.new(0, 6)
 	settingsLayout.Parent = settingsBody
 
-	local currentSettings: { [string]: number | boolean } = table.clone(SettingsSchema.Defaults)
+	local isPhone = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	local currentSettings: { [string]: any } = table.clone(SettingsSchema.Defaults)
 
-	local function pushSetting(key: string, value: number | boolean)
+	local function pushSetting(key: string, value: any)
 		if key == "MusicVolume" or key == "SfxVolume" then
 			SoundHooks.syncVolumesFrom(currentSettings)
 		end
@@ -294,11 +300,27 @@ local function new(options: Options): Panels
 			pushSetting("SfxVolume", value)
 		end,
 	})
+	-- Round 118 UI-01: Effects Quality, three levels, default resolved by device.
+	local _, setEffectsQuality = UIKit.segmented({
+		parent = settingsBody,
+		label = MenuData.Settings.EffectsQuality,
+		options = {
+			{ value = "low", label = MenuData.Settings.QualityLow },
+			{ value = "medium", label = MenuData.Settings.QualityMedium },
+			{ value = "high", label = MenuData.Settings.QualityHigh },
+		},
+		value = SettingsSchema.resolveEffectsQuality(currentSettings.EffectsQuality, isPhone),
+		layoutOrder = 3,
+		onChanged = function(value: string)
+			currentSettings.EffectsQuality = value
+			pushSetting("EffectsQuality", value)
+		end,
+	})
 	local _, setReduceMotion = UIKit.toggle({
 		parent = settingsBody,
 		label = MenuData.Settings.ReduceMotion,
 		value = currentSettings.ReduceMotion == true,
-		layoutOrder = 3,
+		layoutOrder = 4,
 		onChanged = function(value: boolean)
 			currentSettings.ReduceMotion = value
 			UIKit.setReduceMotion(value)
@@ -310,7 +332,7 @@ local function new(options: Options): Panels
 		parent = settingsBody,
 		label = MenuData.Settings.CameraKick,
 		value = currentSettings.CameraKick == true,
-		layoutOrder = 4,
+		layoutOrder = 5,
 		onChanged = function(value: boolean)
 			currentSettings.CameraKick = value
 			pushSetting("CameraKick", value)
@@ -320,7 +342,7 @@ local function new(options: Options): Panels
 		parent = settingsBody,
 		label = MenuData.Settings.ShowHud,
 		value = currentSettings.ShowHud == true,
-		layoutOrder = 5,
+		layoutOrder = 6,
 		onChanged = function(value: boolean)
 			currentSettings.ShowHud = value
 			pushSetting("ShowHud", value)
@@ -339,6 +361,7 @@ local function new(options: Options): Panels
 				setReduceMotion(currentSettings.ReduceMotion == true)
 				setCameraKick(currentSettings.CameraKick == true)
 				setShowHud(currentSettings.ShowHud == true)
+				setEffectsQuality(SettingsSchema.resolveEffectsQuality(currentSettings.EffectsQuality, isPhone))
 				UIKit.setReduceMotion(currentSettings.ReduceMotion == true)
 				SoundHooks.syncVolumesFrom(currentSettings)
 				options.onRefresh()

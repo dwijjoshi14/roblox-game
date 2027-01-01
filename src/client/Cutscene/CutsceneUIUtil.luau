@@ -14,10 +14,10 @@ local Palette = require(Shared:WaitForChild("Palette"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local UIKit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("UIKit"))
 
-local GOLD = Palette.StarGold
-local CYAN = Palette.CyanHolo
-local PAPER = Palette.Paper
-local INK = Palette.Ink
+local GOLD = Palette.Gold
+local CYAN = Palette.Cold
+local PAPER = Palette.Gold
+local INK = Palette.Night
 local STAR_CYAN = Color3.fromHex("#BFD8FF")
 local DEEP = Color3.fromHex("#03060F")
 local DEEP_PANEL = Color3.fromHex("#061024")

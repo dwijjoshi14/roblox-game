@@ -8,7 +8,7 @@
 
 	  * Cold blue is the base. Every ambient, fog and tint value sits in the blue
 	    family, and deeper spaces carry denser, heavier air.
-	  * One gold light source per space carries the story (Palette.StarGold).
+	  * One gold light source per space carries the story (Palette.Gold).
 	  * Fog is real and grows with distance: FogStart and FogEnd are paired, and
 	    Atmosphere Density, Haze and StartDistance give the same depth in engine
 	    air, so far shapes fade before near shapes do.
@@ -107,7 +107,7 @@ export type ResolvedSpace = {
 
 local AirRule = {}
 
--- One gold accent, never more: Palette.StarGold.
+-- One gold accent, never more: Palette.Gold.
 AirRule.Gold = { 255, 200, 87 }
 AirRule.GoldHex = "#FFC857"
 AirRule.ColdHex = "#0A1220"

@@ -294,7 +294,7 @@ local function computeDesktop(width: number, height: number, panelOpen: boolean,
 	-- On a narrow screen the card uses the full 45 percent column so its title
 	-- and body keep their space next to the fight.
 	local narrow = width < 520
-	local readBtn = rect(INSET, bar.y + bar.h + INSET, 118, READ_H)
+	local readBtn = rect(INSET, bar.y + bar.h + INSET + (if width >= 900 then 8 else 0), 118, READ_H)
 	local baseW = if narrow then math.floor(width * 0.45) - INSET - 1 else math.min(214, math.floor(width * 0.42))
 	local maxW = math.max(baseW, math.floor(width * 0.45) - INSET - 1)
 	local panelY = readBtn.y + READ_H + PANEL_GAP
@@ -359,12 +359,13 @@ local function computeTouch(width: number, height: number, panelOpen: boolean, c
 	-- below it, where there is plenty of height.
 	local touchH = 48
 	local landscape = width > height
-	local rowW = 106 + GDIM + 88 + GDIM + 76
+	-- Round 118 UI-01: READ and KIOSK stay in the top row. SEARCH joins the
+	-- right thumb arc below, with the other keeper buttons, icon only.
+	local rowW = 106 + GDIM + 88
 	local rowY = if landscape then pauseBtn.y + pauseBtn.h + GDIM else bar.y + bar.h + INSET
 	local rowX = if landscape then width - INSET - rowW else INSET
 	local readBtn = rect(rowX, rowY, 106, touchH)
 	local kioskBtn = rect(readBtn.x + readBtn.w + GDIM, rowY, 88, touchH)
-	local searchBtn = rect(kioskBtn.x + kioskBtn.w + GDIM, rowY, 76, touchH)
 	local narrow = width < 520
 	local baseW = if narrow then math.floor(width * 0.45) - INSET - 1 else math.min(214, math.floor(width * 0.42))
 	local maxW = math.max(baseW, math.floor(width * 0.45) - INSET - 1)
@@ -411,6 +412,22 @@ local function computeTouch(width: number, height: number, panelOpen: boolean, c
 	-- thumb target. It used to be an 82 x 26 strip under the swing button that
 	-- overlapped the BATON hit area and swallowed the tap (round 6).
 	local packBtn = rect(bandageBtn.x, bandageBtn.y - GDIM - 48, bandageW, 48)
+	-- Round 118 UI-01: SEARCH sits on the lower arc, left of BANDAGE, bottom
+	-- aligned with SWING, so every keeper action is in the right thumb arc.
+	local searchSize = 48
+	local searchBtn
+	if landscape then
+		searchBtn = rect(bandageBtn.x - GDIM - searchSize, swingBtn.y + swingSize - searchSize, searchSize, searchSize)
+	else
+		-- Portrait: keep SEARCH on the right thumb arc beside FLARE, clear of the
+		-- left thumb move pad and the pack column.
+		searchBtn = rect(
+			flareBtn.x - GDIM - searchSize,
+			flareBtn.y + math.floor((flareSize - searchSize) / 2),
+			searchSize,
+			searchSize
+		)
+	end
 	-- Round 48: dodge sits in the free slot above PACK, under the top-right
 	-- button row, inside the right thumb arc. It never touches the top bar,
 	-- the health cell or the timer. On a short landscape screen it fills the

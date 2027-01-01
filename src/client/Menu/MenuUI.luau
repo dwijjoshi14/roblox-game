@@ -52,9 +52,9 @@ local MenuPanels = require(script.Parent:WaitForChild("MenuPanels"))
 local MenuSky = require(script.Parent:WaitForChild("MenuSky"))
 local UIKit = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("UIKit"))
 
-local GOLD = Palette.StarGold
-local CYAN = Palette.CyanHolo
-local PAPER = Palette.Paper
+local GOLD = Palette.Gold
+local CYAN = Palette.Cold
+local PAPER = Palette.Gold
 
 export type Options = {
 	hasSave: boolean,

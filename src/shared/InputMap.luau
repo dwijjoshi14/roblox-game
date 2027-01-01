@@ -14,8 +14,13 @@ InputMap.Devices = { "keyboard", "gamepad", "touch" }
 
 InputMap.Text = {
 	keyboard = "LMB/F Swing Q Dodge G Flare B Bandage E Search C Pack K Kiosk T Terms",
-	gamepad = "X Swing  B Dodge  Y Flare  A Pack  L1 Search  R1 Bandage  L2 Kiosk  R2 Terms  START Menu",
+	gamepad = "L Move  R Look  X Swing  B Dodge  Y Flare  A Pack  L1 Search  R1 Bandage  L2 Kiosk  R2 Terms  START Menu",
 	touch = "STICK Move  DRAG Look  TAP Buttons",
+}
+
+InputMap.StickHints = {
+	{ icon = "stickLeft", glyph = "L", word = "Move" },
+	{ icon = "stickRight", glyph = "R", word = "Look" },
 }
 
 InputMap.Actions = {
@@ -24,14 +29,14 @@ InputMap.Actions = {
 		keyboard = { "W", "A", "S", "D" },
 		gamepad = { "Thumbstick1" },
 		touch = { "MovePad" },
-		glyph = { keyboard = "WASD", gamepad = "L STICK", touch = "STICK" },
+		glyph = { keyboard = "WASD", gamepad = "L", touch = "STICK" },
 	},
 	{
 		id = "Look",
 		keyboard = { "MouseMovement" },
 		gamepad = { "Thumbstick2" },
 		touch = { "LookDrag" },
-		glyph = { keyboard = "MOUSE", gamepad = "R STICK", touch = "DRAG" },
+		glyph = { keyboard = "MOUSE", gamepad = "R", touch = "DRAG" },
 	},
 	{
 		id = "Swing",

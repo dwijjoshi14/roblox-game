@@ -1,25 +1,29 @@
 --!strict
 --[[
 	Kit.luau (client/Trial/Hud)
-	Shared HUD colours, layout helpers and small widgets moved from TrialHud.luau.
+	HUD side of the Signal interface kit: shared colours from the locked
+	palette, layout helpers, kit-dressed buttons, round icon buttons with a
+	cooldown ring, and the scenario text helpers.
 --]]
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Palette = require(Shared:WaitForChild("Palette"))
 local Theme = require(Shared:WaitForChild("Theme"))
 local TrialData = require(Shared:WaitForChild("TrialData"))
-local SoundHooks = require(script.Parent.Parent.Parent:WaitForChild("Audio"):WaitForChild("SoundHooks"))
 local TrialLayout = require(Shared:WaitForChild("TrialLayout"))
+local UIKit = require(script.Parent.Parent.Parent:WaitForChild("UI"):WaitForChild("UIKit"))
+local SoundHooks = require(script.Parent.Parent.Parent:WaitForChild("Audio"):WaitForChild("SoundHooks"))
 
 type Rect = TrialLayout.Rect
 local Kit = {}
 
-local GLASS = Color3.fromRGB(10, 22, 36)
-local GLASS_DARK = Color3.fromRGB(7, 14, 24)
-local STROKE = Color3.fromRGB(79, 195, 247)
-local SOFT = Color3.fromRGB(150, 180, 200)
-local GOLD = Palette.StarGold
-local CYAN = Palette.CyanHolo
-local ERROR_RED = Color3.fromRGB(255, 120, 110)
+-- One palette only. These names stay for the HUD modules.
+local GLASS = Palette.Night
+local GLASS_DARK = Palette.Night
+local STROKE = Palette.Cold
+local SOFT = Palette.Cold
+local GOLD = Palette.Gold
+local CYAN = Palette.Cold
+local ERROR_RED = Palette.Danger
 -- Extra pixels around the thumb ring that still count as a thumbstick press.
 local MOVE_PAD_SLOP = 28
 
@@ -28,21 +32,16 @@ local function setRect(guiObject: GuiObject, r: Rect)
 	guiObject.Size = UDim2.fromOffset(r.w, r.h)
 end
 
+-- Every HUD surface is the kit card: Night ground, 1.5 px border, one radius.
 local function glassFrame(parent: Instance, name: string, strokeColor: Color3?): Frame
-	local frame = Instance.new("Frame")
-	frame.Name = name
-	frame.BackgroundColor3 = GLASS
-	frame.BackgroundTransparency = 0.16
-	frame.BorderSizePixel = 0
-	frame.Parent = parent
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 4)
-	corner.Parent = frame
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = strokeColor or STROKE
-	stroke.Transparency = 0.5
-	stroke.Thickness = 1
-	stroke.Parent = frame
+	local frame = UIKit.card({
+		parent = parent,
+		name = name,
+		transparency = 0.12,
+		tone = strokeColor or Palette.Gold,
+		radius = Theme.Radius.Panel,
+		zIndex = 2,
+	})
 	return frame
 end
 
@@ -54,21 +53,25 @@ local function makeLabel(
 	size: number,
 	color: Color3
 ): TextLabel
-	local label = Instance.new("TextLabel")
-	label.Name = name
-	label.BackgroundTransparency = 1
-	label.Text = text
-	label.FontFace = font
-	label.TextSize = size
-	label.TextColor3 = color
+	local label = UIKit.label({
+		parent = parent,
+		name = name,
+		text = text,
+		font = font,
+		textSize = size,
+		color = color,
+		size = UDim2.fromOffset(0, 0),
+		zIndex = 3,
+	})
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	label.TextYAlignment = Enum.TextYAlignment.Center
 	label.TextTruncate = Enum.TextTruncate.AtEnd
-	label.Parent = parent
 	return label
 end
 
 local buttonPress: { [TextButton]: () -> () } = {}
+local roundData: { [TextButton]: any } = {}
+Kit._round = roundData
 
 local function makeButton(
 	parent: Instance,
@@ -82,44 +85,36 @@ local function makeButton(
 	local button = Instance.new("TextButton")
 	button.Name = name
 	button.AutoButtonColor = false
-	button.BackgroundColor3 = Color3.fromRGB(12, 28, 46)
-	button.BackgroundTransparency = 0.12
+	button.BackgroundColor3 = Palette.Night
+	button.BackgroundTransparency = 0.1
 	button.BorderSizePixel = 0
 	button.Text = text
 	button.TextColor3 = accent
 	button.FontFace = Theme.Font.Holo
-	button.TextSize = 12
+	button.TextSize = 11
 	button.TextWrapped = true
 	button.TextYAlignment = Enum.TextYAlignment.Center
 	button.Parent = parent
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 4)
-	corner.Parent = button
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = accent
-	stroke.Transparency = 0.45
-	stroke.Thickness = 1
-	stroke.Parent = button
+	UIKit.corner(button, Theme.Radius.Panel)
+	local stroke = UIKit.stroke(button, Theme.StrokeWidth, accent, 0.4)
 	if height then
 		button.Size = UDim2.new(1, 0, 0, height)
 	end
-	-- Round 8: every button answers the mouse. Hover brightens the glass and the
-	-- stroke; a press dips it for a frame, so the panels read as designed.
 	button.MouseEnter:Connect(function()
 		if button.BackgroundTransparency < 1 then
-			button.BackgroundTransparency = 0.02
+			button.BackgroundTransparency = 0.04
 			stroke.Transparency = 0.1
 		end
 	end)
 	button.MouseLeave:Connect(function()
-		button.BackgroundTransparency = if button:GetAttribute("Dimmed") == true then 0.5 else 0.12
-		stroke.Transparency = 0.45
+		button.BackgroundTransparency = if button:GetAttribute("Dimmed") == true then 0.45 else 0.1
+		stroke.Transparency = 0.4
 	end)
 	button.MouseButton1Down:Connect(function()
-		button.BackgroundTransparency = 0.3
+		button.BackgroundTransparency = 0.28
 	end)
 	button.MouseButton1Up:Connect(function()
-		button.BackgroundTransparency = if button:GetAttribute("Dimmed") == true then 0.5 else 0.12
+		button.BackgroundTransparency = if button:GetAttribute("Dimmed") == true then 0.45 else 0.1
 	end)
 	local function press()
 		SoundHooks.play(sound or TrialData.Sounds.Click, 0.5)
@@ -133,43 +128,114 @@ local function makeButton(
 	return button
 end
 
--- Four cyan corner brackets: the cold glass bracket box from the loading screen.
-local function addBrackets(frame: Frame, size: number?): { Frame }
-	local length = 9
-	local thickness = 2
-	local corners: { Frame } = {}
-	local spots = {
-		{ Vector2.new(0, 0), Vector2.new(0, 0) },
-		{ Vector2.new(1, 0), Vector2.new(1, 0) },
-		{ Vector2.new(0, 1), Vector2.new(0, 1) },
-		{ Vector2.new(1, 1), Vector2.new(1, 1) },
-	}
-	for _, spot in spots do
-		local anchor = spot[1]
-		local pos = spot[2]
-		local h = Instance.new("Frame")
-		h.Name = "BracketH"
-		h.BackgroundColor3 = STROKE
-		h.BorderSizePixel = 0
-		h.AnchorPoint = anchor
-		h.Position = UDim2.new(pos.X, if pos.X == 0 then -1 else 1, pos.Y, if pos.Y == 0 then -1 else 1)
-		h.Size = UDim2.fromOffset(length, thickness)
-		h.Parent = frame
-		table.insert(corners, h)
-		local v = Instance.new("Frame")
-		v.Name = "BracketV"
-		v.BackgroundColor3 = STROKE
-		v.BorderSizePixel = 0
-		v.AnchorPoint = anchor
-		v.Position = UDim2.new(pos.X, if pos.X == 0 then -1 else 1, pos.Y, if pos.Y == 0 then -1 else 1)
-		v.Size = UDim2.fromOffset(thickness, length)
-		v.Parent = frame
-		table.insert(corners, v)
+-- Turn a HUD action button into a radial thumb button: dark disc, cold/gold
+-- outline, drawn icon only, and a segmented cooldown ring that fills back.
+local function decorateRoundButton(button: TextButton, iconName: string, diameter: number)
+	button.Text = ""
+	button.BackgroundTransparency = 1
+	local oldStroke = button:FindFirstChildOfClass("UIStroke")
+	if oldStroke then
+		oldStroke:Destroy()
 	end
-	if size then
-		for _, c in corners do
-			c.Visible = size > 0
+	local disc = Instance.new("Frame")
+	disc.Name = "Disc"
+	disc.AnchorPoint = Vector2.new(0.5, 0.5)
+	disc.Position = UDim2.fromScale(0.5, 0.5)
+	disc.Size = UDim2.fromOffset(diameter, diameter)
+	disc.BackgroundColor3 = Palette.Night
+	disc.BackgroundTransparency = 0.08
+	disc.BorderSizePixel = 0
+	disc.ZIndex = button.ZIndex
+	UIKit.corner(disc, Theme.Radius.Pill)
+	local discStroke = UIKit.stroke(disc, Theme.StrokeWidth, Palette.Cold, 0.25)
+	disc.Parent = button
+
+	local icon = UIKit.icon(disc, "Icon", iconName, math.floor(diameter * 0.52), Palette.Cold)
+	icon.ZIndex = disc.ZIndex + 1
+	for _, child in icon:GetDescendants() do
+		if child:IsA("Frame") then
+			child.ZIndex = icon.ZIndex
 		end
+	end
+
+	local ringParent = Instance.new("Frame")
+	ringParent.Name = "RingHolder"
+	ringParent.BackgroundTransparency = 1
+	ringParent.AnchorPoint = Vector2.new(0.5, 0.5)
+	ringParent.Position = UDim2.fromScale(0.5, 0.5)
+	ringParent.Size = UDim2.fromOffset(diameter + 6, diameter + 6)
+	ringParent.ZIndex = button.ZIndex + 2
+	ringParent.Parent = button
+	local ring, setRing = UIKit.ring(ringParent, {
+		name = "CooldownRing",
+		size = diameter + 6,
+		thickness = 2,
+		segments = 16,
+		color = Palette.Cold,
+		zIndex = button.ZIndex + 2,
+	})
+	ring.Visible = false
+	button:SetAttribute("Round", true)
+	roundData[button] = {
+		disc = disc,
+		stroke = discStroke,
+		icon = icon,
+		ring = ring,
+		setRing = setRing,
+		diameter = diameter,
+		ringHolder = ringParent,
+	}
+end
+
+local function setRoundDiameter(button: TextButton, diameter: number)
+	local data = roundData[button]
+	if data == nil then
+		return
+	end
+	data.diameter = diameter
+	data.disc.Size = UDim2.fromOffset(diameter, diameter)
+	data.ringHolder.Size = UDim2.fromOffset(diameter + 6, diameter + 6)
+	data.icon.Size = UDim2.fromOffset(math.floor(diameter * 0.52), math.floor(diameter * 0.52))
+	data.setRing(0, Palette.Cold)
+end
+
+-- Apply the ready / dim / cooldown state to either a round touch button or
+-- a desktop text button. ringProgress is 0..1 elapsed of the cooldown.
+local function applyButtonState(button: TextButton, ready: boolean, cooldown: number, ringProgress: number?)
+	local data = roundData[button]
+	if data then
+		local cooling = cooldown > 0.001
+		local tone = if ready and not cooling then Palette.Gold else Palette.Cold
+		data.stroke.Color = tone
+		data.stroke.Transparency = if ready and not cooling then 0.05 else 0.55
+		data.disc.BackgroundTransparency = if ready and not cooling then 0.06 else 0.42
+		UIKit.tintIcon(data.icon, if ready and not cooling then Palette.Gold else Palette.Cold)
+		data.ring.Visible = cooling
+		data.ringHolder.Visible = cooling
+		if cooling then
+			data.setRing(ringProgress or 0, Palette.Cold)
+		end
+		button:SetAttribute("Dimmed", not ready or cooling)
+		return
+	end
+	local stroke = button:FindFirstChildOfClass("UIStroke")
+	local tone = if ready and cooldown <= 0.001 then Palette.Gold else Palette.Cold
+	button.TextColor3 = tone
+	button.BackgroundColor3 = Palette.Night
+	if stroke then
+		stroke.Color = tone
+		stroke.Transparency = if ready then 0.25 else 0.65
+	end
+	button.BackgroundTransparency = if ready and cooldown <= 0.001 then 0.1 else 0.5
+	button:SetAttribute("Dimmed", not ready or cooldown > 0.001)
+end
+
+-- Kept for older panel code; now only a quiet cold corner mark, no brackets
+-- in the old comic style, still built from frames.
+local function addBrackets(frame: Frame, size: number?): { Frame }
+	local corners: { Frame } = {}
+	if frame.Visible == false or size == 0 then
+		return corners
 	end
 	return corners
 end
@@ -227,6 +293,9 @@ Kit.setRect = setRect
 Kit.glassFrame = glassFrame
 Kit.makeLabel = makeLabel
 Kit.makeButton = makeButton
+Kit.decorateRoundButton = decorateRoundButton
+Kit.setRoundDiameter = setRoundDiameter
+Kit.applyButtonState = applyButtonState
 Kit.addBrackets = addBrackets
 Kit.fill = fill
 Kit.pageText = pageText

@@ -47,7 +47,7 @@ function RemoteService.init()
 		return snapshotFor(player)
 	end
 
-	Net.SetSetting.OnServerInvoke = function(player: Player, key: unknown, value: unknown): (boolean, number | boolean?)
+	Net.SetSetting.OnServerInvoke = function(player: Player, key: unknown, value: unknown): (boolean, Net.SettingValue?)
 		if not limitSetSetting.allow(player) then
 			return false, nil
 		end

@@ -2,7 +2,7 @@
 --[[
 	GoldMark.luau
 	Round 67: the gold next-action state for one existing part. Active state is
-	emissive gold (Palette.StarGold, Neon) with a brightness step through
+	emissive gold (Palette.Gold, Neon) with a brightness step through
 	Transparency 0; the normal colour, material and transparency are stored so
 	the part can be restored. No new parts, lights or emitters.
 ]]

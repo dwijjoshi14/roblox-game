@@ -7,6 +7,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Ease = require(Shared:WaitForChild("Ease"))
 local Palette = require(Shared:WaitForChild("Palette"))
 local Theme = require(Shared:WaitForChild("Theme"))
+local TextData = require(Shared:WaitForChild("TextData"))
 local TrialLayout = require(Shared:WaitForChild("TrialLayout"))
 local TrialLogic = require(Shared:WaitForChild("TrialLogic"))
 local AudioDirector = require(script.Parent.Parent.Parent:WaitForChild("Audio"):WaitForChild("AudioDirector"))
@@ -16,15 +17,48 @@ local Kit = require(script.Parent:WaitForChild("Kit"))
 local makeLabel = Kit.makeLabel
 local fill = Kit.fill
 local GLASS_DARK = Kit.GLASS_DARK
-local STROKE = Kit.STROKE
 local SOFT = Kit.SOFT
 local GOLD = Kit.GOLD
 local CYAN = Kit.CYAN
-local ERROR_RED = Kit.ERROR_RED
 
 local Refresh = {}
 
 function Refresh.build(V: any)
+	V.buttonKeys = {}
+	V.cooldownActiveNow = false
+	V.updateButtonStates = function(force: boolean)
+		local phaseActive = V.snapshot.phase == "Active" and not V.controlsBlocked
+		local bandageTotal = V.snapshot.bandage + (V.snapshot.foundBandages or 0)
+		local ready = {
+			swing = phaseActive,
+			dodge = phaseActive,
+			flare = phaseActive and V.snapshot.flares > 0,
+			pack = phaseActive,
+			search = phaseActive and (V.snapshot.trialId or "trial-one") ~= "trial-two",
+			bandage = phaseActive and bandageTotal > 0 and V.snapshot.health < V.snapshot.maxHealth,
+		}
+		local anyCooling = false
+		for name, button in V.actionButtons do
+			local remaining, _left = V.cooldownRemaining(name)
+			local cooling = remaining > 0
+			if cooling then
+				anyCooling = true
+			end
+			local isReady = ready[name] == true and not cooling
+			local progress = if cooling then 1 - remaining else 0
+			local key = `{name}|{isReady}|{cooling}|{math.floor(progress * 50 + 0.5)}`
+			if force or key ~= (V.buttonKeys[name] or "") then
+				V.buttonKeys[name] = key
+				Kit.applyButtonState(button, isReady, if cooling then remaining else 0, progress)
+			end
+		end
+		V.cooldownActiveNow = anyCooling
+	end
+	V.tickButtons = function()
+		if V.cooldownActiveNow then
+			V.updateButtonStates(false)
+		end
+	end
 	V.refresh = function()
 		V.timerLabel.Text = TrialLogic.formatClock(
 			if V.snapshot.active and V.snapshot.endsAt > 0
@@ -32,40 +66,42 @@ function Refresh.build(V: any)
 				else V.snapshot.secondsLeft
 		)
 		local ratio = math.clamp(V.snapshot.health / math.max(1, V.snapshot.maxHealth), 0, 1)
-		V.healthFill.Size = UDim2.new(ratio, -4 * ratio, 1, -4)
-		if ratio > V.ghostRatio then
-			V.ghostRatio = ratio
-			V.healthGhost.Size = UDim2.new(V.ghostRatio, -4 * V.ghostRatio, 1, -4)
-		end
-		V.healthFill.BackgroundColor3 = if ratio > 0.6 then Palette.Good elseif ratio > 0.3 then GOLD else ERROR_RED
-		-- Round 104: the Cold turns the health frame cold blue while it drains.
+		-- Round 118 UI-01: diamond health badge. The rim drains cold blue to red
+		-- and the number sits inside the diamond.
 		local coldNow = V.snapshot.coldDrain == true
-		V.healthStroke.Color = if coldNow then Color3.fromRGB(126, 176, 255) else STROKE
-		V.healthStroke.Transparency = if coldNow then 0.05 else 0.6
-		V.healthLabel.Text = fill(V.Hud.Hp, { value = V.snapshot.health })
-		V.healthLabel.TextColor3 = if coldNow then Color3.fromRGB(176, 214, 255) else Palette.Paper
+		V.ghostRatio = ratio
+		V.updateHealthBadge(ratio, V.snapshot.health, coldNow)
+		V.localPlayer:SetAttribute("HudHealth", V.snapshot.health)
+		V.localPlayer:SetAttribute("HudHealthRatio", math.floor(ratio * 100 + 0.5) / 100)
 		V.waveLabel.Text = fill(V.Hud.Wave, { wave = V.snapshot.wave, total = V.snapshot.waveCount })
 		-- Round 45: the Marks counter pops once when it grows (search, clear,
 		-- Patron), so gains are noticed without a fly-to animation.
 		if V.snapshot.marks > V.lastMarks then
-			V.marksLabel.TextSize = 14
-			UIKit.tween(V.marksLabel, 0.25, { TextSize = 11 }, Enum.EasingStyle.Quad)
+			V.marksLabel.TextSize = 12
+			UIKit.tween(V.marksLabel, 0.25, { TextSize = 10 }, Enum.EasingStyle.Quad)
 		end
 		V.lastMarks = V.snapshot.marks
 		V.marksLabel.Text = fill(V.Hud.Marks, { marks = V.snapshot.marks })
 		V.marksLabel.TextColor3 = if V.snapshot.marks >= V.def.Kiosk.Bandage.price then CYAN else GOLD
 		V.flaresLabel.Text = fill(V.Hud.Flares, { flares = V.snapshot.flares })
 		V.flaresLabel.TextColor3 = if V.snapshot.flares > 0 then CYAN else SOFT
-		V.flareBtn.Text = fill(V.Hud.Flares, { flares = V.snapshot.flares })
-		V.flareBtn.TextColor3 = if V.snapshot.flares > 0 then CYAN else SOFT
 		-- Total bandages: the saved Tin Bandage plus any found under the seats this run.
 		local bandageTotal = V.snapshot.bandage + (V.snapshot.foundBandages or 0)
-		V.bandageBtn.Text = fill(V.Hud.Bandage, { bandage = bandageTotal })
-		V.bandageBtn.TextColor3 = if bandageTotal > 0 and V.snapshot.health < V.snapshot.maxHealth
-			then Palette.Good
-			else SOFT
+		-- Charge pips under the health badge: five flare pips then one bandage pip.
+		V.updateChargePips(V.snapshot.flares, bandageTotal)
+		if not V.touchMode then
+			V.flareBtn.Text = fill(V.Hud.Flares, { flares = V.snapshot.flares })
+			V.flareBtn.TextColor3 = if V.snapshot.flares > 0 then CYAN else SOFT
+			V.bandageBtn.Text = fill(V.Hud.Bandage, { bandage = bandageTotal })
+			V.bandageBtn.TextColor3 = if bandageTotal > 0 and V.snapshot.health < V.snapshot.maxHealth
+				then Palette.Gold
+				else SOFT
+		end
 		-- Search only exists in the train (Trial One).
 		V.searchBtn.Visible = (V.snapshot.trialId or "trial-one") ~= "trial-two"
+		if not V.touchMode then
+			V.searchBtn.Text = V.Hud.Search or ""
+		end
 		-- Pack (inventory): rows come from the snapshot only.
 		local inTrial = V.snapshot.phase == "Active" or V.snapshot.phase == "Clear" or V.snapshot.phase == "Fail"
 		local invBandages = V.snapshot.bandage + (V.snapshot.foundBandages or 0)
@@ -84,10 +120,10 @@ function Refresh.build(V: any)
 			local label, note = splitRow(line)
 			table.insert(rows, { label = label, note = note, count = count, color = color, kind = kind })
 		end
-		addRow(fill(V.Hud.InvBandageRow, { count = invBandages }), "x" .. invBandages, Palette.Good, "bandage")
+		addRow(fill(V.Hud.InvBandageRow, { count = invBandages }), "x" .. invBandages, Palette.Gold, "bandage")
 		addRow(fill(V.Hud.InvFlaresRow, { count = V.snapshot.flares }), "x" .. V.snapshot.flares, CYAN, "flare")
 		if V.snapshot.hasHook == true then
-			addRow(V.Hud.InvHookRow, "x1", Palette.Paper, "other")
+			addRow(V.Hud.InvHookRow, "x1", Palette.Gold, "other")
 		end
 		if V.snapshot.ironBaton == true then
 			addRow(V.Hud.InvIronRow, "x1", GOLD, "other")
@@ -227,7 +263,7 @@ function Refresh.build(V: any)
 			elseif canHeal then V.Hud.InventoryUseBandage
 			else V.Hud.InventoryUseFlare
 		V.packBtn.Visible = V.touchMode and inTrial and V.snapshot.phase == "Active"
-		V.packBtn.Text = if V.invOpen then V.Hud.InventoryClose else V.Hud.Pack
+		V.packBtn.Text = if V.touchMode then "" else if V.invOpen then V.Hud.InventoryClose else V.Hud.Pack
 		V.dodgeBtn.Visible = V.touchMode and inTrial and V.snapshot.phase == "Active"
 		-- Round 8: the pack slides and scales in, and slides out before it hides.
 		local visibleNow = V.sessionShown and (V.invOpen or V.invClosing)
@@ -265,6 +301,9 @@ function Refresh.build(V: any)
 		end
 		V.invPanel.Visible = visibleNow
 		V.hintLabel.Visible = not V.touchMode and inTrial and V.snapshot.phase == "Active"
+		if V.stickHint then
+			V.stickHint.Visible = V.hintLabel.Visible and V.inputDevice == "gamepad"
+		end
 		V.timerLabel.TextColor3 = if V.snapshot.active and V.snapshot.secondsLeft <= V.def.Clock.WarningSeconds
 			then GOLD
 			else CYAN
@@ -312,6 +351,7 @@ function Refresh.build(V: any)
 				V.invShown = false
 				V.stopPackOpen()
 				V.modalSignature = ""
+				V.announcedTrial = ""
 			end
 			if V.phaseNow == "Active" then
 				-- Retry: fade back in from the black wash. The arrival fade owns the wash.
@@ -364,6 +404,22 @@ function Refresh.build(V: any)
 			V.beatOutcomeShown = true
 			V.openOutcomeBeat(V.snapshot.patronChosen or "none")
 		end
+		-- Round 118 UI-01: the trial announcement enters once when the trial
+		-- starts. Any input dismisses it; it never blocks play underneath.
+		if
+			V.sessionShown
+			and V.snapshot.phase == "Active"
+			and V.announceCard ~= nil
+			and V.announcedTrial ~= V.trialNow
+		then
+			V.announcedTrial = V.trialNow
+			V.announceCard:show({
+				title = V.def.Title or "",
+				clock = TrialLogic.formatClock(V.def.Clock.Seconds),
+				line = TextData.Menu.SystemLines[3] or "",
+			})
+		end
+		V.updateButtonStates(false)
 		V.rebuildModal()
 		-- Round 7: while a modal or the pack panel is open, the top bar, the
 		-- scenario card and the toast step out of the way, so nothing ghosts

@@ -89,7 +89,7 @@ function Touch.build(V: any)
 			V.moveKnob.Position = UDim2.fromOffset(math.floor(kx + 0.5), math.floor(ky + 0.5))
 		end
 
-		local pause = makeButton(V.touchParent, "PauseButton", V.Hud.Pause, Palette.Paper, function()
+		local pause = makeButton(V.touchParent, "PauseButton", V.Hud.Pause, Palette.Gold, function()
 			V.togglePause()
 		end)
 		pause.ZIndex = 4

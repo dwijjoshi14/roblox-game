@@ -7,7 +7,7 @@
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Palette = require(Shared:WaitForChild("Palette"))
 
-local GOLD = Palette.StarGold
+local GOLD = Palette.Gold
 
 local CutsceneSet = require(script.Parent:WaitForChild("CutsceneHelpers"))
 local M = {}

@@ -27,7 +27,7 @@ function Beat.build(V: any)
 	-- fail -> retry, clear -> win, win -> hub. Reduce Motion turns the fades into
 	-- instant cuts. The aftermath beat is a short black card with a gold rule,
 	-- a title and one line, shown once on the first clear of the trial.
-	V.BLACK = Color3.fromRGB(0, 0, 0)
+	V.BLACK = Palette.Night
 	V.wash = Instance.new("Frame")
 	V.wash.Name = "SceneWash"
 	V.wash.BackgroundColor3 = V.BLACK
@@ -64,7 +64,7 @@ function Beat.build(V: any)
 	V.sealLine.Name = "ArrivalSeal"
 	V.sealLine.AnchorPoint = Vector2.new(0.5, 0.5)
 	V.sealLine.Position = UDim2.fromScale(0.5, 0.5)
-	V.sealLine.Size = UDim2.new(0, 0, 0, 2)
+	V.sealLine.Size = UDim2.new(0, 0, 0, Theme.StrokeWidth)
 	V.sealLine.BackgroundColor3 = GOLD
 	V.sealLine.BackgroundTransparency = 1
 	V.sealLine.BorderSizePixel = 0
@@ -116,7 +116,7 @@ function Beat.build(V: any)
 			-- black, then fades out with the wash.
 			V.sealLine.Visible = true
 			V.sealGlow.Visible = true
-			V.sealLine.Size = UDim2.new(0, 0, 0, 2)
+			V.sealLine.Size = UDim2.new(0, 0, 0, Theme.StrokeWidth)
 			V.sealGlow.Size = UDim2.new(0, 0, 0, 14)
 			V.sealLine.BackgroundTransparency = 0
 			V.sealGlow.BackgroundTransparency = 0.8
@@ -124,7 +124,7 @@ function Beat.build(V: any)
 				UIKit.tween(
 					V.sealLine,
 					0.26,
-					{ Size = UDim2.new(0.34, 0, 0, 2), BackgroundTransparency = 0.05 },
+					{ Size = UDim2.new(0.34, 0, 0, Theme.StrokeWidth), BackgroundTransparency = 0.05 },
 					Enum.EasingStyle.Quint
 				)
 				UIKit.tween(
@@ -210,7 +210,7 @@ function Beat.build(V: any)
 	V.beatTitle.TextXAlignment = Enum.TextXAlignment.Center
 	V.beatTitle.TextTransparency = 1
 	V.beatTitle.ZIndex = 43
-	V.beatLine = makeLabel(V.beat, "Line", "", Theme.Font.Mono, 11, Palette.Paper)
+	V.beatLine = makeLabel(V.beat, "Line", "", Theme.Font.Mono, 11, Palette.Gold)
 	V.beatLine.AnchorPoint = Vector2.new(0.5, 0)
 	V.beatLine.Position = UDim2.new(0.5, 0, 0.5, 9)
 	V.beatLine.Size = UDim2.new(0.82, 0, 0, 32)

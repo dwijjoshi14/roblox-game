@@ -26,11 +26,38 @@ function Layout.build(V: any)
 		}
 		local layout = TrialLayout.compute(W, H, V.panelOpen, V.touchMode, panelContent)
 		setRect(V.bar, layout.bar)
-		setRect(V.timerLabel, layout.timer)
+		-- The clock is the loudest number after the health badge: let it use a
+		-- little of the cell gap so the full time reads, scaled up on desktop.
+		setRect(
+			V.timerLabel,
+			{ x = layout.timer.x - 5, y = layout.timer.y, w = layout.timer.w + 10, h = layout.timer.h }
+		)
+		V.timerLabel.TextSize = if W >= 900 then 24 else 21
 		setRect(V.healthBox, layout.health)
+		V.healthBaseScale = if W >= 900 then 0.92 else 1.0
+		V.healthScale.Scale = V.healthBaseScale
 		setRect(V.waveLabel, layout.wave)
-		setRect(V.marksLabel, layout.marks)
 		setRect(V.flaresLabel, layout.flares)
+		-- Marks sits quieter, near PACK (or beside the action cluster on desktop).
+		if V.touchMode then
+			local pack = layout.packBtn
+			if H > W then
+				setRect(
+					V.marksLabel,
+					{ x = pack.x, y = math.max(layout.bar.y + layout.bar.h + 2, pack.y - 18), w = pack.w, h = 14 }
+				)
+			else
+				local mw = 92
+				setRect(
+					V.marksLabel,
+					{ x = math.max(layout.panel.x + 6, pack.x - mw - 8), y = pack.y + 17, w = mw, h = 14 }
+				)
+			end
+		else
+			local mw = 96
+			setRect(V.marksLabel, { x = layout.bandageBtn.x - mw - 6, y = layout.bandageBtn.y - 18, w = mw, h = 14 })
+		end
+		V.marksLabel.TextXAlignment = Enum.TextXAlignment.Right
 		setRect(V.readBtn, layout.readBtn)
 		setRect(V.panel, layout.panel)
 		V.panel.Visible = V.panelOpen
@@ -86,7 +113,12 @@ function Layout.build(V: any)
 		-- Key hints sit one clear row above the bottom buttons (button top is
 		-- H - 46) and above the quiet notice band (H - 70 to H - 56), so nothing
 		-- covers them: not KIOSK and SEARCH at the left, not the quiet line.
-		setRect(V.hintLabel, { x = 148, y = H - 88, w = math.max(80, W - 300), h = 16 })
+		if V.inputDevice == "gamepad" and not V.touchMode then
+			setRect(V.stickHint, { x = 148, y = H - 88, w = 148, h = 16 })
+			setRect(V.hintLabel, { x = 302, y = H - 88, w = math.max(80, W - 450), h = 16 })
+		else
+			setRect(V.hintLabel, { x = 148, y = H - 88, w = math.max(80, W - 300), h = 16 })
+		end
 		if V.touchMode then
 			setRect(V.packBtn, layout.packBtn)
 		end

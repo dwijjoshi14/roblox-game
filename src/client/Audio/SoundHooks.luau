@@ -22,7 +22,7 @@ function SoundHooks.setVolume(kind: "Music" | "Sfx", volume: number)
 	AudioDirector.setVolume(kind, volume)
 end
 
-function SoundHooks.syncVolumesFrom(settings: { [string]: number | boolean })
+function SoundHooks.syncVolumesFrom(settings: { [string]: number | boolean | string })
 	AudioDirector.syncVolumesFrom(settings)
 end
 

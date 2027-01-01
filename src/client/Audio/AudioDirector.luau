@@ -164,7 +164,7 @@ function AudioDirector.setVolume(kind: Channel, volume: number): ()
 	end
 end
 
-function AudioDirector.syncVolumesFrom(settings: { [string]: number | boolean }): ()
+function AudioDirector.syncVolumesFrom(settings: { [string]: number | boolean | string }): ()
 	local music = settings.MusicVolume
 	local sfx = settings.SfxVolume
 	if typeof(music) == "number" then

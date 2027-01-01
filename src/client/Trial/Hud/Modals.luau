@@ -33,7 +33,7 @@ function Modals.build(V: any)
 	-- Scene dim: comes up behind the gold window when the Patron is declined.
 	V.dim = Instance.new("Frame")
 	V.dim.Name = "SceneDim"
-	V.dim.BackgroundColor3 = Color3.fromRGB(4, 8, 14)
+	V.dim.BackgroundColor3 = Palette.Night
 	V.dim.BackgroundTransparency = 1
 	V.dim.BorderSizePixel = 0
 	V.dim.Size = UDim2.fromScale(1, 1)
@@ -64,11 +64,11 @@ function Modals.build(V: any)
 	V.focusRing.Visible = false
 	V.focusRing.Parent = V.modal
 	local focusCorner = Instance.new("UICorner")
-	focusCorner.CornerRadius = UDim.new(0, 4)
+	focusCorner.CornerRadius = UDim.new(0, Theme.Radius.Small)
 	focusCorner.Parent = V.focusRing
 	local focusStroke = Instance.new("UIStroke")
 	focusStroke.Color = GOLD
-	focusStroke.Thickness = 2
+	focusStroke.Thickness = Theme.StrokeWidth
 	focusStroke.Transparency = 0.05
 	focusStroke.Parent = V.focusRing
 
@@ -156,6 +156,15 @@ function Modals.build(V: any)
 
 	V.setInputDevice = function(device: string)
 		V.inputDevice = device
+		if V.applyHint then
+			V.applyHint()
+		end
+		if V.stickHint and V.hintLabel then
+			V.stickHint.Visible = V.hintLabel.Visible and device == "gamepad" and not V.touchMode
+		end
+		if V.relayout then
+			V.relayout()
+		end
 		if device ~= "gamepad" then
 			V.focusRing.Visible = false
 			return
@@ -274,14 +283,14 @@ function Modals.build(V: any)
 		rule.BackgroundColor3 = GOLD
 		rule.BorderSizePixel = 0
 		rule.Position = UDim2.fromOffset(12, 29)
-		rule.Size = UDim2.new(1, -24, 0, 1)
+		rule.Size = UDim2.new(1, -24, 0, Theme.StrokeWidth)
 		rule.ZIndex = 8
 		rule.Parent = V.modalContent
 		return label
 	end
 
 	V.modalText = function(text: string, y: number, height: number, color: Color3?, size: number?): TextLabel
-		local label = makeLabel(V.modalContent, "Line", text, Theme.Font.Mono, size or 11, color or Palette.Paper)
+		local label = makeLabel(V.modalContent, "Line", text, Theme.Font.Mono, size or 11, color or Palette.Gold)
 		label.Position = UDim2.fromOffset(12, y)
 		label.Size = UDim2.new(1, -24, 0, height)
 		label.TextWrapped = true
@@ -340,11 +349,11 @@ function Modals.build(V: any)
 			-- edge in gold so the selected row is clear.
 			local chipColor = if entry.owned then SOFT elseif action == "BuyBaton" then GOLD else CYAN
 			local rowCorner = Instance.new("UICorner")
-			rowCorner.CornerRadius = UDim.new(0, 3)
+			rowCorner.CornerRadius = UDim.new(0, Theme.Radius.Small)
 			rowCorner.Parent = row
 			local rowStroke = Instance.new("UIStroke")
 			rowStroke.Color = GOLD
-			rowStroke.Thickness = 1
+			rowStroke.Thickness = Theme.StrokeWidth
 			rowStroke.Transparency = 1
 			rowStroke.Parent = row
 			local chip = Instance.new("Frame")
@@ -357,7 +366,7 @@ function Modals.build(V: any)
 			chip.ZIndex = 9
 			chip.Parent = row
 			local chipCorner = Instance.new("UICorner")
-			chipCorner.CornerRadius = UDim.new(0, 4)
+			chipCorner.CornerRadius = UDim.new(0, Theme.Radius.Small)
 			chipCorner.Parent = chip
 			local dot = Instance.new("Frame")
 			dot.Name = "Dot"
@@ -437,7 +446,7 @@ function Modals.build(V: any)
 			buy.BackgroundTransparency = if entry.owned or not entry.canBuy then 0.5 else 0.12
 			y += 58
 		end
-		local back = makeButton(V.modalContent, "Back", V.Hud.Back, Palette.Paper, function()
+		local back = makeButton(V.modalContent, "Back", V.Hud.Back, Palette.Gold, function()
 			V.kioskOpen = false
 			V.modalSignature = ""
 			V.refresh()
@@ -463,7 +472,7 @@ function Modals.build(V: any)
 		local exchange = V.def.PatronCall.Exchange
 		local rows = {
 			{ text = exchange.Offer, color = GOLD },
-			{ text = exchange.Refuse, color = Palette.Paper },
+			{ text = exchange.Refuse, color = Palette.Gold },
 			{ text = exchange.Withdraw, color = SOFT },
 		}
 		local y = 80
@@ -517,7 +526,7 @@ function Modals.build(V: any)
 
 	V.failView = function()
 		V.modalTitle(V.def.Clear.FailTitle, ERROR_RED)
-		V.modalText(V.def.Clear.FailLine, 36, 30, Palette.Paper, 13)
+		V.modalText(V.def.Clear.FailLine, 36, 30, Palette.Gold, 13)
 		V.modalText(V.def.Clear.FailSub, 68, 30, SOFT)
 		-- Round 24: the fail card used to be an empty shell for a new player. One
 		-- gold line now says how far the run reached, above the best time.
@@ -536,7 +545,7 @@ function Modals.build(V: any)
 		retry.Position = UDim2.new(0, 12, 1, -10)
 		retry.Size = UDim2.fromOffset(76, 44)
 		retry.ZIndex = 9
-		local back = makeButton(V.modalContent, "ReturnToPlatform", V.Hud.Return, Palette.Paper, function()
+		local back = makeButton(V.modalContent, "ReturnToPlatform", V.Hud.Return, Palette.Gold, function()
 			V.sceneCut("ReturnToPlatform")
 		end, 44)
 		back.AnchorPoint = Vector2.new(1, 1)
@@ -548,7 +557,7 @@ function Modals.build(V: any)
 	-- Touch pause card: stops local touch input while the server clock keeps running.
 	V.pauseView = function()
 		V.modalTitle(V.Hud.Paused, CYAN)
-		V.modalText(V.Hud.PauseLine, 38, 34, Palette.Paper, 12)
+		V.modalText(V.Hud.PauseLine, 38, 34, Palette.Gold, 12)
 		local resume = makeButton(V.modalContent, "Resume", V.Hud.Resume, CYAN, function()
 			V.onAction("Pause", nil)
 			V.resetTouchInput()
