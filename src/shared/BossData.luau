@@ -140,7 +140,7 @@ BossData.Phases = {
 	[2] = {
 		id = 2,
 		name = "CALLING THE LINE",
-		line = "The Conductor calls the line. The room answers cold.",
+		line = "The Conductor calls the line. Dodge twice in 3 s and the line cuts.",
 		musicCue = "MUS_Conductor_Call",
 		attacks = { "call_arc", "held_ring", "read_line" },
 		moveSpeed = 5.8,
@@ -150,7 +150,7 @@ BossData.Phases = {
 	[3] = {
 		id = 3,
 		name = "DEPARTURE",
-		line = "The coat comes off. He is not calm now.",
+		line = "The coat comes off. Dodge twice in 3 s and the line cuts.",
 		musicCue = "MUS_Conductor_Finale",
 		attacks = { "frayed_arc", "last_call", "departure_ring" },
 		moveSpeed = 7.0,
@@ -370,16 +370,18 @@ function BossData.lastTrainStagger(phase: number): number
 end
 
 -- Client rig and telegraph budget. Round 127 ART-01: the Conductor is a
--- compact rig of 14 Blender MeshParts (no skinned mesh), 13 flat tell parts
--- (4 arc, 8 ring, 1 line), ONE cold baton light, one cold-rim Highlight,
--- no emitter and no beam. With the worst Trial Three wave (140 parts
--- including the 60-part static set) the total is 167, inside the 170 arena cap.
+-- compact rig of 14 Blender MeshParts (no skinned mesh), 13 flat attack tell
+-- parts (4 arc, 8 ring, 1 line), ONE cold baton light, one cold-rim Highlight,
+-- no emitter and no beam. Round 136 adds one flat cut-line mark part, for 14
+-- tell parts. With the worst Trial Three wave (140 parts including the 60-part
+-- static set) the total is 168, inside the 170 arena cap.
 BossData.Rig = {
 	BodyParts = 14,
-	TellParts = 13,
+	TellParts = 14,
 	ArcTellParts = 4,
 	RingTellParts = 8,
 	LineTellParts = 1,
+	LineCutTellParts = 1,
 	Lights = 1,
 	Emitters = 0,
 	Beams = 0,
@@ -403,5 +405,28 @@ BossData.PhaseCues = {
 	BossData.Phases[2].musicCue,
 	BossData.Phases[3].musicCue,
 }
+
+-- Round 136: The Cut Line. In phase 2 and 3 every dodge leaves a cold blue
+-- line mark on the floor for Window seconds. A second dodge while the mark is
+-- live cuts that Bearer for Damage (scaled by room seats). The mark is a
+-- warning, not a safe zone: the Conductor keeps the line and the floor.
+BossData.LineCut = {
+	PhaseFrom = 2,
+	Window = 3.0,
+	Damage = 38,
+	MarkLength = 12.0,
+	MarkHalfWidth = 2.4,
+	CutFlashSeconds = 0.35,
+	HudMarked = "LINE MARKED",
+	HudCut = "LINE CUT",
+}
+
+function BossData.lineCutActive(phase: number): boolean
+	return phase >= BossData.LineCut.PhaseFrom
+end
+
+function BossData.lineCutDamage(seats: number): number
+	return BossData.damageForSeats(BossData.LineCut.Damage, seats)
+end
 
 return BossData

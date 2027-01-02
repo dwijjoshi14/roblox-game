@@ -1,8 +1,8 @@
 --!strict
--- Round 135: BUILD 132, Trial Two exit gate and fire wall ramp.
+-- Round 136: BUILD 133, Trial Three Cut Line stops the Conductor kite.
 local BuildInfo = {
-	Number = 132,
-	Stamp = "BUILD 132",
+	Number = 133,
+	Stamp = "BUILD 133",
 }
 
 return BuildInfo

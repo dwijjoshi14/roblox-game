@@ -2,7 +2,7 @@
 --[[
 	Round 130 balance pass checks: dodge fatigue after three dodges in a row,
 	the shared rule across Trial One, Trial Two and Trial Three, the HUD and
-	client mirror, unchanged timers / waves / payouts / gifts, BUILD 132.
+	client mirror, unchanged timers / waves / payouts / gifts, BUILD 133.
 
 	Run with:
 		lune run tests/round130.spec.luau
@@ -52,7 +52,7 @@ local balanceSpecSource = read("tests/balance.spec.luau")
 local checkSh = read("scripts/check.sh")
 
 -- ------------------------------------------------------------ 1. Build and constants
-check("r130 BUILD is 132", BuildInfo.Number == 132 and BuildInfo.Stamp == "BUILD 132")
+check("r130 BUILD is 133", BuildInfo.Number == 133 and BuildInfo.Stamp == "BUILD 133")
 local Dodge = TrialData.Dodge
 check(
 	"r130 dodge fatigue constants: 3 in a row, 3.00 s gap, 4.50 s cooldown, 7.50 s winded",
@@ -132,7 +132,7 @@ check(
 
 -- ------------------------------------------------------------ 4. Wiring: server, snapshot, client, HUD
 local dodgeStart = string.find(combatSource, "local function handleDodge", 1, true)
-local dodgeEnd = string.find(combatSource, "local function damageBearer", 1, true)
+local dodgeEnd = string.find(combatSource, "damageBearer = function(", 1, true)
 local dodgeBody = if dodgeStart and dodgeEnd then string.sub(combatSource, dodgeStart, dodgeEnd - 1) else ""
 check(
 	"r130 server handleDodge uses the effective cooldown, updates the row and sends the toast",

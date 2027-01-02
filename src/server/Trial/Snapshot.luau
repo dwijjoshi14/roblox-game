@@ -180,6 +180,12 @@ local function resumeTrial(trial: Trial)
 		if trial.ultPendingAt > trial.pausedAt then
 			trial.ultPendingAt += now - trial.pausedAt
 		end
+		if trial.lineMarkUntil > trial.pausedAt then
+			trial.lineMarkUntil += now - trial.pausedAt
+		end
+		if trial.lineCutUntil > trial.pausedAt then
+			trial.lineCutUntil += now - trial.pausedAt
+		end
 		for _, zone in trial.room.giftDust do
 			if zone.untilAt > trial.pausedAt then
 				zone.untilAt += now - trial.pausedAt
@@ -235,6 +241,8 @@ local function send(player: Player, trial: Trial, force: boolean)
 	local ringLeft = math.max(0, trial.giftRingUntil - clockNow)
 	local decoyLeft = math.max(0, trial.giftDecoyUntil - clockNow)
 	local dustLeft = math.max(0, trial.giftDustUntil - clockNow)
+	local lineMarkLeft = math.max(0, trial.lineMarkUntil - clockNow)
+	local lineCutLeft = math.max(0, trial.lineCutUntil - clockNow)
 	local markX, markY, markZ = trial.giftMarkX, trial.giftMarkY, trial.giftMarkZ
 	if trial.giftMarkId >= 0 then
 		for _, enemy in room.enemies do
@@ -270,6 +278,15 @@ local function send(player: Player, trial: Trial, force: boolean)
 		dodgeCooldown = trial.dodgeCooldown,
 		-- Round 130: true while dodge fatigue slows the next dodge.
 		dodgeWinded = TrialLogic.dodgeWinded(trial.dodgeWindedUntil, clockNow),
+		-- Round 136: The Cut Line mark and cut flash, server-owned.
+		lineMarked = lineMarkLeft > 0,
+		lineMarkX = trial.lineMarkX,
+		lineMarkY = trial.lineMarkY,
+		lineMarkZ = trial.lineMarkZ,
+		lineMarkDirX = trial.lineMarkDirX,
+		lineMarkDirZ = trial.lineMarkDirZ,
+		lineMarkEndsAt = if lineMarkLeft > 0 then serverNow + lineMarkLeft else 0,
+		lineCutEndsAt = if lineCutLeft > 0 then serverNow + lineCutLeft else 0,
 		bandageTime = trial.bandageTime,
 		wave = room.wave,
 		waveCount = #trial.def.Waves,

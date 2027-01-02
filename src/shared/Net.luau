@@ -200,6 +200,15 @@ export type TrialSnapshot = {
 	dodgeCooldown: number?,
 	-- Round 130: true while dodge fatigue slows the next dodge.
 	dodgeWinded: boolean?,
+	-- Round 136: The Cut Line mark and cut flash in The Conductor phase 2/3.
+	lineMarked: boolean?,
+	lineMarkX: number?,
+	lineMarkY: number?,
+	lineMarkZ: number?,
+	lineMarkDirX: number?,
+	lineMarkDirZ: number?,
+	lineMarkEndsAt: number?,
+	lineCutEndsAt: number?,
 	bandageTime: number?,
 	wave: number,
 	waveCount: number,

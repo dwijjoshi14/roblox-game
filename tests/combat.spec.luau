@@ -375,7 +375,7 @@ check(
 		and has(serverSource, "RunService.Heartbeat:Connect(advanceSwings)")
 )
 local dodgeStart = string.find(serverSource, "local function handleDodge", 1, true)
-local dodgeEnd = string.find(serverSource, "local function damageBearer", 1, true)
+local dodgeEnd = string.find(serverSource, "damageBearer = function(", 1, true)
 local dodgeBody = if dodgeStart and dodgeEnd then string.sub(serverSource, dodgeStart, dodgeEnd - 1) else ""
 check(
 	"server dodge rejects active hit frames and cancels recovery state",

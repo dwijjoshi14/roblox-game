@@ -5,6 +5,7 @@
 ]]
 local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local BossData = require(Shared:WaitForChild("BossData"))
 local GiftData = require(Shared:WaitForChild("GiftData"))
 local Progress = require(Shared:WaitForChild("Progress"))
 local TextData = require(Shared:WaitForChild("TextData"))
@@ -45,6 +46,9 @@ local setFor: any = nil
 local wickPostList: any = nil
 local fireFlare: any = nil
 local broadcastEnemies: any = nil
+-- Round 136: forward declaration so handleDodge can call the Cut Line damage
+-- helper before its definition later in this module.
+local damageBearer: any = nil
 
 -- ------------------------------------------------------------------ player state changes
 
@@ -283,6 +287,44 @@ local function handleDodge(player: Player, trial: Trial, value: unknown)
 	trial.swingBufferedAt = -10
 	noteDodge(trial, now)
 	local pos = root.Position
+	-- Round 136: The Cut Line. In phase 2 and 3 each dodge leaves a cold blue
+	-- line mark for Window seconds. A second dodge while the mark is live is
+	-- cut for the server-owned line damage. The cut is not cancelled by the
+	-- dodge i-frames: it is the marked floor, not the baton strike.
+	local boss = trial.room.boss
+	if
+		trial.trialId == "trial-three"
+		and boss ~= nil
+		and boss.active == true
+		and boss.dead ~= true
+		and BossData.lineCutActive(boss.phase)
+		and trial.room.phase == "Active"
+	then
+		if now < trial.lineMarkUntil then
+			local cutDamage = BossData.lineCutDamage(boss.seatCount or boss.seats or 1)
+			local hpBefore = trial.health
+			trial.lineCutUntil = now + BossData.LineCut.CutFlashSeconds
+			trial.dirty = true
+			print(`[Boss] line_cut player={player.Name} phase={boss.phase} damage={cutDamage} hpBefore={hpBefore}`)
+			damageBearer(trial, cutDamage, BossData.Id, nil)
+			if trial.phase ~= "Active" then
+				return
+			end
+		end
+		local len = math.sqrt(dirX * dirX + dirZ * dirZ)
+		local mx, mz = dirX, dirZ
+		if len > 0.001 then
+			mx, mz = dirX / len, dirZ / len
+		end
+		local halfLen = BossData.LineCut.MarkLength * 0.5
+		trial.lineMarkUntil = now + BossData.LineCut.Window
+		trial.lineMarkX = pos.X + mx * halfLen
+		trial.lineMarkY = pos.Y - 3.0
+		trial.lineMarkZ = pos.Z + mz * halfLen
+		trial.lineMarkDirX = mx
+		trial.lineMarkDirZ = mz
+		trial.dirty = true
+	end
 	-- Round 123 GFT-01 part 2: Dust Step. A real dodge (not a failed step)
 	-- leaves a server-owned dust zone at the start point: 20% slow for 1 s.
 	local dodgePassive = GiftData.passiveFor(trial.patronPick)
@@ -325,7 +367,7 @@ local function handleDodge(player: Player, trial: Trial, value: unknown)
 	send(player, trial, true)
 end
 
-local function damageBearer(trial: Trial, amount: number, kind: string?, enemyPos: Vector3?)
+damageBearer = function(trial: Trial, amount: number, kind: string?, enemyPos: Vector3?)
 	if trial.phase ~= "Active" then
 		return
 	end

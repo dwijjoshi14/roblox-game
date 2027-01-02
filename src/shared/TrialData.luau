@@ -1099,8 +1099,8 @@ T3Lines.Fall = "The cold takes what the lamp does not hold."
 T3Lines.Retry = "Back on the Hearth. The lamps are cold again."
 -- Round 126 BOS-01: The Conductor's ending beats.
 T3Lines.BossIn = "The Conductor steps onto the Lamp Floor. The baton is up."
-T3Lines.BossPhase2 = "The Conductor calls the line. The room answers cold."
-T3Lines.BossPhase3 = "The coat comes off. He is not calm now."
+T3Lines.BossPhase2 = "The Conductor calls the line. Dodge twice in 3 s and the line cuts."
+T3Lines.BossPhase3 = "The coat comes off. Dodge twice in 3 s and the line cuts."
 T3Lines.BossDown = "The Conductor falls. The Line runs quiet."
 T3Clear.Line = "The Conductor is down. The Line runs quiet."
 TrialData.TrialThree = {
@@ -1215,10 +1215,11 @@ TrialData.TrialThree = {
 		ArenaEmitters = 3,
 		FullWaveParts = 140,
 		-- Round 127 ART-01: the Conductor compact mesh rig 14 MeshParts + tells
-		-- 13, one light, no emitter and no beam. 140 worst wave + 27 = 167,
-		-- under the 170 cap; total stays under 450 parts, 12 lights, 8 emitters
-		-- and 14 beams.
-		BossParts = 27,
+		-- 13, one light, no emitter and no beam. Round 136 adds one cut-line mark
+		-- part: 14 MeshParts + 14 tells = 28, one light, no emitter or beam.
+		-- 140 worst wave + 28 = 168, under the 170 cap; total stays under 450
+		-- parts, 12 lights, 8 emitters and 14 beams.
+		BossParts = 28,
 		BossLights = 1,
 		BossEmitters = 0,
 		BossBeams = 0,

@@ -55,7 +55,7 @@ local hubUISource = read("src/client/Menu/HubUI.luau")
 local devSource = read("src/server/Trial/DevCommands.luau")
 
 -- ------------------------------------------------------------ 1. Placement and opening
-check("r126 BUILD carries forward to 132", BuildInfo.Number == 132 and BuildInfo.Stamp == "BUILD 132")
+check("r126 BUILD carries forward to 133", BuildInfo.Number == 133 and BuildInfo.Stamp == "BUILD 133")
 check("r126 Lamp Floor flag is on for players", has(configSource, "BuildLampFloor = true"))
 check(
 	"r126 Trial Three boss turn is 250 s",
@@ -406,26 +406,26 @@ check(
 
 -- ------------------------------------------------------------ 6. Visuals, tells and budget
 check(
-	"r126 BossData rig budget carries forward: 14 mesh body + 13 tell parts, 1 light, 0 emitter, 0 beam",
+	"r126 BossData rig budget carries forward: 14 mesh body + 14 tell parts, 1 light, 0 emitter, 0 beam",
 	BossData.Rig.BodyParts == 14
-		and BossData.Rig.TellParts == 13
-		and BossData.Rig.ArcTellParts + BossData.Rig.RingTellParts + BossData.Rig.LineTellParts == 13
+		and BossData.Rig.TellParts == 14
+		and BossData.Rig.ArcTellParts + BossData.Rig.RingTellParts + BossData.Rig.LineTellParts + BossData.Rig.LineCutTellParts == 14
 		and BossData.Rig.Lights == 1
 		and BossData.Rig.Emitters == 0
 		and BossData.Rig.Beams == 0
-		and BossData.Budget.Parts == 27
+		and BossData.Budget.Parts == 28
 )
 local t3Budget = TrialData.TrialThree.Budget
 check(
 	"r126 trial budget carries forward: worst wave plus boss stays under the arena cap and global ceilings",
-	t3Budget.FullWaveParts + t3Budget.BossParts == 167
-		and 167 <= t3Budget.ArenaPartsCap
+	t3Budget.FullWaveParts + t3Budget.BossParts == 168
+		and 168 <= t3Budget.ArenaPartsCap
 		and t3Budget.ArenaPartsCap == 170
-		and t3Budget.BossParts == 27
+		and t3Budget.BossParts == 28
 		and t3Budget.BossLights == 1
 		and t3Budget.BossEmitters == 0
 		and t3Budget.BossBeams == 0
-		and 167 <= 450
+		and 168 <= 450
 		and (t3Budget.ArenaLights + t3Budget.BossLights) <= 12
 		and (t3Budget.ArenaEmitters + t3Budget.BossEmitters) <= 8
 		and t3Budget.BossBeams <= 14

@@ -2252,7 +2252,25 @@ function Balance.runThree(profile: Profile, seed: number): RoomResult
 				end
 			end
 		end
+		local dodgesBefore = player.dodges
 		tryDodgeAt(player, profile, enemies, defs, elapsed, THREE_BOUNDS, boss, nil)
+		-- Round 136: The Cut Line. In phase 2 and 3, a dodge marks the line for
+		-- BossData.LineCut.Window seconds; a second dodge inside the mark takes
+		-- the server-owned line damage. The model reads BossData, not a copy.
+		if
+			player.dodges > dodgesBefore
+			and boss ~= nil
+			and boss.dead ~= true
+			and BossData.lineCutActive(boss.phase)
+		then
+			if elapsed <= (player.lineMarkUntil or -1) then
+				player.health = math.max(0, player.health - BossData.lineCutDamage(1))
+				if player.health <= 0 then
+					killPlayer(player, "Conductor", elapsed, 5)
+				end
+			end
+			player.lineMarkUntil = elapsed + BossData.LineCut.Window
+		end
 		if not player.dodging then
 			local evadeX, evadeZ = bossEvadeDir(player, boss, elapsed, profile, THREE_BOUNDS)
 			if evadeX ~= 0 or evadeZ ~= 0 then

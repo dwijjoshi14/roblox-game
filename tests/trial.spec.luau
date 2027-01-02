@@ -9,6 +9,7 @@
 	purse carry in and out, clear reward, Patron costs, retry and save failure.
 --]]
 
+local BossData = require("../src/shared/BossData")
 local TrialCold = require("../src/shared/TrialCold")
 local TrialThreeRules = require("../src/shared/TrialThreeRules")
 local TrialTwoRunRules = require("../src/shared/TrialTwoRunRules")
@@ -1256,7 +1257,7 @@ check(
 check(
 	"r79 build stamp single source BuildInfo (Number 130, MenuUI uses BuildInfo.Stamp)",
 	string.find(fs.readFile("src/client/Menu/MenuUI.luau"), "buildStamp.Text = BuildInfo.Stamp", 1, true) ~= nil
-		and string.find(fs.readFile("src/shared/BuildInfo.luau"), "Number = 132", 1, true) ~= nil
+		and string.find(fs.readFile("src/shared/BuildInfo.luau"), "Number = 133", 1, true) ~= nil
 )
 
 -- Round 55: effects pass. Visual only: no balance, cap, hitstop or copy change.
@@ -1715,6 +1716,84 @@ check(
 		and string.find(serverSource, "TrialTwoRun.setFxEnabled", 1, true) ~= nil
 		and string.find(serverSource, 'DevHook.register("t2fx"', 1, true) ~= nil
 		and string.find(t2RunSource, 'panel:SetAttribute("Dropped", true)', 1, true) ~= nil
+)
+
+-- ------------------------------------------------------------ Round 136: Trial Three Cut Line
+local combatSource136 = fs.readFile("src/server/Trial/Combat.luau")
+local snapshotSource136 = fs.readFile("src/server/Trial/Snapshot.luau")
+local hubSource136 = fs.readFile("src/server/Trial/Hub.luau")
+local roomsSource136 = fs.readFile("src/server/Trial/Rooms.luau")
+local netSource136 = fs.readFile("src/shared/Net.luau")
+local bossViewSource136 = fs.readFile("src/client/Trial/BossView.luau")
+local bossSource136 = fs.readFile("src/server/Trial/Boss.luau")
+check(
+	"r136 Cut Line constants: phase 2+, 3.0 s mark, 38 damage, 12 x 4.8 lane, 0.35 s gold flash",
+	BossData.LineCut.PhaseFrom == 2
+		and BossData.LineCut.Window == 3.0
+		and BossData.LineCut.Damage == 38
+		and BossData.LineCut.MarkLength == 12.0
+		and BossData.LineCut.MarkHalfWidth == 2.4
+		and BossData.LineCut.CutFlashSeconds == 0.35
+		and BossData.lineCutActive(1) == false
+		and BossData.lineCutActive(2) == true
+		and BossData.lineCutDamage(1) == 38
+)
+check(
+	"r136 server Cut Line is server-owned in handleDodge and bypasses dodge i-frames",
+	string.find(combatSource136, "BossData.lineCutActive(boss.phase)", 1, true) ~= nil
+		and string.find(combatSource136, "damageBearer(trial, cutDamage, BossData.Id, nil)", 1, true) ~= nil
+		and string.find(combatSource136, "trial.lineCutUntil = now + BossData.LineCut.CutFlashSeconds", 1, true) ~= nil
+		and string.find(combatSource136, "trial.lineMarkUntil = now + BossData.LineCut.Window", 1, true) ~= nil
+		and string.find(bossSource136, "BossData.LineCut.PhaseFrom", 1, true) == nil
+)
+check(
+	"r136 Cut Line state is carried by Trial, snapshot and Net fields",
+	string.find(hubSource136, "lineMarkUntil: number", 1, true) ~= nil
+		and string.find(hubSource136, "lineCutUntil: number", 1, true) ~= nil
+		and string.find(roomsSource136, "lineMarkUntil = -10", 1, true) ~= nil
+		and string.find(roomsSource136, "lineCutUntil = -10", 1, true) ~= nil
+		and string.find(snapshotSource136, "lineMarked = lineMarkLeft > 0", 1, true) ~= nil
+		and string.find(
+			snapshotSource136,
+			"lineCutEndsAt = if lineCutLeft > 0 then serverNow + lineCutLeft else 0",
+			1,
+			true
+		) ~= nil
+		and string.find(snapshotSource136, "trial.lineMarkUntil += now - trial.pausedAt", 1, true) ~= nil
+		and string.find(netSource136, "lineMarked: boolean?", 1, true) ~= nil
+		and string.find(netSource136, "lineCutEndsAt: number?", 1, true) ~= nil
+)
+check(
+	"r136 Cut Line tell: cold blue mark, gold cut flash, 568-wide HUD row, one extra part",
+	string.find(bossViewSource136, "BossCutLineTell", 1, true) ~= nil
+		and string.find(bossViewSource136, "showLineCut", 1, true) ~= nil
+		and string.find(bossViewSource136, "part.Color = GOLD", 1, true) ~= nil
+		and string.find(bossViewSource136, "part.Color = COLD", 1, true) ~= nil
+		and string.find(bossViewSource136, "BossData.LineCut.HudMarked", 1, true) ~= nil
+		and string.find(bossViewSource136, "BossData.LineCut.HudCut", 1, true) ~= nil
+		and string.find(bossViewSource136, "holder.Size = UDim2.fromOffset(252, 48)", 1, true) ~= nil
+		and BossData.Rig.TellParts == 14
+		and BossData.Rig.LineCutTellParts == 1
+		and BossData.Budget.Parts == 28
+		and BossData.Rig.Lights == 1
+		and BossData.Rig.Emitters == 0
+		and BossData.Rig.Beams == 0
+)
+local t3Budget136 = TrialData.TrialThree.Budget
+check(
+	"r136 Trial Three worst wave stays under 170 parts and 12 lights",
+	t3Budget136.FullWaveParts == 140
+		and t3Budget136.BossParts == 28
+		and t3Budget136.FullWaveParts + t3Budget136.BossParts == 168
+		and 168 < t3Budget136.ArenaPartsCap
+		and t3Budget136.ArenaPartsCap == 170
+		and t3Budget136.ArenaLights + t3Budget136.BossLights == 8
+		and 8 <= 12
+)
+check(
+	"r136 phase 2 and 3 copy names the twice-in-3-s Cut Line rule",
+	string.find(TrialData.TrialThree.Lines.BossPhase2, "Dodge twice in 3 s", 1, true) ~= nil
+		and string.find(TrialData.TrialThree.Lines.BossPhase3, "Dodge twice in 3 s", 1, true) ~= nil
 )
 
 if failures > 0 then

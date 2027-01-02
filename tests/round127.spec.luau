@@ -63,7 +63,7 @@ local stateDoc = read("docs/STATE.md")
 local bossDesignDoc = read("docs/design/boss-conductor.md")
 
 -- ------------------------------------------------------------ 1. Build and rig
-check("r127 BUILD carries forward to 132", BuildInfo.Number == 132 and BuildInfo.Stamp == "BUILD 132")
+check("r127 BUILD carries forward to 133", BuildInfo.Number == 133 and BuildInfo.Stamp == "BUILD 133")
 check(
 	"r127 compact rig chosen (not a skinned mesh)",
 	ConductorRig.Rig.Skinned == false
@@ -451,33 +451,34 @@ check(
 -- ------------------------------------------------------------ 5. Budget and phone
 local t3 = TrialData.TrialThree.Budget
 check(
-	"r127 rig budget: 14 mesh body + 13 tells = 27 parts, 1 light, 0 emitters, 0 beams",
+	"r127 rig budget: 14 mesh body + 14 tells = 28 parts, 1 light, 0 emitters, 0 beams",
 	BossData.Rig.BodyParts == 14
-		and BossData.Rig.TellParts == 13
+		and BossData.Rig.TellParts == 14
 		and BossData.Rig.ArcTellParts == 4
 		and BossData.Rig.RingTellParts == 8
 		and BossData.Rig.LineTellParts == 1
+		and BossData.Rig.LineCutTellParts == 1
 		and BossData.Rig.Lights == 1
 		and BossData.Rig.Emitters == 0
 		and BossData.Rig.Beams == 0
-		and BossData.Budget.Parts == 27
+		and BossData.Budget.Parts == 28
 )
 check(
 	"r127 Trial Three worst wave plus boss stays inside 170 cap",
 	t3.FullWaveParts == 140
-		and t3.BossParts == 27
-		and t3.FullWaveParts + t3.BossParts == 167
-		and 167 <= t3.ArenaPartsCap
+		and t3.BossParts == 28
+		and t3.FullWaveParts + t3.BossParts == 168
+		and 168 <= t3.ArenaPartsCap
 		and t3.ArenaPartsCap == 170
 		and t3.BossLights == 1
 		and t3.BossEmitters == 0
 		and t3.BossBeams == 0
 		and (t3.ArenaLights + t3.BossLights) <= 12
 		and (t3.ArenaEmitters + t3.BossEmitters) <= 8
-		and 167 <= 450
+		and 168 <= 450
 )
 check(
-	"r127 BossView uses 14 mesh parts, 13 tells, one light, one Highlight, no emitters or beams",
+	"r127 BossView uses 14 mesh parts, 14 tells, one light, one Highlight, no emitters or beams",
 	count(bossViewSource, 'Instance.new("PointLight")') == 1
 		and count(bossViewSource, 'Instance.new("Highlight")') == 1
 		and not has(bossViewSource, 'Instance.new("ParticleEmitter")')

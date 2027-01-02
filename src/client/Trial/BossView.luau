@@ -14,10 +14,11 @@
 	    tell and recovery on the existing recovery;
 	  * phase 3 hides the long coat after the thrown-coat beat and tints the
 	    arms to rolled shirt sleeves; the watch chain stays gold;
-	  * 13 flat cold blue tell parts (4 arc, 8 ring, 1 line), drawn from the
-	    server geometry so they match the hit test;
+	  * 14 flat tell parts (4 arc, 8 ring, 1 line, 1 cut-line mark), drawn from
+	    the server geometry so they match the hit test;
 	  * one cold blue baton light, one cold blue Highlight rim and one health
-	    bar GUI. No emitters, no beams.
+	    bar GUI. No emitters, no beams. Round 136 adds the cold blue Cut Line
+	    mark and its gold cut flash, plus a LINE MARKED / LINE CUT HUD row.
 --]]
 
 local GuiService = game:GetService("GuiService")
@@ -115,6 +116,14 @@ function BossView.new(): View
 		boss = nil :: Net.BossSnapshot?,
 		trialId = "",
 		phase = "Idle",
+		lineMarked = false,
+		lineMarkX = 0,
+		lineMarkY = 0,
+		lineMarkZ = 0,
+		lineMarkDirX = 0,
+		lineMarkDirZ = -1,
+		lineMarkEndsAt = 0,
+		lineCutEndsAt = 0,
 		rig = nil :: Model?,
 		body = {} :: { [string]: BasePart },
 		light = nil :: PointLight?,
@@ -125,6 +134,7 @@ function BossView.new(): View
 		barFill = nil :: Frame?,
 		title = nil :: TextLabel?,
 		phaseLabel = nil :: TextLabel?,
+		lineLabel = nil :: TextLabel?,
 		lastAttackId = 0,
 		lastResolveId = 0,
 		flashAttack = "",
@@ -176,7 +186,7 @@ function BossView.new(): View
 		holder.Name = "BossBar"
 		holder.AnchorPoint = Vector2.new(0.5, 0)
 		holder.Position = UDim2.new(0.5, 0, 0, math.max(40, inset.Y + 34))
-		holder.Size = UDim2.fromOffset(252, 34)
+		holder.Size = UDim2.fromOffset(252, 48)
 		holder.BackgroundTransparency = 1
 		holder.Parent = gui
 		local title = Instance.new("TextLabel")
@@ -201,6 +211,17 @@ function BossView.new(): View
 		phaseLabel.TextXAlignment = Enum.TextXAlignment.Right
 		phaseLabel.Text = "PHASE 1"
 		phaseLabel.Parent = holder
+		local lineLabel = Instance.new("TextLabel")
+		lineLabel.Name = "BossLineCut"
+		lineLabel.BackgroundTransparency = 1
+		lineLabel.Position = UDim2.fromOffset(0, 22)
+		lineLabel.Size = UDim2.new(1, 0, 0, 12)
+		lineLabel.Font = Enum.Font.Code
+		lineLabel.TextSize = 10
+		lineLabel.TextColor3 = COLD
+		lineLabel.TextXAlignment = Enum.TextXAlignment.Right
+		lineLabel.Text = ""
+		lineLabel.Parent = holder
 		local track = Instance.new("Frame")
 		track.Name = "BossTrack"
 		track.Position = UDim2.fromOffset(0, 15)
@@ -235,6 +256,7 @@ function BossView.new(): View
 		self.barFill = fill
 		self.title = title
 		self.phaseLabel = phaseLabel
+		self.lineLabel = lineLabel
 	end
 
 	local function colourFor(partName: string, phase: number): Color3
@@ -281,7 +303,7 @@ function BossView.new(): View
 		local tellFolder = Instance.new("Folder")
 		tellFolder.Name = "ConductorTells"
 		tellFolder.Parent = workspace
-		local tells = { arc = {}, ring = {}, line = {} }
+		local tells = { arc = {}, ring = {}, line = {}, cut = {} }
 		for i = 1, BossData.Rig.ArcTellParts do
 			table.insert(
 				tells.arc,
@@ -297,6 +319,10 @@ function BossView.new(): View
 		table.insert(
 			tells.line,
 			makePart(tellFolder, "BossLineTell", Vector3.new(2, 0.08, 8), COLD, Enum.Material.Neon)
+		)
+		table.insert(
+			tells.cut,
+			makePart(tellFolder, "BossCutLineTell", Vector3.new(2, 0.08, 8), COLD, Enum.Material.Neon)
 		)
 		self.rig = model
 		self.body = body
@@ -468,6 +494,40 @@ function BossView.new(): View
 			end
 		else
 			hideAllTells()
+		end
+	end
+
+	-- Round 136: draw the cold blue Cut Line mark under a Bearer and its gold
+	-- cut flash. The geometry comes from the server snapshot; this side only
+	-- reads the end clocks and draws one flat Neon strip.
+	local function showLineCut(): ()
+		local part = self.tells.cut[1]
+		if part == nil then
+			return
+		end
+		local serverNow = workspace:GetServerTimeNow()
+		local cutLeft = (self.lineCutEndsAt or 0) - serverNow
+		local markLeft = (self.lineMarkEndsAt or 0) - serverNow
+		if cutLeft <= 0 and not (self.lineMarked and markLeft > 0) then
+			part.Transparency = 1
+			return
+		end
+		local dx, dz = self.lineMarkDirX, self.lineMarkDirZ
+		local len = math.sqrt(dx * dx + dz * dz)
+		if len < 0.01 then
+			dx, dz = 0, -1
+		else
+			dx, dz = dx / len, dz / len
+		end
+		local center = Vector3.new(self.lineMarkX, self.lineMarkY + 0.14, self.lineMarkZ)
+		part.Size = Vector3.new(BossData.LineCut.MarkHalfWidth * 2, 0.08, BossData.LineCut.MarkLength)
+		part.CFrame = CFrame.lookAt(center, center + Vector3.new(dx, 0, dz))
+		if cutLeft > 0 then
+			part.Color = GOLD
+			part.Transparency = 0.05 + 0.08 * (0.5 + 0.5 * math.sin(self.time * 24))
+		else
+			part.Color = COLD
+			part.Transparency = 0.28 + 0.12 * (0.5 + 0.5 * math.sin(self.time * 9))
 		end
 	end
 
@@ -694,6 +754,7 @@ function BossView.new(): View
 				showTell(self.flashAttack, boss, 0.08, true)
 			end
 		end
+		showLineCut()
 
 		-- HUD bar.
 		if self.hud ~= nil and self.barFill ~= nil and self.phaseLabel ~= nil then
@@ -710,6 +771,20 @@ function BossView.new(): View
 			else
 				self.title.Text = BossData.Name
 			end
+			if self.lineLabel ~= nil then
+				local serverNow = workspace:GetServerTimeNow()
+				local cutLeft = (self.lineCutEndsAt or 0) - serverNow
+				local markLeft = (self.lineMarkEndsAt or 0) - serverNow
+				if cutLeft > 0 then
+					self.lineLabel.Text = BossData.LineCut.HudCut
+					self.lineLabel.TextColor3 = GOLD
+				elseif self.lineMarked and markLeft > 0 then
+					self.lineLabel.Text = string.format("%s  //  %.1f s", BossData.LineCut.HudMarked, markLeft)
+					self.lineLabel.TextColor3 = COLD
+				else
+					self.lineLabel.Text = ""
+				end
+			end
 		end
 	end
 
@@ -719,12 +794,23 @@ function BossView.new(): View
 		local boss = data.boss
 		if self.trialId ~= "trial-three" or boss == nil then
 			self.boss = nil
+			self.lineMarked = false
+			self.lineMarkEndsAt = 0
+			self.lineCutEndsAt = 0
 			if self.hud ~= nil then
 				self.hud.Enabled = false
 			end
 			return
 		end
 		self.boss = boss
+		self.lineMarked = data.lineMarked == true
+		self.lineMarkX = if typeof(data.lineMarkX) == "number" then data.lineMarkX else 0
+		self.lineMarkY = if typeof(data.lineMarkY) == "number" then data.lineMarkY else 0
+		self.lineMarkZ = if typeof(data.lineMarkZ) == "number" then data.lineMarkZ else 0
+		self.lineMarkDirX = if typeof(data.lineMarkDirX) == "number" then data.lineMarkDirX else 0
+		self.lineMarkDirZ = if typeof(data.lineMarkDirZ) == "number" then data.lineMarkDirZ else -1
+		self.lineMarkEndsAt = if typeof(data.lineMarkEndsAt) == "number" then data.lineMarkEndsAt else 0
+		self.lineCutEndsAt = if typeof(data.lineCutEndsAt) == "number" then data.lineCutEndsAt else 0
 		ensureRig()
 		ensureHud()
 		if self.hud ~= nil then
@@ -818,7 +904,7 @@ function BossView.new(): View
 		if self.tellFolder ~= nil then
 			self.tellFolder:Destroy()
 			self.tellFolder = nil
-			self.tells = { arc = {}, ring = {}, line = {} }
+			self.tells = { arc = {}, ring = {}, line = {}, cut = {} }
 		end
 		if self.hud ~= nil then
 			self.hud:Destroy()
@@ -826,7 +912,11 @@ function BossView.new(): View
 			self.barFill = nil
 			self.title = nil
 			self.phaseLabel = nil
+			self.lineLabel = nil
 		end
+		self.lineMarked = false
+		self.lineMarkEndsAt = 0
+		self.lineCutEndsAt = 0
 		self.pos = nil
 		self.lastAttackId = 0
 		self.lastResolveId = 0

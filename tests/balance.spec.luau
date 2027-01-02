@@ -9,14 +9,15 @@
 	runs per profile: Cautious (heavy dodger), FirstTimer (average), Bold and
 	Careless. Trial One also keeps its 400 four-player rooms.
 
-	Round 135 bands:
+	Round 136 bands:
 	  Trial One (fixed): cautious 78-86%, first-timer (average) 45-55%.
 	  Trial Two: heavy dodger 78-86%, average 35-50%. The exit door is gated
 	    on all four enemy groups and the fire wall ramps from 0.7 to 19.0
 	    studs/s by wave. The model reaches 82.1% and 47.9%.
-	  Trial Three: average 25-35% (hardest trial, clears after a few tries).
-	    Phase 3 cadence stays 0.3 s. The heavy dodger stays near the ceiling in
-	    the open arena; that result is reported, not hidden.
+	  Trial Three: heavy dodger 78-88%, average 25-35% (hardest trial, clears
+	    after a few tries). Phase 3 cadence stays 0.3 s. The Conductor's Cut
+	    Line marks the floor after a phase 2/3 dodge; a second dodge within
+	    3 s takes 38 damage. The model reaches the bands.
 
 	Model honesty: values from real code constants are listed in the printed
 	"model inputs" block. The player policy (pathing, kiting, holding each
@@ -41,6 +42,7 @@ local ROOM_RUNS = 400
 
 local TRIAL_TWO_HEAVY_BAND = { min = 0.78, max = 0.86 }
 local TRIAL_TWO_AVERAGE_BAND = { min = 0.35, max = 0.50 }
+local TRIAL_THREE_HEAVY_BAND = { min = 0.78, max = 0.88 }
 local TRIAL_THREE_AVERAGE_BAND = { min = 0.25, max = 0.35 }
 
 local failures = 0
@@ -368,11 +370,14 @@ printSummary("T3 solo bold", t3BoldSummary)
 printSummary("T3 solo careless", t3CarelessSummary)
 print(
 	string.format(
-		"TRIAL_THREE_AVERAGE_CLEAR_RATE %.3f (%s) band %.0f-%.0f%% | bossPhase avg=%.2f lastTrain casts=%.2f clamped=%.2f",
+		"TRIAL_THREE_AVERAGE_CLEAR_RATE %.3f (%s) band %.0f-%.0f%% | heavy %s band %.0f-%.0f%% | bossPhase avg=%.2f lastTrain casts=%.2f clamped=%.2f",
 		t3FirstSummary.clearRate,
 		pct(t3FirstSummary.clearRate),
 		TRIAL_THREE_AVERAGE_BAND.min * 100,
 		TRIAL_THREE_AVERAGE_BAND.max * 100,
+		pct(t3CautiousSummary.clearRate),
+		TRIAL_THREE_HEAVY_BAND.min * 100,
+		TRIAL_THREE_HEAVY_BAND.max * 100,
 		t3FirstSummary.avgBossPhase,
 		t3FirstSummary.avgLastTrainCasts,
 		t3FirstSummary.avgLastTrainClamped
@@ -465,7 +470,7 @@ print(
 )
 print(
 	string.format(
-		"model inputs Trial Three: waves at=[%s] cap=%d bossAt=%d bossHP=%d phaseAt=%.2f/%.2f phase3Cadence=%.2f ColdDrain=%d/s HearthHalf=%d bossAttackDmg=%d/%d/%d/%d/%d/%d/%d LastTrain=%.1fx windup=%.1fs cost=%d floor=phase3 1HP",
+		"model inputs Trial Three: waves at=[%s] cap=%d bossAt=%d bossHP=%d phaseAt=%.2f/%.2f phase3Cadence=%.2f ColdDrain=%d/s HearthHalf=%d LineCut=%d/%.1fs bossAttackDmg=%d/%d/%d/%d/%d/%d/%d LastTrain=%.1fx windup=%.1fs cost=%d floor=phase3 1HP",
 		table.concat(TrialThreeRules.WAVE_TIMES, "/"),
 		TrialThreeRules.ALIVE_CAP,
 		TrialThreeRules.BOSS_AT,
@@ -475,6 +480,8 @@ print(
 		BossData.Phases[3].cadence,
 		TrialCold.COLD_DRAIN,
 		TrialCold.HALF_HEARTH_RADIUS,
+		BossData.LineCut.Damage,
+		BossData.LineCut.Window,
 		BossData.Attacks.read_arc.damage,
 		BossData.Attacks.read_line.damage,
 		BossData.Attacks.call_arc.damage,
@@ -491,7 +498,8 @@ print(
 	"model guesses (not code constants): player pathing and kiting policy, Trial Two holding each group line "
 		.. "and avoiding dropped panels and fire, reaction delay to boss tells, manual telegraph evasion, "
 		.. "holding the Hearth (no Wick Ring lighting, flares unused in Trial Three), saving Last Train as a "
-		.. "phase 3 finisher, no enemy body blocking, no client latency or knockback travel."
+		.. "phase 3 finisher, no enemy body blocking, no client latency or knockback travel. The Cut Line follows "
+		.. "the BossData constants: dodges still come only from the profile's existing dodge policy."
 )
 
 check("model wave lists match TrialLogic.waveCount", waveListsMatch)
@@ -598,9 +606,24 @@ check(
 	BossData.Phases[3].cadence == 0.3 and TrialData.Clock.Seconds == 90
 )
 check(
+	"Trial Three heavy dodger clear rate is inside the 78-88% band",
+	t3CautiousSummary.clearRate >= TRIAL_THREE_HEAVY_BAND.min
+		and t3CautiousSummary.clearRate <= TRIAL_THREE_HEAVY_BAND.max
+)
+check(
 	"Trial Three average clear rate is inside the 25-35% band",
 	t3FirstSummary.clearRate >= TRIAL_THREE_AVERAGE_BAND.min
 		and t3FirstSummary.clearRate <= TRIAL_THREE_AVERAGE_BAND.max
+)
+check(
+	"Trial Three Cut Line constants: phase 2+, 3.0 s window, 38 base damage, 0.35 s gold cut flash",
+	BossData.LineCut.PhaseFrom == 2
+		and BossData.LineCut.Window == 3.0
+		and BossData.LineCut.Damage == 38
+		and BossData.lineCutDamage(1) == 38
+		and BossData.LineCut.CutFlashSeconds == 0.35
+		and BossData.lineCutActive(1) == false
+		and BossData.lineCutActive(2) == true
 )
 check(
 	"Trial Three is the hardest average band: 25-35 <= 35-50 <= 45-55",
@@ -644,23 +667,25 @@ check(
 
 print("")
 print("")
-print("Round 135 Trial Two before/after table (1,000 seeded solo runs per profile):")
+print("Round 136 Trial Three before/after table (1,000 seeded solo runs per profile):")
 print(
 	string.format(
-		"Trial Two before/after: cautious (heavy) 100.0%% -> %s | first-timer (average) 95.2%% -> %s | bold 98.0%% -> %s | careless 97.2%% -> %s",
-		pct(t2CautiousSummary.clearRate),
-		pct(t2FirstSummary.clearRate),
-		pct(t2BoldSummary.clearRate),
-		pct(t2CarelessSummary.clearRate)
+		"Trial Three before/after: cautious (heavy) 99.4%% -> %s | first-timer (average) 30.2%% -> %s | bold 6.0%% -> %s | careless 3.7%% -> %s",
+		pct(t3CautiousSummary.clearRate),
+		pct(t3FirstSummary.clearRate),
+		pct(t3BoldSummary.clearRate),
+		pct(t3CarelessSummary.clearRate)
 	)
 )
 print(
-	"Trial One and Three unchanged this round: Trial One cautious "
+	"Trial One and Two unchanged this round: Trial One cautious "
 		.. pct(cautiousSummary.clearRate)
 		.. ", average "
 		.. pct(firstSummary.clearRate)
-		.. "; Trial Three average "
-		.. pct(t3FirstSummary.clearRate)
+		.. "; Trial Two heavy "
+		.. pct(t2CautiousSummary.clearRate)
+		.. ", average "
+		.. pct(t2FirstSummary.clearRate)
 )
 
 print("")
