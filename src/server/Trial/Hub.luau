@@ -11,6 +11,8 @@ export type EnemyState = "Walk" | "Windup" | "Stagger"
 export type Enemy = {
 	id: number,
 	wave: number,
+	-- Round 135: Trial Two run group id (1..4), nil for other waves.
+	group: number?,
 	kind: string,
 	rig: any,
 	look: any,
@@ -75,7 +77,7 @@ export type Move = {
 	toZ: number,
 }
 
-export type SpawnItem = { kind: string, point: string, warden: boolean? }
+export type SpawnItem = { kind: string, point: string, warden: boolean?, group: number? }
 
 export type Trial = {
 	player: Player,
@@ -307,6 +309,12 @@ export type Room = {
 	panelWarned: { boolean },
 	panelDropped: { boolean },
 	runGroups: { boolean },
+	-- Round 135: server-owned exit gate state per run group.
+	runGroupSpawned: { number },
+	runGroupAlive: { number },
+	runGroupCleared: { boolean },
+	runGroupsCleared: number,
+	runDoorOpen: boolean,
 	-- Round 123 GFT-01 part 2: Dust Step zones, server-owned.
 	giftDust: { GiftDust },
 }

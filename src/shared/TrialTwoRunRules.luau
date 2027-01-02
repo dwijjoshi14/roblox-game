@@ -4,18 +4,25 @@
 	and helpers, no Roblox types, so Lune tests every number.
 
 	The Long Platform becomes a run for the front door of a burning train:
-	- a wall of fire starts at FIRE_START_X and rolls toward the door at
-	  FIRE_SPEED studs per second;
+	- a wall of fire starts at FIRE_START_X and rolls toward the door; round
+	  135 ramps its speed by wave: slow in wave 1, 18-20 studs/s in wave 4;
 	- 8 floor panels run from x -28 to x 28. Each warns PANEL_LEAD_SECONDS
 	  before it drops into the dark as the fire reaches its near edge;
 	- the Bearer starts at START_X and clears at DOOR_X;
-	- 4 groups of enemies (8 Silt, 4 Loam) wait ahead along the run, alive cap 6.
+	- 4 groups of enemies (8 Silt, 4 Loam) wait ahead along the run, alive cap 6;
+	- round 135: the exit door stays shut until all 4 groups are cleared. The
+	  door light turns from blue to gold when it opens.
 --]]
 
 local TrialTwoRunRules = {}
 
 -- Tuning constants: one line each to change.
-TrialTwoRunRules.FIRE_SPEED = 5.5 -- studs per second, steady front
+-- Round 135: the fire front speeds up in four timed waves after the grace.
+-- Wave 1 is slow so a Bearer can fight at the sealed exit door; wave 4 hits
+-- 19 studs/s for the final run to the door. Wave 4 is the last entry and keeps
+-- its speed. Panel 8 drops at 40.0 s under these numbers.
+TrialTwoRunRules.FIRE_WAVE_SPEEDS = { 0.7, 1.2, 2.0, 19.0 } -- studs/s per wave
+TrialTwoRunRules.FIRE_WAVE_SECONDS = { 20, 10, 8 } -- seconds for waves 1 to 3
 TrialTwoRunRules.FIRE_GRACE_SECONDS = 1.5 -- fire holds at its start before rolling
 TrialTwoRunRules.PANEL_LEAD_SECONDS = 1.5 -- warning before one panel drops
 TrialTwoRunRules.RUN_LENGTH = 54 -- studs from start line to front door
@@ -36,6 +43,9 @@ TrialTwoRunRules.TEAM_BONUS = 40 -- extra when every Bearer still stands
 TrialTwoRunRules.SILT_COUNT = 8 -- solo enemies of type Silt
 TrialTwoRunRules.LOAM_COUNT = 4 -- solo enemies of type Loam
 TrialTwoRunRules.MAX_PLAYERS = 4 -- up to 4 Bearers
+-- Round 135: exit door gate. The door is shut until all four groups are clear.
+TrialTwoRunRules.DOOR_BLUE_RGB = { 120, 190, 255 } -- sealed door light
+TrialTwoRunRules.DOOR_GOLD_RGB = { 255, 200, 87 } -- open door light
 -- Round 107: fire look. Two extra run parts (melt line, ember anchor) and the
 -- existing warm RimLight reparented to the wall; smoke and embers reuse the
 -- existing ash and mist emitters. No new light, emitter or texture.
@@ -102,7 +112,42 @@ function TrialTwoRunRules.fireXAt(elapsed: number): number
 	if t < 0 then
 		t = 0
 	end
-	return TrialTwoRunRules.FIRE_START_X + TrialTwoRunRules.FIRE_SPEED * t
+	local x = TrialTwoRunRules.FIRE_START_X
+	for i, speed in TrialTwoRunRules.FIRE_WAVE_SPEEDS do
+		local duration = TrialTwoRunRules.FIRE_WAVE_SECONDS[i]
+		if duration == nil then
+			return x + speed * t
+		end
+		local span = math.min(t, duration)
+		x += speed * span
+		t -= span
+		if t <= 0 then
+			return x
+		end
+	end
+	return x
+end
+
+-- Round 135: time the fire front reaches a given x under the wave ramp.
+function TrialTwoRunRules.fireTimeAtX(targetX: number): number
+	local left = targetX - TrialTwoRunRules.FIRE_START_X
+	if left <= 0 then
+		return 0
+	end
+	local t = 0
+	for i, speed in TrialTwoRunRules.FIRE_WAVE_SPEEDS do
+		local duration = TrialTwoRunRules.FIRE_WAVE_SECONDS[i]
+		if duration == nil then
+			return TrialTwoRunRules.FIRE_GRACE_SECONDS + t + left / speed
+		end
+		local spanDistance = speed * duration
+		if left <= spanDistance then
+			return TrialTwoRunRules.FIRE_GRACE_SECONDS + t + left / speed
+		end
+		left -= spanDistance
+		t += duration
+	end
+	return TrialTwoRunRules.FIRE_GRACE_SECONDS + t
 end
 
 function TrialTwoRunRules.panelLeft(index: number): number
@@ -111,8 +156,7 @@ function TrialTwoRunRules.panelLeft(index: number): number
 end
 
 function TrialTwoRunRules.panelDropAt(index: number): number
-	local left = TrialTwoRunRules.panelLeft(index)
-	return TrialTwoRunRules.FIRE_GRACE_SECONDS + (left - TrialTwoRunRules.FIRE_START_X) / TrialTwoRunRules.FIRE_SPEED
+	return TrialTwoRunRules.fireTimeAtX(TrialTwoRunRules.panelLeft(index))
 end
 
 function TrialTwoRunRules.panelWarnAt(index: number): number
@@ -121,8 +165,16 @@ function TrialTwoRunRules.panelWarnAt(index: number): number
 end
 
 function TrialTwoRunRules.fireAtDoor(): number
-	return TrialTwoRunRules.FIRE_GRACE_SECONDS
-		+ (TrialTwoRunRules.DOOR_X - TrialTwoRunRules.FIRE_START_X) / TrialTwoRunRules.FIRE_SPEED
+	return TrialTwoRunRules.fireTimeAtX(TrialTwoRunRules.DOOR_X)
+end
+
+-- Round 135: the exit is open only when all four enemy groups are cleared.
+function TrialTwoRunRules.doorOpen(clearedGroups: number): boolean
+	return clearedGroups >= #TrialTwoRunRules.GROUPS
+end
+
+function TrialTwoRunRules.doorGroupsLeft(clearedGroups: number): number
+	return math.max(0, #TrialTwoRunRules.GROUPS - math.max(0, clearedGroups))
 end
 
 function TrialTwoRunRules.runProgress(x: number): number

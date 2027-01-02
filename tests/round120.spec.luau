@@ -292,7 +292,10 @@ check(
 	"r120 fire kills still compute on the server",
 	has(read("src/server/Trial/Waves.luau"), "[TrialTwo] fire kill")
 		and has(read("src/server/Trial/Waves.luau"), "TrialTwoRules.FIRE_CATCH_MARGIN")
-		and TrialTwoRunRules.FIRE_SPEED == 5.5
+		and table.concat(TrialTwoRunRules.FIRE_WAVE_SPEEDS, "/") == "0.7/1.2/2/19"
+		and TrialTwoRunRules.FIRE_WAVE_SPEEDS[4] >= 18
+		and TrialTwoRunRules.FIRE_WAVE_SPEEDS[4] <= 20
+		and TrialTwoRunRules.FIRE_GRACE_SECONDS == 1.5
 		and TrialTwoRunRules.FIRE_CATCH_MARGIN == 0.8
 )
 
@@ -367,7 +370,7 @@ check(
 
 -- ------------------------------------------------------------ build and flag
 
-check("r120 BUILD carries forward to 131", BuildInfo.Number == 131)
+check("r120 BUILD carries forward to 132", BuildInfo.Number == 132)
 check("r120 rework flag is on from round 125", has(read("src/shared/Config.luau"), "BuildTrialTwoRework = true"))
 check("r120 spec is in check.sh", has(checkSource, "lune run tests/round120.spec.luau"))
 

@@ -251,6 +251,38 @@ local function activeTickTwoRun(room: Room, dt: number)
 		end
 	end
 
+	-- Round 135: a group is cleared once all 3 of its enemies spawned and fell.
+	-- The exit door opens only when all four groups are cleared.
+	local clearedGroups = 0
+	for g = 1, #TrialTwoRules.GROUPS do
+		if
+			not room.runGroupCleared[g]
+			and room.runGroups[g]
+			and (room.runGroupSpawned[g] or 0) >= #TrialTwoRules.GROUPS[g].spawn
+			and (room.runGroupAlive[g] or 0) <= 0
+		then
+			room.runGroupCleared[g] = true
+			print(
+				`[TrialTwo] group {g} cleared elapsed={string.format("%.1f", room.elapsed)} spawned={room.runGroupSpawned[g]}`
+			)
+		end
+		if room.runGroupCleared[g] then
+			clearedGroups += 1
+		end
+	end
+	local doorOpen = TrialTwoRules.doorOpen(clearedGroups)
+	if clearedGroups ~= room.runGroupsCleared or room.runDoorOpen ~= doorOpen then
+		room.runGroupsCleared = clearedGroups
+		room.runDoorOpen = doorOpen
+		TrialTwoRun.setDoor(set, doorOpen, TrialTwoRules.doorGroupsLeft(clearedGroups))
+		roomDirty(room)
+		print(
+			`[TrialTwo] door groupsCleared={clearedGroups} left={TrialTwoRules.doorGroupsLeft(clearedGroups)} open={tostring(
+				doorOpen
+			)} elapsed={string.format("%.1f", room.elapsed)}`
+		)
+	end
+
 	-- Fall, fire contact, and the furthest active Bearer for group triggers.
 	local progressX = -math.huge
 	for _, member in memberList(room) do
@@ -286,8 +318,8 @@ local function activeTickTwoRun(room: Room, dt: number)
 		return
 	end
 
-	-- Clear when every active Bearer has reached the front door.
-	if progressX >= TrialTwoRules.DOOR_X then
+	-- Clear when the exit gate is open and every active Bearer is at the door.
+	if room.runDoorOpen and progressX >= TrialTwoRules.DOOR_X then
 		local allAtDoor = true
 		for _, member in memberList(room) do
 			if member.phase == "Active" then
@@ -321,7 +353,7 @@ local function activeTickTwoRun(room: Room, dt: number)
 		if not room.runGroups[g] and progressX >= TrialTwoRules.GROUPS[g].triggerX then
 			room.runGroups[g] = true
 			for _, item in TrialTwoRules.GROUPS[g].spawn do
-				table.insert(room.pending[1], { kind = item.kind, point = item.point })
+				table.insert(room.pending[1], { kind = item.kind, point = item.point, group = g })
 			end
 			print(
 				`[TrialTwo] group {g} open elapsed={string.format("%.1f", room.elapsed)} x={string.format(
@@ -334,7 +366,12 @@ local function activeTickTwoRun(room: Room, dt: number)
 	while #room.pending[1] > 0 and #room.enemies < TrialTwoRules.ALIVE_CAP do
 		local item = table.remove(room.pending[1], 1)
 		if item then
-			spawnEnemy(room, 1, item.kind, item.point, false)
+			spawnEnemy(room, 1, item.kind, item.point, false, item.group)
+			local group = item.group
+			if group ~= nil then
+				room.runGroupSpawned[group] = (room.runGroupSpawned[group] or 0) + 1
+				room.runGroupAlive[group] = (room.runGroupAlive[group] or 0) + 1
+			end
 			room.spawned[1] += 1
 			roomDirty(room)
 		end

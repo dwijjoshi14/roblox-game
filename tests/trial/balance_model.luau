@@ -365,6 +365,8 @@ type Player = {
 
 type Enemy = {
 	kind: string,
+	-- Round 135: Trial Two run group id (1..4), nil in other trials.
+	group: number?,
 	health: number,
 	x: number,
 	z: number,
@@ -1142,10 +1144,11 @@ local function damagePlayer(player: Player, amount: number, source: string, elap
 	return true
 end
 
-local function makeEnemy(kind: string, x: number, z: number, wave: number, defs: any): Enemy
+local function makeEnemy(kind: string, x: number, z: number, wave: number, defs: any, group: number?): Enemy
 	local def: any = defs[kind]
 	return {
 		kind = kind,
+		group = group,
 		health = def.Health,
 		x = x,
 		z = z,
@@ -1290,7 +1293,8 @@ local function tryDodgeAt(
 	enemyDefs: any,
 	elapsed: number,
 	bounds: TrialLogic.Bounds,
-	boss: any
+	boss: any,
+	safeMinX: number?
 ): boolean
 	local cooldown = TrialLogic.effectiveDodgeCooldown(TrialData.Dodge.Cooldown, player.dodgeWindedUntil, elapsed)
 	if profile.dodge <= 0 or not TrialLogic.canDodge(player.dodgeStart, elapsed, cooldown) then
@@ -1341,6 +1345,9 @@ local function tryDodgeAt(
 		if travel > 0 then
 			local nx = player.x + dirX * travel
 			local nz = player.z + dirZ * travel
+			if safeMinX ~= nil and nx < safeMinX then
+				continue
+			end
 			local minDist = math.huge
 			for _, enemy in enemies do
 				local d = flat(nx, nz, enemy.x, enemy.z)
@@ -1475,7 +1482,8 @@ local function swingAt(
 	enemies: { Enemy },
 	enemyDefs: any,
 	elapsed: number,
-	boss: any
+	boss: any,
+	groupAlive: { number }?
 ): boolean
 	if not player.alive or player.swingTimer > 0 or TrialLogic.dodgeBusy(player.dodgeStart, elapsed) then
 		return false
@@ -1549,6 +1557,9 @@ local function swingAt(
 	player.hitsLanded += 1
 	player.charge = GiftData.addCharge(player.charge, if counter then "counter" else "hit")
 	if enemy.health <= 0 then
+		if groupAlive ~= nil and enemy.group ~= nil then
+			groupAlive[enemy.group] = math.max(0, (groupAlive[enemy.group] or 0) - 1)
+		end
 		table.remove(enemies, bestIndex)
 		player.kills += 1
 		player.charge = GiftData.addCharge(player.charge, "kill")
@@ -1652,7 +1663,7 @@ local function steerTwo(player: Player, enemies: { Enemy }, profile: Profile): (
 end
 
 -- Trial Two: the burning platform run. Fire wall, dropping panels, four enemy
--- groups, clear at the front door.
+-- groups, a sealed exit door and clear at the front door.
 function Balance.runTwo(profile: Profile, seed: number): RoomResult
 	local dt = TrialData.TrialTwo.Silt.TickSeconds
 	local defs: any = TrialData.TrialTwo.Enemies
@@ -1662,9 +1673,14 @@ function Balance.runTwo(profile: Profile, seed: number): RoomResult
 	player.searchMode = "none"
 	player.searchDone = true
 	local enemies: { Enemy } = {}
-	local pending: { { kind: string, point: string } } = {}
-	local groupsOpened = 0
+	local pending: { { kind: string, point: string, group: number } } = {}
 	local groupFlags: { boolean } = {}
+	local groupSpawned: { number } = {}
+	local groupAlive: { number } = {}
+	local groupCleared: { boolean } = {}
+	local groupsOpened = 0
+	local groupsCleared = 0
+	local doorOpen = false
 	local elapsed = 0
 	local cleared = false
 
@@ -1677,10 +1693,33 @@ function Balance.runTwo(profile: Profile, seed: number): RoomResult
 		tickDodgeMotion(player, elapsed, TWO_PLAYER_BOUNDS)
 		bandageTick(player, profile)
 		flareTick(player, profile, enemies, TrialData.TrialTwo.Flare)
-		tryDodgeAt(player, profile, enemies, defs, elapsed, TWO_PLAYER_BOUNDS, nil)
+		local fireNow = TrialTwoRunRules.fireXAt(elapsed)
+		local unsafeX = TrialTwoRunRules.PANEL_FIRST_X
+		local dodgeLookahead = TrialData.Dodge.Duration + 0.6
+		for i = 1, TrialTwoRunRules.PANEL_COUNT do
+			if elapsed + dodgeLookahead >= TrialTwoRunRules.panelDropAt(i) then
+				unsafeX = TrialTwoRunRules.PANEL_FIRST_X + i * TrialTwoRunRules.PANEL_LENGTH
+			end
+		end
+		local safeMinX =
+			clamp(math.max(fireNow + 1.0, unsafeX, player.x - 1.0), TWO_PLAYER_BOUNDS.minX, TWO_PLAYER_BOUNDS.maxX)
+		tryDodgeAt(player, profile, enemies, defs, elapsed, TWO_PLAYER_BOUNDS, nil, safeMinX)
 		if not player.dodging then
+			local urgent = false
+			-- Round 135: with the gate shut, move up to the next unopened group
+			-- and hold there until the opened groups are cleared.
+			local holdX = TrialTwoRunRules.DOOR_X - 2.4
+			if not doorOpen then
+				if groupsOpened < #TrialTwoRunRules.GROUPS and groupsCleared >= groupsOpened then
+					holdX = TrialTwoRunRules.GROUPS[groupsOpened + 1].triggerX
+				elseif groupsOpened > 0 then
+					holdX = TrialTwoRunRules.GROUPS[groupsOpened].triggerX
+				else
+					holdX = TrialTwoRunRules.START_X
+				end
+			end
 			local fireX = TrialTwoRunRules.fireXAt(elapsed)
-			local urgent = player.x - fireX < 4.0
+			urgent = player.x - fireX < 4.0
 			if not urgent and player.x < TrialTwoRunRules.DOOR_X then
 				local idx = clamp(
 					math.floor((player.x - TrialTwoRunRules.PANEL_FIRST_X) / TrialTwoRunRules.PANEL_LENGTH) + 1,
@@ -1700,19 +1739,64 @@ function Balance.runTwo(profile: Profile, seed: number): RoomResult
 				player.reactTimer -= dt
 				if player.reactTimer <= 0 then
 					player.reactTimer = math.max(0.05, profile.reaction * player.reactMul)
-					player.dirX, player.dirZ = steerTwo(player, enemies, profile)
+					if not doorOpen and player.x >= holdX - 0.3 then
+						-- Round 135: the gate is shut. Hold at the door and fight what
+						-- is left instead of pressing into the barrier.
+						local nearest: Enemy? = nil
+						local nearestDist = math.huge
+						for _, enemy in enemies do
+							local d = flat(player.x, player.z, enemy.x, enemy.z)
+							if d < nearestDist then
+								nearestDist = d
+								nearest = enemy
+							end
+						end
+						if nearest == nil then
+							if player.x < holdX - 0.3 then
+								player.dirX, player.dirZ = 1, 0
+							else
+								player.dirX, player.dirZ = 0, 0
+							end
+						else
+							local tx, tz = nearest.x - player.x, nearest.z - player.z
+							local attackDist = profile.attackDist * player.attackMul
+							if nearestDist > attackDist then
+								-- Round 135: never walk back toward the fire or a dropped panel.
+								if tx > 0.25 then
+									player.dirX, player.dirZ = tx / nearestDist, tz / nearestDist
+								else
+									player.dirX, player.dirZ = 0, 0
+								end
+							elseif profile.strafe and nearestDist > 0.1 then
+								player.dirX, player.dirZ = -tz / nearestDist, tx / nearestDist
+							else
+								player.dirX, player.dirZ = 0, 0
+							end
+						end
+					else
+						player.dirX, player.dirZ = steerTwo(player, enemies, profile)
+					end
 				end
 			end
 			if player.dirX ~= 0 or player.dirZ ~= 0 then
 				local step = profile.speed * player.speedMul * dt
-				player.x = clamp(player.x + player.dirX * step, TWO_PLAYER_BOUNDS.minX, TWO_PLAYER_BOUNDS.maxX)
+				local maxX = if doorOpen
+					then TWO_PLAYER_BOUNDS.maxX
+					elseif urgent then math.min(TWO_PLAYER_BOUNDS.maxX, TrialTwoRunRules.DOOR_X - 2.4)
+					else math.min(TWO_PLAYER_BOUNDS.maxX, holdX)
+				-- The hold line blocks forward travel. It never pulls the Bearer
+				-- back across a panel that already dropped.
+				maxX = math.max(maxX, player.x)
+				local floorX = math.max(TWO_PLAYER_BOUNDS.minX, unsafeX, fireNow + 0.8)
+				local minX = math.min(player.x, floorX)
+				player.x = clamp(player.x + player.dirX * step, minX, maxX)
 				player.z = clamp(player.z + player.dirZ * step, TWO_PLAYER_BOUNDS.minZ, TWO_PLAYER_BOUNDS.maxZ)
 			end
 		end
-		swingAt(player, profile, enemies, defs, elapsed, nil)
+		swingAt(player, profile, enemies, defs, elapsed, nil, groupAlive)
 	end
 
-	while elapsed < 30 and player.alive and not cleared do
+	while elapsed < 90 and player.alive and not cleared do
 		tickTwoPlayer()
 		if not player.alive then
 			break
@@ -1723,15 +1807,35 @@ function Balance.runTwo(profile: Profile, seed: number): RoomResult
 		for i = #enemies, 1, -1 do
 			local enemy = enemies[i]
 			if enemy ~= nil and enemy.x <= fireX then
+				if enemy.group ~= nil then
+					groupAlive[enemy.group] = math.max(0, (groupAlive[enemy.group] or 0) - 1)
+				end
 				table.remove(enemies, i)
 			end
 		end
+		-- Group clear and door state, matching activeTickTwoRun.
+		local clearedNow = 0
+		for g, group in TrialTwoRunRules.GROUPS do
+			if
+				not groupCleared[g]
+				and groupFlags[g]
+				and (groupSpawned[g] or 0) >= #group.spawn
+				and (groupAlive[g] or 0) <= 0
+			then
+				groupCleared[g] = true
+			end
+			if groupCleared[g] then
+				clearedNow += 1
+			end
+		end
+		groupsCleared = clearedNow
+		doorOpen = TrialTwoRunRules.doorOpen(groupsCleared)
 		-- Fire contact is checked before the door clear, as in activeTickTwoRun.
 		if player.x <= fireX + TrialTwoRunRules.FIRE_CATCH_MARGIN then
 			killPlayer(player, "Fire", elapsed, groupsOpened)
 			break
 		end
-		if player.x >= TrialTwoRunRules.DOOR_X then
+		if doorOpen and player.x >= TrialTwoRunRules.DOOR_X then
 			cleared = true
 			break
 		end
@@ -1758,7 +1862,7 @@ function Balance.runTwo(profile: Profile, seed: number): RoomResult
 				groupFlags[g] = true
 				groupsOpened += 1
 				for _, item in group.spawn do
-					table.insert(pending, { kind = item.kind, point = item.point })
+					table.insert(pending, { kind = item.kind, point = item.point, group = g })
 				end
 			end
 		end
@@ -1766,7 +1870,9 @@ function Balance.runTwo(profile: Profile, seed: number): RoomResult
 			local item = table.remove(pending, 1)
 			if item then
 				local point = RUN_POINTS[item.point] or { x = 0, z = 4 }
-				table.insert(enemies, makeEnemy(item.kind, point.x, point.z, 1, defs))
+				table.insert(enemies, makeEnemy(item.kind, point.x, point.z, 1, defs, item.group))
+				groupSpawned[item.group] = (groupSpawned[item.group] or 0) + 1
+				groupAlive[item.group] = (groupAlive[item.group] or 0) + 1
 			end
 		end
 		updateEnemiesGeneric({ player }, enemies, defs, elapsed, dt, TWO_ENEMY_BOUNDS, groupsOpened)
@@ -2146,7 +2252,7 @@ function Balance.runThree(profile: Profile, seed: number): RoomResult
 				end
 			end
 		end
-		tryDodgeAt(player, profile, enemies, defs, elapsed, THREE_BOUNDS, boss)
+		tryDodgeAt(player, profile, enemies, defs, elapsed, THREE_BOUNDS, boss, nil)
 		if not player.dodging then
 			local evadeX, evadeZ = bossEvadeDir(player, boss, elapsed, profile, THREE_BOUNDS)
 			if evadeX ~= 0 or evadeZ ~= 0 then

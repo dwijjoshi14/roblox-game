@@ -203,6 +203,9 @@ export type TrialSnapshot = {
 	bandageTime: number?,
 	wave: number,
 	waveCount: number,
+	-- Round 135: Trial Two exit gate state. nil outside the Trial Two rework.
+	doorOpen: boolean?,
+	doorGroupsLeft: number?,
 	marks: number,
 	flares: number,
 	-- Round 104: Trial Three Cold. cold is 0 to 1 grace progress; coldDrain

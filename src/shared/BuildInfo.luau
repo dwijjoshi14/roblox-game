@@ -1,9 +1,8 @@
 --!strict
--- Round 79: the one place the visible build number lives.
+-- Round 135: BUILD 132, Trial Two exit gate and fire wall ramp.
 local BuildInfo = {
-	Number = 131,
+	Number = 132,
+	Stamp = "BUILD 132",
 }
-
-BuildInfo.Stamp = `BUILD {BuildInfo.Number}`
 
 return BuildInfo

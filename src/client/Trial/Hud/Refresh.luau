@@ -176,7 +176,17 @@ function Refresh.build(V: any)
 		V.localPlayer:SetAttribute("HudDodgeWinded", dodgeWinded)
 		V.localPlayer:SetAttribute("HudDodgeRecovery", dodgeRecovery)
 		V.localPlayer:SetAttribute("HudBandageTime", bandageTime)
-		V.waveLabel.Text = fill(V.Hud.Wave, { wave = V.snapshot.wave, total = V.snapshot.waveCount })
+		if V.snapshot.trialId == "trial-two" and V.snapshot.doorGroupsLeft ~= nil then
+			if V.snapshot.doorOpen == true then
+				V.waveLabel.Text = V.Hud.DoorOpen
+			elseif V.snapshot.doorGroupsLeft == 1 then
+				V.waveLabel.Text = V.Hud.DoorLeftOne
+			else
+				V.waveLabel.Text = fill(V.Hud.DoorLeft, { left = V.snapshot.doorGroupsLeft })
+			end
+		else
+			V.waveLabel.Text = fill(V.Hud.Wave, { wave = V.snapshot.wave, total = V.snapshot.waveCount })
+		end
 		-- Round 45: the Marks counter pops once when it grows (search, clear,
 		-- Patron), so gains are noticed without a fly-to animation.
 		if V.snapshot.marks > V.lastMarks then

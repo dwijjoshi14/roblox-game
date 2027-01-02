@@ -2,7 +2,7 @@
 --[[
 	Round 130 balance pass checks: dodge fatigue after three dodges in a row,
 	the shared rule across Trial One, Trial Two and Trial Three, the HUD and
-	client mirror, unchanged timers / waves / payouts / gifts, BUILD 131.
+	client mirror, unchanged timers / waves / payouts / gifts, BUILD 132.
 
 	Run with:
 		lune run tests/round130.spec.luau
@@ -52,7 +52,7 @@ local balanceSpecSource = read("tests/balance.spec.luau")
 local checkSh = read("scripts/check.sh")
 
 -- ------------------------------------------------------------ 1. Build and constants
-check("r130 BUILD is 131", BuildInfo.Number == 131 and BuildInfo.Stamp == "BUILD 131")
+check("r130 BUILD is 132", BuildInfo.Number == 132 and BuildInfo.Stamp == "BUILD 132")
 local Dodge = TrialData.Dodge
 check(
 	"r130 dodge fatigue constants: 3 in a row, 3.00 s gap, 4.50 s cooldown, 7.50 s winded",

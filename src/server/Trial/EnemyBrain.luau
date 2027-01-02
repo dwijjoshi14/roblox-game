@@ -89,7 +89,7 @@ local function scaledLook(base: any, k: number): any
 	return copy
 end
 
-local function spawnEnemy(room: Room, wave: number, kind: string, pointName: string, warden: boolean?)
+local function spawnEnemy(room: Room, wave: number, kind: string, pointName: string, warden: boolean?, group: number?)
 	local set = setFor(room)
 	local o = set.origin.Position
 	local fallback = if room.trialId == "trial-two" then set.points.PlatformRight else Vector3.new(o.X, 0, o.Z)
@@ -132,6 +132,7 @@ local function spawnEnemy(room: Room, wave: number, kind: string, pointName: str
 	local enemy: Enemy = {
 		id = id,
 		wave = wave,
+		group = group,
 		kind = kind,
 		rig = rig,
 		look = look,
@@ -166,6 +167,9 @@ end
 
 local function removeEnemyAt(room: Room, index: number, burst: boolean)
 	local enemy = room.enemies[index]
+	if enemy.group ~= nil and room.runGroupAlive[enemy.group] ~= nil then
+		room.runGroupAlive[enemy.group] = math.max(0, room.runGroupAlive[enemy.group] - 1)
+	end
 	table.remove(room.enemies, index)
 	room.enemyDirty = true
 	if burst then

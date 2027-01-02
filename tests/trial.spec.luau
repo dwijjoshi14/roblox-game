@@ -1256,7 +1256,7 @@ check(
 check(
 	"r79 build stamp single source BuildInfo (Number 130, MenuUI uses BuildInfo.Stamp)",
 	string.find(fs.readFile("src/client/Menu/MenuUI.luau"), "buildStamp.Text = BuildInfo.Stamp", 1, true) ~= nil
-		and string.find(fs.readFile("src/shared/BuildInfo.luau"), "Number = 131", 1, true) ~= nil
+		and string.find(fs.readFile("src/shared/BuildInfo.luau"), "Number = 132", 1, true) ~= nil
 )
 
 -- Round 55: effects pass. Visual only: no balance, cap, hitstop or copy change.
@@ -1548,7 +1548,8 @@ check("Trial Three clear after 300 keeps the 300 best", t3Record.trialThreeBestS
 local t2RunSource = fs.readFile("src/server/TrialTwoRun.luau")
 check(
 	"r106 Trial Two run constants are named and pinned",
-	TrialTwoRunRules.FIRE_SPEED == 5.5
+	table.concat(TrialTwoRunRules.FIRE_WAVE_SPEEDS, "/") == "0.7/1.2/2/19"
+		and table.concat(TrialTwoRunRules.FIRE_WAVE_SECONDS, "/") == "20/10/8"
 		and TrialTwoRunRules.FIRE_GRACE_SECONDS == 1.5
 		and TrialTwoRunRules.PANEL_LEAD_SECONDS == 1.5
 		and TrialTwoRunRules.RUN_LENGTH == 54
@@ -1580,15 +1581,21 @@ for _, group in TrialTwoRunRules.GROUPS do
 end
 check("r106 four groups send 8 Silt and 4 Loam = 12", runGroups == 4 and runSilt == 8 and runLoam == 4)
 check(
-	"r106 fire front, panel warn and drop times read true",
+	"r106/r135 fire front, panel warn and drop times read true with the wave ramp",
 	TrialTwoRunRules.fireXAt(0) == -31
 		and TrialTwoRunRules.fireXAt(1.5) == -31
-		and math.abs(TrialTwoRunRules.fireXAt(11.5) - 24) < 0.0001
-		and math.abs(TrialTwoRunRules.panelDropAt(1) - (1.5 + 3 / 5.5)) < 0.0001
-		and math.abs(TrialTwoRunRules.panelDropAt(8) - (1.5 + 52 / 5.5)) < 0.0001
-		and math.abs(TrialTwoRunRules.panelWarnAt(1) - 3 / 5.5) < 0.0001
+		and math.abs(TrialTwoRunRules.fireXAt(21.5) - -17) < 0.0001
+		and math.abs(TrialTwoRunRules.fireXAt(31.5) - -5) < 0.0001
+		and math.abs(TrialTwoRunRules.fireXAt(39.5) - 11) < 0.0001
+		and math.abs(TrialTwoRunRules.panelDropAt(1) - (1.5 + 3 / 0.7)) < 0.0001
+		and math.abs(TrialTwoRunRules.panelDropAt(8) - (39.5 + 10 / 19)) < 0.0001
+		and math.abs(TrialTwoRunRules.panelWarnAt(1) - (3 / 0.7)) < 0.0001
 		and math.abs(TrialTwoRunRules.panelDropAt(2) - TrialTwoRunRules.panelWarnAt(2) - 1.5) < 0.0001
-		and math.abs(TrialTwoRunRules.fireAtDoor() - (1.5 + 59 / 5.5)) < 0.0001
+		and math.abs(TrialTwoRunRules.fireAtDoor() - (39.5 + 17 / 19)) < 0.0001
+		and not TrialTwoRunRules.doorOpen(3)
+		and TrialTwoRunRules.doorOpen(4)
+		and TrialTwoRunRules.doorGroupsLeft(3) == 1
+		and TrialTwoRunRules.doorGroupsLeft(4) == 0
 )
 check(
 	"r106 clear pays 200 solo or 40 more with all standing, once path",
@@ -1618,12 +1625,36 @@ check(
 		and string.find(t2RunSource, "TrialTwoRun.setFire", 1, true) ~= nil
 		and string.find(t2RunSource, "Enum.Material.Neon", 1, true) ~= nil
 )
+local refreshSource = fs.readFile("src/client/Trial/Hud/Refresh.luau")
+check(
+	"r135 exit door is server-owned blue-to-gold with HUD and world text",
+	TrialTwoRunRules.DOOR_BLUE_RGB[1] == 120
+		and TrialTwoRunRules.DOOR_BLUE_RGB[3] == 255
+		and TrialTwoRunRules.DOOR_GOLD_RGB[1] == 255
+		and TrialTwoRunRules.DOOR_GOLD_RGB[2] == 200
+		and TextData.TrialTwo.Hud.DoorLeft == "EXIT: {left} GROUPS LEFT"
+		and TextData.TrialTwo.Hud.DoorLeftOne == "EXIT: 1 GROUP LEFT"
+		and TextData.TrialTwo.Hud.DoorOpen == "EXIT OPEN"
+		and string.find(t2RunSource, "ExitDoorSign", 1, true) ~= nil
+		and string.find(t2RunSource, "HallLight", 1, true) ~= nil
+		and string.find(t2RunSource, "DOOR_GOLD", 1, true) ~= nil
+		and string.find(t2RunSource, "DOOR_BLUE", 1, true) ~= nil
+		and string.find(t2RunSource, "gate.CanCollide = not open", 1, true) ~= nil
+		and string.find(refreshSource, "V.Hud.DoorLeft", 1, true) ~= nil
+		and string.find(refreshSource, "V.Hud.DoorOpen", 1, true) ~= nil
+)
 check(
 	"r106 run rules are wired into the server without new keys or textures",
 	string.find(serverSource, "local function activeTickTwoRun", 1, true) ~= nil
 		and string.find(serverSource, "TrialTwoRules.fireXAt(room.elapsed)", 1, true) ~= nil
 		and string.find(serverSource, "TrialTwoRules.panelDropAt(i)", 1, true) ~= nil
 		and string.find(serverSource, "TrialTwoRules.GROUPS[g].triggerX", 1, true) ~= nil
+		and string.find(serverSource, "TrialTwoRun.setDoor(set, doorOpen", 1, true) ~= nil
+		and string.find(serverSource, "room.runDoorOpen and progressX >= TrialTwoRules.DOOR_X", 1, true) ~= nil
+		and string.find(serverSource, "[TrialTwo] door groupsCleared=", 1, true) ~= nil
+		and string.find(t2RunSource, "function TrialTwoRun.setDoor", 1, true) ~= nil
+		and string.find(t2RunSource, "HallGlow", 1, true) ~= nil
+		and string.find(t2RunSource, "DoorOpen", 1, true) ~= nil
 		and string.find(serverSource, "[TrialTwo] fire kill", 1, true) ~= nil
 		and string.find(serverSource, "[TrialTwo] fall kill", 1, true) ~= nil
 		and string.find(serverSource, "[TrialTwo] enemy kill", 1, true) ~= nil

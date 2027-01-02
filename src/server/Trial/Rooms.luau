@@ -351,6 +351,11 @@ local function createRoom(trialId: string, def: any): Room?
 		panelWarned = {},
 		panelDropped = {},
 		runGroups = {},
+		runGroupSpawned = {},
+		runGroupAlive = {},
+		runGroupCleared = {},
+		runGroupsCleared = 0,
+		runDoorOpen = false,
 		giftDust = {},
 	}
 	rooms[room.id] = room
@@ -628,7 +633,12 @@ local function startTrial(player: Player, trialId: string, retry: boolean): bool
 				end
 				for g = 1, #TrialTwoRules.GROUPS do
 					roomNow.runGroups[g] = false
+					roomNow.runGroupSpawned[g] = 0
+					roomNow.runGroupAlive[g] = 0
+					roomNow.runGroupCleared[g] = false
 				end
+				roomNow.runGroupsCleared = 0
+				roomNow.runDoorOpen = false
 				roomNow.runFireX = TrialTwoRules.FIRE_START_X
 				roomNow.pending[1] = {}
 				TrialTwoRun.setFire(pset, TrialTwoRules.FIRE_START_X)

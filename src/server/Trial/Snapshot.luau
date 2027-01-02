@@ -10,6 +10,7 @@ local Progress = require(Shared:WaitForChild("Progress"))
 local TrialData = require(Shared:WaitForChild("TrialData"))
 local TrialLogic = require(Shared:WaitForChild("TrialLogic"))
 local TrialCold = require(Shared:WaitForChild("TrialCold"))
+local TrialTwoRules = require(Shared:WaitForChild("TrialTwoRunRules"))
 local DataService = require(script.Parent.Parent:WaitForChild("Services"):WaitForChild("DataService"))
 local TrialLampFloor = require(script.Parent.Parent:WaitForChild("TrialLampFloor"))
 
@@ -272,6 +273,10 @@ local function send(player: Player, trial: Trial, force: boolean)
 		bandageTime = trial.bandageTime,
 		wave = room.wave,
 		waveCount = #trial.def.Waves,
+		doorOpen = if isTwo and room.twoRework then room.runDoorOpen else nil,
+		doorGroupsLeft = if isTwo and room.twoRework
+			then math.max(0, #TrialTwoRules.GROUPS - room.runGroupsCleared)
+			else nil,
 		marks = progress.marks,
 		flares = trial.flares,
 		siltAlive = #room.enemies,

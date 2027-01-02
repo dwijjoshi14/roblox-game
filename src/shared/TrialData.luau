@@ -15,6 +15,8 @@ export type SpawnItemDef = {
 	point: string,
 	-- Round 53: true on the wave 3 Trial Two Loam at SpanEdge: the Warden.
 	warden: boolean?,
+	-- Round 135: Trial Two rework group id (1-4) for the exit gate.
+	group: number?,
 }
 
 export type WaveDef = {

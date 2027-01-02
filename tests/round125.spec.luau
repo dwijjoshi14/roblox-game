@@ -51,7 +51,7 @@ local configSource = read("src/shared/Config.luau")
 -- ------------------------------------------------------------ 0. Step 0 flag and build
 
 check("r125 Step 0 fire rework flag is on", has(configSource, "BuildTrialTwoRework = true"))
-check("r125 BUILD carries forward to 131", BuildInfo.Number == 131 and BuildInfo.Stamp == "BUILD 131")
+check("r125 BUILD carries forward to 132", BuildInfo.Number == 132 and BuildInfo.Stamp == "BUILD 132")
 check("r125 Config comment keeps the flag on", has(read("src/shared/Config.luau"), "BuildTrialTwoRework = true"))
 check("r125 round120 fire cases pin the flag on", has(read("tests/round120.spec.luau"), "BuildTrialTwoRework = true"))
 check("r125 round106 fire cases pin the flag on", has(read("tests/trial.spec.luau"), "BuildTrialTwoRework = true"))

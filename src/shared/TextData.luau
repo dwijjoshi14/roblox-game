@@ -545,6 +545,10 @@ TextData.TrialTwo = {
 	Hud = {
 		Hp = "HP {value}",
 		Wave = "WAVE {wave}/{total}",
+		-- Round 135: exit gate tell on the HUD and world sign.
+		DoorLeft = "EXIT: {left} GROUPS LEFT",
+		DoorLeftOne = "EXIT: 1 GROUP LEFT",
+		DoorOpen = "EXIT OPEN",
 		Marks = "MARKS {marks}",
 		Flares = "FLARE {flares}",
 		Bandage = "BANDAGE {bandage}",

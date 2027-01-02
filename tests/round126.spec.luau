@@ -55,7 +55,7 @@ local hubUISource = read("src/client/Menu/HubUI.luau")
 local devSource = read("src/server/Trial/DevCommands.luau")
 
 -- ------------------------------------------------------------ 1. Placement and opening
-check("r126 BUILD carries forward to 131", BuildInfo.Number == 131 and BuildInfo.Stamp == "BUILD 131")
+check("r126 BUILD carries forward to 132", BuildInfo.Number == 132 and BuildInfo.Stamp == "BUILD 132")
 check("r126 Lamp Floor flag is on for players", has(configSource, "BuildLampFloor = true"))
 check(
 	"r126 Trial Three boss turn is 250 s",

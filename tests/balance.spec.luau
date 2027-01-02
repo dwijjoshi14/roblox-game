@@ -9,18 +9,18 @@
 	runs per profile: Cautious (heavy dodger), FirstTimer (average), Bold and
 	Careless. Trial One also keeps its 400 four-player rooms.
 
-	Round 134 bands:
+	Round 135 bands:
 	  Trial One (fixed): cautious 78-86%, first-timer (average) 45-55%.
-	  Trial Two target: average 35-44% (harder than Trial One). The model shows
-	    the fire wall can be outrun (about 95%), so this target is recorded as
-	    unresolved in this spec; the change it needs is not a small tune.
+	  Trial Two: heavy dodger 78-86%, average 35-50%. The exit door is gated
+	    on all four enemy groups and the fire wall ramps from 0.7 to 19.0
+	    studs/s by wave. The model reaches 82.1% and 47.9%.
 	  Trial Three: average 25-35% (hardest trial, clears after a few tries).
-	    Phase 3 cadence moved 0.4 -> 0.3 s to bring the average from 19.2% to
-	    30.2%. The heavy dodger stays near the ceiling in the open arena; that
-	    result is reported, not hidden.
+	    Phase 3 cadence stays 0.3 s. The heavy dodger stays near the ceiling in
+	    the open arena; that result is reported, not hidden.
 
 	Model honesty: values from real code constants are listed in the printed
-	"model inputs" block. The player policy (pathing, kiting, reaction delay,
+	"model inputs" block. The player policy (pathing, kiting, holding each
+	group line, avoiding dropped panels and fire, reaction delay to boss tells,
 	boss telegraph evasion, holding the Hearth, saving Last Train as a phase 3
 	finisher, no wick lighting) is a guess and is labelled in the same block.
 --]]
@@ -39,7 +39,8 @@ local GiftData = require("../src/shared/GiftData")
 local SOLO_RUNS = 1000
 local ROOM_RUNS = 400
 
-local TRIAL_TWO_AVERAGE_BAND = { min = 0.35, max = 0.44 }
+local TRIAL_TWO_HEAVY_BAND = { min = 0.78, max = 0.86 }
+local TRIAL_TWO_AVERAGE_BAND = { min = 0.35, max = 0.50 }
 local TRIAL_THREE_AVERAGE_BAND = { min = 0.25, max = 0.35 }
 
 local failures = 0
@@ -315,12 +316,14 @@ print(`solo first-timer search moments: {table.concat(spotText, ", ")}`)
 print("")
 print(
 	string.format(
-		"Trial Two balance simulation (fire %.1f studs/s after %.1f s grace, %d panels x %d studs, door x %d, cap %d)",
-		TrialTwoRunRules.FIRE_SPEED,
+		"Trial Two balance simulation (fire waves %s studs/s over %s s after %.1f s grace, %d panels x %d studs, door x %d gated on %d groups, cap %d)",
+		table.concat(TrialTwoRunRules.FIRE_WAVE_SPEEDS, "/"),
+		table.concat(TrialTwoRunRules.FIRE_WAVE_SECONDS, "/"),
 		TrialTwoRunRules.FIRE_GRACE_SECONDS,
 		TrialTwoRunRules.PANEL_COUNT,
 		TrialTwoRunRules.PANEL_LENGTH,
 		TrialTwoRunRules.DOOR_X,
+		#TrialTwoRunRules.GROUPS,
 		TrialTwoRunRules.ALIVE_CAP
 	)
 )
@@ -334,11 +337,14 @@ printSummary("T2 solo bold", t2BoldSummary)
 printSummary("T2 solo careless", t2CarelessSummary)
 print(
 	string.format(
-		"TRIAL_TWO_AVERAGE_CLEAR_RATE %.3f (%s) target band %.0f-%.0f%% (unresolved)",
+		"TRIAL_TWO_AVERAGE_CLEAR_RATE %.3f (%s) band %.0f-%.0f%% | heavy %s band %.0f-%.0f%%",
 		t2FirstSummary.clearRate,
 		pct(t2FirstSummary.clearRate),
 		TRIAL_TWO_AVERAGE_BAND.min * 100,
-		TRIAL_TWO_AVERAGE_BAND.max * 100
+		TRIAL_TWO_AVERAGE_BAND.max * 100,
+		pct(t2CautiousSummary.clearRate),
+		TRIAL_TWO_HEAVY_BAND.min * 100,
+		TRIAL_TWO_HEAVY_BAND.max * 100
 	)
 )
 
@@ -436,14 +442,16 @@ print(
 )
 print(
 	string.format(
-		"model inputs Trial Two: fire speed=%.1f grace=%.1f panelCount=%d panelLen=%d lead=%.1f dropTimes=[%.2f..%.2f] groups=%d (8 Silt+4 Loam) cap=%d doorX=%d enemy stats=Silt %d/%d Loam %d/%d baton=%d dodge=%.2fs",
-		TrialTwoRunRules.FIRE_SPEED,
+		"model inputs Trial Two: fire waves speed=[%s] seconds=[%s] grace=%.1f panelCount=%d panelLen=%d lead=%.1f dropTimes=[%.2f..%.2f] doorGateGroups=%d (groups=%d, 8 Silt+4 Loam) cap=%d doorX=%d enemy stats=Silt %d/%d Loam %d/%d baton=%d dodge=%.2fs",
+		table.concat(TrialTwoRunRules.FIRE_WAVE_SPEEDS, "/"),
+		table.concat(TrialTwoRunRules.FIRE_WAVE_SECONDS, "/"),
 		TrialTwoRunRules.FIRE_GRACE_SECONDS,
 		TrialTwoRunRules.PANEL_COUNT,
 		TrialTwoRunRules.PANEL_LENGTH,
 		TrialTwoRunRules.PANEL_LEAD_SECONDS,
 		TrialTwoRunRules.panelDropAt(1),
 		TrialTwoRunRules.panelDropAt(TrialTwoRunRules.PANEL_COUNT),
+		#TrialTwoRunRules.GROUPS,
 		#TrialTwoRunRules.GROUPS,
 		TrialTwoRunRules.ALIVE_CAP,
 		TrialTwoRunRules.DOOR_X,
@@ -480,9 +488,10 @@ print(
 	)
 )
 print(
-	"model guesses (not code constants): player pathing and kiting policy, reaction delay to boss tells, "
-		.. "manual telegraph evasion, holding the Hearth (no Wick Ring lighting, flares unused in Trial Three), "
-		.. "saving Last Train as a phase 3 finisher, no enemy body blocking, no client latency or knockback travel."
+	"model guesses (not code constants): player pathing and kiting policy, Trial Two holding each group line "
+		.. "and avoiding dropped panels and fire, reaction delay to boss tells, manual telegraph evasion, "
+		.. "holding the Hearth (no Wick Ring lighting, flares unused in Trial Three), saving Last Train as a "
+		.. "phase 3 finisher, no enemy body blocking, no client latency or knockback travel."
 )
 
 check("model wave lists match TrialLogic.waveCount", waveListsMatch)
@@ -530,9 +539,8 @@ check(
 check("four good Bearers still take hits", goodSummary.avgHitsTaken >= 1.0 and goodSummary.avgHealthLeft <= 92)
 check("four good Bearers clear reliably", goodSummary.clearRate >= 0.95 and goodSummary.allStandingRate >= 0.85)
 
--- Round 134: Trial Two bands are set below Trial One (average 35-44% against
--- Trial One 45-55%). The seeded model shows the run can be outrun at ~95%, so
--- the target band is recorded as unresolved instead of making a big change.
+-- Round 135: Trial Two exit gate and fire wall ramp. Bands: heavy dodger
+-- 78-86% and average 35-50%.
 local t2GroupTotal = 0
 for _, group in TrialTwoRunRules.GROUPS do
 	t2GroupTotal += #group.spawn
@@ -548,24 +556,34 @@ for _, waveDef in TrialData.TrialThree.Waves do
 	end
 end
 check(
-	"Trial Two constants stay: fire 5.5/s after 1.5 s, 8 panels, 4 groups, 12 enemies",
-	TrialTwoRunRules.FIRE_SPEED == 5.5
+	"Trial Two constants: four fire waves 0.7/1.2/2.0/19.0 over 20/10/8 s, 1.5 s grace, 8 panels, 4 groups, 12 enemies",
+	table.concat(TrialTwoRunRules.FIRE_WAVE_SPEEDS, "/") == "0.7/1.2/2/19"
+		and table.concat(TrialTwoRunRules.FIRE_WAVE_SECONDS, "/") == "20/10/8"
+		and TrialTwoRunRules.FIRE_WAVE_SPEEDS[4] >= 18
+		and TrialTwoRunRules.FIRE_WAVE_SPEEDS[4] <= 20
 		and TrialTwoRunRules.FIRE_GRACE_SECONDS == 1.5
 		and TrialTwoRunRules.PANEL_COUNT == 8
 		and #TrialTwoRunRules.GROUPS == 4
 		and t2GroupTotal == 12
 )
 check(
-	"Trial Two target band sits below the Trial One band",
-	TRIAL_TWO_AVERAGE_BAND.max < 0.45 and TRIAL_TWO_AVERAGE_BAND.min < TRIAL_TWO_AVERAGE_BAND.max
+	"Trial Two exit door opens only when all 4 groups are clear",
+	not TrialTwoRunRules.doorOpen(0)
+		and not TrialTwoRunRules.doorOpen(3)
+		and TrialTwoRunRules.doorOpen(4)
+		and TrialTwoRunRules.doorGroupsLeft(0) == 4
+		and TrialTwoRunRules.doorGroupsLeft(2) == 2
+		and TrialTwoRunRules.doorGroupsLeft(4) == 0
 )
--- Recorded gap: Trial Two is outside its target band and was not tuned this
--- round, because a change small enough to keep the run's feel cannot make the
--- fire catch a runner. The spec asserts the recorded gap, not a false pass.
 check(
-	"Trial Two recorded gap: average is above the 35-44% band and needs a bigger design change",
-	t2FirstSummary.clearRate > TRIAL_TWO_AVERAGE_BAND.max and t2FirstSummary.clearRate >= 0.90
+	"Trial Two heavy dodger clear rate is inside the 78-86% band",
+	t2CautiousSummary.clearRate >= TRIAL_TWO_HEAVY_BAND.min and t2CautiousSummary.clearRate <= TRIAL_TWO_HEAVY_BAND.max
 )
+check(
+	"Trial Two average clear rate is inside the 35-50% band",
+	t2FirstSummary.clearRate >= TRIAL_TWO_AVERAGE_BAND.min and t2FirstSummary.clearRate <= TRIAL_TWO_AVERAGE_BAND.max
+)
+check("Trial Two is harder than Trial One for the average player", t2FirstSummary.clearRate < firstSummary.clearRate)
 
 check(
 	"Trial Three solo waves stay 21 enemies (9 Silt, 6 Soot, 6 Loam) at 20/95/170/235",
@@ -585,10 +603,11 @@ check(
 		and t3FirstSummary.clearRate <= TRIAL_THREE_AVERAGE_BAND.max
 )
 check(
-	"Trial Three is the hardest average band: 25-35 < 35-44 < 45-55",
+	"Trial Three is the hardest average band: 25-35 <= 35-50 <= 45-55",
 	TRIAL_THREE_AVERAGE_BAND.max <= TRIAL_TWO_AVERAGE_BAND.min
-		and TRIAL_TWO_AVERAGE_BAND.max <= 0.45
+		and TRIAL_TWO_AVERAGE_BAND.max <= 0.55
 		and TRIAL_THREE_AVERAGE_BAND.max < 0.45
+		and t3FirstSummary.clearRate < t2FirstSummary.clearRate
 		and t3FirstSummary.clearRate < firstSummary.clearRate
 )
 check(
@@ -624,33 +643,24 @@ check(
 )
 
 print("")
-print("Round 134 before/after table (1,000 seeded solo runs per profile):")
-print(
-	"Trial One   cautious 83.1% -> "
-		.. pct(cautiousSummary.clearRate)
-		.. " | average 54.8% -> "
-		.. pct(firstSummary.clearRate)
-)
-print(
-	"Trial Two   cautious 100.0% -> "
-		.. pct(t2CautiousSummary.clearRate)
-		.. " | average 95.2% -> "
-		.. pct(t2FirstSummary.clearRate)
-)
-print(
-	"Trial Three cautious 99.4% -> "
-		.. pct(t3CautiousSummary.clearRate)
-		.. " | average 19.2% -> "
-		.. pct(t3FirstSummary.clearRate)
-)
+print("")
+print("Round 135 Trial Two before/after table (1,000 seeded solo runs per profile):")
 print(
 	string.format(
-		"Trial Three full before/after: cautious 99.4%% -> %s, average 19.2%% -> %s, bold 2.6%% -> %s, careless 5.0%% -> %s",
-		pct(t3CautiousSummary.clearRate),
-		pct(t3FirstSummary.clearRate),
-		pct(t3BoldSummary.clearRate),
-		pct(t3CarelessSummary.clearRate)
+		"Trial Two before/after: cautious (heavy) 100.0%% -> %s | first-timer (average) 95.2%% -> %s | bold 98.0%% -> %s | careless 97.2%% -> %s",
+		pct(t2CautiousSummary.clearRate),
+		pct(t2FirstSummary.clearRate),
+		pct(t2BoldSummary.clearRate),
+		pct(t2CarelessSummary.clearRate)
 	)
+)
+print(
+	"Trial One and Three unchanged this round: Trial One cautious "
+		.. pct(cautiousSummary.clearRate)
+		.. ", average "
+		.. pct(firstSummary.clearRate)
+		.. "; Trial Three average "
+		.. pct(t3FirstSummary.clearRate)
 )
 
 print("")

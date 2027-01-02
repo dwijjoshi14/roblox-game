@@ -24,10 +24,23 @@
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local TrialTwoRunRules = require(Shared:WaitForChild("TrialTwoRunRules"))
+local TextData = require(Shared:WaitForChild("TextData"))
 
 local TrialTwoRun = {}
 
 local PANEL_COLOR = Color3.fromRGB(20, 23, 29)
+-- Round 135: the exit gate reuses HallGlow and its HallLight. No new part or
+-- light: the set stays at 194 worst-case parts and 12 lights.
+local DOOR_BLUE = Color3.fromRGB(
+	TrialTwoRunRules.DOOR_BLUE_RGB[1],
+	TrialTwoRunRules.DOOR_BLUE_RGB[2],
+	TrialTwoRunRules.DOOR_BLUE_RGB[3]
+)
+local DOOR_GOLD = Color3.fromRGB(
+	TrialTwoRunRules.DOOR_GOLD_RGB[1],
+	TrialTwoRunRules.DOOR_GOLD_RGB[2],
+	TrialTwoRunRules.DOOR_GOLD_RGB[3]
+)
 local WARN_COLOR = Color3.fromRGB(255, 138, 36)
 local WARN_HOT = Color3.fromRGB(255, 218, 130)
 local MELT_COLOR = Color3.fromRGB(255, 200, 78)
@@ -68,6 +81,22 @@ type SavedLight = {
 	enabled: boolean,
 }
 
+type SavedGate = {
+	part: BasePart,
+	cframe: CFrame,
+	size: Vector3,
+	color: Color3,
+	material: Enum.Material,
+	transparency: number,
+	collide: boolean,
+	canQuery: boolean,
+	light: PointLight?,
+	lightColor: Color3?,
+	lightRange: number?,
+	lightBrightness: number?,
+	lightEnabled: boolean?,
+}
+
 export type Handles = {
 	folder: Folder,
 	origin: CFrame,
@@ -86,6 +115,12 @@ export type Handles = {
 	savedSmoke: SavedEmitter?,
 	savedEmber: SavedEmitter?,
 	savedLight: SavedLight?,
+	gate: BasePart?,
+	gateLight: PointLight?,
+	gateSign: BillboardGui?,
+	gateLabel: TextLabel?,
+	savedGate: SavedGate?,
+	doorOpen: boolean,
 }
 
 local handlesByFolder: { [Instance]: Handles } = {}
@@ -403,6 +438,95 @@ local function burstDrop(h: Handles, pos: Vector3): ()
 	placeAnchor(h, fireX)
 end
 
+-- Round 135: save the existing HallGlow part and HallLight before the run
+-- reuses them as the exit gate. deactivate() puts them back for legacy rooms.
+local function saveGate(part: BasePart): SavedGate
+	local light = part:FindFirstChildWhichIsA("PointLight")
+	return {
+		part = part,
+		cframe = part.CFrame,
+		size = part.Size,
+		color = part.Color,
+		material = part.Material,
+		transparency = part.Transparency,
+		collide = part.CanCollide,
+		canQuery = part.CanQuery,
+		light = light,
+		lightColor = if light ~= nil then light.Color else nil,
+		lightRange = if light ~= nil then light.Range else nil,
+		lightBrightness = if light ~= nil then light.Brightness else nil,
+		lightEnabled = if light ~= nil then light.Enabled else nil,
+	}
+end
+
+local function makeDoorSign(gate: BasePart): (BillboardGui, TextLabel)
+	local old = gate:FindFirstChild("ExitDoorSign")
+	if old ~= nil then
+		old:Destroy()
+	end
+	local sign = Instance.new("BillboardGui")
+	sign.Name = "ExitDoorSign"
+	sign.Size = UDim2.fromOffset(240, 36)
+	sign.StudsOffset = Vector3.new(0, 4.8, 0)
+	sign.AlwaysOnTop = true
+	sign.MaxDistance = 140
+	sign.Adornee = gate
+	sign.Parent = gate
+	local label = Instance.new("TextLabel")
+	label.Name = "DoorLabel"
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Font = Enum.Font.Code
+	label.TextScaled = true
+	label.TextColor3 = DOOR_BLUE
+	label.TextStrokeTransparency = 0.2
+	label.Text = ""
+	label.Parent = sign
+	return sign, label
+end
+
+local function fillLeft(template: string, left: number): string
+	return (string.gsub(template, "{left}", tostring(left)))
+end
+
+local function applyDoor(h: Handles, open: boolean, groupsLeft: number): ()
+	h.doorOpen = open
+	local gate = h.gate
+	if gate ~= nil then
+		-- Round 135: the reused HallGlow becomes the full-width exit shutter at
+		-- the door line. Open turns collision off and the light gold.
+		gate.Size = Vector3.new(0.6, 7, 26)
+		gate.CFrame = h.origin * CFrame.new(TrialTwoRunRules.DOOR_X + 0.35, 3.5, 6)
+		local color = if open then DOOR_GOLD else DOOR_BLUE
+		gate.Color = color
+		gate.Material = Enum.Material.Neon
+		gate.Transparency = if open then 0.82 else 0.06
+		gate.CanCollide = not open
+		local light = h.gateLight
+		if light ~= nil then
+			light.Color = color
+			light.Range = if open then 18 else 15
+			light.Brightness = if open then 2.2 else 1.7
+		end
+		local label = h.gateLabel
+		if label ~= nil then
+			local hud = TextData.TrialTwo.Hud
+			if open then
+				label.Text = hud.DoorOpen
+			elseif groupsLeft == 1 then
+				label.Text = hud.DoorLeftOne
+			else
+				label.Text = fillLeft(hud.DoorLeft, groupsLeft)
+			end
+			label.TextColor3 = color
+		end
+	end
+	if h.folder.Parent ~= nil then
+		h.folder:SetAttribute("DoorOpen", open)
+		h.folder:SetAttribute("DoorGroupsLeft", groupsLeft)
+	end
+end
+
 local function build(set: any): Handles
 	local existing = set.folder:FindFirstChild("TrialTwoRunSet")
 	if existing then
@@ -490,6 +614,20 @@ local function build(set: any): Handles
 		end
 	end
 
+	-- Round 135: the existing hall glow at the exit becomes the door gate.
+	local hallGlow = set.folder:FindFirstChild("HallGlow", true)
+	local gate: BasePart? = if hallGlow ~= nil and hallGlow:IsA("BasePart") then hallGlow else nil
+	local savedGate: SavedGate? = nil
+	local gateSign: BillboardGui? = nil
+	local gateLabel: TextLabel? = nil
+	local gateLight: PointLight? = nil
+	if gate ~= nil then
+		local saved = saveGate(gate)
+		savedGate = saved
+		gateLight = saved.light
+		gateSign, gateLabel = makeDoorSign(gate)
+	end
+
 	local h: Handles = {
 		folder = folder,
 		origin = site,
@@ -508,6 +646,12 @@ local function build(set: any): Handles
 		savedSmoke = nil,
 		savedEmber = nil,
 		savedLight = nil,
+		gate = gate,
+		gateLight = gateLight,
+		gateSign = gateSign,
+		gateLabel = gateLabel,
+		savedGate = savedGate,
+		doorOpen = false,
 	}
 	folder:SetAttribute(
 		"FirePos",
@@ -554,6 +698,7 @@ function TrialTwoRun.activate(set: any): Handles
 		h.folder:SetAttribute("FxEnabled", true)
 	end
 	TrialTwoRun.setFire(set, TrialTwoRunRules.FIRE_START_X)
+	applyDoor(h, false, #TrialTwoRunRules.GROUPS)
 	return h
 end
 
@@ -562,6 +707,40 @@ function TrialTwoRun.deactivate(set: any): ()
 	local h = handlesByFolder[set.folder]
 	if h ~= nil then
 		restoreFx(h)
+		local sign = h.gateSign
+		if sign ~= nil then
+			sign:Destroy()
+			h.gateSign = nil
+			h.gateLabel = nil
+		end
+		local savedGate = h.savedGate
+		if savedGate ~= nil then
+			local part = savedGate.part
+			if part.Parent ~= nil then
+				part.Color = savedGate.color
+				part.Material = savedGate.material
+				part.Transparency = savedGate.transparency
+				part.CanCollide = savedGate.collide
+				part.CanQuery = savedGate.canQuery
+				part.Size = savedGate.size
+				part.CFrame = savedGate.cframe
+			end
+			local gateLight = savedGate.light
+			if gateLight ~= nil then
+				gateLight.Color = savedGate.lightColor or gateLight.Color
+				gateLight.Range = savedGate.lightRange or gateLight.Range
+				gateLight.Brightness = savedGate.lightBrightness or gateLight.Brightness
+				gateLight.Enabled = savedGate.lightEnabled == true
+			end
+			if h.folder.Parent ~= nil then
+				h.folder:SetAttribute("DoorOpen", nil)
+				h.folder:SetAttribute("DoorGroupsLeft", nil)
+			end
+			h.doorOpen = false
+			h.gate = nil
+			h.gateLight = nil
+			h.savedGate = nil
+		end
 		for _, saved in h.base do
 			if saved.part.Parent ~= nil then
 				saved.part.Transparency = saved.transparency
@@ -587,6 +766,13 @@ function TrialTwoRun.setFire(set: any, fireX: number): ()
 	else
 		h.meltLine.Transparency = 1
 	end
+end
+
+-- Round 135: server-owned exit gate. open=true sets the door light from blue
+-- to gold and frees the barrier; groupsLeft is the world text count.
+function TrialTwoRun.setDoor(set: any, open: boolean, groupsLeft: number): ()
+	local h = liveHandles(set)
+	applyDoor(h, open, math.max(0, groupsLeft))
 end
 
 function TrialTwoRun.warnPanel(set: any, index: number): ()
