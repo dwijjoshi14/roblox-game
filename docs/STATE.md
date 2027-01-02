@@ -1,11 +1,11 @@
 # MERIDIAN state (single source of truth)
 
-Last updated: round 128, 2027-01-01.
+Last updated: round 129, 2027-01-02.
 
 ## Build
 
-- Repo BUILD: **128** (BUILD 128, `src/shared/BuildInfo.luau`, `Number = 128`). Round 128 QA-01 did not publish; the live place stays on BUILD 127.
-- Last live BUILD verified on a real join: **127** (round 127). Place `72188282576032`, universe `10795591317`. Published via Studio `Publish Experience` (`MERIDIAN is ready to test!`); live join read BUILD 127 at 1280x901 and 1920x1080 (`~/Pictures/v127_stamp_both_sizes.png`). Round 127 publish and live join proof are recorded in `docs/design/bugfix-log-round127.md`.
+- Repo BUILD: **128** (BUILD 128, `src/shared/BuildInfo.luau`, `Number = 128`). Round 128 QA-01 changed the Conductor mesh scale and shared Trial Three rooms; round 129 made no source changes.
+- Last live BUILD verified on a real join: **128** (round 129). Place `72188282576032`, universe `10795591317`. Round 129 published BUILD 128 and a live join read BUILD 128 at 1280x901 and 1920x1080 (`~/Pictures/v128_stamp_both_sizes.png`). Round 127 publish and live join proof are recorded in `docs/design/bugfix-log-round127.md`.
 - Previous live build: BUILD 126 (commit `2c5f291`, round 126 BOS-01). Round 127 commit: the Conductor mesh and frame commit on main carrying this note.
 - Earlier: BUILD 125 (commit `2e5e551`, round 125 WLD-01).
 
@@ -70,7 +70,7 @@ Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01 (done
 ## Open items that wait on Dwij
 
 - **Asset uploads**: optional `assets/audio/trial_fire_roar_loop.ogg` (upload and paste the id into `AudioData.Cue.Trial_Fire_Roar.RoarId`; the guard uses it over fallback `139487082562952` with no code change and removes the roar loop seam). Menu texture slots in `MenuData.Menu.Textures` (WindowGrid, Glow, Ring, RainStreak) are empty until the files in `assets/menu/` are uploaded and their ids are pasted into `src/shared/MenuData.luau`.
-- **Stray places to delete**: the Studio Publish Experience list for MERIDIAN still shows extra places (`redzsz_14's Place: 12312026_1` and two `Untitled Experience` entries). Delete them from the Creator Dashboard.
+- **Stray places to delete (still open after round 129)**: delete these four entries from the Creator Dashboard for the MERIDIAN account: `redzsz_14's Place: 12312026_1` (placeId 102273696582921), `Untitled Experience` (universe 10796201390, place 113598743035623), `Untitled Experience` (universe 10796201390, place 113598743035622) and `Untitled Experience` (place 79188921577293). Round 129 had no safe tool access to the Creator Dashboard and did not delete anything.
 - **Real phone run**: phone p95 is measured only in the Studio device emulator (Small phone 568x320). Last valid A/B, round 107 at 568 wide: fire ON mean p95 18.02 ms, fire OFF 18.18 ms, worst frame 19.65 ms ON. Run the live game on a real phone.
 - **Public release**: the game is private and unrated. Public release needs Dwij's go and his audience and rating answers.
 
@@ -329,3 +329,11 @@ BOS-01 is done in round 126, the Conductor mesh and frame pass is done in round 
 - Numbers unchanged: damage (14/16/17/22/20/20/26), tells and recovery, phase thresholds (2/3, 1/3), seat scaling (600/900/1200/1500 HP; 1.00/1.15/1.30/1.45x), Last Train / Lantern Ring / False Light, payout (280 + 50) and Retrace beat.
 - Budget: worst Trial Three wave 140 + 27 = **167 <= 170** arena cap; lights 8 <= 12; emitters 3 <= 8; beams 0 <= 14. `TrialData.TrialThree.Budget.BossParts = 27`. Phone p95 under 18 ms at 568x320 is not measured on a real phone this round.
 - Docs: `docs/design/boss-art-note-round127.md`, `docs/design/bugfix-log-round127.md`; boss design doc updated. Tests: `tests/round127.spec.luau` (rig, palette, mesh template, all clips, all 7 attack frame timings, unchanged numbers, budget, docs), run by `scripts/check.sh`. BUILD 127.
+
+## Round 129: BUILD 128 publish and live verification
+
+- **BUILD 128 published** from Roblox Studio to place `72188282576032` (`universeId 10795591317`). A live join read **BUILD 128** in the menu stamp at 1280x901 and 1920x1080; proof stacked in `~/Pictures/v128_stamp_both_sizes.png`. No source changes this round. Trial One 1:30 clock, once-only cutscene, part/light caps, and server-owned damage and rewards are unchanged.
+- **Live save and gates:** the live save showed Trial Two cleared (`TRIAL TWO ... BEST 0:05`, 35 marks, health level 4, HP 140) and Continue routed to Trial Three. A clean rejoin gave a normal DataStore save (`SAVE: 35 marks, cleared 1 // DataStore`) and a visible Lamp Floor world (Hearth, kiosk, avatar, HP 140, FLARE 3).
+- **Trial Three live:** K opened `KIOSK // THE LONG PLATFORM`. One real-input run walked from spawn to the NW Wick Post, lit it with G (FLARE 2, HP 140), fought Wave 1 and cleared it at about 60 s (toast `Wave clear. The line writes it down.`, HP 5/140), then died to the Cold. Other attempts died earlier in Wave 1 or to idle Cold. The live client has no dev hooks, and blind input could not reach The Conductor at 4:10.
+- **Not verified live:** The Conductor mesh body size, cold blue rim, baton raise/strike, phase 3 coat beat and death drop were not seen in the live client; `~/Pictures/v128_conductor_live.png` was not created. Whether the live body reads at the right size is backed only by the round 128 local Studio QA.
+- **Housekeeping not done:** no Creator Dashboard access was used; nothing was deleted. Dwij: in the Creator Dashboard (create.roblox.com) -> Creations, delete only (1) `redzsz_14's Place: 12312026_1` (placeId 102273696582921), (2) `Untitled Experience` (universe 10796201390, place 113598743035623), (3) `Untitled Experience` (universe 10796201390, place 113598743035622), (4) `Untitled Experience` (place 79188921577293). Touch nothing else.
