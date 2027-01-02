@@ -156,6 +156,9 @@ function Scene.new(player: Player)
 		shooters = {} :: { { part: Part, tail: Part, from: Vector3, dir: Vector3, at: number, dur: number } },
 		waterPart = nil :: any,
 		stillAt = -1,
+		windowNight = {} :: { { part: Part, base: CFrame, speed: number } },
+		windowNightOn = false,
+		windowNightT = 0,
 	}, Scene)
 	return self
 end
@@ -210,6 +213,7 @@ function Scene:build()
 	CutsceneSet.buildHarbourBridge(self)
 	CutsceneSet.buildGiant(self)
 	CutsceneSet.buildNightSea(self)
+	CutsceneSet.buildWindowNight(self)
 	CutsceneSet.buildTrainExterior(self)
 	CutsceneCarriage.buildInterior(self)
 	CutsceneCarriage.buildWatchers(self)
@@ -518,6 +522,16 @@ function Scene:update(dt: number, time: number, cameraPosition: Vector3?, camera
 				star.part.Transparency = 1
 				star.tail.Transparency = 1
 			end
+		end
+	end
+
+	-- Round 132: Hero window night. Land, lights and poles slide left at
+	-- different speeds, while the sky glow and nebula bands creep slowly.
+	if self.windowNightOn and self.windowNight then
+		self.windowNightT += dt
+		local t = self.windowNightT
+		for _, entry in self.windowNight do
+			entry.part.CFrame = entry.base + Vector3.new(-entry.speed * t, 0, 0)
 		end
 	end
 

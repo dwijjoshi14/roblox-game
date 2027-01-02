@@ -93,7 +93,7 @@ function CutsceneCarriage.buildInterior(scene: any)
 				Vector3.new(8, 4.2, 0.12),
 				lc(wx, 45.3, z),
 				windowColor,
-				{ material = Enum.Material.SmoothPlastic, transparency = 0.86, reflectance = 0.08, parent = model }
+				{ material = Enum.Material.SmoothPlastic, transparency = 0.96, reflectance = 0, parent = model }
 			)
 		end
 	end

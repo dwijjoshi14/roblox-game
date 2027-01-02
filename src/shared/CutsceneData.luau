@@ -72,6 +72,8 @@ CutsceneData.Place = {
 		windowHeight = 4.2,
 		windowWidth = 8,
 	},
+	-- Round 132: Hero window night view. At most this many BaseParts; no lights.
+	WindowNightPartCap = 60,
 	HeroSeat = { x = 5.5, y = 41.5, z = 3.6 },
 	HeroHead = { x = 5.5, y = 45.6, z = 3.6 },
 	Phone = { x = 7.05, y = 44.35, z = 3.45 },

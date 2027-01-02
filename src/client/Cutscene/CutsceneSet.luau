@@ -107,4 +107,8 @@ function CutsceneSet.buildNightSea(scene: any)
 	CutsceneSet.bake(scene, scene.root)
 end
 
+function CutsceneSet.buildWindowNight(scene: any)
+	D.buildWindowNight(scene)
+end
+
 return CutsceneSet

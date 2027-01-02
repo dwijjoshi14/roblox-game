@@ -455,6 +455,41 @@ check("avatar builds a head proxy for a missing head", string.find(sceneSource, 
 check("avatar never requires a Shirt", string.find(sceneSource, ".Shirt", 1, true) == nil)
 check("avatar guards seating with pcall", string.find(sceneSource, "local function seatPose", 1, true) ~= nil)
 
+-- Round 132: Hero window night view. 15 shots and the total time must stay
+-- put; the outside builder has its own 60 part cap and adds no lights,
+-- emitters or beams, using the shared gold, cold and night palette.
+check("cutscene stays at 15 shots", #CutsceneData.Shots == 15)
+check("cutscene total grows by no more than 1 second", CutsceneData.Total <= 94.4)
+check("window night part cap is 60", CutsceneData.Place.WindowNightPartCap == 60)
+local nightSource = fs.readFile("src/client/Cutscene/CutsceneSetD.luau")
+local nightStart = string.find(nightSource, "function M.buildWindowNight", 1, true)
+local nightStop = string.find(nightSource, "return M", nightStart or 1, true)
+local nightBuilder = if nightStart then string.sub(nightSource, nightStart, nightStop or #nightSource) else ""
+check("window night builder exists", nightStart ~= nil)
+check("window night builder enforces its part cap", string.find(nightBuilder, "assert(count <= cap", 1, true) ~= nil)
+check(
+	"window night builder uses palette gold, cold and night",
+	string.find(nightSource, "Palette.Gold", 1, true) ~= nil
+		and string.find(nightSource, "Palette.Cold", 1, true) ~= nil
+		and string.find(nightSource, "Palette.Night", 1, true) ~= nil
+		and string.find(nightBuilder, "GOLD", 1, true) ~= nil
+		and string.find(nightBuilder, "COLD", 1, true) ~= nil
+		and string.find(nightBuilder, "NIGHT", 1, true) ~= nil
+)
+check(
+	"window night builder adds no lights, emitters or beams",
+	string.find(nightBuilder, "PointLight", 1, true) == nil
+		and string.find(nightBuilder, "SpotLight", 1, true) == nil
+		and string.find(nightBuilder, "ParticleEmitter", 1, true) == nil
+		and string.find(nightBuilder, "Beam", 1, true) == nil
+)
+check(
+	"window night is shown only in Hero and moves every frame",
+	string.find(sceneSource, 'self.windowNightOn = id == "Hero"', 1, true) ~= nil
+		and string.find(sceneSource, "self.windowNightT += dt", 1, true) ~= nil
+		and string.find(sceneSource, "CutsceneSet.buildWindowNight(self)", 1, true) ~= nil
+)
+
 if failures == 0 then
 	print("cutscene.spec: all checks passed")
 else

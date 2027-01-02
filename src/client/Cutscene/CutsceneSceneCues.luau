@@ -271,6 +271,16 @@ function Scene:onShot(id: string)
 	elseif id == "StreetsOut" or id == "Giant" then
 		self.giantRiseAt = -1
 	end
+	-- Round 132: the dedicated window night exists for the Hero shot only.
+	-- Other shots park it 500 studs down so HarbourDark keeps its own view.
+	if self.windowNight then
+		self.windowNightOn = id == "Hero"
+		self.windowNightT = 0
+		local drop = if self.windowNightOn then 0 else -500
+		for _, entry in self.windowNight do
+			entry.part.CFrame = entry.base + Vector3.new(0, drop, 0)
+		end
+	end
 	-- Sky band behind the far skyline belongs to the wide harbour shots only.
 	if self.citySky then
 		local skyOn = id == "City"

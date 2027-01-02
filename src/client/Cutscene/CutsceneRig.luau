@@ -172,7 +172,8 @@ local DUST: { [string]: number } = {
 
 -- Light shafts: from a ceiling panel down to the aisle, opacity per shot.
 local SHAFTS: { [string]: { from: { number }, to: { number }, alpha: number } } = {
-	Hero = { from = { 7.6, 50.9, 1.8 }, to = { 5.6, 43.6, 3.9 }, alpha = 0.88 },
+	-- Round 132: softer Hero shaft so it never washes the window night view.
+	Hero = { from = { 7.6, 50.9, 1.8 }, to = { 5.6, 43.6, 3.9 }, alpha = 0.965 },
 	WindowOpens = { from = { 7.2, 50.6, 1.6 }, to = { 4.6, 44.0, 3.0 }, alpha = 0.9 },
 	Toll = { from = { 7.0, 51.9, 1.6 }, to = { 4.6, 46.4, 4.2 }, alpha = 0.86 },
 	Tunnel = { from = { 12.0, 50.6, 1.8 }, to = { 6.6, 44.2, 3.6 }, alpha = 0.88 },

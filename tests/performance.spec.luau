@@ -302,6 +302,9 @@ else
 	end
 end
 local cityNames = { "Water", "Viaduct", "City", "Street", "HarbourBridge", "Giant", "NightSea" }
+-- Round 132: Hero window night view. Its own cap is 60 parts, no lights,
+-- emitters or beams; the cutscene set row above still enforces 450 parts.
+local windowNight = combineGroups(report.cutscene.groups, { "WindowNight" })
 local trainNames = {
 	"TrainExterior",
 	"CarriageInterior",
@@ -320,6 +323,20 @@ reportScene("cutscene set", report.cutscene, true)
 reportScene("cutscene city subset", combineGroups(report.cutscene.groups, cityNames), false)
 reportScene("cutscene platform subset", combineGroups(report.cutscene.groups, { "Station" }), false)
 reportScene("cutscene train subset", combineGroups(report.cutscene.groups, trainNames), false)
+print(
+	string.format(
+		"%-30s parts=%4d lights=%2d emit=%2d beams=%2d",
+		"window night outside",
+		windowNight.parts,
+		windowNight.lights,
+		windowNight.emitters,
+		windowNight.beams
+	)
+)
+check("window night outside", "parts", windowNight.parts, 60)
+check("window night outside", "lights", windowNight.lights, 0)
+check("window night outside", "particle emitters", windowNight.emitters, 0)
+check("window night outside", "beams", windowNight.beams, 0)
 
 if failures > 0 then
 	print(`performance budget: {failures} metric(s) over ceiling`)

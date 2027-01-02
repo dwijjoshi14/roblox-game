@@ -400,6 +400,12 @@ function Audit.run(givenPlace)
 			end,
 		},
 		{
+			"WindowNight",
+			function()
+				CutsceneSet.buildWindowNight(scene)
+			end,
+		},
+		{
 			"TrainExterior",
 			function()
 				CutsceneSet.buildTrainExterior(scene)
