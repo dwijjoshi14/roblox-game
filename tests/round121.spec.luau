@@ -319,7 +319,8 @@ check(
 )
 check(
 	"r121 server combat uses per-trial dodge cooldown, bandage time and max health",
-	has(combatSource, "TrialLogic.canDodge(trial.dodgeStart, now, trial.dodgeCooldown)")
+	has(combatSource, "TrialLogic.effectiveDodgeCooldown(trial.dodgeCooldown, trial.dodgeWindedUntil, now)")
+		and has(combatSource, "TrialLogic.canDodge(trial.dodgeStart, now, wait)")
 		and has(combatSource, "now - trial.lastBandage < trial.bandageTime")
 		and has(combatSource, "trial.health >= trial.maxHealth")
 		and has(combatSource, "TrialLogic.bandageHeal(trial.health, trial.maxHealth")
@@ -344,7 +345,8 @@ check(
 		and has(controllerSource, "setRunSpeed(walkSpeedNow)")
 		and has(bodySource, "setRunSpeed = function")
 		and has(bodySource, "speedScale")
-		and has(controllerSource, "TrialLogic.canDodge(dodgeAt, now, dodgeCooldownNow)")
+		and has(controllerSource, "TrialLogic.effectiveDodgeCooldown(dodgeCooldownNow, dodgeWindedUntilNow, now)")
+		and has(controllerSource, "TrialLogic.canDodge(dodgeAt, now, wait)")
 )
 check(
 	"r121 trial HUD shows the real numbers and stores them for checks",
@@ -352,7 +354,7 @@ check(
 		and has(refreshSource, 'V.localPlayer:SetAttribute("HudWalkSpeed", walkSpeed)')
 		and has(refreshSource, 'V.localPlayer:SetAttribute("HudDodgeCooldown", dodgeCooldown)')
 		and has(refreshSource, 'V.localPlayer:SetAttribute("HudBandageTime", bandageTime)')
-		and has(refreshSource, "V.cooldowns.dodge.duration = dodgeCooldown")
+		and has(refreshSource, "V.cooldowns.dodge.duration = dodgeRecovery")
 		and has(refreshSource, "V.cooldowns.bandage.duration = bandageTime")
 		and has(refreshSource, 'string.format("%.2f", walkSpeed)')
 		and has(barsSource, "V.healthMaxLabel")
@@ -420,7 +422,7 @@ end
 
 -- ------------------------------------------------------------ 8. build and flags
 
-check("r121 BUILD carries forward to 128", BuildInfo.Number == 128 and BuildInfo.Stamp == "BUILD 128")
+check("r121 BUILD carries forward to 129", BuildInfo.Number == 129 and BuildInfo.Stamp == "BUILD 129")
 check(
 	"r121 Trial Two rework flag stays on from round 125",
 	has(read("src/shared/Config.luau"), "BuildTrialTwoRework = true")

@@ -305,7 +305,7 @@ function Bars.build(V: any)
 	V.cooldowns = {}
 	V.actionButtons = {}
 	local function addCooldown(name: string, duration: number)
-		V.cooldowns[name] = { duration = duration, untilAt = -10 }
+		V.cooldowns[name] = { duration = duration, untilAt = -10, pressedAt = -10 }
 	end
 	addCooldown("swing", TrialData.Baton.Cooldown)
 	addCooldown("dodge", TrialData.Dodge.Cooldown)
@@ -316,7 +316,10 @@ function Bars.build(V: any)
 	V.pressCooldown = function(name: string)
 		local entry = V.cooldowns[name]
 		if entry and entry.duration > 0 then
-			entry.untilAt = os.clock() + entry.duration
+			-- Round 130: pressedAt lets the winded dodge ring stretch to the
+			-- fatigue cooldown once the server snapshot confirms the row.
+			entry.pressedAt = os.clock()
+			entry.untilAt = entry.pressedAt + entry.duration
 		end
 	end
 	V.cooldownRemaining = function(name: string): (number, number)

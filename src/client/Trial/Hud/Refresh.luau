@@ -135,6 +135,10 @@ function Refresh.build(V: any)
 		local bandageTime = if typeof(V.snapshot.bandageTime) == "number"
 			then V.snapshot.bandageTime
 			else Stats.BaseBandageTime
+		-- Round 130: while winded, the next dodge waits the fatigue cooldown and
+		-- the HUD reads the real recovery time.
+		local dodgeWinded = V.snapshot.dodgeWinded == true
+		local dodgeRecovery = if dodgeWinded then TrialLogic.fatigueCooldown(dodgeCooldown) else dodgeCooldown
 		local ratio = math.clamp(V.snapshot.health / math.max(1, maxHealth), 0, 1)
 		-- Round 118 UI-01: diamond health badge. The rim drains cold blue to red
 		-- and the number sits inside the diamond.
@@ -152,18 +156,25 @@ function Refresh.build(V: any)
 			elseif key == "walk" then
 				return string.format("%.2f", walkSpeed)
 			elseif key == "dodge" then
-				return string.format("%.2f", dodgeCooldown)
+				return string.format("%.2f", dodgeRecovery)
 			elseif key == "band" then
 				return string.format("%.2f", bandageTime)
 			end
 			return ""
 		end)
 		V.statsLabel.Text = statLine
-		V.cooldowns.dodge.duration = dodgeCooldown
+		V.cooldowns.dodge.duration = dodgeRecovery
+		if dodgeWinded then
+			-- Stretch a dodge press that started the row to the fatigue time.
+			V.cooldowns.dodge.untilAt =
+				math.max(V.cooldowns.dodge.untilAt, (V.cooldowns.dodge.pressedAt or -10) + dodgeRecovery)
+		end
 		V.cooldowns.bandage.duration = bandageTime
 		V.localPlayer:SetAttribute("HudMaxHealth", maxHealth)
 		V.localPlayer:SetAttribute("HudWalkSpeed", walkSpeed)
 		V.localPlayer:SetAttribute("HudDodgeCooldown", dodgeCooldown)
+		V.localPlayer:SetAttribute("HudDodgeWinded", dodgeWinded)
+		V.localPlayer:SetAttribute("HudDodgeRecovery", dodgeRecovery)
 		V.localPlayer:SetAttribute("HudBandageTime", bandageTime)
 		V.waveLabel.Text = fill(V.Hud.Wave, { wave = V.snapshot.wave, total = V.snapshot.waveCount })
 		-- Round 45: the Marks counter pops once when it grows (search, clear,

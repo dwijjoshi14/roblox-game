@@ -718,6 +718,46 @@ function TrialLogic.canDodge(lastDodgeAt: number, now: number, cooldown: number?
 	return now - lastDodgeAt >= wait - EPS
 end
 
+-- Round 130: dodge fatigue. True while the winded timer is still running.
+function TrialLogic.dodgeWinded(windedUntil: number, now: number): boolean
+	return now < windedUntil - EPS
+end
+
+-- Cooldown after a winded row, scaled by any Recovery steps through the
+-- base cooldown ratio.
+function TrialLogic.fatigueCooldown(baseCooldown: number): number
+	local ratio = TrialData.Dodge.FatigueCooldown / TrialData.Dodge.Cooldown
+	return baseCooldown * ratio
+end
+
+-- The real cooldown from the last dodge start: fatigue while winded, else base.
+function TrialLogic.effectiveDodgeCooldown(baseCooldown: number, windedUntil: number, now: number): number
+	if TrialLogic.dodgeWinded(windedUntil, now) then
+		return TrialLogic.fatigueCooldown(baseCooldown)
+	end
+	return baseCooldown
+end
+
+-- Row count after a dodge starts at now: reset to 1 after a ChainGap, else +1.
+function TrialLogic.dodgeChainAfter(chain: number, lastDodgeAt: number, now: number): number
+	if now - lastDodgeAt > TrialData.Dodge.ChainGap + EPS then
+		return 1
+	end
+	return math.max(0, chain) + 1
+end
+
+-- After a dodge starts: return the new row count and winded timer. The third
+-- quick dodge in a row starts the winded timer; any dodge while winded keeps
+-- it running, so a rest of WindedSeconds clears it.
+function TrialLogic.afterDodge(chain: number, windedUntil: number, lastDodgeAt: number, now: number): (number, number)
+	local nextChain = TrialLogic.dodgeChainAfter(chain, lastDodgeAt, now)
+	local nextWindedUntil = windedUntil
+	if nextChain >= TrialData.Dodge.ChainLimit or windedUntil > now then
+		nextWindedUntil = math.max(windedUntil, now + TrialData.Dodge.WindedSeconds)
+	end
+	return nextChain, nextWindedUntil
+end
+
 -- True while the dodge travel or its recovery is still running: no swing and
 -- no second dodge (the cooldown is longer than both).
 function TrialLogic.dodgeBusy(dodgeStartedAt: number, now: number): boolean

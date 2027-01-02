@@ -221,6 +221,16 @@ TrialData.Dodge = {
 	IFrameEnd = 0.20, -- until here (170 ms window)
 	Recovery = 0.18, -- balance recovery after travel
 	Cooldown = 0.90, -- from dodge start to the next dodge
+	-- Round 130: dodge fatigue. Three dodges in a row (each start at most
+	-- ChainGap after the last) leave the Bearer winded. While winded, the next
+	-- dodge waits FatigueCooldown from the last dodge start instead of Cooldown,
+	-- and each dodge during the winded state restarts the winded timer.
+	-- WindedSeconds without a dodge clears the state. Recovery steps scale the
+	-- fatigue cooldown with the base cooldown.
+	ChainLimit = 3,
+	ChainGap = 3.00,
+	FatigueCooldown = 4.50,
+	WindedSeconds = 7.50,
 	MinDistance = 1.5, -- tighter than this and the dodge fails cleanly
 	Clearance = 0.95, -- sphere radius used against carriage walls and the set
 	EdgeMargin = 1.2, -- keeps the body off the room bounds

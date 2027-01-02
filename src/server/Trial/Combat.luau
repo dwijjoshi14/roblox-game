@@ -222,7 +222,9 @@ local function handleDodge(player: Player, trial: Trial, value: unknown)
 		return
 	end
 	-- Round 121 ST-01: the server's per-trial dodge cooldown (Recovery steps).
-	if not TrialLogic.canDodge(trial.dodgeStart, now, trial.dodgeCooldown) or trial.move ~= nil then
+	-- Round 130: a winded row after three quick dodges waits the fatigue cooldown.
+	local wait = TrialLogic.effectiveDodgeCooldown(trial.dodgeCooldown, trial.dodgeWindedUntil, now)
+	if not TrialLogic.canDodge(trial.dodgeStart, now, wait) or trial.move ~= nil then
 		return
 	end
 	local root = rootOf(player)
@@ -261,6 +263,15 @@ local function handleDodge(player: Player, trial: Trial, value: unknown)
 	if travel <= 0 then
 		-- Tight space: fail cleanly. No cooldown spent, no i-frames, no step.
 		return
+	end
+	-- Round 130: count this dodge in the row and start or refresh the winded
+	-- state. Tell the player the first time a row makes them winded.
+	local wasWinded = TrialLogic.dodgeWinded(trial.dodgeWindedUntil, now)
+	local lastDodge = trial.dodgeStart
+	trial.dodgeChain, trial.dodgeWindedUntil =
+		TrialLogic.afterDodge(trial.dodgeChain, trial.dodgeWindedUntil, lastDodge, now)
+	if not wasWinded and TrialLogic.dodgeWinded(trial.dodgeWindedUntil, now) then
+		say(trial, trial.def.Lines.Winded)
 	end
 	trial.dodgeStart = now
 	trial.dodgeX = dirX

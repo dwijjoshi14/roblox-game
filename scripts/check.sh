@@ -40,6 +40,7 @@ step "Pier Nine hub and fire flag tests (lune)" lune run tests/round125.spec.lua
 step "Conductor boss tests (lune)" lune run tests/round126.spec.luau
 step "Conductor mesh and frame tests (lune)" lune run tests/round127.spec.luau
 step "round 128 QA gate tests (lune)" lune run tests/round128.spec.luau
+step "dodge fatigue balance tests (lune)" lune run tests/round130.spec.luau
 step "split module wiring tests (lune)" lune run tests/split.spec.luau
 step "balance simulation (lune)" lune run tests/balance.spec.luau
 step "hub memory tests (lune)" lune run tests/hub.spec.luau

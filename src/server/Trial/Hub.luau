@@ -151,6 +151,9 @@ export type Trial = {
 	-- knockUsed/knockWindow/knockAt hold the shared knockback budget and
 	-- hurtUntil is the recovery window that absorbs follow-up hits.
 	dodgeStart: number,
+	-- Round 130: dodges in a row and the winded timer for dodge fatigue.
+	dodgeChain: number,
+	dodgeWindedUntil: number,
 	dodgeX: number,
 	dodgeZ: number,
 	move: Move?,

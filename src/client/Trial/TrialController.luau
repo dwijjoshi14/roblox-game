@@ -324,6 +324,9 @@ local bufferedSwingPending = false
 local dodgeAt = -10
 local dodgeBusyUntil = -10
 local predictedDodgeAt = -10
+-- Round 130: local mirror of the dodge fatigue row and winded timer.
+local dodgeChainNow = 0
+local dodgeWindedUntilNow = -10
 -- Round 121 ST-01: server snapshot numbers mirrored for prediction and the HUD.
 local dodgeCooldownNow = TrialData.Dodge.Cooldown
 local walkSpeedNow = Stats.BaseWalkSpeed
@@ -455,7 +458,9 @@ local function tryDodge()
 	if chainIndex >= 1 and chainAt > 0 and TrialLogic.swingBlocksDodge(chainIndex, now - chainAt) then
 		return
 	end
-	if not TrialLogic.canDodge(dodgeAt, now, dodgeCooldownNow) or now < dodgeBusyUntil then
+	-- Round 130: mirror the server's fatigue cooldown for local prediction.
+	local wait = TrialLogic.effectiveDodgeCooldown(dodgeCooldownNow, dodgeWindedUntilNow, now)
+	if not TrialLogic.canDodge(dodgeAt, now, wait) or now < dodgeBusyUntil then
 		return
 	end
 	local character = Players.LocalPlayer.Character
@@ -482,6 +487,7 @@ local function tryDodge()
 		-- Tight space: fail cleanly here too. Nothing shown, nothing spent.
 		return
 	end
+	dodgeChainNow, dodgeWindedUntilNow = TrialLogic.afterDodge(dodgeChainNow, dodgeWindedUntilNow, dodgeAt, now)
 	dodgeAt = now
 	dodgeBusyUntil = now + TrialData.Dodge.Duration + TrialData.Dodge.Recovery
 	predictedDodgeAt = now
@@ -822,6 +828,8 @@ local function stopSession()
 	dodgeAt = -10
 	dodgeBusyUntil = -10
 	predictedDodgeAt = -10
+	dodgeChainNow = 0
+	dodgeWindedUntilNow = -10
 	dodgeCooldownNow = TrialData.Dodge.Cooldown
 	walkSpeedNow = Stats.BaseWalkSpeed
 	setTouchControlsEnabled(true)
@@ -961,6 +969,8 @@ function TrialController.start()
 		dodgeAt = -10
 		dodgeBusyUntil = -10
 		predictedDodgeAt = -10
+		dodgeChainNow = 0
+		dodgeWindedUntilNow = -10
 	end
 
 	local function applyTrialSettings(settings: any)
@@ -1175,6 +1185,8 @@ function TrialController.start()
 				local dx = if typeof(data.dodgeX) == "number" then data.dodgeX else 0
 				local dz = if typeof(data.dodgeZ) == "number" then data.dodgeZ else 1
 				local now = os.clock()
+				dodgeChainNow, dodgeWindedUntilNow =
+					TrialLogic.afterDodge(dodgeChainNow, dodgeWindedUntilNow, dodgeAt, now)
 				dodgeAt = now
 				dodgeBusyUntil = now + TrialData.Dodge.Duration + TrialData.Dodge.Recovery
 				if body then

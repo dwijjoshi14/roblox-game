@@ -13,11 +13,17 @@
 
 	Round 114 BAL-01 bands:
 	  solo first-timer  clear 45-55% (enforced), mean health left on clears 20-45
-	  solo cautious/average/bold printed as the skill spread
 	  solo careless     clear 1-30% (must lose almost every run; not impossible)
 	  four weak         room clear >= 90%, all four standing >= 75%, health >= 25
 	  four good         room clear >= 95%, all standing >= 85%, and real pressure:
 	                    at least 1.0 hits per Bearer and mean health left <= 92
+
+	Round 130 dodge fatigue bands (enforced):
+	  heavy dodger (solo cautious)   clear 78-86%
+	  average player (solo first-timer) clear 45-55% (Trial One first-timer band)
+	  The seeded balance model covers Trial One only; Trials Two and Three share
+	  the same TrialData.Dodge / TrialLogic fatigue rule and are checked by the
+	  round 130 spec, not by a survival model.
 --]]
 
 local process = require("@lune/process")
@@ -226,6 +232,16 @@ printSummary("solo careless", carelessSummary)
 printSummary("four weak", weakSummary)
 printSummary("four good", goodSummary)
 print(string.format("SOLO_FIRST_TIMER_CLEAR_RATE %.3f (%s)", firstSummary.clearRate, pct(firstSummary.clearRate)))
+print(string.format("HEAVY_DODGER_CLEAR_RATE %.3f (%s)", cautiousSummary.clearRate, pct(cautiousSummary.clearRate)))
+print(
+	string.format(
+		"dodge fatigue: chainLimit=%d chainGap=%.2fs fatigueCooldown=%.2fs windedSeconds=%.2fs",
+		TrialData.Dodge.ChainLimit,
+		TrialData.Dodge.ChainGap,
+		TrialData.Dodge.FatigueCooldown,
+		TrialData.Dodge.WindedSeconds
+	)
+)
 print(
 	string.format(
 		"solo skill spread: cautious %s, average %s, bold %s",
@@ -328,6 +344,18 @@ check(
 check(
 	"solo first-timer clear rate is inside the 45-55% band",
 	firstSummary.clearRate >= 0.45 and firstSummary.clearRate <= 0.55
+)
+-- Round 130: the heavy dodger must be inside 78 to 86 percent; the average
+-- player stays inside the same 45 to 55 percent band and does not drop below
+-- the 54.6% round 116 model.
+check(
+	"heavy dodger clear rate is inside the 78-86% band",
+	cautiousSummary.clearRate >= 0.78 and cautiousSummary.clearRate <= 0.86
+)
+check("average player clear rate is not worse than the 54.6% baseline", firstSummary.clearRate >= 0.546)
+check(
+	"heavy dodger still clears at least as often as the average player",
+	cautiousSummary.clearRate >= firstSummary.clearRate
 )
 check("cautious player clears at least as often as bold player", cautiousSummary.clearRate >= boldSummary.clearRate)
 check("solo first-timer keeps a little health", firstSummary.avgHealthLeft >= 20 and firstSummary.avgHealthLeft <= 45)

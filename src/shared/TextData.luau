@@ -314,6 +314,8 @@ TextData.Trial = {
 		NoBandage = "No Tin Bandage in your pocket.",
 		FullHealth = "Health is full. Nothing to mend.",
 		Stun = "Flare out. Moths and Silt stagger for 3 seconds.",
+		-- Round 130: telegraph for the dodge fatigue rule.
+		Winded = "Winded. Dodges recover slower until you rest.",
 		BuyBandage = "Tin Bandage bought. Once this trial, restores 30 health.",
 		BuyBaton = "Iron Baton bought. Your baton now hits for 15.",
 		NotEnoughMarks = "The ledger says no. Not enough Marks.",
@@ -529,6 +531,8 @@ TextData.TrialTwo = {
 		NoBandage = "No Tin Bandage in your pocket.",
 		FullHealth = "Health is full. Nothing to mend.",
 		Stun = "Flare out. Silt and Loam stagger for 3 seconds.",
+		-- Round 130: telegraph for the dodge fatigue rule.
+		Winded = "Winded. Dodges recover slower until you rest.",
 		BuyBandage = "Tin Bandage bought. Once this trial, restores 30 health.",
 		BuyBaton = "Iron Baton bought. Your baton now hits for 15.",
 		BuySignal = "Brass Flare bought. One extra flare waits for you.",

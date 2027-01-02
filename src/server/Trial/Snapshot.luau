@@ -267,6 +267,8 @@ local function send(player: Player, trial: Trial, force: boolean)
 		maxHealth = trial.maxHealth,
 		walkSpeed = trial.walkSpeed,
 		dodgeCooldown = trial.dodgeCooldown,
+		-- Round 130: true while dodge fatigue slows the next dodge.
+		dodgeWinded = TrialLogic.dodgeWinded(trial.dodgeWindedUntil, clockNow),
 		bandageTime = trial.bandageTime,
 		wave = room.wave,
 		waveCount = #trial.def.Waves,

@@ -198,6 +198,8 @@ export type TrialSnapshot = {
 	-- Round 121 ST-01: server-owned trial numbers from the bought stat levels.
 	walkSpeed: number?,
 	dodgeCooldown: number?,
+	-- Round 130: true while dodge fatigue slows the next dodge.
+	dodgeWinded: boolean?,
 	bandageTime: number?,
 	wave: number,
 	waveCount: number,

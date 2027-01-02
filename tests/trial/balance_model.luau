@@ -316,6 +316,9 @@ type Player = {
 	hurtUntil: number,
 	-- Round 114: TrialData.Dodge travel and timing state.
 	dodgeStart: number,
+	-- Round 130: dodges in a row and the winded timer for the fatigue rule.
+	dodgeChain: number,
+	dodgeWindedUntil: number,
 	dodgeFromX: number,
 	dodgeFromZ: number,
 	dodgeToX: number,
@@ -390,6 +393,8 @@ local function newPlayer(slot: number, profile: Profile, seed: number): Player
 		whiff = clamp(profile.whiff * metaRandom(rng, 0.75, 1.25), 0, 0.7),
 		hurtUntil = -10,
 		dodgeStart = -10,
+		dodgeChain = 0,
+		dodgeWindedUntil = -10,
 		dodgeFromX = 0,
 		dodgeFromZ = 0,
 		dodgeToX = 0,
@@ -504,7 +509,8 @@ local DODGE_BOUNDS: TrialLogic.Bounds =
 	{ minX = PLAYER_MIN_X, maxX = PLAYER_MAX_X, minZ = PLAYER_MIN_Z, maxZ = PLAYER_MAX_Z }
 
 local function tryDodge(player: Player, profile: Profile, enemies: { Enemy }, elapsed: number)
-	if profile.dodge <= 0 or not TrialLogic.canDodge(player.dodgeStart, elapsed) then
+	local cooldown = TrialLogic.effectiveDodgeCooldown(TrialData.Dodge.Cooldown, player.dodgeWindedUntil, elapsed)
+	if profile.dodge <= 0 or not TrialLogic.canDodge(player.dodgeStart, elapsed, cooldown) then
 		return
 	end
 	local threat: Enemy? = nil
@@ -550,6 +556,8 @@ local function tryDodge(player: Player, profile: Profile, enemies: { Enemy }, el
 	if bestScore < 0 then
 		return
 	end
+	player.dodgeChain, player.dodgeWindedUntil =
+		TrialLogic.afterDodge(player.dodgeChain, player.dodgeWindedUntil, player.dodgeStart, elapsed)
 	player.dodgeStart = elapsed
 	player.dodgeFromX, player.dodgeFromZ = player.x, player.z
 	player.dodgeToX, player.dodgeToZ = bestX, bestZ
