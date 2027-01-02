@@ -1256,7 +1256,7 @@ check(
 check(
 	"r79 build stamp single source BuildInfo (Number 130, MenuUI uses BuildInfo.Stamp)",
 	string.find(fs.readFile("src/client/Menu/MenuUI.luau"), "buildStamp.Text = BuildInfo.Stamp", 1, true) ~= nil
-		and string.find(fs.readFile("src/shared/BuildInfo.luau"), "Number = 130", 1, true) ~= nil
+		and string.find(fs.readFile("src/shared/BuildInfo.luau"), "Number = 131", 1, true) ~= nil
 )
 
 -- Round 55: effects pass. Visual only: no balance, cap, hitstop or copy change.

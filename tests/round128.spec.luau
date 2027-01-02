@@ -41,7 +41,7 @@ local report = read("docs/roadmap/round128-qa-report.md")
 local stateDoc = read("docs/STATE.md")
 
 -- ------------------------------------------------------------ 1. Build
-check("r128 QA fix carries forward to BUILD 130", BuildInfo.Number == 130 and BuildInfo.Stamp == "BUILD 130")
+check("r128 QA fix carries forward to BUILD 131", BuildInfo.Number == 131 and BuildInfo.Stamp == "BUILD 131")
 
 -- ------------------------------------------------------------ 2. Mesh bounds
 local bounds: any = (ConductorRig.Rig :: any).MeshBounds

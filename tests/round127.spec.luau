@@ -63,7 +63,7 @@ local stateDoc = read("docs/STATE.md")
 local bossDesignDoc = read("docs/design/boss-conductor.md")
 
 -- ------------------------------------------------------------ 1. Build and rig
-check("r127 BUILD carries forward to 130", BuildInfo.Number == 130 and BuildInfo.Stamp == "BUILD 130")
+check("r127 BUILD carries forward to 131", BuildInfo.Number == 131 and BuildInfo.Stamp == "BUILD 131")
 check(
 	"r127 compact rig chosen (not a skinned mesh)",
 	ConductorRig.Rig.Skinned == false

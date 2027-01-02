@@ -422,7 +422,7 @@ end
 
 -- ------------------------------------------------------------ 8. build and flags
 
-check("r121 BUILD carries forward to 130", BuildInfo.Number == 130 and BuildInfo.Stamp == "BUILD 130")
+check("r121 BUILD carries forward to 131", BuildInfo.Number == 131 and BuildInfo.Stamp == "BUILD 131")
 check(
 	"r121 Trial Two rework flag stays on from round 125",
 	has(read("src/shared/Config.luau"), "BuildTrialTwoRework = true")

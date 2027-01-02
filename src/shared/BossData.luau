@@ -154,7 +154,9 @@ BossData.Phases = {
 		musicCue = "MUS_Conductor_Finale",
 		attacks = { "frayed_arc", "last_call", "departure_ring" },
 		moveSpeed = 7.0,
-		cadence = 0.4,
+		-- Round 134: 0.4 -> 0.3 s. The finale beats 25% faster; the balance
+		-- model moved the average FirstTimer clear from 19.2% to 30.2%.
+		cadence = 0.3,
 		coatOff = true,
 	},
 } :: { [number]: PhaseDef }

@@ -30,6 +30,11 @@
 
 local TrialData = require("../../src/shared/TrialData")
 local TrialLogic = require("../../src/shared/TrialLogic")
+local TrialTwoRunRules = require("../../src/shared/TrialTwoRunRules")
+local TrialThreeRules = require("../../src/shared/TrialThreeRules")
+local TrialCold = require("../../src/shared/TrialCold")
+local BossData = require("../../src/shared/BossData")
+local GiftData = require("../../src/shared/GiftData")
 
 local Balance = {}
 
@@ -70,6 +75,10 @@ export type RunResult = {
 	kills: number,
 	dodges: number,
 	grazes: number,
+	-- Round 134: Trial Three boss and Last Train counters (0 in Trial One/Two).
+	lastTrainCasts: number?,
+	lastTrainClamped: number?,
+	bossPhaseReached: number?,
 }
 
 export type RoomResult = {
@@ -336,6 +345,22 @@ type Player = {
 	deathTime: number?,
 	deathWave: number?,
 	killedBy: string?,
+	-- Round 134: shared Trial Two/Three state.
+	charge: number,
+	lastTrainUsed: boolean,
+	lastTrainCasting: boolean,
+	lastTrainResolveAt: number,
+	laneX: number,
+	laneZ: number,
+	laneDirX: number,
+	laneDirZ: number,
+	lastTrainCasts: number,
+	lastTrainClamped: number,
+	bossPhaseReached: number,
+	evadeSerial: number,
+	evadeDirX: number,
+	evadeDirZ: number,
+	coldGrace: number,
 }
 
 type Enemy = {
@@ -412,6 +437,21 @@ local function newPlayer(slot: number, profile: Profile, seed: number): Player
 		deathTime = nil,
 		deathWave = nil,
 		killedBy = nil,
+		charge = 0,
+		lastTrainUsed = false,
+		lastTrainCasting = false,
+		lastTrainResolveAt = 0,
+		laneX = 0,
+		laneZ = 0,
+		laneDirX = 0,
+		laneDirZ = -1,
+		lastTrainCasts = 0,
+		lastTrainClamped = 0,
+		bossPhaseReached = 0,
+		evadeSerial = -1,
+		evadeDirX = 0,
+		evadeDirZ = 0,
+		coldGrace = 0,
 	}
 end
 
@@ -802,6 +842,9 @@ local function buildResult(player: Player, cleared: boolean): RunResult
 		kills = player.kills,
 		dodges = player.dodges,
 		grazes = player.grazes,
+		lastTrainCasts = player.lastTrainCasts,
+		lastTrainClamped = player.lastTrainClamped,
+		bossPhaseReached = player.bossPhaseReached,
 	}
 end
 
@@ -1032,6 +1075,1204 @@ function Balance.run(profile: Profile, members: number, seed: number): RoomResul
 		spotTimes = spotTimes,
 		players = results,
 	}
+end
+
+-- ============================================================================
+-- Round 134: Trial Two and Trial Three solo balance models
+-- ============================================================================
+
+local RUN_POINTS: { [string]: { x: number, z: number } } = {
+	RunA = { x = -10, z = 2 },
+	RunB = { x = -8, z = 6 },
+	RunC = { x = -4, z = 4 },
+	RunD = { x = 4, z = 2 },
+	RunE = { x = 6, z = 6 },
+	RunF = { x = 10, z = 4 },
+	RunG = { x = 14, z = 2 },
+	RunH = { x = 16, z = 6 },
+	RunI = { x = 20, z = 4 },
+	RunJ = { x = 18, z = 6 },
+	RunK = { x = 22, z = 2 },
+	RunL = { x = 24, z = 5 },
+}
+
+local GATE_POINTS: { [string]: { x: number, z: number } } = {
+	NorthGate = { x = 0, z = -19.5 },
+	SouthGate = { x = 0, z = 19.5 },
+	WestGate = { x = -19.5, z = 0 },
+	EastGate = { x = 19.5, z = 0 },
+}
+
+local TWO_PLAYER_BOUNDS: TrialLogic.Bounds = { minX = -26, maxX = 28, minZ = 0.2, maxZ = 7.8 }
+local TWO_ENEMY_BOUNDS: TrialLogic.Bounds = { minX = -27.5, maxX = 27.5, minZ = 0.2, maxZ = 7.8 }
+local THREE_BOUNDS: TrialLogic.Bounds = { minX = -21.2, maxX = 21.2, minZ = -21.2, maxZ = 21.2 }
+local WICK_POSTS: { TrialCold.Post } = {
+	{ x = 14, z = 14, lit = false },
+	{ x = -14, z = 14, lit = false },
+	{ x = 14, z = -14, lit = false },
+	{ x = -14, z = -14, lit = false },
+}
+
+local function killPlayer(player: Player, source: string, elapsed: number, failWave: number)
+	player.health = 0
+	player.alive = false
+	player.deathTime = elapsed
+	player.deathWave = failWave
+	player.killedBy = source
+end
+
+-- Returns true when the hit lands (not dodged and not inside hurt recovery).
+local function damagePlayer(player: Player, amount: number, source: string, elapsed: number, failWave: number): boolean
+	if TrialLogic.dodgeInvulnerable(player.dodgeStart, elapsed) then
+		player.grazes += 1
+		return false
+	end
+	if TrialLogic.hurtRecovering(player.hurtUntil, elapsed) then
+		return false
+	end
+	player.health = TrialLogic.applyDamage(player.health, amount)
+	player.hitsTaken += 1
+	player.hurtUntil = elapsed + TrialData.Knockback.HurtRecovery
+	if TrialLogic.isFallen(player.health) then
+		player.alive = false
+		player.deathTime = elapsed
+		player.deathWave = failWave
+		player.killedBy = source
+	end
+	return true
+end
+
+local function makeEnemy(kind: string, x: number, z: number, wave: number, defs: any): Enemy
+	local def: any = defs[kind]
+	return {
+		kind = kind,
+		health = def.Health,
+		x = x,
+		z = z,
+		state = "Walk",
+		windupLeft = 0,
+		attackStartedAt = -10,
+		stunLeft = 0,
+		poise = TrialLogic.enemyPoise(def, false),
+		poiseMax = TrialLogic.enemyPoise(def, false),
+		poiseRecovery = TrialLogic.enemyPoiseRecovery(def, false),
+		staggerLeft = 0,
+		cooldown = 0,
+		wave = wave,
+		dodgeChecked = false,
+	}
+end
+
+local function updateEnemiesGeneric(
+	players: { Player },
+	enemies: { Enemy },
+	defs: any,
+	elapsed: number,
+	dt: number,
+	bounds: TrialLogic.Bounds,
+	failWave: number
+)
+	for i = #enemies, 1, -1 do
+		local enemy = enemies[i]
+		if enemy == nil then
+			continue
+		end
+		local def: any = defs[enemy.kind]
+		local target: Player? = nil
+		local targetDist = math.huge
+		for _, player in players do
+			if player.alive then
+				local d = flat(enemy.x, enemy.z, player.x, player.z)
+				if d < targetDist then
+					targetDist = d
+					target = player
+				end
+			end
+		end
+		if target == nil then
+			break
+		end
+		if enemy.stunLeft > 0 then
+			enemy.stunLeft -= dt
+			if enemy.stunLeft <= 0 then
+				enemy.stunLeft = 0
+				if enemy.poise <= 0 then
+					enemy.poise = enemy.poiseMax
+				end
+			end
+			if enemy.staggerLeft > 0 then
+				enemy.staggerLeft = 0
+				enemy.poise = enemy.poiseMax
+			end
+			enemy.state = "Walk"
+			enemy.windupLeft = 0
+			enemy.attackStartedAt = -10
+		elseif enemy.staggerLeft > 0 then
+			enemy.staggerLeft -= dt
+			enemy.windupLeft = 0
+			enemy.attackStartedAt = -10
+			if enemy.staggerLeft <= 0 then
+				enemy.staggerLeft = 0
+				enemy.poise = enemy.poiseMax
+				enemy.state = "Walk"
+			else
+				enemy.state = "Stagger"
+			end
+		elseif enemy.state == "Windup" then
+			enemy.windupLeft -= dt
+			if enemy.windupLeft <= 0 then
+				local d = flat(enemy.x, enemy.z, target.x, target.z)
+				if d <= def.AttackRange * 1.5 then
+					damagePlayer(target, def.Damage, enemy.kind, elapsed, failWave)
+				end
+				enemy.state = "Walk"
+				enemy.attackStartedAt = -10
+				enemy.cooldown = def.Cooldown
+			end
+		else
+			if enemy.cooldown > 0 then
+				enemy.cooldown -= dt
+			end
+			local dx, dz = target.x - enemy.x, target.z - enemy.z
+			local d = math.sqrt(dx * dx + dz * dz)
+			if d > 0.01 then
+				local step = math.min(d, def.Speed * dt)
+				enemy.x = clamp(enemy.x + dx / d * step, bounds.minX, bounds.maxX)
+				enemy.z = clamp(enemy.z + dz / d * step, bounds.minZ, bounds.maxZ)
+			end
+			local after = flat(enemy.x, enemy.z, target.x, target.z)
+			if enemy.cooldown <= 0 and after <= def.AttackRange then
+				enemy.state = "Windup"
+				enemy.windupLeft = def.Windup
+				enemy.dodgeChecked = false
+				enemy.attackStartedAt = elapsed
+			end
+		end
+	end
+end
+
+local function bossWouldHit(attack: any, boss: any, px: number, pz: number): boolean
+	local dx, dz = px - boss.x, pz - boss.z
+	local dist = math.sqrt(dx * dx + dz * dz)
+	if attack.kind == "arc" then
+		local range = attack.range or 7
+		if dist > range + 0.4 then
+			return false
+		end
+		local nx, nz = dx, dz
+		if dist > 0.05 then
+			nx, nz = dx / dist, dz / dist
+		end
+		local half = math.rad((attack.angle or 140) * 0.5)
+		return nx * boss.aimX + nz * boss.aimZ >= math.cos(half)
+	elseif attack.kind == "ring" then
+		local radius = attack.radius or 8
+		return dist <= radius + 0.4
+	elseif attack.kind == "line" then
+		return GiftData.inLane(
+			boss.x,
+			boss.z,
+			boss.aimX,
+			boss.aimZ,
+			px,
+			pz,
+			attack.length or 16,
+			attack.halfWidth or 1.6
+		)
+	end
+	return false
+end
+
+local function tryDodgeAt(
+	player: Player,
+	profile: Profile,
+	enemies: { Enemy },
+	enemyDefs: any,
+	elapsed: number,
+	bounds: TrialLogic.Bounds,
+	boss: any
+): boolean
+	local cooldown = TrialLogic.effectiveDodgeCooldown(TrialData.Dodge.Cooldown, player.dodgeWindedUntil, elapsed)
+	if profile.dodge <= 0 or not TrialLogic.canDodge(player.dodgeStart, elapsed, cooldown) then
+		return false
+	end
+	local threatKind: string? = nil
+	local threatEnemy: Enemy? = nil
+	for _, enemy in enemies do
+		if enemy.state == "Windup" and not enemy.dodgeChecked then
+			local def: any = enemyDefs[enemy.kind]
+			local d = flat(player.x, player.z, enemy.x, enemy.z)
+			if enemy.windupLeft <= profile.dodgeLead + 0.0001 and d <= def.AttackRange * 1.5 + 0.01 then
+				threatKind = "enemy"
+				threatEnemy = enemy
+				break
+			end
+		end
+	end
+	if threatKind == nil then
+		if boss ~= nil and boss.dead ~= true and boss.state == "Windup" and not boss.dodgeChecked then
+			local attack = BossData.Attacks[boss.attack]
+			if
+				attack ~= nil
+				and boss.windupLeft <= profile.dodgeLead + 0.0001
+				and bossWouldHit(attack, boss, player.x, player.z)
+			then
+				threatKind = "boss"
+			end
+		end
+	end
+	if threatKind == nil then
+		return false
+	end
+	if threatKind == "enemy" and threatEnemy ~= nil then
+		threatEnemy.dodgeChecked = true
+	elseif boss ~= nil then
+		boss.dodgeChecked = true
+	end
+	if nextRandom(player.rng) >= profile.dodge then
+		return false
+	end
+	local bestX, bestZ, bestScore = 0, 0, -1
+	for step = 0, 7 do
+		local angle = step * math.pi / 4
+		local dirX, dirZ = math.cos(angle), math.sin(angle)
+		local free = TrialLogic.boundsRoom(player.x, player.z, dirX, dirZ, bounds, TrialData.Dodge.EdgeMargin)
+		local travel = TrialLogic.dodgeTravel(free)
+		if travel > 0 then
+			local nx = player.x + dirX * travel
+			local nz = player.z + dirZ * travel
+			local minDist = math.huge
+			for _, enemy in enemies do
+				local d = flat(nx, nz, enemy.x, enemy.z)
+				if d < minDist then
+					minDist = d
+				end
+			end
+			if boss ~= nil and boss.dead ~= true then
+				local d = flat(nx, nz, boss.x, boss.z)
+				if d < minDist then
+					minDist = d
+				end
+			end
+			if minDist > bestScore then
+				bestScore = minDist
+				bestX, bestZ = nx, nz
+			end
+		end
+	end
+	if bestScore < 0 then
+		return false
+	end
+	player.dodgeChain, player.dodgeWindedUntil =
+		TrialLogic.afterDodge(player.dodgeChain, player.dodgeWindedUntil, player.dodgeStart, elapsed)
+	player.dodgeStart = elapsed
+	player.dodgeFromX, player.dodgeFromZ = player.x, player.z
+	player.dodgeToX, player.dodgeToZ = bestX, bestZ
+	player.dodging = true
+	player.dodges += 1
+	return true
+end
+
+local function tickDodgeMotion(player: Player, elapsed: number, bounds: TrialLogic.Bounds)
+	if not player.dodging then
+		return
+	end
+	local t = clamp((elapsed - player.dodgeStart) / math.max(0.001, TrialData.Dodge.Duration), 0, 1)
+	player.x = clamp(player.dodgeFromX + (player.dodgeToX - player.dodgeFromX) * t, bounds.minX, bounds.maxX)
+	player.z = clamp(player.dodgeFromZ + (player.dodgeToZ - player.dodgeFromZ) * t, bounds.minZ, bounds.maxZ)
+	if t >= 1 then
+		player.dodging = false
+	end
+end
+
+local function bandageTick(player: Player, profile: Profile)
+	if profile.bandageAt > 0 and player.health <= profile.bandageAt and player.health > 0 then
+		if player.bonusBandages > 0 then
+			local nextHealth =
+				TrialLogic.bandageHeal(player.health, TrialData.Health.Max, TrialData.TrialTwo.Bandage.Heal)
+			player.health = nextHealth
+			player.bonusBandages -= 1
+			player.bandagesUsed += 1
+		elseif player.kioskBandages > 0 then
+			local nextHealth =
+				TrialLogic.bandageHeal(player.health, TrialData.Health.Max, TrialData.TrialTwo.Bandage.Heal)
+			player.health = nextHealth
+			player.kioskBandages -= 1
+			player.bandagesUsed += 1
+		end
+	end
+end
+
+local function flareTick(player: Player, profile: Profile, enemies: { Enemy }, flareDef: any)
+	if player.flares <= 0 or player.flareLock > 0 then
+		return
+	end
+	local withinRadius, withinNear, withinClose = 0, 0, 0
+	for _, enemy in enemies do
+		local d = flat(player.x, player.z, enemy.x, enemy.z)
+		if d <= flareDef.Radius then
+			withinRadius += 1
+		end
+		if d <= 6 then
+			withinNear += 1
+		end
+		if d <= 4.5 then
+			withinClose += 1
+		end
+	end
+	local use = false
+	if profile.flarePolicy == "never" then
+		use = false
+	elseif profile.flarePolicy == "smart" then
+		use = withinNear >= 2
+			or (player.health <= 60 and withinRadius >= 1)
+			or (player.health <= 50 and withinNear >= 1)
+			or (withinRadius >= 4 and withinClose >= 1)
+	else
+		use = (player.health <= 35 and withinRadius >= 1) or withinClose >= 3
+	end
+	if not use then
+		return
+	end
+	player.flares -= 1
+	player.flaresUsed += 1
+	player.flareLock = 0.8
+	for _, enemy in enemies do
+		if TrialLogic.inFlareRadius(flat(player.x, player.z, enemy.x, enemy.z)) then
+			enemy.stunLeft = math.max(enemy.stunLeft, flareDef.StunSeconds)
+			if enemy.staggerLeft > 0 or enemy.state == "Stagger" then
+				enemy.poise = enemy.poiseMax
+			end
+			enemy.staggerLeft = 0
+			enemy.state = "Walk"
+			enemy.windupLeft = 0
+			enemy.attackStartedAt = -10
+		end
+	end
+end
+
+local function enterBossPhase(player: Player, boss: any, phase: number)
+	local phaseDef = BossData.Phases[phase]
+	if phaseDef == nil then
+		return
+	end
+	boss.phase = phase
+	boss.attack = ""
+	boss.windupLeft = 0
+	boss.attackIndex = 0
+	boss.attackCooldown = 0.45
+	boss.state = "Stagger"
+	boss.stateClock = 0
+	boss.staggerLeft = 0.9
+	if phase > player.bossPhaseReached then
+		player.bossPhaseReached = phase
+	end
+end
+
+local function swingAt(
+	player: Player,
+	_profile: Profile,
+	enemies: { Enemy },
+	enemyDefs: any,
+	elapsed: number,
+	boss: any
+): boolean
+	if not player.alive or player.swingTimer > 0 or TrialLogic.dodgeBusy(player.dodgeStart, elapsed) then
+		return false
+	end
+	local _, swingIndex = TrialLogic.swingStep(player.swingAt, player.swingIndex, elapsed)
+	local bestIndex = 0
+	local bestDist = math.huge
+	for i, enemy in enemies do
+		local d = flat(player.x, player.z, enemy.x, enemy.z)
+		if TrialLogic.inSwingReach(d, swingIndex) and d < bestDist then
+			bestDist = d
+			bestIndex = i
+		end
+	end
+	local bossTarget = false
+	local bossDist = math.huge
+	if bestIndex == 0 and boss ~= nil and boss.dead ~= true then
+		bossDist = flat(player.x, player.z, boss.x, boss.z)
+		if TrialLogic.inSwingReach(bossDist, swingIndex) then
+			bossTarget = true
+		end
+	end
+	if bestIndex == 0 and not bossTarget then
+		return false
+	end
+	player.swingAt = elapsed
+	player.swingIndex = swingIndex
+	player.swingTimer = TrialLogic.swingConfig(swingIndex).Cooldown
+	player.swings += 1
+	if nextRandom(player.rng) < player.whiff then
+		return false
+	end
+	local base = TrialLogic.weaponDamage(player.hasIron, player.hasHook)
+	if bossTarget then
+		local attackDef = if boss.state == "Windup" and boss.attack ~= "" then BossData.Attacks[boss.attack] else nil
+		local counter = attackDef ~= nil
+			and attackDef.counterable == true
+			and TrialLogic.inCounterWindow(elapsed - boss.attackStartedAt)
+		local damage = if counter
+			then TrialLogic.counterDamage(base, swingIndex)
+			else TrialLogic.swingDamage(base, swingIndex)
+		boss.hp = math.max(0, boss.hp - damage)
+		player.hitsLanded += 1
+		player.charge = GiftData.addCharge(player.charge, if counter then "counter" else "hit")
+		if boss.hp <= 0 then
+			boss.dead = true
+			boss.hp = 0
+			boss.attack = ""
+			boss.windupLeft = 0
+			boss.recoverLeft = 0
+			boss.staggerLeft = 0
+			boss.state = "Dead"
+			return true
+		end
+		local wantPhase = BossData.phaseForHealth(boss.hp, boss.maxHp)
+		if wantPhase > boss.phase then
+			enterBossPhase(player, boss, wantPhase)
+		end
+		return false
+	end
+	local enemy = enemies[bestIndex]
+	if enemy == nil then
+		return false
+	end
+	local enemyDef: any = enemyDefs[enemy.kind]
+	local counter = enemy.state == "Windup" and TrialLogic.inCounterWindow(elapsed - enemy.attackStartedAt)
+	local damage = if counter
+		then TrialLogic.counterDamage(base, swingIndex)
+		else TrialLogic.swingDamage(base, swingIndex)
+	enemy.health = TrialLogic.applyDamage(enemy.health, damage)
+	player.hitsLanded += 1
+	player.charge = GiftData.addCharge(player.charge, if counter then "counter" else "hit")
+	if enemy.health <= 0 then
+		table.remove(enemies, bestIndex)
+		player.kills += 1
+		player.charge = GiftData.addCharge(player.charge, "kill")
+	else
+		local poiseAfter, broke, action = TrialLogic.applyPoiseHit(
+			enemy.poise,
+			enemy.poiseMax,
+			TrialLogic.weaponPoiseDamage(),
+			enemy.stunLeft,
+			enemy.staggerLeft,
+			enemyDef.Warden == true
+		)
+		enemy.poise = poiseAfter
+		if action == "stagger" then
+			enemy.poise = 0
+			enemy.staggerLeft = enemy.poiseRecovery
+			enemy.windupLeft = 0
+			enemy.attackStartedAt = -10
+			enemy.state = "Stagger"
+		elseif action == "flare" then
+			enemy.poise = enemy.poiseMax
+		elseif broke then
+			enemy.poise = if action == "already" then 0 else enemy.poiseMax
+		end
+	end
+	return false
+end
+
+local function finishSoloRoom(player: Player, cleared: boolean): RoomResult
+	local result = buildResult(player, cleared)
+	return {
+		cleared = cleared,
+		allStanding = cleared,
+		standing = if cleared then 1 else 0,
+		avgHealthLeft = if cleared then player.health else 0,
+		avgHitsTaken = player.hitsTaken,
+		totalHits = player.hitsTaken,
+		clearedHits = if cleared then player.hitsTaken else 0,
+		clearedHealth = if cleared then player.health else 0,
+		allFellTime = player.deathTime,
+		fellTimes = { player.deathTime },
+		spotTimes = {},
+		players = { result },
+	}
+end
+
+local function steerTwo(player: Player, enemies: { Enemy }, profile: Profile): (number, number)
+	local nearest: Enemy? = nil
+	local nearestDist = math.huge
+	local pushX, pushZ = 0, 0
+	for _, enemy in enemies do
+		local dx, dz = player.x - enemy.x, player.z - enemy.z
+		local d = math.sqrt(dx * dx + dz * dz)
+		if d < nearestDist then
+			nearestDist = d
+			nearest = enemy
+		end
+		if d < 9 and d > 0.001 then
+			local w = ((9 - d) / 9) / math.max(d, 0.6)
+			pushX += (dx / d) * w
+			pushZ += (dz / d) * w
+		end
+	end
+	if nearest == nil then
+		return 1, 0
+	end
+	local keepAway = profile.keepAway * player.keepMul
+	local attackDist = profile.attackDist * player.attackMul
+	if nearestDist < keepAway then
+		-- Slip around the enemy and keep moving toward the door, away from fire.
+		local vx, vz = pushX + 0.65, pushZ
+		if player.z > TWO_PLAYER_BOUNDS.maxZ - 1.0 then
+			vz -= 0.8
+		elseif player.z < TWO_PLAYER_BOUNDS.minZ + 1.0 then
+			vz += 0.8
+		end
+		local mag = math.sqrt(vx * vx + vz * vz)
+		if mag < 0.05 then
+			return 1, 0
+		end
+		return vx / mag, vz / mag
+	elseif nearestDist > attackDist then
+		local tx, tz = nearest.x - player.x, nearest.z - player.z
+		if tx < 0.5 then
+			return 1, 0
+		end
+		local mag = math.sqrt(tx * tx + tz * tz)
+		if mag < 0.05 then
+			return 1, 0
+		end
+		return tx / mag, tz / mag
+	elseif profile.strafe and nearestDist > 0.1 then
+		local dx, dz = nearest.x - player.x, nearest.z - player.z
+		local tx, tz = -dz / nearestDist, dx / nearestDist
+		if (player.z > 4 and tz > 0) or (player.z < 4 and tz < 0) then
+			tx, tz = -tx, -tz
+		end
+		return tx, tz
+	end
+	return 0, 0
+end
+
+-- Trial Two: the burning platform run. Fire wall, dropping panels, four enemy
+-- groups, clear at the front door.
+function Balance.runTwo(profile: Profile, seed: number): RoomResult
+	local dt = TrialData.TrialTwo.Silt.TickSeconds
+	local defs: any = TrialData.TrialTwo.Enemies
+	local player = newPlayer(1, profile, seed)
+	player.x = TrialTwoRunRules.START_X
+	player.z = 4 + (1 - 1.5) * 0.8
+	player.searchMode = "none"
+	player.searchDone = true
+	local enemies: { Enemy } = {}
+	local pending: { { kind: string, point: string } } = {}
+	local groupsOpened = 0
+	local groupFlags: { boolean } = {}
+	local elapsed = 0
+	local cleared = false
+
+	local function tickTwoPlayer()
+		if not player.alive then
+			return
+		end
+		player.swingTimer = math.max(0, player.swingTimer - dt)
+		player.flareLock = math.max(0, player.flareLock - dt)
+		tickDodgeMotion(player, elapsed, TWO_PLAYER_BOUNDS)
+		bandageTick(player, profile)
+		flareTick(player, profile, enemies, TrialData.TrialTwo.Flare)
+		tryDodgeAt(player, profile, enemies, defs, elapsed, TWO_PLAYER_BOUNDS, nil)
+		if not player.dodging then
+			local fireX = TrialTwoRunRules.fireXAt(elapsed)
+			local urgent = player.x - fireX < 4.0
+			if not urgent and player.x < TrialTwoRunRules.DOOR_X then
+				local idx = clamp(
+					math.floor((player.x - TrialTwoRunRules.PANEL_FIRST_X) / TrialTwoRunRules.PANEL_LENGTH) + 1,
+					1,
+					TrialTwoRunRules.PANEL_COUNT
+				)
+				if elapsed >= TrialTwoRunRules.panelDropAt(idx) - 0.4 then
+					urgent = true
+				end
+			end
+			if urgent then
+				local vx = 1
+				local vz = clamp((4 - player.z) * 0.25, -0.4, 0.4)
+				local mag = math.sqrt(vx * vx + vz * vz)
+				player.dirX, player.dirZ = vx / mag, vz / mag
+			else
+				player.reactTimer -= dt
+				if player.reactTimer <= 0 then
+					player.reactTimer = math.max(0.05, profile.reaction * player.reactMul)
+					player.dirX, player.dirZ = steerTwo(player, enemies, profile)
+				end
+			end
+			if player.dirX ~= 0 or player.dirZ ~= 0 then
+				local step = profile.speed * player.speedMul * dt
+				player.x = clamp(player.x + player.dirX * step, TWO_PLAYER_BOUNDS.minX, TWO_PLAYER_BOUNDS.maxX)
+				player.z = clamp(player.z + player.dirZ * step, TWO_PLAYER_BOUNDS.minZ, TWO_PLAYER_BOUNDS.maxZ)
+			end
+		end
+		swingAt(player, profile, enemies, defs, elapsed, nil)
+	end
+
+	while elapsed < 30 and player.alive and not cleared do
+		tickTwoPlayer()
+		if not player.alive then
+			break
+		end
+		elapsed += dt
+		local fireX = TrialTwoRunRules.fireXAt(elapsed)
+		-- The fire burns any enemy it passes.
+		for i = #enemies, 1, -1 do
+			local enemy = enemies[i]
+			if enemy ~= nil and enemy.x <= fireX then
+				table.remove(enemies, i)
+			end
+		end
+		-- Fire contact is checked before the door clear, as in activeTickTwoRun.
+		if player.x <= fireX + TrialTwoRunRules.FIRE_CATCH_MARGIN then
+			killPlayer(player, "Fire", elapsed, groupsOpened)
+			break
+		end
+		if player.x >= TrialTwoRunRules.DOOR_X then
+			cleared = true
+			break
+		end
+		-- A Bearer standing over a floor panel when it drops falls.
+		if
+			player.x >= TrialTwoRunRules.PANEL_FIRST_X
+			and player.x
+				< TrialTwoRunRules.PANEL_FIRST_X + TrialTwoRunRules.PANEL_COUNT * TrialTwoRunRules.PANEL_LENGTH
+		then
+			local idx = clamp(
+				math.floor((player.x - TrialTwoRunRules.PANEL_FIRST_X) / TrialTwoRunRules.PANEL_LENGTH) + 1,
+				1,
+				TrialTwoRunRules.PANEL_COUNT
+			)
+			if elapsed >= TrialTwoRunRules.panelDropAt(idx) then
+				killPlayer(player, "Fall", elapsed, groupsOpened)
+				break
+			end
+		end
+		-- Groups open as the Bearer moves down the platform.
+		local progressX = player.x
+		for g, group in TrialTwoRunRules.GROUPS do
+			if not groupFlags[g] and progressX >= group.triggerX then
+				groupFlags[g] = true
+				groupsOpened += 1
+				for _, item in group.spawn do
+					table.insert(pending, { kind = item.kind, point = item.point })
+				end
+			end
+		end
+		while #pending > 0 and #enemies < TrialTwoRunRules.ALIVE_CAP do
+			local item = table.remove(pending, 1)
+			if item then
+				local point = RUN_POINTS[item.point] or { x = 0, z = 4 }
+				table.insert(enemies, makeEnemy(item.kind, point.x, point.z, 1, defs))
+			end
+		end
+		updateEnemiesGeneric({ player }, enemies, defs, elapsed, dt, TWO_ENEMY_BOUNDS, groupsOpened)
+		if not player.alive then
+			break
+		end
+	end
+
+	return finishSoloRoom(player, cleared)
+end
+
+-- Trial Three: Lamp Floor waves, Cold, and the Conductor's three phases.
+local function steerThree(
+	player: Player,
+	enemies: { Enemy },
+	boss: any,
+	hearthHalf: boolean,
+	profile: Profile
+): (number, number)
+	local function centerPull(vx: number, vz: number): (number, number)
+		if not TrialCold.inHearth(player.x, player.z, hearthHalf) then
+			local dx, dz = -player.x, -player.z
+			local d = math.sqrt(dx * dx + dz * dz)
+			if d > 0.01 then
+				vx += dx / d * 0.9
+				vz += dz / d * 0.9
+			end
+		elseif flat(player.x, player.z, 0, 0) > 3.5 then
+			local d = flat(player.x, player.z, 0, 0)
+			vx += -player.x / d * 0.4
+			vz += -player.z / d * 0.4
+		end
+		local mag = math.sqrt(vx * vx + vz * vz)
+		if mag < 0.05 then
+			return 0, 0
+		end
+		return vx / mag, vz / mag
+	end
+	local keepAway = profile.keepAway * player.keepMul
+	local attackDist = profile.attackDist * player.attackMul
+	if player.coldGrace > 1.0 and not TrialCold.inHearth(player.x, player.z, hearthHalf) then
+		local d = flat(player.x, player.z, 0, 0)
+		if d > 0.05 then
+			return -player.x / d, -player.z / d
+		end
+	end
+	if boss ~= nil and boss.dead ~= true then
+		local dx, dz = boss.x - player.x, boss.z - player.z
+		local d = math.sqrt(dx * dx + dz * dz)
+		if d > attackDist then
+			return centerPull(dx / math.max(d, 0.01), dz / math.max(d, 0.01))
+		elseif d < keepAway then
+			return centerPull(-dx / math.max(d, 0.01), -dz / math.max(d, 0.01))
+		elseif profile.strafe and d > 0.1 then
+			return centerPull(-dz / d, dx / d)
+		end
+		return centerPull(0, 0)
+	end
+	local nearest: Enemy? = nil
+	local nearestDist = math.huge
+	for _, enemy in enemies do
+		local dx, dz = player.x - enemy.x, player.z - enemy.z
+		local d = math.sqrt(dx * dx + dz * dz)
+		if d < nearestDist then
+			nearestDist = d
+			nearest = enemy
+		end
+	end
+	if nearest == nil then
+		local d = flat(player.x, player.z, 0, 0)
+		if d > 0.6 then
+			return -player.x / d, -player.z / d
+		end
+		return 0, 0
+	end
+	if nearestDist > attackDist then
+		if nearestDist <= 10 then
+			local dx, dz = nearest.x - player.x, nearest.z - player.z
+			return centerPull(dx / nearestDist, dz / nearestDist)
+		end
+		local d = flat(player.x, player.z, 0, 0)
+		if d > 0.6 then
+			return -player.x / d, -player.z / d
+		end
+		return 0, 0
+	elseif nearestDist >= keepAway then
+		if profile.strafe and nearestDist > 0.1 then
+			local dx, dz = nearest.x - player.x, nearest.z - player.z
+			return centerPull(-dz / nearestDist, dx / nearestDist)
+		end
+		return centerPull(0, 0)
+	end
+	-- Kite: sample eight directions and pick the one with the most room from
+	-- the pack while staying on lit ground and away from the arena walls.
+	local bestScore = -math.huge
+	local bestX, bestZ = 0, 0
+	local look = 3.5
+	for step = 0, 7 do
+		local angle = step * math.pi / 4
+		local dirX, dirZ = math.cos(angle), math.sin(angle)
+		local nx = clamp(player.x + dirX * look, THREE_BOUNDS.minX, THREE_BOUNDS.maxX)
+		local nz = clamp(player.z + dirZ * look, THREE_BOUNDS.minZ, THREE_BOUNDS.maxZ)
+		local minDist = math.huge
+		for _, enemy in enemies do
+			local d = flat(nx, nz, enemy.x, enemy.z)
+			if d < minDist then
+				minDist = d
+			end
+		end
+		local score = minDist
+		if TrialCold.isLit(nx, nz, WICK_POSTS, hearthHalf) then
+			score += 1.0
+		end
+		local wall =
+			math.min(nx - THREE_BOUNDS.minX, THREE_BOUNDS.maxX - nx, nz - THREE_BOUNDS.minZ, THREE_BOUNDS.maxZ - nz)
+		if wall < 2 then
+			score -= (2 - wall) * 0.8
+		end
+		score -= flat(nx, nz, 0, 0) * 0.06
+		if score > bestScore then
+			bestScore = score
+			bestX, bestZ = dirX, dirZ
+		end
+	end
+	return bestX, bestZ
+end
+
+-- Round 134: evade the Conductor's telegraph by movement after the profile's
+-- reaction time. This is a movement guess, separate from the seeded dodge roll.
+local function bossEvadeDir(
+	player: Player,
+	boss: any,
+	elapsed: number,
+	profile: Profile,
+	bounds: TrialLogic.Bounds
+): (number, number)
+	if boss == nil or boss.dead == true or boss.state ~= "Windup" then
+		return 0, 0
+	end
+	local attack = BossData.Attacks[boss.attack]
+	if attack == nil then
+		return 0, 0
+	end
+	if elapsed - boss.attackStartedAt < profile.reaction * player.reactMul then
+		return 0, 0
+	end
+	if player.evadeSerial ~= boss.attackSerial then
+		if not bossWouldHit(attack, boss, player.x, player.z) then
+			return 0, 0
+		end
+		local dirX, dirZ = 0, 0
+		if attack.kind == "line" then
+			local perpX, perpZ = -boss.aimZ, boss.aimX
+			local lateral = (player.x - boss.x) * perpX + (player.z - boss.z) * perpZ
+			local sign = if lateral >= 0 then 1 else -1
+			local freeA = TrialLogic.boundsRoom(
+				player.x,
+				player.z,
+				perpX * sign,
+				perpZ * sign,
+				bounds,
+				TrialData.Dodge.EdgeMargin
+			)
+			local freeB = TrialLogic.boundsRoom(
+				player.x,
+				player.z,
+				-perpX * sign,
+				-perpZ * sign,
+				bounds,
+				TrialData.Dodge.EdgeMargin
+			)
+			if freeB > freeA then
+				sign = -sign
+			end
+			dirX, dirZ = perpX * sign, perpZ * sign
+		else
+			local dx, dz = player.x - boss.x, player.z - boss.z
+			local d = math.sqrt(dx * dx + dz * dz)
+			if d > 0.05 then
+				dirX, dirZ = dx / d, dz / d
+			else
+				dirX, dirZ = 0, -1
+			end
+		end
+		player.evadeSerial = boss.attackSerial
+		player.evadeDirX, player.evadeDirZ = dirX, dirZ
+	end
+	return player.evadeDirX, player.evadeDirZ
+end
+
+function Balance.runThree(profile: Profile, seed: number): RoomResult
+	local dt = TrialData.TrialThree.Silt.TickSeconds
+	local defs: any = TrialData.TrialThree.Enemies
+	local waves: any = TrialData.TrialThree.Waves
+	local player = newPlayer(1, profile, seed)
+	player.x = 0
+	player.z = -1.2
+	player.searchMode = "none"
+	player.searchDone = true
+	local enemies: { Enemy } = {}
+	local pending: { { { kind: string, point: string } } } = { {}, {}, {}, {} }
+	local nextWave = 1
+	local wavesStarted = 0
+	local hearthHalf = false
+	local boss: any = nil
+	local elapsed = 0
+	local cleared = false
+	local ultimate: any = GiftData.Gifts.lamplighter.ultimate
+	local ultimateCost = ultimate.cost
+	local ultimateWindUp = ultimate.effect.windUp
+	local lastTrainLength = GiftData.LastTrain.Length
+	local lastTrainHalf = GiftData.LastTrain.HalfWidth
+	local playerY = 3
+	local bossY = 3.1
+
+	local function resolveLastTrain()
+		if not player.lastTrainCasting or elapsed < player.lastTrainResolveAt then
+			return
+		end
+		player.lastTrainCasting = false
+		if boss == nil or boss.dead == true then
+			return
+		end
+		if math.abs(bossY - (playerY + 3.0)) > GiftData.LastTrain.MaxHeight then
+			return
+		end
+		if
+			not GiftData.inLane(
+				player.laneX,
+				player.laneZ,
+				player.laneDirX,
+				player.laneDirZ,
+				boss.x,
+				boss.z,
+				lastTrainLength,
+				lastTrainHalf
+			)
+		then
+			return
+		end
+		local phase = boss.phase
+		local weaponBase = TrialLogic.weaponDamage(player.hasIron, player.hasHook)
+		local damage = BossData.lastTrainDamage(weaponBase, phase)
+		local before = boss.hp
+		local after = BossData.lastTrainHp(before, boss.maxHp, phase, damage)
+		if before > 1 and before - damage <= 1 then
+			player.lastTrainClamped += 1
+		end
+		boss.hp = after
+		boss.attack = ""
+		boss.windupLeft = 0
+		boss.staggerLeft = math.max(boss.staggerLeft, BossData.lastTrainStagger(phase))
+		boss.state = "Stagger"
+		boss.stateClock = 0
+	end
+
+	local function startBossWindup(now: number)
+		local phaseDef = BossData.Phases[boss.phase]
+		if phaseDef == nil then
+			return
+		end
+		boss.attackIndex += 1
+		local attack = BossData.attackFor(boss.phase, boss.attackIndex)
+		if attack == nil then
+			return
+		end
+		local dx, dz = player.x - boss.x, player.z - boss.z
+		local d = math.sqrt(dx * dx + dz * dz)
+		boss.attack = attack.id
+		boss.windupLeft = attack.tell
+		boss.attackStartedAt = now
+		boss.attackSerial += 1
+		boss.aimX = if d > 0.05 then dx / d else boss.faceX
+		boss.aimZ = if d > 0.05 then dz / d else boss.faceZ
+		boss.faceX, boss.faceZ = boss.aimX, boss.aimZ
+		boss.state = "Windup"
+		boss.stateClock = 0
+		boss.dodgeChecked = false
+	end
+
+	local function tickBoss(now: number)
+		if boss == nil or boss.dead == true then
+			return
+		end
+		boss.stateClock += dt
+		if boss.state == "Enter" then
+			boss.faceX, boss.faceZ = 0, 1
+			if boss.stateClock >= BossData.EnterSeconds then
+				boss.attackIndex = 0
+				boss.attackCooldown = 0.6
+				boss.state = "Idle"
+				boss.stateClock = 0
+			end
+		elseif boss.state == "Idle" then
+			boss.attackCooldown = math.max(0, boss.attackCooldown - dt)
+			local dx, dz = player.x - boss.x, player.z - boss.z
+			local dist = math.sqrt(dx * dx + dz * dz)
+			if dist > 0.05 then
+				boss.faceX, boss.faceZ = dx / dist, dz / dist
+			end
+			if dist > BossData.MoveStopRange and dist > 0.05 then
+				local phaseDef = BossData.Phases[boss.phase]
+				local speed = if phaseDef ~= nil then phaseDef.moveSpeed else 5
+				local step = math.min(dist - BossData.MoveStopRange, speed * dt)
+				boss.x = clamp(boss.x + dx / dist * step, -19.5, 19.5)
+				boss.z = clamp(boss.z + dz / dist * step, -19.5, 19.5)
+			end
+			if boss.attackCooldown <= 0 then
+				startBossWindup(now)
+			end
+		elseif boss.state == "Windup" then
+			boss.windupLeft -= dt
+			if boss.windupLeft <= 0 then
+				boss.windupLeft = 0
+				local attack = BossData.Attacks[boss.attack]
+				if attack ~= nil and bossWouldHit(attack, boss, player.x, player.z) then
+					local damage = BossData.damageForSeats(attack.damage, 1)
+					damagePlayer(player, damage, "Conductor", now, 5)
+				end
+				boss.recoverLeft = if attack ~= nil then attack.recovery else 0.7
+				boss.attack = ""
+				boss.state = "Recover"
+				boss.stateClock = 0
+			end
+		elseif boss.state == "Recover" then
+			boss.recoverLeft -= dt
+			if boss.recoverLeft <= 0 then
+				local phaseDef = BossData.Phases[boss.phase]
+				boss.attackCooldown = if phaseDef ~= nil then phaseDef.cadence else 0.7
+				boss.state = "Idle"
+				boss.stateClock = 0
+			end
+		elseif boss.state == "Stagger" then
+			boss.staggerLeft -= dt
+			boss.windupLeft = 0
+			if boss.staggerLeft <= 0 then
+				boss.staggerLeft = 0
+				boss.attackCooldown = 0.35
+				boss.state = "Idle"
+				boss.stateClock = 0
+			end
+		end
+	end
+
+	local function tickThreePlayer()
+		if not player.alive then
+			return
+		end
+		player.swingTimer = math.max(0, player.swingTimer - dt)
+		player.flareLock = math.max(0, player.flareLock - dt)
+		tickDodgeMotion(player, elapsed, THREE_BOUNDS)
+		bandageTick(player, profile)
+		resolveLastTrain()
+		if
+			boss ~= nil
+			and boss.dead ~= true
+			and not player.lastTrainUsed
+			and not player.lastTrainCasting
+			and boss.phase == 3
+			and player.charge >= ultimateCost
+			and boss.hp > 1
+		then
+			local base = TrialLogic.weaponDamage(player.hasIron, player.hasHook)
+			if boss.hp <= BossData.lastTrainDamage(base, 3) then
+				player.charge = math.max(0, player.charge - ultimateCost)
+				player.lastTrainUsed = true
+				player.lastTrainCasting = true
+				player.lastTrainResolveAt = elapsed + ultimateWindUp
+				player.lastTrainCasts += 1
+				player.laneX, player.laneZ = player.x, player.z
+				local dx, dz = boss.x - player.x, boss.z - player.z
+				local d = math.sqrt(dx * dx + dz * dz)
+				if d > 0.05 then
+					player.laneDirX, player.laneDirZ = dx / d, dz / d
+				else
+					player.laneDirX, player.laneDirZ = 0, -1
+				end
+			end
+		end
+		tryDodgeAt(player, profile, enemies, defs, elapsed, THREE_BOUNDS, boss)
+		if not player.dodging then
+			local evadeX, evadeZ = bossEvadeDir(player, boss, elapsed, profile, THREE_BOUNDS)
+			if evadeX ~= 0 or evadeZ ~= 0 then
+				player.dirX, player.dirZ = evadeX, evadeZ
+				player.reactTimer = 0
+			else
+				player.reactTimer -= dt
+				if player.reactTimer <= 0 then
+					player.reactTimer = math.max(0.05, profile.reaction * player.reactMul)
+					player.dirX, player.dirZ = steerThree(player, enemies, boss, hearthHalf, profile)
+				end
+			end
+			if player.dirX ~= 0 or player.dirZ ~= 0 then
+				local step = profile.speed * player.speedMul * dt
+				player.x = clamp(player.x + player.dirX * step, THREE_BOUNDS.minX, THREE_BOUNDS.maxX)
+				player.z = clamp(player.z + player.dirZ * step, THREE_BOUNDS.minZ, THREE_BOUNDS.maxZ)
+			end
+		end
+		swingAt(player, profile, enemies, defs, elapsed, boss)
+		if boss ~= nil and boss.dead == true then
+			cleared = true
+		end
+	end
+
+	while elapsed < 900 and player.alive and not cleared do
+		tickThreePlayer()
+		if cleared or not player.alive then
+			break
+		end
+		elapsed += dt
+		-- Night Bell at 170: the Hearth halves and every wick goes cold.
+		if not hearthHalf and elapsed >= TrialThreeRules.NIGHT_BELL_AT then
+			hearthHalf = true
+		end
+		-- Cold tick with the current Hearth size. No wicks are lit in this model.
+		local lit = TrialCold.isLit(player.x, player.z, WICK_POSTS, hearthHalf)
+		local nextGrace, damage = TrialCold.step(player.coldGrace, lit, dt)
+		player.coldGrace = nextGrace
+		if damage > 0 then
+			player.health = math.max(0, math.floor((player.health - damage) * 10 + 0.5) / 10)
+			if player.health <= 0 then
+				killPlayer(player, "Cold", elapsed, if boss ~= nil then 5 else wavesStarted)
+				break
+			end
+		end
+		-- Queue waves at their real times.
+		while nextWave <= #waves do
+			local waveDef: any = waves[nextWave]
+			if elapsed < waveDef.at then
+				break
+			end
+			local list: { { kind: string, point: string } } = {}
+			for _, item in waveDef.spawn do
+				table.insert(list, { kind = item.kind, point = item.point })
+			end
+			pending[nextWave] = list
+			wavesStarted = nextWave
+			nextWave += 1
+		end
+		-- Spawn up to the alive cap 6 until 270, and never after the boss enters.
+		if elapsed < TrialThreeRules.SPAWN_STOP_AT and boss == nil then
+			for waveIndex = 1, #waves do
+				local queue = pending[waveIndex]
+				while #queue > 0 do
+					local open = TrialLogic.spawnAllowed(#queue, #enemies, TrialThreeRules.ALIVE_CAP)
+					if open <= 0 then
+						break
+					end
+					for _ = 1, open do
+						if #queue == 0 then
+							break
+						end
+						local item = table.remove(queue, 1)
+						if item then
+							local point = GATE_POINTS[item.point] or { x = 0, z = -19.5 }
+							table.insert(enemies, makeEnemy(item.kind, point.x, point.z, waveIndex, defs))
+						end
+					end
+				end
+			end
+		end
+		-- The Conductor enters at 250 and clears the remaining enemies and waves.
+		if boss == nil then
+			if elapsed >= TrialThreeRules.BOSS_AT then
+				boss = {
+					x = 0,
+					z = -10,
+					hp = BossData.healthForSeats(1),
+					maxHp = BossData.healthForSeats(1),
+					phase = 1,
+					state = "Enter",
+					stateClock = 0,
+					windupLeft = 0,
+					recoverLeft = 0,
+					attackCooldown = 0,
+					attackIndex = 0,
+					attack = "",
+					aimX = 0,
+					aimZ = 1,
+					faceX = 0,
+					faceZ = 1,
+					attackStartedAt = -10,
+					attackSerial = 0,
+					staggerLeft = 0,
+					dodgeChecked = false,
+					dead = false,
+				}
+				enemies = {}
+				pending = { {}, {}, {}, {} }
+				player.bossPhaseReached = 1
+			end
+		else
+			tickBoss(elapsed)
+			if not player.alive then
+				break
+			end
+		end
+		if #enemies > 0 then
+			updateEnemiesGeneric({ player }, enemies, defs, elapsed, dt, THREE_BOUNDS, wavesStarted)
+			if not player.alive then
+				break
+			end
+		end
+	end
+
+	return finishSoloRoom(player, cleared and boss ~= nil and boss.dead == true)
 end
 
 return Balance
