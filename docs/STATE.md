@@ -1,12 +1,12 @@
 # MERIDIAN state (single source of truth)
 
-Last updated: round 130, 2027-01-02.
+Last updated: round 131, 2027-01-02.
 
 ## Build
 
-- Repo BUILD: **129** (BUILD 129, `src/shared/BuildInfo.luau`, `Number = 129`). Round 130 is the dodge fatigue balance pass; BUILD 129 is local only and not published. Round 128 QA-01 changed the Conductor mesh scale and shared Trial Three rooms; round 129 made no source changes.
-- Last live BUILD verified on a real join: **128** (round 129). Place `72188282576032`, universe `10795591317`. Round 129 published BUILD 128 and a live join read BUILD 128 at 1280x901 and 1920x1080 (`~/Pictures/v128_stamp_both_sizes.png`). Round 127 publish and live join proof are recorded in `docs/design/bugfix-log-round127.md`.
-- Previous live build: BUILD 126 (commit `2c5f291`, round 126 BOS-01). Round 127 commit: the Conductor mesh and frame commit on main carrying this note.
+- Repo BUILD: **129** (BUILD 129, `src/shared/BuildInfo.luau`, `Number = 129`). Round 130 is the dodge fatigue balance pass; round 131 published BUILD 129 and verified it live. Round 128 QA-01 changed the Conductor mesh scale and shared Trial Three rooms; rounds 129 and 131 made no source changes.
+- Last live BUILD verified on a real join: **129** (round 131). Place `72188282576032`, universe `10795591317`. Round 131 published BUILD 129 and a fresh live join read BUILD 129 at 1280x901 and 1920x1080 (`~/Pictures/v129_stamp_both_sizes.png`). Round 129 publish and live join proof for BUILD 128 are in the round 129 section and `~/Pictures/v128_stamp_both_sizes.png`. Round 127 publish and live join proof are recorded in `docs/design/bugfix-log-round127.md`.
+- Previous live build: BUILD 128 (round 129; commit `1845eb8`). Round 127 commit: the Conductor mesh and frame commit on main carrying this note.
 - Earlier: BUILD 125 (commit `2e5e551`, round 125 WLD-01).
 
 ## Config flags (current state)
@@ -347,3 +347,15 @@ BOS-01 is done in round 126, the Conductor mesh and frame pass is done in round 
 - **Unchanged:** Trial One 1:30 clock, wave counts, payouts (120+25, 200+40, 280+50), gift numbers, gamepad/keyboard/touch input map.
 - **Specs:** `tests/balance.spec.luau` prints `SOLO_FIRST_TIMER_CLEAR_RATE 0.548 (54.8%)`, `HEAVY_DODGER_CLEAR_RATE 0.831 (83.1%)` and asserts both bands plus average >= 54.6% baseline. New `tests/round130.spec.luau` covers rule helpers, all three trials sharing the rule and toast, server/snapshot/client/HUD wiring, unchanged invariants, BUILD 129; wired into `scripts/check.sh`. Full details: `docs/design/bugfix-log-round130.md`.
 - **Not tested:** no live client or Studio visual run; HUD/touch telegraph checked by source assertions only; Trial Two and Trial Three have no before/after survival percentages.
+
+## Round 131: BUILD 129 publish and live dodge fatigue verification
+
+- **BUILD 129 published** from Roblox Studio to place `72188282576032` (`universeId 10795591317`), using `build/Place_r129.rbxlx` opened in a fresh Studio session. Route: first `Untitled` ribbon tab -> `Publish As` -> `MERIDIAN` card -> overwrite row for the existing place -> `Overwrite` -> `Grant Permissions and Publish` -> Manage audience (`MERIDIAN is ready to test!`) -> `Done`. No source changes this round.
+- **Live stamp:** a fresh desktop-player join after the publish (and again after a PC restart) read **BUILD 129** in the menu stamp at 1280x901 and 1920x1080; proof stacked in `~/Pictures/v129_stamp_both_sizes.png`.
+- **Dodge fatigue live in Trial One (BUILD 129, 1280x901, real mouse and keyboard input):** clicked `ENTER THE LINE`, stepped forward into the aisle, then pressed Q three times about 1.30 s apart (W, S, W held for each). Each press showed the dodge roll; after the third, the toast `Winded. Dodges recover slower until you rest.` appeared and the HUD stats line read `HP 140/140  WALK 24.00  DODGE 4.50s  BAND 1.00s` (base 0.90 s before the row).
+- **Wait held:** two real Q presses while winded, at 1.55 s and 2.90 s after the third dodge (both past the 0.90 s base cooldown), showed no roll and no movement, and the HUD stayed at `DODGE 4.50s`. The next Q at 4.85 s after the third dodge produced a dodge roll and trail, so the next dodge really waited for the 4.50 s fatigue cooldown.
+- **Rest cleared it:** that dodge restarted the winded timer. With no Q presses, the HUD still read `DODGE 4.50s` at 7.09 s and 7.99 s after it (server input/acceptance lag), then `DODGE 0.90s` by +8.39 s. Two Q presses 1.05 s apart at +8.30 s and +9.35 s both showed dodge rolls and trail, confirming fast 0.90 s dodging is back; a winded player would have been refused the second press (4.50 s wait). Wave 1 started during the rest and HP fell from 140 to 124 from a Moth hit; this did not change the dodge results.
+- **Feel, one line:** from a player's seat 4.50 s feels a bit too long when you are standing still, but the toast and the HUD 4.50s make it clear, and the dodge comes right back at 4.50 s.
+- **Live save note:** the live save advanced by normal play during this round's live test runs (earlier runs before the PC restart ended in Trial One clears while idle): the fresh menu now shows 355 Marks, Trial One cleared 3 times, Trial Two cleared 1 time, Patron Mark Lamplighter, best Trial One time 1:30. Trial Three is not cleared.
+- **Unchanged:** Trial One 1:30 timer, once-only cutscene, part and light caps, and server-owned damage and rewards (no source changes; `bash scripts/check.sh` was not rerun because only this file changed).
+- **Not tested live:** Trial Two and Trial Three dodge fatigue; touch-ring stretch and gamepad dodge; the feel verdict comes from one desktop run at 1280x901.
