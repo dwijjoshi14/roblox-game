@@ -91,6 +91,22 @@ local function v3(values: { number }): Vector3
 	return Vector3.new(values[1], values[2], values[3])
 end
 
+-- Round 128 QA-01: a template MeshPart cloned from Rojo can carry MeshSize 0,0,0
+-- in Studio and draw at the wrong scale. Load the real mesh bounds with
+-- AssetService:CreateMeshPartAsync and use it only when MeshSize is non-zero
+-- and within 10 percent of the rig Size. Otherwise keep the primitive body.
+local function sizeNear(a: number, b: number): boolean
+	return math.abs(a - b) <= 0.1 * math.max(math.abs(a), math.abs(b), 0.001)
+end
+
+local function meshMatches(mesh: MeshPart, target: Vector3): boolean
+	local m = mesh.MeshSize
+	if m.X <= 0 or m.Y <= 0 or m.Z <= 0 then
+		return false
+	end
+	return sizeNear(m.X, target.X) and sizeNear(m.Y, target.Y) and sizeNear(m.Z, target.Z)
+end
+
 local BossView = {}
 
 function BossView.new(): View
@@ -140,6 +156,7 @@ function BossView.new(): View
 		faceZ = 1,
 		lastPhase = 1,
 		time = 0,
+		rigGeneration = 0,
 	}
 	local view = self :: View
 
@@ -238,31 +255,11 @@ function BossView.new(): View
 		local assets = ReplicatedStorage:FindFirstChild("Assets")
 		local templateSet = if assets ~= nil then assets:FindFirstChild("Conductor") else nil
 		local body: { [string]: BasePart } = {}
+		-- The old primitive body is built first so the fight never shows a broken
+		-- or empty body. Real MeshParts replace it when their bounds check passes.
 		for _, partName in ConductorRig.Rig.Order do
-			local jointName = ConductorRig.PartJoint[partName]
-			local jointDef = ConductorRig.Rig.Joints[jointName]
-			local template = if templateSet ~= nil then templateSet:FindFirstChild(jointDef.part) else nil
-			local part: BasePart
-			if template ~= nil and template:IsA("MeshPart") then
-				local placed = template:Clone()
-				part = placed
-				part.Name = partName
-				part.CFrame = CFrame.identity
-				part.Anchored = true
-				part.CanCollide = false
-				part.CanQuery = false
-				part.CanTouch = false
-				part.CastShadow = false
-				part.Massless = true
-				placed.Parent = model
-			else
-				part = makePart(model, partName, v3(ConductorRig.Rig.Size[partName]), ENAMEL)
-			end
-			part.Color = colourFor(partName, 1)
-			part.Material = if partName == "Baton"
-				then Enum.Material.Neon
-				else if partName == "WatchChain" then Enum.Material.SmoothPlastic else Enum.Material.SmoothPlastic
-			part.Transparency = 1
+			local part = makePart(model, partName, v3(ConductorRig.Rig.Size[partName]), colourFor(partName, 1))
+			part.Material = if partName == "Baton" then Enum.Material.Neon else Enum.Material.SmoothPlastic
 			body[partName] = part
 		end
 		local light = Instance.new("PointLight")
@@ -310,6 +307,81 @@ function BossView.new(): View
 		self.pos = nil
 		self.deadClock = 0
 		self.colourPhase = -1
+		self.rigGeneration += 1
+		local generation = self.rigGeneration
+		if templateSet == nil then
+			return
+		end
+		task.spawn(function()
+			local loaded: { [string]: MeshPart } = {}
+			local function abortLoaded()
+				for _, made in loaded do
+					if made.Parent == nil then
+						made:Destroy()
+					end
+				end
+			end
+			for _, partName in ConductorRig.Rig.Order do
+				if self.rigGeneration ~= generation or self.rig ~= model or model.Parent == nil then
+					abortLoaded()
+					return
+				end
+				local jointName = ConductorRig.PartJoint[partName]
+				local jointDef = ConductorRig.Rig.Joints[jointName]
+				local template = templateSet:FindFirstChild(jointDef.part)
+				if template == nil or not template:IsA("MeshPart") then
+					abortLoaded()
+					return
+				end
+				local ok, created = pcall(function()
+					return game:GetService("AssetService"):CreateMeshPartAsync((template :: MeshPart).MeshId)
+				end)
+				if not ok or created == nil or not created:IsA("MeshPart") then
+					abortLoaded()
+					return
+				end
+				local mesh = created :: MeshPart
+				mesh.Size = v3(ConductorRig.Rig.Size[partName])
+				if not meshMatches(mesh, v3(ConductorRig.Rig.Size[partName])) then
+					mesh:Destroy()
+					abortLoaded()
+					return
+				end
+				mesh.Name = partName
+				mesh.Anchored = true
+				mesh.CanCollide = false
+				mesh.CanQuery = false
+				mesh.CanTouch = false
+				mesh.CastShadow = false
+				mesh.Massless = true
+				mesh.Transparency = 1
+				loaded[partName] = mesh
+			end
+			if self.rigGeneration ~= generation or self.rig ~= model or model.Parent == nil then
+				abortLoaded()
+				return
+			end
+			local oldBody = self.body
+			local newBody: { [string]: BasePart } = {}
+			for _, partName in ConductorRig.Rig.Order do
+				local mesh = loaded[partName]
+				local old = oldBody[partName]
+				mesh.CFrame = old.CFrame
+				mesh.Color = old.Color
+				mesh.Material = old.Material
+				mesh.Transparency = old.Transparency
+				mesh.Parent = model
+				newBody[partName] = mesh
+			end
+			local baton: BasePart? = newBody.Baton
+			if self.light ~= nil and baton ~= nil then
+				self.light.Parent = baton
+			end
+			self.body = newBody
+			for _, old in oldBody do
+				old:Destroy()
+			end
+		end)
 	end
 
 	local function hideAllTells(): ()
@@ -734,6 +806,7 @@ function BossView.new(): View
 
 	view.stop = function(_self: View)
 		self.boss = nil
+		self.rigGeneration += 1
 		hideAllTells()
 		if self.rig ~= nil then
 			self.rig:Destroy()

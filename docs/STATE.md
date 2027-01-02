@@ -1,10 +1,10 @@
 # MERIDIAN state (single source of truth)
 
-Last updated: round 127, 2027-01-01.
+Last updated: round 128, 2027-01-01.
 
 ## Build
 
-- Repo BUILD: **127** (BUILD 127, `src/shared/BuildInfo.luau`, `Number = 127`).
+- Repo BUILD: **128** (BUILD 128, `src/shared/BuildInfo.luau`, `Number = 128`). Round 128 QA-01 did not publish; the live place stays on BUILD 127.
 - Last live BUILD verified on a real join: **127** (round 127). Place `72188282576032`, universe `10795591317`. Published via Studio `Publish Experience` (`MERIDIAN is ready to test!`); live join read BUILD 127 at 1280x901 and 1920x1080 (`~/Pictures/v127_stamp_both_sizes.png`). Round 127 publish and live join proof are recorded in `docs/design/bugfix-log-round127.md`.
 - Previous live build: BUILD 126 (commit `2c5f291`, round 126 BOS-01). Round 127 commit: the Conductor mesh and frame commit on main carrying this note.
 - Earlier: BUILD 125 (commit `2e5e551`, round 125 WLD-01).
@@ -113,9 +113,16 @@ Approved task order: DOC-01, DEC-01 (done), ARC-01, ARC-02, DAT-01, SEC-01 (done
 - Not tested: real-phone p95 under 18 ms at 568x320 with the mesh rig live (Studio frames were only downscaled to 568x320 for a look check), and a free-camera view of the mesh (the game camera puts the player avatar in front of the Conductor at close range).
 - Weakest thing a player would notice: from the normal third-person camera the player's own avatar covers much of the Conductor at close range, so the cap and long coat outline carry his silhouette more than his face or baton.
 
+## Round 128 (QA-01): release gate and fixes
+
+- **BUILD 128**, 2027-01-01. Full report: `docs/roadmap/round128-qa-report.md`.
+- **Shared Trial Three rooms:** `Rooms.findOpenRoom` now includes `trial-three`, so real 2 and 4 client parties share one room and the Conductor scales from room seats. Tested on local server: 2 clients (`seats=2 members=2`, wave 3, boss `hp=900/900`, `damageMult=1.15`, +330 each once); 4 clients (`seats=4 members=4`, wave 3, natural boss enter `hp=1500`, `damageMult=1.45`, +330 each once). A late join after the first 75 s still earns 0 Marks and 0 clear count by the existing rule.
+- **Conductor mesh scale fix:** template MeshParts cloned from Rojo reported `MeshSize = 0,0,0` and drew at the wrong scale. `BossView.ensureRig` now builds the primitive body first, loads all 14 meshes with `AssetService:CreateMeshPartAsync`, checks nonzero `MeshSize` and each axis within 10 percent of `Rig.Size` (real bounds in `ConductorRig.Rig.MeshBounds`), swaps atomically, and keeps the primitives on any failure. Local Studio Play shot `~/Pictures/v127_conductor_mesh.png`; close, mid and 568x320 silhouette checks pass; 14 MeshParts with real `MeshSize` verified in a live local trial.
+- **Checks and limits:** `tests/round128.spec.luau` runs in `bash scripts/check.sh`; all checks passed. Phone p95 is still Studio emulator only (17.77-18.55 ms, near the 18 ms ceiling). Not tested: live Conductor render (live save has Trial Three sealed; live desktop player reached live Trial One only), real Android phone, forced mesh-load failure. Live place stays BUILD 127 until published.
+
 ## Next roadmap task
 
-BOS-01 is done in round 126 and the Conductor mesh and frame pass is done in round 127. Next: QA-01.
+BOS-01 is done in round 126, the Conductor mesh and frame pass is done in round 127, and QA-01 release gate is done in round 128 with the open items in `docs/roadmap/round128-qa-report.md`. Next: Dwij sign-off, real-phone runs and live publish of BUILD 128.
 
 ## Save schema v5 (DAT-01, round 111)
 

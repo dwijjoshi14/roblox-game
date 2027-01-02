@@ -137,7 +137,9 @@ ConductorRig.Rig = {
 		LegL = { 0, -1.3573, -0.205 },
 		LegR = { 0, -1.3573, -0.205 },
 	},
-	-- Part size in studs, taken from the Studio 3D Importer result.
+	-- Part size in studs, taken from the Studio 3D Importer result. Round 128
+	-- QA-01 baked the real mesh bounds (AssetService:CreateMeshPartAsync) into
+	-- MeshBounds; Rig.Size stays the target used for each part.
 	Size = {
 		Head = { 0.65, 0.9849, 0.73 },
 		Hat = { 0.966, 0.6373, 1.2933 },
@@ -153,6 +155,24 @@ ConductorRig.Rig = {
 		WatchChain = { 0.8205, 0.7155, 0.0925 },
 		LegL = { 0.5399, 2.7254, 0.95 },
 		LegR = { 0.5399, 2.7254, 0.95 },
+	},
+	-- Real mesh bounds returned by AssetService:CreateMeshPartAsync in Studio
+	-- (round 128 QA-01). Every Conductor part Size must match its bound.
+	MeshBounds = {
+		Head = { 0.65, 0.984925, 0.73 },
+		Hat = { 0.966, 0.637347, 1.293293 },
+		Torso = { 1.46, 1.939135, 0.868799 },
+		Coat = { 2.141495, 4.043268, 1.203931 },
+		ArmLUpper = { 0.5, 1.133287, 0.48 },
+		ArmLLower = { 0.36, 0.86731, 0.345644 },
+		GloveL = { 0.318072, 0.443469, 0.305759 },
+		ArmRUpper = { 0.5, 1.133287, 0.48 },
+		ArmRLower = { 0.36, 0.86731, 0.345644 },
+		GloveR = { 0.318072, 0.443469, 0.305759 },
+		Baton = { 0.154, 1.483848, 0.146463 },
+		WatchChain = { 0.820471, 0.715471, 0.0925 },
+		LegL = { 0.539915, 2.725413, 0.95 },
+		LegR = { 0.539915, 2.725413, 0.95 },
 	},
 	-- Base RGB 0..255 (enamel coat #0F384C, gold #FFC857 only on baton and chain).
 	Colour = {

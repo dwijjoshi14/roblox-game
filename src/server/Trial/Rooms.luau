@@ -359,8 +359,10 @@ end
 
 -- Round 51: Trial Two shares rooms like Trial One. Oldest open Active room of
 -- the same trial with a free seat (round 51: real Bearers plus simulated seats).
+-- Round 128 QA-01: Trial Three shares rooms the same way, so real 2 and 4
+-- client rooms seat one party and the Conductor scales from the room seats.
 local function findOpenRoom(trialId: string): Room?
-	if trialId ~= "trial-one" and trialId ~= "trial-two" then
+	if trialId ~= "trial-one" and trialId ~= "trial-two" and trialId ~= "trial-three" then
 		return nil
 	end
 	local oldest: Room? = nil

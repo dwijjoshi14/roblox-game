@@ -756,8 +756,9 @@ check(
 		and string.find(serverSource, "trial.joinedAtElapsed <= def.Clock.Seconds * 0.25", 1, true) == nil
 )
 check(
-	"r51 findOpenRoom shares Trial Two rooms by seat count",
-	string.find(serverSource, 'trialId ~= "trial-one" and trialId ~= "trial-two"', 1, true) ~= nil
+	"r51 findOpenRoom shares Trial One, Two and Three rooms by seat count",
+	string.find(serverSource, 'trialId ~= "trial-one" and trialId ~= "trial-two" and trialId ~= "trial-three"', 1, true)
+			~= nil
 		and string.find(serverSource, "room.trialId == trialId", 1, true) ~= nil
 		and string.find(serverSource, "seatCount(room) < TrialData.MaxPlayers", 1, true) ~= nil
 		and string.find(serverSource, "local function seatCount(room: Room): number", 1, true) ~= nil
@@ -1253,9 +1254,9 @@ check(
 		and string.find(serverSource, "function TrialService._devWarden", 1, true) ~= nil
 )
 check(
-	"r79 build stamp single source BuildInfo (Number 127, MenuUI uses BuildInfo.Stamp)",
+	"r79 build stamp single source BuildInfo (Number 128, MenuUI uses BuildInfo.Stamp)",
 	string.find(fs.readFile("src/client/Menu/MenuUI.luau"), "buildStamp.Text = BuildInfo.Stamp", 1, true) ~= nil
-		and string.find(fs.readFile("src/shared/BuildInfo.luau"), "Number = 127", 1, true) ~= nil
+		and string.find(fs.readFile("src/shared/BuildInfo.luau"), "Number = 128", 1, true) ~= nil
 )
 
 -- Round 55: effects pass. Visual only: no balance, cap, hitstop or copy change.
